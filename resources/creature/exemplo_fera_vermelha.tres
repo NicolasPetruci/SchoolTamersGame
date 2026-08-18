@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="CreatureData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://resources/creature/creature.gd" id="1"]
+[ext_resource type="Script" path="res://resources/combat_attributes/combat_attributes.gd" id="2"]
+[ext_resource type="Script" path="res://resources/stat/stat.gd" id="3"]
+
+[sub_resource type="Resource" id="Resource_attrs"]
+script = ExtResource("2")
+combate = 2
+magia = -2
+conhecimento = -1
+pericia = 0
+resistencia = 1
+carisma = -3
+fortuna = 0
+sentidos = 2
+
+[sub_resource type="Resource" id="Resource_vida"]
+script = ExtResource("3")
+max_value = 18
+current_value = 18
+
+[sub_resource type="Resource" id="Resource_vigor"]
+script = ExtResource("3")
+max_value = 14
+current_value = 14
+
+[resource]
+script = ExtResource("1")
+creature_name = "Fera Vermelha"
+species = "Fera Selvagem"
+level = 2
+types = [0]
+movement = 3
+dodge_class = 10
+max_dodges = 1
+attributes = SubResource("Resource_attrs")
+vida = SubResource("Resource_vida")
+vigor = SubResource("Resource_vigor")

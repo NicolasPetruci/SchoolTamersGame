@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="PassiveTraitData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/passive_trait/passive_trait.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+trait_name = "Rei do Fim"
+description = "Ganha imunidade aos tipos de dano aos quais originalmente era fraco. Cada ataque desses tipos aumenta seu proprio dano em 10%, ate um teto de 50%."
+kind = 2
+rage_increment_percent = 0.1
+rage_cap_percent = 0.5

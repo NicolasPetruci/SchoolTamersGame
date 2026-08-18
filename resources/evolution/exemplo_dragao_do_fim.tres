@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="EvolutionLineData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://resources/evolution/evolution_line.gd" id="1"]
+[ext_resource type="Script" path="res://resources/evolution/evolution_stage.gd" id="2"]
+[ext_resource type="Resource" path="res://resources/passive_trait/portal_do_fim.tres" id="3"]
+[ext_resource type="Resource" path="res://resources/passive_trait/garras_do_fim.tres" id="4"]
+[ext_resource type="Resource" path="res://resources/passive_trait/rei_do_fim.tres" id="5"]
+
+[sub_resource type="Resource" id="Resource_filhote"]
+script = ExtResource("2")
+stage_label = "Filhote"
+min_level = 1
+species_name = "Dragao do Fim (Filhote)"
+types = [5, 4]
+attribute_bonuses = []
+passive_trait = ExtResource("3")
+
+[sub_resource type="Resource" id="Resource_desenvolvido"]
+script = ExtResource("2")
+stage_label = "Desenvolvido"
+min_level = 9
+species_name = "Dragao do Fim (Desenvolvido)"
+types = []
+attribute_bonuses = [0, 1, 6]
+passive_trait = ExtResource("4")
+
+[sub_resource type="Resource" id="Resource_alpha"]
+script = ExtResource("2")
+stage_label = "Alpha"
+min_level = 16
+species_name = "Dragao do Fim (Alpha)"
+types = []
+attribute_bonuses = [0, 1, 6]
+passive_trait = ExtResource("5")
+
+[resource]
+script = ExtResource("1")
+line_name = "Dragao do Fim"
+stages = [SubResource("Resource_filhote"), SubResource("Resource_desenvolvido"), SubResource("Resource_alpha")]

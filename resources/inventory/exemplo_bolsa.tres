@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="InventoryData" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://resources/inventory/inventory.gd" id="1"]
+[ext_resource type="Resource" path="res://resources/creature/exemplo_slime.tres" id="2"]
+[ext_resource type="Resource" path="res://resources/creature/exemplo_lobo_sombrio.tres" id="3"]
+[ext_resource type="Script" path="res://resources/item_stack/item_stack.gd" id="4"]
+[ext_resource type="Resource" path="res://resources/healing_item/exemplo_pocao_pequena.tres" id="5"]
+[ext_resource type="Resource" path="res://resources/item/exemplo_item_generico.tres" id="6"]
+[ext_resource type="Resource" path="res://resources/key_item/exemplo_chave_antiga.tres" id="7"]
+
+[sub_resource type="Resource" id="Resource_pocao_stack"]
+script = ExtResource("4")
+item = ExtResource("5")
+quantity = 3
+
+[sub_resource type="Resource" id="Resource_generico_stack"]
+script = ExtResource("4")
+item = ExtResource("6")
+quantity = 1
+
+[sub_resource type="Resource" id="Resource_chave_stack"]
+script = ExtResource("4")
+item = ExtResource("7")
+quantity = 1
+
+[resource]
+script = ExtResource("1")
+tamed_creatures = [ExtResource("2"), ExtResource("3")]
+healing_items = [SubResource("Resource_pocao_stack")]
+general_items = [SubResource("Resource_generico_stack")]
+key_items = [SubResource("Resource_chave_stack")]

@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="CreatureData" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://resources/creature/creature.gd" id="1"]
+[ext_resource type="Script" path="res://resources/combat_attributes/combat_attributes.gd" id="2"]
+[ext_resource type="Script" path="res://resources/stat/stat.gd" id="3"]
+[ext_resource type="Resource" path="res://resources/passive_trait/portal_do_fim.tres" id="4"]
+[ext_resource type="Resource" path="res://resources/evolution/exemplo_dragao_do_fim.tres" id="5"]
+
+[sub_resource type="Resource" id="Resource_attrs"]
+script = ExtResource("2")
+combate = 1
+magia = 0
+conhecimento = 0
+pericia = 1
+resistencia = 0
+carisma = 2
+fortuna = 1
+sentidos = 1
+
+[sub_resource type="Resource" id="Resource_vida"]
+script = ExtResource("3")
+max_value = 20
+current_value = 20
+
+[sub_resource type="Resource" id="Resource_vigor"]
+script = ExtResource("3")
+max_value = 12
+current_value = 12
+
+[resource]
+script = ExtResource("1")
+creature_name = "Fagulha"
+species = "Dragao do Fim (Filhote)"
+level = 1
+types = [5, 4]
+movement = 3
+dodge_class = 11
+max_dodges = 2
+attributes = SubResource("Resource_attrs")
+vida = SubResource("Resource_vida")
+vigor = SubResource("Resource_vigor")
+passive_trait = ExtResource("4")
+evolution_line = ExtResource("5")
+evolution_stage_index = 0

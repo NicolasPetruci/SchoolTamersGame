@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="PassiveTraitData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/passive_trait/passive_trait.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+trait_name = "Portal do Fim"
+description = "Ao estar prestes a receber um golpe fatal, rola 1d20. Tirando mais que 10, escapa da batalha com vida."
+kind = 0
+escape_dc = 10

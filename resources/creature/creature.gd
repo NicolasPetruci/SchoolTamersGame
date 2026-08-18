@@ -1,0 +1,147 @@
+class_name CreatureData
+extends Resource
+
+@export var creature_name: String = ""
+@export var species: String = ""
+@export_range(1, 30) var level: int = 1
+@export var portrait: Texture2D
+
+@export var attributes: CombatAttributes = CombatAttributes.new()
+
+const MAX_LEVEL := 30
+const ATTRIBUTE_BONUS_LEVELS := [5, 10, 15, 20, 25, 30]
+
+## Quanto vida/vigor/energia cresce por nivel (ver GrowthData).
+@export var growth: GrowthData = GrowthData.new()
+
+## Pontos de atributo acumulados (ganhos nos niveis 5/10/15/20/25/30) ainda
+## nao distribuidos. Aplicar com apply_attribute_point().
+@export var pending_attribute_points: int = 0
+
+## XP acumulado. Necessario para o nivel N: N * 100 (nivel 2 = 200, nivel 3 = 300...).
+@export var current_xp: int = 0
+
+const MAX_TYPES := 2
+
+## Ate 2 tipos de especie (ver CreatureType). Define vantagem/resistencia/imunidade
+## de dano contra outras criaturas.
+@export var types: Array[CreatureType.Type] = []
+
+## Vida mantem a criatura viva. Vigor e usado para tecnicas/ataques sem magia.
+@export var vida: Stat = Stat.new()
+@export var vigor: Stat = Stat.new()
+@export var energia: EnergyPool = EnergyPool.new()
+
+## Quantos quadrados a criatura anda por turno de combate.
+@export var movement: int = 3
+
+## Numero que o atacante precisa alcançar (1d20 + atributo) para acertar,
+## quando esta criatura nao esta se defendendo.
+@export var dodge_class: int = 10
+
+## Quantos ataques inimigos ela consegue esquivar por rodada. Esgotado isso,
+## qualquer ataque adicional na mesma rodada acerta automaticamente.
+@export var max_dodges: int = 1
+
+const MAX_ATTACKS := 6
+
+## Ate 6 ataques de magia ou tecnica.
+@export var attacks: Array[AttackData] = []
+
+## A unica habilidade especial (efeito) da criatura.
+@export var special_ability: AbilityData
+
+## Habilidade passiva automatica ganha ao evoluir (ver PassiveTraitData).
+@export var passive_trait: PassiveTraitData
+
+## Linha evolutiva desta criatura (nula = nao evolui).
+@export var evolution_line: EvolutionLineData
+## Estagio atual dentro da evolution_line (-1 = nenhum aplicado ainda).
+@export var evolution_stage_index: int = -1
+
+## Preenchido durante o ultimo add_xp()/level_up() com os rotulos dos estagios
+## de evolucao alcancados (o chamador usa isso pra logar). Efemero.
+var last_evolutions: Array[String] = []
+
+func is_alive() -> bool:
+	return not vida.is_empty()
+
+func add_attack(attack: AttackData) -> bool:
+	if attacks.size() >= MAX_ATTACKS:
+		return false
+	attacks.append(attack)
+	return true
+
+func add_type(t: CreatureType.Type) -> bool:
+	if types.size() >= MAX_TYPES or types.has(t):
+		return false
+	types.append(t)
+	return true
+
+## XP total necessario (acumulado) para alcancar o nivel indicado.
+## Nivel 2 = 200, nivel 3 = 300, ... nivel N = N*100.
+static func xp_required_for_level(target_level: int) -> int:
+	return target_level * 100
+
+## Sobe 1 nivel direto, ignorando XP (uso manual/debug). Ver add_xp() para o
+## fluxo normal do jogo.
+func level_up() -> bool:
+	if level >= MAX_LEVEL:
+		return false
+	level += 1
+	_apply_level_growth()
+	return true
+
+## Adiciona XP e sobe quantos niveis o total acumulado permitir (pode subir
+## mais de um nivel de uma vez). Retorna quantos niveis foram ganhos.
+func add_xp(amount: int) -> int:
+	last_evolutions.clear()
+	current_xp += amount
+	var levels_gained := 0
+	while level < MAX_LEVEL and current_xp >= xp_required_for_level(level + 1):
+		level += 1
+		_apply_level_growth()
+		levels_gained += 1
+	return levels_gained
+
+func _apply_level_growth() -> void:
+	vida.increase_max(growth.vida_per_level)
+	vigor.increase_max(growth.vigor_per_level)
+	energia.mana.increase_max(growth.mana_per_level)
+	energia.ki.increase_max(growth.ki_per_level)
+	energia.usos.increase_max(growth.usos_per_level)
+	energia.runas.increase_max(growth.runas_per_level)
+	energia.bruxarias.increase_max(growth.bruxarias_per_level)
+	energia.feiticarias.increase_max(growth.feiticarias_per_level)
+
+	if ATTRIBUTE_BONUS_LEVELS.has(level):
+		pending_attribute_points += 1
+
+	_check_evolution()
+
+func _check_evolution() -> void:
+	if evolution_line == null:
+		return
+	var target_stage := evolution_line.stage_index_for_level(level)
+	while evolution_stage_index < target_stage:
+		evolution_stage_index += 1
+		_apply_evolution_stage(evolution_line.stages[evolution_stage_index])
+
+func _apply_evolution_stage(stage: EvolutionStageData) -> void:
+	species = stage.species_name
+	if not stage.types.is_empty():
+		types = stage.types.duplicate()
+	for attr in stage.attribute_bonuses:
+		attributes.add_value(attr, 1)
+	if stage.passive_trait != null:
+		passive_trait = stage.passive_trait
+	last_evolutions.append(stage.stage_label)
+
+## Gasta 1 ponto de atributo pendente, somando +1 ao atributo escolhido
+## (respeitando o teto de +5). Retorna false se nao houver ponto disponivel.
+func apply_attribute_point(attr: CombatAttributes.AttributeType) -> bool:
+	if pending_attribute_points <= 0:
+		return false
+	pending_attribute_points -= 1
+	attributes.add_value(attr, 1)
+	return true

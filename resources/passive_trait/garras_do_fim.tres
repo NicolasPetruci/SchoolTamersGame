@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="PassiveTraitData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/passive_trait/passive_trait.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+trait_name = "Garras do Fim"
+description = "O ataque basico usa o maior entre Combate, Fortuna ou Magia. Abater um alvo com ataque basico recupera 25% do maximo de cada energia."
+kind = 1
+energy_refund_percent = 0.25
