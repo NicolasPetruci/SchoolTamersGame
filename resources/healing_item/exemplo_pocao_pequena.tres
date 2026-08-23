@@ -1,17 +1,16 @@
-[gd_resource type="Resource" script_class="HealingItemData" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="HealingItemData" format=3 uid="uid://bidqxitpotajh"]
 
-[ext_resource type="Script" path="res://resources/healing_item/healing_item.gd" id="1"]
-[ext_resource type="Script" path="res://resources/effect/effect.gd" id="2"]
+[ext_resource type="Script" uid="uid://eqnyue67yf3l" path="res://resources/healing_item/healing_item.gd" id="1"]
+[ext_resource type="Script" uid="uid://dgvkfgbmq4xx" path="res://resources/effect/effect.gd" id="2"]
+[ext_resource type="Texture2D" uid="uid://dji54uayfd58s" path="res://tiles/potion_red_01.png" id="3"]
 
 [sub_resource type="Resource" id="Resource_effect"]
 script = ExtResource("2")
-effect_type = 0
-uses_dice = true
-magnitude = 20
 
 [resource]
 script = ExtResource("1")
+effect = SubResource("Resource_effect")
 item_name = "Pocao de Cura"
 description = "Recupera 1d20 de vida do monstro."
+icon = ExtResource("3")
 max_stack = 10
-effect = SubResource("Resource_effect")

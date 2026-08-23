@@ -1,55 +1,22 @@
-[gd_resource type="Resource" script_class="CreatureData" load_steps=13 format=3]
+[gd_resource type="Resource" script_class="CreatureData" format=3 uid="uid://dnrr1dyi7ofpv"]
 
-[ext_resource type="Script" path="res://resources/creature/creature.gd" id="1"]
-[ext_resource type="Script" path="res://resources/combat_attributes/combat_attributes.gd" id="2"]
-[ext_resource type="Script" path="res://resources/stat/stat.gd" id="3"]
-[ext_resource type="Script" path="res://resources/energy_pool/energy_pool.gd" id="4"]
-[ext_resource type="Script" path="res://resources/attack/attack.gd" id="5"]
-[ext_resource type="Script" path="res://resources/ability/ability.gd" id="6"]
-[ext_resource type="Script" path="res://resources/growth/growth.gd" id="7"]
-
-[sub_resource type="Resource" id="Resource_attrs"]
-script = ExtResource("2")
-combate = -1
-magia = 1
-conhecimento = 0
-pericia = -2
-resistencia = 2
-carisma = -1
-fortuna = 2
-sentidos = 0
-
-[sub_resource type="Resource" id="Resource_vida"]
-script = ExtResource("3")
-max_value = 24
-current_value = 24
-
-[sub_resource type="Resource" id="Resource_vigor"]
-script = ExtResource("3")
-max_value = 10
-current_value = 10
-
-[sub_resource type="Resource" id="Resource_mana"]
-script = ExtResource("3")
-max_value = 12
-current_value = 12
-
-[sub_resource type="Resource" id="Resource_energia"]
-script = ExtResource("4")
-mana = SubResource("Resource_mana")
+[ext_resource type="Script" uid="uid://2dkqewi8urf3" path="res://resources/creature/creature.gd" id="1"]
+[ext_resource type="Script" uid="uid://c0bdjhvi2gnr4" path="res://resources/combat_attributes/combat_attributes.gd" id="2"]
+[ext_resource type="Script" uid="uid://cp8emydktu5tw" path="res://resources/stat/stat.gd" id="3"]
+[ext_resource type="Script" uid="uid://cf2p3bkvk3ylk" path="res://resources/defense/defense.gd" id="3_o4adm"]
+[ext_resource type="Script" uid="uid://c6w5yla4dshu0" path="res://resources/energy_pool/energy_pool.gd" id="4"]
+[ext_resource type="Script" uid="uid://bv7b0qntxdhhc" path="res://resources/attack/attack.gd" id="5"]
+[ext_resource type="Script" uid="uid://bj2so0t5re3kx" path="res://resources/ability/ability.gd" id="6"]
+[ext_resource type="Script" uid="uid://b0m4dhwik4m7k" path="res://resources/growth/growth.gd" id="7"]
 
 [sub_resource type="Resource" id="Resource_attack_lodo"]
 script = ExtResource("5")
 attack_name = "Bola de Lodo"
 description = "Um projetil pegajoso de lodo."
-kind = 1
-attribute_used = 0
-cost_type = 1
 cost_amount = 2
-damage_dice = 6
-range_squares = 1
 has_damage_type = true
 damage_type = 13
+damage_category_reference = "Arcano (ignora armadura magica; usa a matriz arcana pedra-papel-tesoura)"
 
 [sub_resource type="Resource" id="Resource_attack_acido"]
 script = ExtResource("5")
@@ -62,32 +29,58 @@ cost_amount = 4
 damage_dice = 8
 range_squares = 2
 
+[sub_resource type="Resource" id="Resource_attrs"]
+script = ExtResource("2")
+combate = -1
+magia = 1
+pericia = -2
+resistencia = 2
+carisma = -1
+fortuna = 2
+
+[sub_resource type="Resource" id="Resource_mana"]
+script = ExtResource("3")
+max_value = 12
+current_value = 12
+
+[sub_resource type="Resource" id="Resource_energia"]
+script = ExtResource("4")
+mana = SubResource("Resource_mana")
+
+[sub_resource type="Resource" id="Resource_growth"]
+script = ExtResource("7")
+vida_per_level = 3
+mana_per_level = 2
+
 [sub_resource type="Resource" id="Resource_ability_regen"]
 script = ExtResource("6")
 ability_name = "Regeneracao"
 description = "Recupera uma quantidade de vida."
 effect = 0
 magnitude = 8
-range_squares = 1
 
-[sub_resource type="Resource" id="Resource_growth"]
-script = ExtResource("7")
-vida_per_level = 3
-vigor_per_level = 1
-mana_per_level = 2
+[sub_resource type="Resource" id="Resource_vida"]
+script = ExtResource("3")
+max_value = 24
+current_value = 24
+
+[sub_resource type="Resource" id="Resource_vigor"]
+script = ExtResource("3")
+max_value = 10
+current_value = 10
 
 [resource]
 script = ExtResource("1")
 creature_name = "Slime Verde"
 species = "Slime"
 level = 3
-types = [7]
-arcane_affinities = [13]
-movement = 2
 attributes = SubResource("Resource_attrs")
 growth = SubResource("Resource_growth")
+types = Array[int]([7])
+arcane_affinities = Array[int]([13])
 vida = SubResource("Resource_vida")
 vigor = SubResource("Resource_vigor")
 energia = SubResource("Resource_energia")
-attacks = [SubResource("Resource_attack_lodo"), SubResource("Resource_attack_acido")]
+movement = 2
+attacks = Array[ExtResource("5")]([SubResource("Resource_attack_lodo"), SubResource("Resource_attack_acido")])
 special_ability = SubResource("Resource_ability_regen")

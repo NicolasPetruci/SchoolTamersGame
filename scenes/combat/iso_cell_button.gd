@@ -15,6 +15,21 @@ extends Button
 var half_width: float = 0.0
 var half_height: float = 0.0
 
+## Callable(event: InputEvent) -> void, setado por quem cria o botao (ver
+## combat.gd:_build_ui). Clique/arrasto (mover a unidade OU a camera, zoom)
+## passam tudo por aqui em vez do sinal nativo "pressed": uma vez que um
+## clique COMECA neste Control, o Godot continua entregando _gui_input pra
+## ele mesmo com o mouse fora do proprio losango — exatamente o que um
+## arrasto precisa (ver combat.gd:_on_cell_raw_input). Sem chamar super(), o
+## processamento nativo de clique do Button fica desligado de proposito (nao
+## sobra visual nenhum: todos os estados ja usam StyleBoxEmpty), mas o hover/
+## tooltip nativo continua funcionando (nao depende de _gui_input).
+var on_raw_input: Callable
+
+func _gui_input(event: InputEvent) -> void:
+	if on_raw_input.is_valid():
+		on_raw_input.call(event)
+
 func _has_point(point: Vector2) -> bool:
 	if half_width <= 0.0 or half_height <= 0.0:
 		## Sem half_width/half_height setados: cai no mesmo teste retangular

@@ -1,11 +1,31 @@
-[gd_resource type="Resource" script_class="CreatureData" load_steps=12 format=3]
+[gd_resource type="Resource" script_class="CreatureData" format=3 uid="uid://cy4l8hs3duxl3"]
 
-[ext_resource type="Script" path="res://resources/creature/creature.gd" id="1"]
-[ext_resource type="Script" path="res://resources/combat_attributes/combat_attributes.gd" id="2"]
-[ext_resource type="Script" path="res://resources/stat/stat.gd" id="3"]
-[ext_resource type="Script" path="res://resources/energy_pool/energy_pool.gd" id="4"]
-[ext_resource type="Script" path="res://resources/attack/attack.gd" id="5"]
-[ext_resource type="Script" path="res://resources/ability/ability.gd" id="6"]
+[ext_resource type="Script" uid="uid://2dkqewi8urf3" path="res://resources/creature/creature.gd" id="1"]
+[ext_resource type="Script" uid="uid://c0bdjhvi2gnr4" path="res://resources/combat_attributes/combat_attributes.gd" id="2"]
+[ext_resource type="Script" uid="uid://cp8emydktu5tw" path="res://resources/stat/stat.gd" id="3"]
+[ext_resource type="Script" uid="uid://cf2p3bkvk3ylk" path="res://resources/defense/defense.gd" id="3_6kd3x"]
+[ext_resource type="Script" uid="uid://c6w5yla4dshu0" path="res://resources/energy_pool/energy_pool.gd" id="4"]
+[ext_resource type="Script" uid="uid://bv7b0qntxdhhc" path="res://resources/attack/attack.gd" id="5"]
+[ext_resource type="Script" uid="uid://bj2so0t5re3kx" path="res://resources/ability/ability.gd" id="6"]
+
+[sub_resource type="Resource" id="Resource_attack_mordida"]
+script = ExtResource("5")
+attack_name = "Mordida Sombria"
+description = "Uma mordida cravada de energia sombria."
+cost_amount = 3
+damage_dice = 8
+has_damage_type = true
+damage_type = 18
+damage_category_reference = "Arcano (ignora armadura magica; usa a matriz arcana pedra-papel-tesoura)"
+
+[sub_resource type="Resource" id="Resource_attack_uivo"]
+script = ExtResource("5")
+attack_name = "Uivo Amaldicoado"
+description = "Um uivo que fere a distancia com energia amaldicoada."
+kind = 0
+cost_type = 6
+cost_amount = 2
+range_squares = 3
 
 [sub_resource type="Resource" id="Resource_attrs"]
 script = ExtResource("2")
@@ -18,6 +38,23 @@ carisma = -2
 fortuna = -1
 sentidos = 4
 
+[sub_resource type="Resource" id="Resource_bruxarias"]
+script = ExtResource("3")
+max_value = 6
+current_value = 6
+
+[sub_resource type="Resource" id="Resource_energia"]
+script = ExtResource("4")
+bruxarias = SubResource("Resource_bruxarias")
+
+[sub_resource type="Resource" id="Resource_ability_grito"]
+script = ExtResource("6")
+ability_name = "Grito Intimidador"
+description = "Enfraquece o ataque do alvo por alguns turnos."
+effect = 3
+magnitude = 2
+range_squares = 3
+
 [sub_resource type="Resource" id="Resource_vida"]
 script = ExtResource("3")
 max_value = 34
@@ -28,58 +65,17 @@ script = ExtResource("3")
 max_value = 22
 current_value = 22
 
-[sub_resource type="Resource" id="Resource_bruxarias"]
-script = ExtResource("3")
-max_value = 6
-current_value = 6
-
-[sub_resource type="Resource" id="Resource_energia"]
-script = ExtResource("4")
-bruxarias = SubResource("Resource_bruxarias")
-
-[sub_resource type="Resource" id="Resource_attack_mordida"]
-script = ExtResource("5")
-attack_name = "Mordida Sombria"
-description = "Uma mordida cravada de energia sombria."
-kind = 1
-attribute_used = 0
-cost_type = 1
-cost_amount = 3
-damage_dice = 8
-range_squares = 1
-has_damage_type = true
-damage_type = 18
-
-[sub_resource type="Resource" id="Resource_attack_uivo"]
-script = ExtResource("5")
-attack_name = "Uivo Amaldicoado"
-description = "Um uivo que fere a distancia com energia amaldicoada."
-kind = 0
-attribute_used = 0
-cost_type = 6
-cost_amount = 2
-damage_dice = 6
-range_squares = 3
-
-[sub_resource type="Resource" id="Resource_ability_grito"]
-script = ExtResource("6")
-ability_name = "Grito Intimidador"
-description = "Enfraquece o ataque do alvo por alguns turnos."
-effect = 3
-magnitude = 2
-range_squares = 3
-
 [resource]
 script = ExtResource("1")
 creature_name = "Lobo Sombrio"
 species = "Lobo"
 level = 5
-types = [0, 9]
-arcane_affinities = [18]
-movement = 4
 attributes = SubResource("Resource_attrs")
+types = Array[int]([0, 9])
+arcane_affinities = Array[int]([18])
 vida = SubResource("Resource_vida")
 vigor = SubResource("Resource_vigor")
 energia = SubResource("Resource_energia")
-attacks = [SubResource("Resource_attack_mordida"), SubResource("Resource_attack_uivo")]
+movement = 4
+attacks = Array[ExtResource("5")]([SubResource("Resource_attack_mordida"), SubResource("Resource_attack_uivo")])
 special_ability = SubResource("Resource_ability_grito")

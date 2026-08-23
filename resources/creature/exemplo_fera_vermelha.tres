@@ -1,18 +1,18 @@
-[gd_resource type="Resource" script_class="CreatureData" load_steps=6 format=3]
+[gd_resource type="Resource" script_class="CreatureData" format=3 uid="uid://p2jlvpg7ksn7"]
 
-[ext_resource type="Script" path="res://resources/creature/creature.gd" id="1"]
-[ext_resource type="Script" path="res://resources/combat_attributes/combat_attributes.gd" id="2"]
-[ext_resource type="Script" path="res://resources/stat/stat.gd" id="3"]
+[ext_resource type="Script" uid="uid://2dkqewi8urf3" path="res://resources/creature/creature.gd" id="1"]
+[ext_resource type="Script" uid="uid://bv7b0qntxdhhc" path="res://resources/attack/attack.gd" id="1_bx8ww"]
+[ext_resource type="Script" uid="uid://c0bdjhvi2gnr4" path="res://resources/combat_attributes/combat_attributes.gd" id="2"]
+[ext_resource type="Script" uid="uid://cp8emydktu5tw" path="res://resources/stat/stat.gd" id="3"]
+[ext_resource type="Script" uid="uid://cf2p3bkvk3ylk" path="res://resources/defense/defense.gd" id="3_udxwq"]
 
 [sub_resource type="Resource" id="Resource_attrs"]
 script = ExtResource("2")
 combate = 2
 magia = -2
 conhecimento = -1
-pericia = 0
 resistencia = 1
 carisma = -3
-fortuna = 0
 sentidos = 2
 
 [sub_resource type="Resource" id="Resource_vida"]
@@ -30,10 +30,7 @@ script = ExtResource("1")
 creature_name = "Fera Vermelha"
 species = "Fera Selvagem"
 level = 2
-types = [0]
-movement = 3
-dodge_class = 10
-max_dodges = 1
 attributes = SubResource("Resource_attrs")
+types = Array[int]([0])
 vida = SubResource("Resource_vida")
 vigor = SubResource("Resource_vigor")

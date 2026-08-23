@@ -1,58 +1,32 @@
-[gd_resource type="Resource" script_class="CreatureData" load_steps=14 format=3]
+[gd_resource type="Resource" script_class="CreatureData" format=3 uid="uid://b8nphjsasygl3"]
 
-[ext_resource type="Script" path="res://resources/creature/creature.gd" id="1"]
-[ext_resource type="Script" path="res://resources/combat_attributes/combat_attributes.gd" id="2"]
-[ext_resource type="Script" path="res://resources/stat/stat.gd" id="3"]
+[ext_resource type="Script" uid="uid://2dkqewi8urf3" path="res://resources/creature/creature.gd" id="1"]
+[ext_resource type="Script" uid="uid://c0bdjhvi2gnr4" path="res://resources/combat_attributes/combat_attributes.gd" id="2"]
+[ext_resource type="Script" uid="uid://cp8emydktu5tw" path="res://resources/stat/stat.gd" id="3"]
+[ext_resource type="Script" uid="uid://cf2p3bkvk3ylk" path="res://resources/defense/defense.gd" id="3_o3qyl"]
 [ext_resource type="Resource" path="res://resources/passive_trait/portal_do_fim.tres" id="4"]
-[ext_resource type="Resource" path="res://resources/evolution/exemplo_dragao_do_fim.tres" id="5"]
-[ext_resource type="Script" path="res://resources/energy_pool/energy_pool.gd" id="6"]
-[ext_resource type="Script" path="res://resources/attack/attack.gd" id="7"]
-
-[sub_resource type="Resource" id="Resource_attrs"]
-script = ExtResource("2")
-combate = 1
-magia = 0
-conhecimento = 0
-pericia = 1
-resistencia = 0
-carisma = 2
-fortuna = 1
-sentidos = 1
-
-[sub_resource type="Resource" id="Resource_vida"]
-script = ExtResource("3")
-max_value = 20
-current_value = 20
-
-[sub_resource type="Resource" id="Resource_vigor"]
-script = ExtResource("3")
-max_value = 12
-current_value = 12
-
-[sub_resource type="Resource" id="Resource_mana"]
-script = ExtResource("3")
-max_value = 30
-current_value = 30
-
-[sub_resource type="Resource" id="Resource_energia"]
-script = ExtResource("6")
-mana = SubResource("Resource_mana")
+[ext_resource type="Resource" uid="uid://cmqfg6ju2nlki" path="res://resources/evolution/exemplo_dragao_do_fim.tres" id="5"]
+[ext_resource type="Script" uid="uid://c6w5yla4dshu0" path="res://resources/energy_pool/energy_pool.gd" id="6"]
+[ext_resource type="Script" uid="uid://bv7b0qntxdhhc" path="res://resources/attack/attack.gd" id="7"]
 
 [sub_resource type="Resource" id="Resource_attack_garra"]
 script = ExtResource("7")
 attack_name = "Garra Draconica"
 description = "Um golpe de garras afiadas que suga a vitalidade do alvo."
-kind = 1
-attribute_used = 0
-cost_type = 1
 cost_amount = 5
 damage_dice = 8
-range_squares = 1
 has_damage_type = true
 damage_type = 1
+damage_category_reference = "Fisico (ignora armadura magica)"
 has_bonus_effect = true
 bonus_effect = 34
 bonus_effect_magnitude = 3
+bonus_effect_description = "Roubo de Vida (Controle de Grupo)
+Tipo: Fisico
+Duracao: Ataque Direto
+CD: Nao Possui
+Teste de Resistencia: Necessario Protecao
+Negativo: no maximo 1 aplicado por alvo ao mesmo tempo (regra geral do sistema)."
 
 [sub_resource type="Resource" id="Resource_attack_fogo"]
 script = ExtResource("7")
@@ -64,27 +38,59 @@ cost_type = 2
 cost_amount = 10
 damage_dice = 10
 range_squares = 5
+is_area_effect = true
 has_damage_type = true
 damage_type = 14
+damage_category_reference = "Arcano (ignora armadura magica; usa a matriz arcana pedra-papel-tesoura)"
 has_bonus_effect = true
 bonus_effect = 26
 bonus_effect_magnitude = 2
-is_area_effect = true
+bonus_effect_description = "Queimadura (Controle de Grupo)
+Tipo: Fisico
+Duracao: 1d4 rodadas
+CD: 5+Nivel
+Teste de Resistencia: Magia+Conhecimento
+Negativo: no maximo 1 aplicado por alvo ao mesmo tempo (regra geral do sistema)."
+
+[sub_resource type="Resource" id="Resource_attrs"]
+script = ExtResource("2")
+combate = 1
+pericia = 1
+carisma = 2
+fortuna = 1
+sentidos = 1
+
+[sub_resource type="Resource" id="Resource_mana"]
+script = ExtResource("3")
+max_value = 30
+current_value = 30
+
+[sub_resource type="Resource" id="Resource_energia"]
+script = ExtResource("6")
+mana = SubResource("Resource_mana")
+
+[sub_resource type="Resource" id="Resource_vida"]
+script = ExtResource("3")
+max_value = 20
+current_value = 20
+
+[sub_resource type="Resource" id="Resource_vigor"]
+script = ExtResource("3")
+max_value = 12
+current_value = 12
 
 [resource]
 script = ExtResource("1")
 creature_name = "Fagulha"
 species = "Dragao do Fim (Filhote)"
-level = 1
-types = [5, 4]
-movement = 3
-dodge_class = 11
-max_dodges = 2
 attributes = SubResource("Resource_attrs")
+types = Array[int]([5, 4])
 vida = SubResource("Resource_vida")
 vigor = SubResource("Resource_vigor")
 energia = SubResource("Resource_energia")
-attacks = [SubResource("Resource_attack_garra"), SubResource("Resource_attack_fogo")]
+dodge_class = 11
+max_dodges = 2
+attacks = Array[ExtResource("7")]([SubResource("Resource_attack_garra"), SubResource("Resource_attack_fogo")])
 passive_trait = ExtResource("4")
 evolution_line = ExtResource("5")
 evolution_stage_index = 0

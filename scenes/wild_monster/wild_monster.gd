@@ -1,5 +1,7 @@
 extends CharacterBody2D
 
+const LitReceiver := preload("res://common/lit_receiver.gd")
+
 signal player_bumped
 
 const BUMP_DISTANCE := 32.0
@@ -14,6 +16,7 @@ var _wander_timer: float = 0.0
 var _triggered: bool = false
 
 func _ready() -> void:
+	material = LitReceiver.shared_material()
 	_home_position = position
 	_pick_new_direction()
 

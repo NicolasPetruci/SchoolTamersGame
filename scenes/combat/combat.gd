@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+const LitReceiver := preload("res://common/lit_receiver.gd")
+
 signal finished(victory: bool)
 
 const TEAM_PLAYER := 0
@@ -21,6 +23,80 @@ const ISO_HEIGHT_LIFT := 8.0
 enum CellHighlight { NONE, MOVE_RANGE, ATTACK_RANGE, ATTACK_TARGET }
 
 @export var grid_size: Vector2i = Vector2i(8, 6)
+
+## --- Arena procedural (so' combate local — ver _generate_arena_shape) ---
+const ARENA_MIN_WIDTH := 7
+const ARENA_MAX_WIDTH := 20
+const ARENA_MIN_HEIGHT := 5
+const ARENA_MAX_HEIGHT := 20
+## Profundidade maxima do corte em cada canto (em celulas). So' corta canto,
+## nunca o meio da arena — garante que ela fica sempre conectada de ponta a
+## ponta, sem precisar verificar alcançabilidade depois de gerar.
+const ARENA_MAX_CORNER_CUT := 4
+## Fracao de celulas (do que sobrou depois dos cantos) que _carve_arena_holes
+## tenta transformar em buraco (celula intransponivel, fora de valid_cells) —
+## da' bifurcacoes/corredores em vez de sempre um octogono cheio. So' aceita
+## a remocao se a arena continuar 100% conectada (ver _is_arena_connected);
+## senao desiste daquela celula e tenta a proxima candidata.
+const ARENA_HOLE_RATIO := 0.14
+## Celulas que realmente fazem parte da arena deste combate (grid_size e' so'
+## a caixa delimitadora — pode ter cantos cortados fora dela). Preenchido por
+## _generate_arena_shape()/_use_default_rectangular_arena() no inicio de
+## start_combat(), antes de _build_ui() montar a grade visual.
+var valid_cells: Dictionary = {}
+
+## --- Layout do HUD (tabuleiro centralizado, resto flutua ao redor — ver _build_ui) ---
+const PANEL_WIDTH := 220.0
+const INSPECT_HEIGHT := 44.0
+const INSPECT_WIDTH := 340.0
+const LOG_HEIGHT := 160.0
+const LOG_WIDTH := 280.0
+## Altura da barra escura de acao no rodape da tela (ver _build_ui/
+## _show_main_action_menu) e largura maxima do menu centralizado dentro dela
+## (4 botoes no repouso, ate 5 nos submenus de ataque/slots).
+const ACTION_BAR_HEIGHT := 64.0
+const ACTION_MENU_WIDTH := 640.0
+## Quantos slots fixos aparecem no submenu de Tecnica/Magica (vazios ficam
+## desabilitados — ver _show_attack_slot_menu). Criaturas podem ter ate 6
+## ataques no total (ver CreatureData.MAX_ATTACKS) misturando os dois tipos.
+const ATTACK_SLOT_COUNT := 4
+
+## --- Camera do tabuleiro (ver _apply_camera_offset/_pan_camera/_zoom_camera) ---
+## O tabuleiro pode chegar a 20x20 (ver ARENA_MAX_WIDTH/HEIGHT) — maior que
+## isso em pixels nao caberia na tela. A "camera" e' um deslocamento (+ escala,
+## pro zoom) de grid_container dentro de uma janela (grid_viewport,
+## clip_contents ligado, dimensionada em _build_ui a partir do tamanho real
+## da tela). Comeca focada na primeira unidade do jogador a cada turno, mas o
+## jogador pode arrastar/zoomar livremente por conta propria a qualquer
+## momento (ver _on_cell_raw_input/_process) — o foco automatico so' reancora
+## quando um novo turno comeca.
+const MIN_ZOOM := 0.6
+const MAX_ZOOM := 3.0
+const ZOOM_STEP := 0.12
+## Abaixo disso (em pixels) um clique na grade conta como toque simples, nao
+## arrasto — evita que a camera treme 1-2px num clique normal de mira/inspecao.
+const DRAG_THRESHOLD := 10.0
+var grid_viewport: Control
+var _iso_grid_width: float = 0.0
+var _iso_grid_height: float = 0.0
+var _viewport_size: Vector2 = Vector2.ZERO
+var _camera_focus_pos: Vector2i = Vector2i.ZERO
+## Estado do gesto atual na grade — ver _on_cell_raw_input.
+var _press_pos: Vector2i = INVALID_CELL
+var _press_viewport_pos: Vector2 = Vector2.ZERO
+var _drag_mode: String = ""  ## "" (ainda indefinido) | "unit" | "camera"
+
+## --- Visao/tocha (item chave "Tocha", ver player.gd) ---
+## Fora do raio de visao limpa de toda unidade viva do time do jogador, a
+## celula escurece em faixas (ver _vision_darkness_factor) — isso NAO esconde
+## nada de verdade da logica do jogo (a IA/alcance nao respeitam isso), so'
+## fica visualmente dificil de enxergar, dando o motivo pra precisar de luz
+## no mapa escurecido (ver addons/lit e o _build_ui abaixo).
+const VISION_DIM_BAND := 2
+const VISION_DARK_BAND := 1
+const VISION_FACTOR_DIM := 0.68
+const VISION_FACTOR_DARK := 0.42
+const VISION_FACTOR_HIDDEN := 0.22
 
 var units: Array[CombatUnit] = []
 var turn_order: Array[CombatUnit] = []
@@ -71,6 +147,12 @@ var grid_container: Control
 ## (clique), ver _cell_description().
 var cell_polygons: Dictionary = {}
 var cell_buttons: Dictionary = {}
+## pos -> Polygon2D de icone (quadrado azul/vermelho pra unidade do jogador/
+## inimiga, triangulo verde pra arvore em pe, circulo marrom pra pedra) —
+## reforca o que a cor do losango ja diz com uma FORMA tambem, ver
+## _refresh_grid_ui/_marker_shape_points. Escondido (visible=false) em
+## celulas vazias/sem nada disso.
+var cell_markers: Dictionary = {}
 ## pos -> CellHighlight, recalculado a cada _refresh_grid_ui() a partir do
 ## pending_mode atual (ver _compute_highlighted_cells).
 var cell_highlights: Dictionary = {}
@@ -82,6 +164,12 @@ var _grid_origin: Vector2 = Vector2.ZERO
 var action_panel: VBoxContainer
 var log_label: Label
 var turn_label: Label
+## Barra de vida logo abaixo do turno (ver _build_ui/_refresh_grid_ui) — segue
+## a ultima unidade NOSSA que teve turno (ver _hud_tracked_unit), entao
+## continua visivel mesmo durante o turno do inimigo em vez de sumir.
+var hp_bar: ProgressBar
+var hp_bar_label: Label
+var _hud_tracked_unit: CombatUnit
 ## Mostra a descricao da ultima celula clicada (ver _cell_description) —
 ## unico jeito de "fixar" a info na tela, ja' que o tooltip nativo some
 ## quando o mouse sai de cima. Funciona em qualquer turno (so' leitura).
@@ -90,8 +178,11 @@ var log_lines: Array[String] = []
 
 const MAX_PLAYER_BONUS_ACTIONS := 3
 var player_bonus_actions_remaining := MAX_PLAYER_BONUS_ACTIONS
-var player_actions_btn: Button
-var player_action_panel: VBoxContainer
+
+## Menu principal de acao (Ataque/Defesa/Bolsa/Fugir + submenus — ver
+## _show_main_action_menu), na barra escura centralizada no rodape do HUD.
+var main_action_menu: HBoxContainer
+const bag_ui_scene := preload("res://scenes/bag_ui/bag_ui.tscn")
 
 ## --- Multiplayer (MVP simplificado — ver resumo da implementacao) ---
 ## "local" (padrao, tudo como sempre) | "host" (autoritativo: rola dado/dano
@@ -108,10 +199,125 @@ var unit_owner_peer: Dictionary = {}
 var unit_owner_peer_by_index: Dictionary = {}
 
 func _ready() -> void:
-	_build_ui()
+	## A UI so' e' construida dentro de start_combat(), depois que o formato
+	## da arena (variavel agora — ver _generate_arena_shape) e' decidido.
+	## _ready() roda antes de quem monta a luta ter chance de setar
+	## network_mode/etc, entao construir aqui usaria sempre o grid_size
+	## padrao do @export, errado pra combates locais com arena procedural.
+	pass
 
 func _get_owner_peer_id(unit: CombatUnit) -> int:
 	return unit_owner_peer.get(unit, 1)
+
+## Gera uma arena de tamanho variavel (largura/altura sorteadas) com os 4
+## cantos cortados em profundidades independentes e aleatorias — um losango/
+## octogono irregular em vez de sempre o mesmo retangulo 8x6. Cortar so'
+## canto (nunca o meio) garante que a arena fica sempre conectada de ponta a
+## ponta, entao nao precisa verificar alcançabilidade depois.
+func _generate_arena_shape() -> void:
+	grid_size = Vector2i(randi_range(ARENA_MIN_WIDTH, ARENA_MAX_WIDTH), randi_range(ARENA_MIN_HEIGHT, ARENA_MAX_HEIGHT))
+	valid_cells.clear()
+
+	var cut_tl := randi_range(0, ARENA_MAX_CORNER_CUT)
+	var cut_tr := randi_range(0, ARENA_MAX_CORNER_CUT)
+	var cut_bl := randi_range(0, ARENA_MAX_CORNER_CUT)
+	var cut_br := randi_range(0, ARENA_MAX_CORNER_CUT)
+
+	for y in grid_size.y:
+		for x in grid_size.x:
+			if _is_corner_cut(x, y, cut_tl, cut_tr, cut_bl, cut_br):
+				continue
+			valid_cells[Vector2i(x, y)] = true
+
+	_carve_arena_holes()
+
+## Tenta remover uma fracao (ARENA_HOLE_RATIO) das celulas pro MEIO da arena
+## tambem, nao so' os cantos — cada remocao so' fica valendo se a arena
+## inteira continuar conectada (BFS a partir de qualquer celula tem que
+## alcançar todas as outras); senao desfaz e segue pra proxima candidata.
+## E' o que da' os "buracos"/bifurcacoes pedidos sem arriscar isolar um
+## pedaco do tabuleiro.
+func _carve_arena_holes() -> void:
+	var target := int(valid_cells.size() * ARENA_HOLE_RATIO)
+	if target <= 0:
+		return
+	var candidates: Array = valid_cells.keys()
+	candidates.shuffle()
+	var carved := 0
+	for pos in candidates:
+		if carved >= target:
+			break
+		valid_cells.erase(pos)
+		if _is_arena_connected():
+			carved += 1
+		else:
+			valid_cells[pos] = true
+
+## Flood-fill simples sobre valid_cells (4-direcoes) — true se toda celula
+## valida e' alcançavel a partir de qualquer outra.
+func _is_arena_connected() -> bool:
+	if valid_cells.is_empty():
+		return true
+	var keys: Array = valid_cells.keys()
+	var start: Vector2i = keys[0]
+	var seen := {start: true}
+	var queue: Array[Vector2i] = [start]
+	var dirs: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+	while not queue.is_empty():
+		var cur: Vector2i = queue.pop_back()
+		for d in dirs:
+			var n: Vector2i = cur + d
+			if valid_cells.has(n) and not seen.has(n):
+				seen[n] = true
+				queue.append(n)
+	return seen.size() == valid_cells.size()
+
+func _is_corner_cut(x: int, y: int, cut_tl: int, cut_tr: int, cut_bl: int, cut_br: int) -> bool:
+	if cut_tl > 0 and x + y < cut_tl:
+		return true
+	if cut_tr > 0 and (grid_size.x - 1 - x) + y < cut_tr:
+		return true
+	if cut_bl > 0 and x + (grid_size.y - 1 - y) < cut_bl:
+		return true
+	if cut_br > 0 and (grid_size.x - 1 - x) + (grid_size.y - 1 - y) < cut_br:
+		return true
+	return false
+
+## Multiplayer usa sempre o retangulo padrao (sem cantos cortados) — nao
+## sincronizamos o formato da arena entre host/cliente, mesma simplificacao
+## ja documentada pro terreno (pedra/arvore) em partidas em rede.
+func _use_default_rectangular_arena() -> void:
+	grid_size = Vector2i(8, 6)
+	valid_cells.clear()
+	for y in grid_size.y:
+		for x in grid_size.x:
+			valid_cells[Vector2i(x, y)] = true
+
+## Acha ate' `count` celulas validas comecando na coluna indicada, de cima
+## pra baixo — substitui os antigos "cantos fixos" de spawn, ja' que a arena
+## agora varia de tamanho/formato. Se os cortes de canto deixarem poucas
+## celulas validas naquela coluna (raro, mas possivel com o corte maximo),
+## expande a busca pras colunas vizinhas rumo ao centro da arena, em vez de
+## empilhar duas unidades na mesma celula.
+func _find_spawn_positions(column: int, count: int) -> Array[Vector2i]:
+	var direction := 1 if column == 0 else -1
+	var positions: Array[Vector2i] = []
+	var search_column := column
+	var columns_tried := 0
+
+	while positions.size() < count and columns_tried < grid_size.x:
+		for row in grid_size.y:
+			var pos := Vector2i(search_column, row)
+			if valid_cells.has(pos) and not positions.has(pos):
+				positions.append(pos)
+				if positions.size() >= count:
+					break
+		search_column += direction
+		columns_tried += 1
+
+	while positions.size() < count:
+		positions.append(positions[-1] if not positions.is_empty() else Vector2i(column, 0))
+	return positions
 
 func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[CreatureData]) -> void:
 	units.clear()
@@ -120,21 +326,37 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 	terrain_obstacles.clear()
 	trees.clear()
 
-	var player_corners := [Vector2i(0, 0), Vector2i(0, 2), Vector2i(0, 4)]
-	var enemy_corners := [Vector2i(grid_size.x - 1, 0), Vector2i(grid_size.x - 1, 2), Vector2i(grid_size.x - 1, 4)]
+	if network_mode == "local":
+		_generate_arena_shape()
+	else:
+		_use_default_rectangular_arena()
+
+	_build_ui()
+
+	var player_spawns := _find_spawn_positions(0, player_creatures.size())
+	var enemy_spawns := _find_spawn_positions(grid_size.x - 1, enemy_creatures.size())
+
+	## Camera comeca focada na primeira unidade do jogador, com o zoom
+	## inicial ja' ajustado pro tamanho da arena (ver _apply_fit_zoom) — uma
+	## arena pequena numa tela grande fica pequena/perdida no meio de tanto
+	## espaco vazio sem isso, ja' que a janela da camera agora e' sempre a
+	## tela inteira (ver _build_ui).
+	_camera_focus_pos = player_spawns[0] if not player_spawns.is_empty() else Vector2i(grid_size.x / 2, grid_size.y / 2)
+	_apply_fit_zoom()
+	_apply_camera_offset()
 
 	for i in player_creatures.size():
 		var u := CombatUnit.new()
 		u.creature = player_creatures[i]
 		u.team = TEAM_PLAYER
-		u.grid_pos = player_corners[i % player_corners.size()]
+		u.grid_pos = player_spawns[i]
 		units.append(u)
 
 	for i in enemy_creatures.size():
 		var u := CombatUnit.new()
 		u.creature = enemy_creatures[i]
 		u.team = TEAM_ENEMY
-		u.grid_pos = enemy_corners[i % enemy_corners.size()]
+		u.grid_pos = enemy_spawns[i]
 		units.append(u)
 
 	if network_mode != "local":
@@ -152,7 +374,7 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 	## MVP multiplayer: sem pedra/arvore, pra nao precisar sincronizar HP/
 	## estado de arvore entre os dois lados — simplificacao documentada.
 	if network_mode == "local":
-		_generate_terrain(player_corners + enemy_corners)
+		_generate_terrain(player_spawns + enemy_spawns)
 	_roll_initiative()
 	turn_index = -1
 	round_number = 1
@@ -163,89 +385,378 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 	_start_next_turn()
 
 func _build_ui() -> void:
+	## Preto acinzentado, simples — o xadrez do grid (ver _refresh_grid_ui)
+	## fica bem mais claro em compensacao, pra continuar contrastado.
 	var background := ColorRect.new()
-	background.color = Color(0.05, 0.05, 0.08, 1.0)
+	background.color = Color(0.08, 0.08, 0.09, 1.0)
 	background.anchor_right = 1.0
 	background.anchor_bottom = 1.0
 	add_child(background)
 
-	turn_label = Label.new()
-	turn_label.position = Vector2(20, 12)
-	add_child(turn_label)
+	## Ambiente de luz (addon Lit, ver addons/lit) proprio do combate — mais
+	## escuro/dramatico que o do overworld. Um LitCanvasModulate novo por
+	## combate (a UI inteira e' reconstruida a cada start_combat()) e' liberado
+	## junto com o resto quando o combate termina; main.gd:_restore_overworld_ambient()
+	## reaplica a escuridao do overworld nesse momento (o Lit nao restaura
+	## sozinho o global shader param de quem ja nao esta' mais na arvore).
+	var lit_ambient := LitCanvasModulate.new()
+	lit_ambient.color = Color(0.42, 0.40, 0.50)
+	lit_ambient.ambient_energy = 1.0
+	add_child(lit_ambient)
 
 	## Losango da celula (x-y) cresce pra esquerda/cima conforme y aumenta —
 	## _grid_origin da' margem suficiente pra nenhuma celula ficar com
 	## coordenada negativa dentro do container.
 	_grid_origin = Vector2(grid_size.y * (ISO_TILE_W / 2.0), ISO_TILE_H / 2.0)
-	var iso_grid_width := (grid_size.x + grid_size.y) * (ISO_TILE_W / 2.0)
-	var iso_grid_height := (grid_size.x + grid_size.y) * (ISO_TILE_H / 2.0)
+	_iso_grid_width = (grid_size.x + grid_size.y) * (ISO_TILE_W / 2.0)
+	_iso_grid_height = (grid_size.x + grid_size.y) * (ISO_TILE_H / 2.0)
+
+	var screen_size := get_viewport().get_visible_rect().size
+
+	## O tabuleiro em si so' ocupa uma JANELA (grid_viewport, clip_contents
+	## ligado) — com a arena podendo chegar a 20x20, o conteudo real quase
+	## sempre "vaza" dessa janela, e a camera (zoom/arrasto/foco automatico —
+	## ver _apply_camera_offset/_pan_camera/_zoom_camera) desloca
+	## grid_container por dentro dela. A janela e' SEMPRE a tela inteira, nao
+	## so' ate' o tamanho do tabuleiro (uma arena pequena so' fica centralizada
+	## dentro da janela grande — ver _axis_offset — em vez de encolher a
+	## janela junto) — todo o resto do HUD (turno/desfazer, log, inspecao,
+	## barra de acao) flutua POR CIMA dela, com fundo escuro translucido pra
+	## continuar legivel (ver _apply_label_backdrop e a barra de acao em si).
+	var viewport_w := screen_size.x
+	var viewport_h := screen_size.y
+	_viewport_size = Vector2(viewport_w, viewport_h)
+
+	var grid_origin_screen := (screen_size - _viewport_size) / 2.0
+
+	grid_viewport = Control.new()
+	grid_viewport.position = grid_origin_screen
+	grid_viewport.custom_minimum_size = _viewport_size
+	grid_viewport.clip_contents = true
+	add_child(grid_viewport)
 
 	grid_container = Control.new()
-	grid_container.position = Vector2(20, 50)
-	add_child(grid_container)
+	## Posicao/escala reais (camera) so' sao conhecidas depois que
+	## start_combat() souber onde a unidade do jogador nasceu — ver
+	## _apply_camera_offset(). Ate' la' fica na origem (board pequeno, cabe
+	## inteiro na janela, entao nem faz diferenca visualmente).
+	grid_viewport.add_child(grid_container)
 
+	## So' cria polygon/botao pras celulas que fazem parte da arena — como o
+	## grid nao usa layout automatico (cada celula e' posicionada a mao em
+	## coordenadas isometricas), "pular" uma celula cortada de canto ja' basta
+	## pra ela aparecer como um buraco na forma, sem precisar de nenhum
+	## placeholder invisivel.
 	var empty_style := StyleBoxEmpty.new()
-	for y in grid_size.y:
-		for x in grid_size.x:
-			var pos := Vector2i(x, y)
-			var center := _iso_cell_center(pos)
+	for pos in valid_cells.keys():
+		var center := _iso_cell_center(pos)
 
-			var polygon := Polygon2D.new()
-			polygon.polygon = _diamond_points(ISO_TILE_W / 2.0, ISO_TILE_H / 2.0)
-			polygon.position = center
-			grid_container.add_child(polygon)
-			cell_polygons[pos] = polygon
+		var polygon := Polygon2D.new()
+		polygon.polygon = _diamond_points(ISO_TILE_W / 2.0, ISO_TILE_H / 2.0)
+		polygon.position = center
+		polygon.material = LitReceiver.shared_material()
+		grid_container.add_child(polygon)
+		cell_polygons[pos] = polygon
 
-			## O botao e' sempre invisivel (nao desenha nada em nenhum estado) —
-			## so' existe pra capturar clique/hover (tooltip). Todo o visual vem
-			## do Polygon2D (a cor sozinha basta; texto so' sob demanda, ver
-			## _cell_description/inspect_label). IsoCellButton (nao Button puro)
-			## restringe o clique/hover ao losango de verdade, nao ao retangulo
-			## que o envolve — ver iso_cell_button.gd pro motivo (retangulos de
-			## celulas vizinhas se sobrepoem bastante numa grade iso, o que
-			## fazia clique perto da borda "vazar" pra celula errada).
-			var button := IsoCellButton.new()
-			button.half_width = ISO_TILE_W / 2.0
-			button.half_height = ISO_TILE_H / 2.0
-			button.custom_minimum_size = Vector2(ISO_TILE_W, ISO_TILE_H)
-			button.position = center - Vector2(ISO_TILE_W / 2.0, ISO_TILE_H / 2.0)
-			button.flat = true
-			for state in ["normal", "hover", "pressed", "focus", "disabled"]:
-				button.add_theme_stylebox_override(state, empty_style)
-			button.pressed.connect(_on_cell_pressed.bind(pos))
-			grid_container.add_child(button)
-			cell_buttons[pos] = button
+		## Icone da celula (quadrado/triangulo/circulo — ver _marker_shape_points),
+		## por cima do losango. Comeca escondido; _refresh_grid_ui decide forma/
+		## cor/visibilidade a cada atualizacao, conforme o que estiver na celula.
+		var marker := Polygon2D.new()
+		marker.position = center
+		marker.material = LitReceiver.shared_material()
+		marker.visible = false
+		grid_container.add_child(marker)
+		cell_markers[pos] = marker
 
+		## O botao e' sempre invisivel (nao desenha nada em nenhum estado) —
+		## so' existe pra capturar clique/arrasto/hover (tooltip). Todo o
+		## visual vem do Polygon2D. IsoCellButton (nao Button puro) restringe
+		## o clique/hover ao losango de verdade, nao ao retangulo que o
+		## envolve (celulas vizinhas se sobrepoem bastante numa grade iso —
+		## ver iso_cell_button.gd), e encaminha clique/arrasto/roda do mouse
+		## puro pra _on_cell_raw_input em vez do sinal nativo "pressed" (ver
+		## nota em on_raw_input pro motivo: precisamos distinguir toque
+		## simples de arrasto ANTES de decidir o que fazer).
+		var button := IsoCellButton.new()
+		button.half_width = ISO_TILE_W / 2.0
+		button.half_height = ISO_TILE_H / 2.0
+		button.custom_minimum_size = Vector2(ISO_TILE_W, ISO_TILE_H)
+		button.position = center - Vector2(ISO_TILE_W / 2.0, ISO_TILE_H / 2.0)
+		button.flat = true
+		for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+			button.add_theme_stylebox_override(state, empty_style)
+		button.on_raw_input = _on_cell_raw_input.bind(pos)
+		grid_container.add_child(button)
+		cell_buttons[pos] = button
+
+	## --- Topo-esquerda: turno, barra de vida da nossa criatura, e
+	## (condicional) desfazer movimentacao ---
+	turn_label = Label.new()
+	turn_label.position = Vector2(20, 16)
+	_apply_label_backdrop(turn_label)
+	add_child(turn_label)
+
+	hp_bar_label = Label.new()
+	hp_bar_label.position = Vector2(20, 50)
+	hp_bar_label.add_theme_font_size_override("font_size", 13)
+	_apply_label_backdrop(hp_bar_label, 6.0)
+	add_child(hp_bar_label)
+
+	hp_bar = ProgressBar.new()
+	hp_bar.position = Vector2(20, 80)
+	hp_bar.custom_minimum_size = Vector2(200, 14)
+	hp_bar.show_percentage = false
+	add_child(hp_bar)
+
+	action_panel = VBoxContainer.new()
+	action_panel.position = Vector2(20, 102)
+	action_panel.custom_minimum_size = Vector2(PANEL_WIDTH, 0)
+	add_child(action_panel)
+
+	## --- Canto inferior-esquerdo, flutuando por cima do tabuleiro, logo
+	## acima da barra de acao: linha de inspecao ---
 	inspect_label = Label.new()
-	inspect_label.position = Vector2(20, 50 + iso_grid_height + 12)
-	inspect_label.custom_minimum_size = Vector2(iso_grid_width, 44)
+	inspect_label.position = Vector2(20, screen_size.y - ACTION_BAR_HEIGHT - INSPECT_HEIGHT - 12)
+	inspect_label.custom_minimum_size = Vector2(INSPECT_WIDTH, INSPECT_HEIGHT)
 	inspect_label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	inspect_label.add_theme_font_size_override("font_size", 13)
 	inspect_label.text = "Passe o mouse ou clique numa celula pra ver os detalhes."
+	_apply_label_backdrop(inspect_label)
 	add_child(inspect_label)
 
-	action_panel = VBoxContainer.new()
-	action_panel.position = Vector2(20 + iso_grid_width + 20, 50)
-	action_panel.custom_minimum_size = Vector2(220, 0)
-	add_child(action_panel)
-
-	var player_actions_x := 20 + iso_grid_width + 20 + 240
-
-	player_actions_btn = Button.new()
-	player_actions_btn.position = Vector2(player_actions_x, 12)
-	player_actions_btn.pressed.connect(_show_player_actions_menu)
-	add_child(player_actions_btn)
-
-	player_action_panel = VBoxContainer.new()
-	player_action_panel.position = Vector2(player_actions_x, 50)
-	player_action_panel.custom_minimum_size = Vector2(220, 0)
-	add_child(player_action_panel)
-
+	## --- Topo-direita: log de combate ---
 	log_label = Label.new()
-	log_label.position = Vector2(20, 50 + iso_grid_height + 12 + 44 + 8)
-	log_label.custom_minimum_size = Vector2(760, 160)
+	log_label.position = Vector2(screen_size.x - LOG_WIDTH - 20, 16)
+	log_label.custom_minimum_size = Vector2(LOG_WIDTH, LOG_HEIGHT)
 	log_label.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_apply_label_backdrop(log_label)
 	add_child(log_label)
+
+	## --- Barra de acao inferior: Ataque/Defesa/Bolsa/Fugir (+ submenus) ---
+	## Fundo escuro atras dela pra destacar da arena clara; o menu fica
+	## centralizado dentro da barra (ver BoxContainer.ALIGNMENT_CENTER),
+	## qualquer que seja o numero de botoes (4 no repouso, ate 5 nos submenus).
+	var action_bar_bg := ColorRect.new()
+	action_bar_bg.color = Color(0.06, 0.06, 0.09, 0.88)
+	action_bar_bg.anchor_left = 0.0
+	action_bar_bg.anchor_right = 1.0
+	action_bar_bg.anchor_top = 1.0
+	action_bar_bg.anchor_bottom = 1.0
+	action_bar_bg.offset_top = -ACTION_BAR_HEIGHT
+	action_bar_bg.offset_bottom = 0.0
+	add_child(action_bar_bg)
+
+	main_action_menu = HBoxContainer.new()
+	main_action_menu.add_theme_constant_override("separation", 12)
+	main_action_menu.alignment = BoxContainer.ALIGNMENT_CENTER
+	main_action_menu.position = Vector2((screen_size.x - ACTION_MENU_WIDTH) / 2.0, screen_size.y - ACTION_BAR_HEIGHT + 12)
+	main_action_menu.custom_minimum_size = Vector2(ACTION_MENU_WIDTH, ACTION_BAR_HEIGHT - 24)
+	add_child(main_action_menu)
+
+## Desloca grid_container dentro de grid_viewport (janela fixa, clip_contents
+## ligado) pra manter _camera_focus_pos centralizado — a "camera" do
+## tabuleiro quando ele e' maior que a janela visivel (ate' 20x20, ver
+## ARENA_MAX_WIDTH/HEIGHT). Chamada no fim de start_combat(), quando ja'
+## sabemos onde a unidade do jogador nasceu.
+## Fundo preto meio-transparente atras de um Label (turno/inspecao/log) —
+## agora que o tabuleiro ocupa quase a tela toda, esses textos flutuam por
+## CIMA dele em vez de terem uma faixa propria vazia; sem isso ficariam
+## dificeis de ler dependendo do que estiver atras.
+func _apply_label_backdrop(label: Label, padding: float = 8.0) -> void:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.0, 0.0, 0.0, 0.6)
+	style.content_margin_left = padding
+	style.content_margin_right = padding
+	style.content_margin_top = padding
+	style.content_margin_bottom = padding
+	label.add_theme_stylebox_override("normal", style)
+
+## Zoom inicial de cada combate: encaixa o tabuleiro inteiro na janela (que
+## agora e' sempre a tela cheia — ver _build_ui) e aproxima mais um pouco (90%
+## da folga exata, pra' sobrar uma margem). Sem isso uma arena pequena numa
+## tela grande apareceria minuscula no meio de muito espaco vazio. Chamado
+## uma vez por combate, antes do primeiro _apply_camera_offset(); depois
+## disso o jogador pode zoomar livremente por conta propria (ver _zoom_camera).
+func _apply_fit_zoom() -> void:
+	if grid_container == null or _iso_grid_width <= 0.0 or _iso_grid_height <= 0.0:
+		return
+	var fit := minf(_viewport_size.x / _iso_grid_width, _viewport_size.y / _iso_grid_height)
+	var zoom := clampf(fit * 0.9, MIN_ZOOM, MAX_ZOOM)
+	grid_container.scale = Vector2(zoom, zoom)
+
+func _apply_camera_offset() -> void:
+	if grid_container == null:
+		return
+	var zoom: float = grid_container.scale.x
+	var focus_center := _iso_cell_center(_camera_focus_pos) * zoom
+	var raw := _viewport_size / 2.0 - focus_center
+	grid_container.position = Vector2(
+		_axis_offset(raw.x, _viewport_size.x, _iso_grid_width * zoom),
+		_axis_offset(raw.y, _viewport_size.y, _iso_grid_height * zoom),
+	)
+
+## Se o conteudo cabe inteiro na janela, so' centraliza (independe do foco —
+## e' o mesmo resultado visual de antes da camera existir). Senao, usa o
+## deslocamento pedido (raw) mas travado pra' janela nunca mostrar area vazia
+## alem da borda do tabuleiro.
+func _axis_offset(raw: float, viewport: float, content: float) -> float:
+	if content <= viewport:
+		return (viewport - content) / 2.0
+	return clampf(raw, viewport - content, 0.0)
+
+const CAMERA_PAN_SPEED := 480.0  ## pixels/segundo, teclas de seta/WASD (ui_left/right/up/down)
+
+## So' importa pra' saber se um ARRASTO NA PROPRIA UNIDADE pode virar
+## movimento (ver _start_press) — olhar/zoomar/arrastar a camera funciona
+## sempre, em qualquer turno (ver _process/_on_cell_raw_input).
+func _is_local_player_turn() -> bool:
+	if current_unit == null or current_unit.team != TEAM_PLAYER:
+		return false
+	if network_mode == "local":
+		return true
+	if not unit_owner_peer.has(current_unit):
+		return false
+	return _get_owner_peer_id(current_unit) == multiplayer.get_unique_id()
+
+## Teclas de seta/WASD pra' olhar ao redor do mapa "quando quisermos" — nao
+## depende de turno (ver nota em _is_local_player_turn). O arrasto do mouse
+## (ver _on_cell_raw_input) faz a mesma coisa, so' que pelo clique-e-arraste.
+func _process(delta: float) -> void:
+	if grid_container == null:
+		return
+	var pan := Vector2.ZERO
+	if Input.is_action_pressed("ui_left"):
+		pan.x += 1.0
+	if Input.is_action_pressed("ui_right"):
+		pan.x -= 1.0
+	if Input.is_action_pressed("ui_up"):
+		pan.y += 1.0
+	if Input.is_action_pressed("ui_down"):
+		pan.y -= 1.0
+	if pan == Vector2.ZERO:
+		return
+	_pan_camera(pan.normalized() * CAMERA_PAN_SPEED * delta)
+
+## Desloca grid_container por conta propria (nao recalcula a partir de
+## _camera_focus_pos, ao contrario de _apply_camera_offset) — trava cada
+## eixo separado na borda do tabuleiro (ja' escalada pelo zoom atual), do
+## mesmo jeito que _axis_offset faz pro foco automatico.
+func _pan_camera(delta_vec: Vector2) -> void:
+	var zoom: float = grid_container.scale.x
+	var scaled_w := _iso_grid_width * zoom
+	var scaled_h := _iso_grid_height * zoom
+	var new_pos := grid_container.position + delta_vec
+	if scaled_w > _viewport_size.x:
+		new_pos.x = clampf(new_pos.x, _viewport_size.x - scaled_w, 0.0)
+	else:
+		new_pos.x = grid_container.position.x
+	if scaled_h > _viewport_size.y:
+		new_pos.y = clampf(new_pos.y, _viewport_size.y - scaled_h, 0.0)
+	else:
+		new_pos.y = grid_container.position.y
+	grid_container.position = new_pos
+
+## Zoom (rodinha do mouse — ver _on_cell_raw_input) mantendo o ponto embaixo
+## do cursor fixo na tela, pra' sensacao de "aproximar daqui" em vez de
+## sempre zoomar a partir do canto do tabuleiro. anchor e' a posicao do mouse
+## em espaco local de grid_viewport (fixo, nao se move com pan/zoom).
+func _zoom_camera(delta: float, anchor: Vector2) -> void:
+	var old_zoom: float = grid_container.scale.x
+	var new_zoom := clampf(old_zoom + delta, MIN_ZOOM, MAX_ZOOM)
+	if is_equal_approx(new_zoom, old_zoom):
+		return
+	var point_in_grid := (anchor - grid_container.position) / old_zoom
+	grid_container.scale = Vector2(new_zoom, new_zoom)
+	var new_pos := anchor - point_in_grid * new_zoom
+	grid_container.position = Vector2(
+		_axis_offset(new_pos.x, _viewport_size.x, _iso_grid_width * new_zoom),
+		_axis_offset(new_pos.y, _viewport_size.y, _iso_grid_height * new_zoom),
+	)
+
+## --- Clique/arrasto na grade: toque simples (mira/inspecionar — igual
+## sempre foi), arrastar a PROPRIA unidade (move — substitui o antigo botao
+## "Mover"), ou arrastar em qualquer outro lugar (camera livre). Tudo entra
+## por aqui via IsoCellButton.on_raw_input em vez do sinal nativo "pressed",
+## porque so' da' pra' saber se um clique virou arrasto DEPOIS que o mouse se
+## move — ver iso_cell_button.gd.
+func _on_cell_raw_input(event: InputEvent, pos: Vector2i) -> void:
+	if grid_viewport == null or grid_container == null:
+		return
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				_start_press(pos)
+			else:
+				_finish_press()
+		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_zoom_camera(ZOOM_STEP, grid_viewport.get_local_mouse_position())
+		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_zoom_camera(-ZOOM_STEP, grid_viewport.get_local_mouse_position())
+	elif event is InputEventMouseMotion and _press_pos != INVALID_CELL:
+		_update_drag()
+
+func _start_press(pos: Vector2i) -> void:
+	_press_pos = pos
+	_press_viewport_pos = grid_viewport.get_local_mouse_position()
+	_drag_mode = ""
+	## So' comeca um arrasto de MOVIMENTO se for a NOSSA unidade, no NOSSO
+	## turno, sem outra acao pendente (mira de ataque/habilidade ja aberta) e
+	## com movimento sobrando — as mesmas checagens que o antigo botao
+	## "Mover" fazia antes de entrar no modo de selecionar celula.
+	if pending_mode == "" and current_unit != null and _unit_at(pos) == current_unit \
+			and _is_local_player_turn() and current_unit.creature.movement - movement_used_this_turn > 0:
+		_drag_mode = "unit"
+		_enter_move_mode()
+
+func _update_drag() -> void:
+	var current := grid_viewport.get_local_mouse_position()
+	if _drag_mode == "":
+		## So' vira arrasto de camera se passar de um limiar minimo — senao
+		## um clique simples de mira/inspecao tremeria a camera por alguns
+		## pixels de folga do mouse.
+		if current.distance_to(_press_viewport_pos) > DRAG_THRESHOLD:
+			_drag_mode = "camera"
+	if _drag_mode == "camera":
+		_pan_camera(current - _press_viewport_pos)
+		_press_viewport_pos = current
+
+func _finish_press() -> void:
+	var origin := _press_pos
+	var mode := _drag_mode
+	_press_pos = INVALID_CELL
+	_drag_mode = ""
+
+	var release_cell := _hit_test_cell(grid_container.get_local_mouse_position())
+
+	if mode == "unit":
+		if release_cell != INVALID_CELL and release_cell != origin:
+			_on_cell_pressed(release_cell)
+		else:
+			## Largou em cima da propria unidade sem arrastar de verdade —
+			## cancela o modo de mover e mostra a inspecao, igual um toque
+			## simples faria em qualquer outra celula.
+			pending_mode = ""
+			_refresh_grid_ui()
+			if release_cell != INVALID_CELL:
+				_show_cell_inspection(release_cell)
+	elif mode == "":
+		## Nao passou do limiar de arrasto: toque simples de verdade (mira de
+		## ataque/habilidade, inspecionar, etc — mesmo fluxo de sempre).
+		if release_cell != INVALID_CELL:
+			_on_cell_pressed(release_cell)
+	## mode == "camera": ja' foi aplicado ao vivo durante o arrasto (ver
+	## _update_drag), nada a fazer no solta.
+
+## Testa o ponto (em espaco local de grid_container) contra o losango de
+## cada celula valida — mesma formula de iso_cell_button.gd:_has_point.
+func _hit_test_cell(local_point: Vector2) -> Vector2i:
+	var hw := ISO_TILE_W / 2.0
+	var hh := ISO_TILE_H / 2.0
+	for pos in valid_cells.keys():
+		var d := local_point - _iso_cell_center(pos)
+		if absf(d.x) / hw + absf(d.y) / hh <= 1.0:
+			return pos
+	return INVALID_CELL
 
 ## Centro (em pixels, dentro de grid_container) da celula pos, ja' incluindo
 ## o "levantar" visual se ela tiver altura (pedra) — ver ISO_HEIGHT_LIFT.
@@ -263,6 +774,28 @@ func _diamond_points(hw: float, hh: float) -> PackedVector2Array:
 		Vector2(0, hh),
 		Vector2(-hw, 0),
 	])
+
+const MARKER_SIZE := 11.0
+
+## Forma do icone de cada celula (ver cell_markers/_refresh_grid_ui) — reforca
+## a cor com uma silhueta tambem, pra dar pra distinguir sem depender so' de
+## cor (util tambem pra daltonismo, ja que jogador/inimigo so' diferiam antes
+## por azul vs vermelho).
+func _marker_shape_points(shape: String) -> PackedVector2Array:
+	var s := MARKER_SIZE
+	match shape:
+		"square":
+			return PackedVector2Array([Vector2(-s, -s), Vector2(s, -s), Vector2(s, s), Vector2(-s, s)])
+		"triangle":
+			return PackedVector2Array([Vector2(0, -s * 1.15), Vector2(s, s * 0.75), Vector2(-s, s * 0.75)])
+		"circle":
+			var points := PackedVector2Array()
+			var segments := 14
+			for i in segments:
+				var angle := (TAU / segments) * i
+				points.append(Vector2(cos(angle) * s, sin(angle) * s))
+			return points
+	return PackedVector2Array()
 
 func _log(text: String) -> void:
 	log_lines.append(text)
@@ -295,7 +828,7 @@ func _generate_terrain(excluded_positions: Array) -> void:
 	while placed < obstacle_count and attempts < obstacle_count * 20:
 		attempts += 1
 		var pos := Vector2i(randi() % grid_size.x, randi() % grid_size.y)
-		if excluded.has(pos) or terrain_obstacles.has(pos):
+		if not valid_cells.has(pos) or excluded.has(pos) or terrain_obstacles.has(pos):
 			continue
 
 		if randf() < 0.5:
@@ -313,8 +846,14 @@ func _get_height(pos: Vector2i) -> int:
 
 ## Uma pedra/plato bloqueia? So arvores (em pe, caida, ou o tronco extra que
 ## uma arvore caida ocupa) bloqueiam movimento; pedras sao caminhaveis (e' o
-## que da a vantagem de altura pra quem sobe nelas).
+## que da a vantagem de altura pra quem sobe nelas). Celulas fora da arena
+## (cortadas de canto pela geracao procedural — ver valid_cells) tambem
+## contam como bloqueadas, e' o unico lugar que precisou saber disso: IA,
+## clique de movimento, empurrao de queda de arvore etc ja passam todos por
+## aqui, entao a forma irregular da arena "so funciona" sem tocar em mais nada.
 func _is_movement_blocked(pos: Vector2i) -> bool:
+	if not valid_cells.has(pos):
+		return true
 	var obstacle: String = terrain_obstacles.get(pos, "")
 	return obstacle == "arvore" or obstacle == "arvore_caida"
 
@@ -543,6 +1082,13 @@ func _start_next_turn() -> void:
 	turn_start_pos = current_unit.grid_pos
 	pending_mode = ""
 	_log("--- Turno de %s ---" % current_unit.creature.creature_name)
+
+	## Camera re-centraliza em quem esta comecando o turno agora (protagonista
+	## incluido) — so' nesse momento, nao a cada refresh, pra' nao brigar com
+	## o pan manual do jogador durante o proprio turno dele (ver _process).
+	_camera_focus_pos = current_unit.grid_pos
+	_apply_camera_offset()
+
 	_refresh_grid_ui()
 
 	if network_mode == "local":
@@ -567,6 +1113,8 @@ func _start_next_turn() -> void:
 ## sem menu interativo local.
 func _show_waiting_message() -> void:
 	for child in action_panel.get_children():
+		child.queue_free()
+	for child in main_action_menu.get_children():
 		child.queue_free()
 	var lbl := Label.new()
 	lbl.text = "Aguardando %s..." % current_unit.creature.creature_name
@@ -901,11 +1449,13 @@ func _refresh_grid_ui() -> void:
 	for pos in cell_buttons.keys():
 		var button: Button = cell_buttons[pos]
 		var polygon: Polygon2D = cell_polygons[pos]
+		var marker: Polygon2D = cell_markers[pos]
 		var occupant := _unit_at(pos)
 		var highlight: int = cell_highlights.get(pos, CellHighlight.NONE)
 
 		var center := _iso_cell_center(pos)
 		polygon.position = center
+		marker.position = center
 		button.position = center - Vector2(ISO_TILE_W / 2.0, ISO_TILE_H / 2.0)
 
 		## So a cor do losango indica o que tem na celula — nome/vida/descricao
@@ -913,96 +1463,116 @@ func _refresh_grid_ui() -> void:
 		## _on_cell_pressed), nunca escritos direto na celula.
 		button.tooltip_text = _cell_description(pos)
 
+		## Icone da celula (por cima do losango): quadrado azul/vermelho pra
+		## unidade do jogador/inimiga, triangulo verde pra arvore em pe,
+		## circulo marrom pra pedra — reforca a cor com uma forma tambem (ver
+		## _marker_shape_points). Fica escondido em celulas vazias, arvore
+		## caida ou tronco extra.
+		marker.visible = true
 		if occupant != null:
 			var base_color := Color(0.45, 0.7, 1.0) if occupant.team == TEAM_PLAYER else Color(1.0, 0.45, 0.45)
 			polygon.color = _apply_highlight_tint(base_color, highlight)
+			marker.polygon = _marker_shape_points("square")
+			marker.color = Color(0.15, 0.4, 0.95) if occupant.team == TEAM_PLAYER else Color(0.85, 0.15, 0.15)
 		else:
 			match terrain_obstacles.get(pos, ""):
+				## Pedra fica com uma cor bem distinta (marrom-acinzentado) de
+				## proposito — o chao agora e' preto e branco (ver "_" abaixo),
+				## entao um cinza puro quase sumia no meio do xadrez. Pedra e'
+				## a unica altura a mais (+1) fora do grid, precisa saltar aos
+				## olhos.
 				"pedra":
-					polygon.color = _apply_highlight_tint(Color(0.62, 0.62, 0.66), highlight)
+					polygon.color = _apply_highlight_tint(Color(0.55, 0.46, 0.38), highlight)
+					marker.polygon = _marker_shape_points("circle")
+					marker.color = Color(0.40, 0.28, 0.16)
 				"arvore":
 					if trees.has(pos) and trees[pos].fallen:
 						polygon.color = _apply_highlight_tint(Color(0.5, 0.38, 0.22), highlight)
+						marker.visible = false
 					else:
 						polygon.color = _apply_highlight_tint(Color(0.3, 0.55, 0.3), highlight)
+						marker.polygon = _marker_shape_points("triangle")
+						marker.color = Color(0.18, 0.7, 0.28)
 				"arvore_caida":
 					polygon.color = _apply_highlight_tint(Color(0.5, 0.38, 0.22), highlight)
+					marker.visible = false
 				_:
+					## Cinza neutro (nem preto puro nem branco puro) — preto
+					## demais some no fundo escuro da arena, branco demais
+					## chama mais atencao que o azul/vermelho das unidades.
+					## Sem saturacao de proposito, pra nao competir com eles.
 					var is_even: bool = (pos.x + pos.y) % 2 == 0
-					var neutral := Color(0.26, 0.26, 0.32) if is_even else Color(0.21, 0.21, 0.27)
+					var neutral := Color(0.48, 0.48, 0.52) if is_even else Color(0.28, 0.28, 0.31)
 					polygon.color = _apply_highlight_tint(neutral, highlight)
+					marker.visible = false
+
+		## Visao/tocha: escurece em faixas quanto mais longe de toda unidade
+		## viva do jogador (ver VISION_* e _vision_darkness_factor). So'
+		## visual — nao esconde nada da logica do jogo.
+		var vision_factor := _vision_darkness_factor(pos)
+		if vision_factor < 1.0:
+			polygon.color = polygon.color.darkened(1.0 - vision_factor)
+			if marker.visible:
+				marker.color = marker.color.darkened(1.0 - vision_factor)
 
 	if current_unit != null:
 		turn_label.text = "Turno de %s (%s)" % [
 			current_unit.creature.creature_name,
 			"Jogador" if current_unit.team == TEAM_PLAYER else "Inimigo",
 		]
+		if current_unit.team == TEAM_PLAYER:
+			_hud_tracked_unit = current_unit
 
-	_update_player_actions_button()
+	_refresh_hp_bar()
 
 	## Todo refresh de grade reflete uma mudanca de estado real — e' o ponto
 	## unico onde o host avisa o cliente do que aconteceu (ver _serialize_state).
 	if network_mode == "host":
 		_broadcast_state_to_client()
 
-## As acoes de jogador (ex: usar item da bolsa) sao bonus: nao consomem o
-## turno, so podem ser usadas no turno do jogador, e tem um limite total pra
-## luta inteira (nao reseta por turno/rodada). Multiplayer MVP nao sincroniza
-## uso de item entre os dois lados, entao fica desabilitado nesse modo.
-func _update_player_actions_button() -> void:
-	if network_mode != "local":
-		player_actions_btn.text = "Acoes de Jogador (indisponivel no multiplayer)"
-		player_actions_btn.disabled = true
+## Barra de vida (com numero exato ao lado — a barra sozinha so' daria a
+## fracao) de _hud_tracked_unit, logo abaixo do turno. So' fica escondida se
+## nenhuma unidade nossa teve turno ainda (nunca deveria acontecer depois do
+## primeiro _refresh_grid_ui, mas e' defensivo pro instante entre
+## start_combat() e o primeiro turno).
+func _refresh_hp_bar() -> void:
+	if hp_bar == null:
 		return
-	player_actions_btn.text = "Acoes de Jogador (%d/%d)" % [player_bonus_actions_remaining, MAX_PLAYER_BONUS_ACTIONS]
-	var is_player_turn := current_unit != null and current_unit.team == TEAM_PLAYER
-	player_actions_btn.disabled = player_bonus_actions_remaining <= 0 or not is_player_turn
-
-func _close_player_actions_menu() -> void:
-	for child in player_action_panel.get_children():
-		child.queue_free()
-
-func _show_player_actions_menu() -> void:
-	if current_unit == null or current_unit.team != TEAM_PLAYER or player_bonus_actions_remaining <= 0:
+	if _hud_tracked_unit == null:
+		hp_bar.visible = false
+		hp_bar_label.visible = false
 		return
+	var vida := _hud_tracked_unit.creature.vida
+	hp_bar.visible = true
+	hp_bar_label.visible = true
+	hp_bar.max_value = maxi(vida.max_value, 1)
+	hp_bar.value = vida.current_value
+	hp_bar_label.text = "%s — Vida: %d/%d" % [_hud_tracked_unit.creature.creature_name, vida.current_value, vida.max_value]
 
-	for child in player_action_panel.get_children():
-		child.queue_free()
-
-	var bag_btn := Button.new()
-	bag_btn.text = "Acessar Bolsa"
-	bag_btn.pressed.connect(_open_bag_for_item_use)
-	player_action_panel.add_child(bag_btn)
-
-	var cancel_btn := Button.new()
-	cancel_btn.text = "Cancelar"
-	cancel_btn.pressed.connect(_close_player_actions_menu)
-	player_action_panel.add_child(cancel_btn)
-
-func _open_bag_for_item_use() -> void:
-	for child in player_action_panel.get_children():
-		child.queue_free()
-
-	var inventory: InventoryData = GameState.player.inventory
-	if inventory.healing_items.is_empty():
-		var lbl := Label.new()
-		lbl.text = "Nenhum item de cura na bolsa."
-		player_action_panel.add_child(lbl)
-	else:
-		for stack in inventory.healing_items:
-			var btn := Button.new()
-			btn.text = "%s x%d" % [stack.item.item_name, stack.quantity]
-			btn.pressed.connect(_use_item_stack.bind(stack))
-			player_action_panel.add_child(btn)
-
-	var cancel_btn := Button.new()
-	cancel_btn.text = "Cancelar"
-	cancel_btn.pressed.connect(_close_player_actions_menu)
-	player_action_panel.add_child(cancel_btn)
+## Menor fator de escurecimento (1.0 = visao limpa) entre todas as unidades
+## vivas do time do jogador — quanto mais perto de QUALQUER uma delas, melhor
+## a visao daquela celula (ver VISION_DIM_BAND/VISION_DARK_BAND e
+## CombatUnit.vision_range).
+func _vision_darkness_factor(pos: Vector2i) -> float:
+	var best := VISION_FACTOR_HIDDEN
+	for u in units:
+		if u.team != TEAM_PLAYER or not u.is_alive():
+			continue
+		var dist := _grid_distance(u.grid_pos, pos)
+		var factor := 1.0
+		if dist > u.vision_range + VISION_DIM_BAND + VISION_DARK_BAND:
+			factor = VISION_FACTOR_HIDDEN
+		elif dist > u.vision_range + VISION_DIM_BAND:
+			factor = VISION_FACTOR_DARK
+		elif dist > u.vision_range:
+			factor = VISION_FACTOR_DIM
+		best = maxf(best, factor)
+	return best
 
 ## Usa um item de cura na criatura do jogador que esta com o turno ativo.
 ## Nao consome o turno — o jogador continua podendo mover/agir normalmente
-## (ou usar outra acao de jogador, se ainda tiver saldo).
+## (ou usar outra acao de jogador, se ainda tiver saldo). Chamado pelo dialog
+## da bolsa (ver _open_combat_bag/_on_combat_bag_item_selected).
 func _use_item_stack(stack: ItemStackData) -> void:
 	var healing_item := stack.item as HealingItemData
 	if healing_item == null or current_unit == null:
@@ -1019,51 +1589,87 @@ func _use_item_stack(stack: ItemStackData) -> void:
 		GameState.player.inventory.healing_items.erase(stack)
 
 	player_bonus_actions_remaining -= 1
-	_close_player_actions_menu()
-	_update_player_actions_button()
+	_show_main_action_menu()
 
+## Painel do topo-esquerda, logo abaixo de turn_label: agora so' mostra
+## "Desfazer Movimentacao" (e so' quando ha' algo pra desfazer). Mover virou
+## clicar-e-arrastar a propria unidade na grade (ver _on_cell_raw_input/
+## _start_press) — sem botao dedicado. "Passar Turno" foi removido; Defesa
+## (no menu de baixo — ver _show_main_action_menu) cobre o "nao quero agir".
 func _show_action_menu() -> void:
 	pending_mode = ""
 	for child in action_panel.get_children():
 		child.queue_free()
 
-	## Mudez/Inutilizacao: silenciado nao consegue usar tecnicas com custo nem
-	## a habilidade especial — so ataque basico, defender e fugir liberados.
+	if movement_used_this_turn > 0:
+		var undo_move_btn := Button.new()
+		undo_move_btn.text = "Desfazer Movimentacao"
+		undo_move_btn.pressed.connect(_undo_movement)
+		action_panel.add_child(undo_move_btn)
+
+	_show_main_action_menu()
+
+## Estado "de repouso" do menu principal (barra do rodape do HUD):
+## Ataque abre um submenu (Basico/Tecnica/Magica[/Especial] — ver
+## _show_attack_type_menu); Defesa/Fugir agem direto, iguais a antes; Bolsa
+## abre o mesmo dialog da bolsa do overworld (ver _open_combat_bag).
+func _show_main_action_menu() -> void:
+	if main_action_menu == null:
+		return
+	for child in main_action_menu.get_children():
+		child.queue_free()
+	if current_unit == null or current_unit.team != TEAM_PLAYER:
+		return
+
+	var attack_btn := Button.new()
+	attack_btn.text = "Ataque"
+	attack_btn.pressed.connect(_show_attack_type_menu)
+	main_action_menu.add_child(attack_btn)
+
+	var defend_btn := Button.new()
+	defend_btn.text = "Defesa"
+	defend_btn.pressed.connect(_use_defend)
+	main_action_menu.add_child(defend_btn)
+
+	var bag_btn := Button.new()
+	bag_btn.text = "Bolsa (%d/%d)" % [player_bonus_actions_remaining, MAX_PLAYER_BONUS_ACTIONS]
+	## Acoes de jogador (usar item) nao sao sincronizadas em multiplayer — ver
+	## nota original em MAX_PLAYER_BONUS_ACTIONS/player_bonus_actions_remaining.
+	bag_btn.disabled = network_mode != "local" or player_bonus_actions_remaining <= 0
+	bag_btn.pressed.connect(_open_combat_bag)
+	main_action_menu.add_child(bag_btn)
+
+	var flee_btn := Button.new()
+	flee_btn.text = "Fugir"
+	flee_btn.pressed.connect(_try_flee)
+	main_action_menu.add_child(flee_btn)
+
+## Submenu do botao "Ataque": Basico, Tecnica (AttackData.AttackKind.TECNICA),
+## Magica (AttackKind.MAGIA) e a Habilidade Especial, se a criatura tiver uma.
+func _show_attack_type_menu() -> void:
+	for child in main_action_menu.get_children():
+		child.queue_free()
+
+	## Mudez/Inutilizacao: silenciado nao consegue usar tecnicas/magias com
+	## custo nem a habilidade especial — so ataque basico, defender e fugir.
 	var silenced := current_unit.active_negative_effect != null and SILENCE_NEGATIVE_KINDS.has(current_unit.active_negative_effect["kind"])
-
-	var remaining_movement := current_unit.creature.movement - movement_used_this_turn
-
-	var move_btn := Button.new()
-	move_btn.text = "Mover (%d/%d restantes)" % [remaining_movement, current_unit.creature.movement]
-	move_btn.disabled = remaining_movement <= 0
-	move_btn.pressed.connect(_enter_move_mode)
-	action_panel.add_child(move_btn)
-
-	## So aparece habilitado depois de pelo menos 1 quadrado andado neste
-	## turno — desfaz TODA a movimentacao acumulada (nao so o ultimo passo) e
-	## devolve o "orcamento" inteiro, podendo mover nas mesmas condicoes de novo.
-	var undo_move_btn := Button.new()
-	undo_move_btn.text = "Desfazer Movimentacao"
-	undo_move_btn.disabled = movement_used_this_turn <= 0
-	undo_move_btn.pressed.connect(_undo_movement)
-	action_panel.add_child(undo_move_btn)
 
 	var basic_btn := Button.new()
 	basic_btn.text = "Ataque Basico"
 	basic_btn.pressed.connect(_enter_target_mode.bind(null))
-	action_panel.add_child(basic_btn)
+	main_action_menu.add_child(basic_btn)
 
-	for attack in current_unit.creature.attacks:
-		var btn := Button.new()
-		btn.text = "%s (%s %d)" % [attack.attack_name, _cost_type_name(attack.cost_type), attack.cost_amount]
-		btn.disabled = silenced or not _has_enough_resource(current_unit, attack.cost_type, attack.cost_amount)
-		if attack.is_area_effect:
-			## Ataque de area nao precisa de celula-alvo, mas ainda pede
-			## confirmacao — ver _enter_area_preview.
-			btn.pressed.connect(_enter_area_preview.bind(attack))
-		else:
-			btn.pressed.connect(_enter_target_mode.bind(attack))
-		action_panel.add_child(btn)
+	var tech_btn := Button.new()
+	tech_btn.text = "Tecnica"
+	tech_btn.disabled = silenced
+	tech_btn.pressed.connect(_show_attack_slot_menu.bind(AttackData.AttackKind.TECNICA))
+	main_action_menu.add_child(tech_btn)
+
+	var magic_btn := Button.new()
+	magic_btn.text = "Magica"
+	magic_btn.disabled = silenced
+	magic_btn.pressed.connect(_show_attack_slot_menu.bind(AttackData.AttackKind.MAGIA))
+	main_action_menu.add_child(magic_btn)
 
 	if current_unit.creature.special_ability != null:
 		var ability := current_unit.creature.special_ability
@@ -1071,31 +1677,93 @@ func _show_action_menu() -> void:
 		ab_btn.text = "%s [Especial]" % ability.ability_name
 		ab_btn.disabled = silenced
 		ab_btn.pressed.connect(_enter_ability_target_mode)
-		action_panel.add_child(ab_btn)
+		main_action_menu.add_child(ab_btn)
 
-	var defend_btn := Button.new()
-	defend_btn.text = "Defender"
-	defend_btn.pressed.connect(_use_defend)
-	action_panel.add_child(defend_btn)
+	var back_btn := Button.new()
+	back_btn.text = "Voltar"
+	back_btn.pressed.connect(_show_main_action_menu)
+	main_action_menu.add_child(back_btn)
 
-	var flee_btn := Button.new()
-	flee_btn.text = "Fugir"
-	flee_btn.pressed.connect(_try_flee)
-	action_panel.add_child(flee_btn)
+## 4 slots fixos (ver ATTACK_SLOT_COUNT) com os ataques de creature.attacks
+## que casam com "kind" — slots sem ataque correspondente ficam vazios/
+## desabilitados. Passar o mouse mostra gasto/dano/descricao (ver
+## _attack_tooltip); clicar entra no mesmo fluxo de sempre (mira ou
+## confirmacao de area).
+func _show_attack_slot_menu(kind: AttackData.AttackKind) -> void:
+	for child in main_action_menu.get_children():
+		child.queue_free()
 
-	var pass_btn := Button.new()
-	pass_btn.text = "Passar Turno"
-	pass_btn.pressed.connect(_on_pass_turn_pressed)
-	action_panel.add_child(pass_btn)
+	var silenced := current_unit.active_negative_effect != null and SILENCE_NEGATIVE_KINDS.has(current_unit.active_negative_effect["kind"])
+	var matching: Array[AttackData] = []
+	for attack in current_unit.creature.attacks:
+		if attack.kind == kind:
+			matching.append(attack)
 
-## _end_action() e' chamado internamente por varios fluxos (nao so' esse
-## botao), entao nao da pra interceptar direto nela — so' o clique do botao
-## "Passar Turno" em si precisa virar pedido de rede no cliente.
-func _on_pass_turn_pressed() -> void:
-	if network_mode == "client":
-		_send_remote_action({"kind": "pass"})
+	for i in ATTACK_SLOT_COUNT:
+		var slot_btn := Button.new()
+		if i < matching.size():
+			var attack := matching[i]
+			slot_btn.text = "%s (%s %d)" % [attack.attack_name, _cost_type_name(attack.cost_type), attack.cost_amount]
+			slot_btn.tooltip_text = _attack_tooltip(attack)
+			slot_btn.disabled = silenced or not _has_enough_resource(current_unit, attack.cost_type, attack.cost_amount)
+			if attack.is_area_effect:
+				## Ataque de area nao precisa de celula-alvo, mas ainda pede
+				## confirmacao — ver _enter_area_preview.
+				slot_btn.pressed.connect(_enter_area_preview.bind(attack))
+			else:
+				slot_btn.pressed.connect(_enter_target_mode.bind(attack))
+		else:
+			slot_btn.text = "(vazio)"
+			slot_btn.disabled = true
+		main_action_menu.add_child(slot_btn)
+
+	var back_btn := Button.new()
+	back_btn.text = "Voltar"
+	back_btn.pressed.connect(_show_attack_type_menu)
+	main_action_menu.add_child(back_btn)
+
+## Tooltip (hover) de um slot de Tecnica/Magica: gasto, dano base +
+## modificador = total (media, ja' que o dado e' aleatorio na hora de usar),
+## alcance, tipo de dano (se tiver) e a descricao do ataque.
+func _attack_tooltip(attack: AttackData) -> String:
+	var mod := current_unit.get_attribute(attack.attribute_used)
+	var dice_avg := (attack.damage_dice + 1) / 2.0
+	var total_avg := dice_avg + float(mod)
+	var attr_name: String = CombatAttributes.AttributeType.keys()[attack.attribute_used].capitalize()
+
+	var lines: Array[String] = []
+	lines.append("Custo: %d %s" % [attack.cost_amount, _cost_type_name(attack.cost_type)])
+	lines.append("Dano: 1d%d (media %.1f) + %d (%s) = media %.1f" % [attack.damage_dice, dice_avg, mod, attr_name, total_avg])
+	lines.append("Alcance: %d quadrado(s)" % attack.range_squares)
+	if attack.has_damage_type:
+		lines.append("Tipo: %s" % attack.damage_category_reference)
+	if attack.has_bonus_effect:
+		lines.append("Efeito extra: %s" % EffectCatalog.describe(attack.bonus_effect))
+	if attack.description != "":
+		lines.append("")
+		lines.append(attack.description)
+	return "\n".join(lines)
+
+## Abre a MESMA bolsa do overworld (bag_ui.gd) como dialog dentro do combate —
+## em combat_mode, clicar num item de cura pede pra' usa-lo (ver bag_ui.gd:
+## item_use_requested/combat_mode) em vez de so' mostrar detalhes. Continua
+## sendo uma "acao de jogador" (bonus, nao consome o turno — ver
+## player_bonus_actions_remaining).
+func _open_combat_bag() -> void:
+	if network_mode != "local" or player_bonus_actions_remaining <= 0:
 		return
-	_end_action()
+	var bag: CanvasLayer = bag_ui_scene.instantiate()
+	bag.combat_mode = true
+	add_child(bag)
+	bag.item_use_requested.connect(_on_combat_bag_item_selected.bind(bag))
+	bag.visibility_changed.connect(func() -> void:
+		if not bag.visible:
+			bag.queue_free())
+	bag.open()
+
+func _on_combat_bag_item_selected(stack: ItemStackData, bag: CanvasLayer) -> void:
+	bag.close()
+	_use_item_stack(stack)
 
 func _enter_move_mode() -> void:
 	pending_mode = "move"
@@ -1618,9 +2286,12 @@ func _enter_area_preview(attack: AttackData) -> void:
 	_refresh_grid_ui()
 	_show_area_attack_confirmation(attack)
 
-## Troca o action_panel por um resumo de quem seria atingido + Confirmar/Cancelar.
+## Troca o action_panel por um resumo de quem seria atingido + Confirmar/Cancelar
+## (e esconde o submenu de slots, que senao ficaria duplicado ao lado).
 func _show_area_attack_confirmation(attack: AttackData) -> void:
 	for child in action_panel.get_children():
+		child.queue_free()
+	for child in main_action_menu.get_children():
 		child.queue_free()
 
 	var targets := _area_attack_targets(attack)
@@ -2325,6 +2996,8 @@ func _try_flee() -> void:
 
 func _end_action() -> void:
 	for child in action_panel.get_children():
+		child.queue_free()
+	for child in main_action_menu.get_children():
 		child.queue_free()
 	if current_unit != null:
 		current_unit.tick_end_of_turn()

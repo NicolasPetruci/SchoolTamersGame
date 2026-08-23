@@ -1,6 +1,8 @@
 class_name SceneryProp
 extends StaticBody2D
 
+const LitReceiver := preload("res://common/lit_receiver.gd")
+
 ## Decoracao/obstaculo do overworld. Fica centrado em exatamente 1 celula do
 ## grid isometrico (position ja vem de IsoGrid.to_world()/main.gd:_grid_to_iso),
 ## com a colisao sendo um losango BEM menor que a celula inteira — nao um
@@ -23,6 +25,7 @@ enum Kind { PEDRA, ARVORE }
 const COLLISION_SHRINK := 0.55
 
 func _ready() -> void:
+	material = LitReceiver.shared_material()
 	var hw := (IsoGrid.TILE_WIDTH / 2.0) * COLLISION_SHRINK
 	var hh := (IsoGrid.TILE_HEIGHT / 2.0) * COLLISION_SHRINK
 	var collision := CollisionPolygon2D.new()
@@ -33,7 +36,32 @@ func _ready() -> void:
 		Vector2(-hw, 0),
 	])
 	add_child(collision)
+	_add_light_occluder()
 	queue_redraw()
+
+## Sem isso a luz do addon Lit (ver addons/lit) atravessa pedra/arvore como
+## se fossem transparentes — so' o brilho da propria superficie mudava, nada
+## ficava de verdade "atras" dela na sombra. LightOccluder2D e' nativo do
+## Godot (nao especifico do Lit); o shader de sombra do Lit ja le qualquer
+## occluder presente na cena sozinho, so' precisa existir um aqui.
+func _add_light_occluder() -> void:
+	var occluder := LightOccluder2D.new()
+	var polygon := OccluderPolygon2D.new()
+	match kind:
+		Kind.PEDRA:
+			polygon.polygon = _octagon_points(Vector2(0, -6), Vector2(18, 14))
+		Kind.ARVORE:
+			polygon.polygon = _octagon_points(Vector2(0, -28), Vector2(17, 17))
+	occluder.occluder = polygon
+	add_child(occluder)
+
+func _octagon_points(center: Vector2, radii: Vector2) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	var segments := 8
+	for i in range(segments):
+		var angle := (TAU / segments) * i
+		points.append(center + Vector2(cos(angle) * radii.x, sin(angle) * radii.y))
+	return points
 
 func _draw() -> void:
 	match kind:

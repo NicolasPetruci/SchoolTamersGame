@@ -1,33 +1,54 @@
 extends CanvasLayer
 
-@onready var creatures_toggle_btn: Button = $Content/CreaturesToggleButton
-@onready var creatures_panel: VBoxContainer = $Content/CreaturesPanel
-@onready var creatures_list: VBoxContainer = $Content/CreaturesPanel/CreaturesListContainer
-@onready var creature_detail_label: Label = $Content/CreaturesPanel/CreatureDetailLabel
-@onready var attribute_points_container: VBoxContainer = $Content/CreaturesPanel/AttributePointsContainer
-@onready var healing_label: Label = $Content/HealingLabel
-@onready var general_label: Label = $Content/GeneralLabel
-@onready var key_label: Label = $Content/KeyLabel
-@onready var save_btn: Button = $Content/SaveButton
+## Bolsa em abas por compartimento (Criaturas / Cura / Gerais / Chave) — so'
+## uma aba visivel por vez, com destaque de cor na aba ativa. Cada
+## criatura/item aparece com um icone (creature.portrait, ou item.icon do
+## pack em res://tiles/) em vez de so' texto puro.
+enum Tab { CREATURES, HEALING, GENERAL, KEY }
+
+## Emitido so' quando combat_mode esta ligado e o jogador clica numa linha de
+## item de CURA (ver _on_item_row_pressed) — quem abriu a bolsa (combat.gd:
+## _open_combat_bag) decide o que fazer com isso.
+signal item_use_requested(stack: ItemStackData)
+
+## Ligado pelo dialog de combate (ver combat.gd:_open_combat_bag) — muda
+## apenas a interatividade da aba "Cura" (ver _build_item_tab). No overworld
+## (uso normal) fica sempre false.
+var combat_mode: bool = false
+
+const TAB_LABELS := {
+	Tab.CREATURES: "Criaturas",
+	Tab.HEALING: "Cura",
+	Tab.GENERAL: "Gerais",
+	Tab.KEY: "Chave",
+}
+
+const ACTIVE_TAB_COLOR := Color(1.0, 0.85, 0.4)
+const INACTIVE_TAB_COLOR := Color(0.75, 0.75, 0.75)
+## Icones de reserva quando a criatura/item nao tem um proprio definido —
+## dois diferentes so' pra dar uma dica visual do "tipo" mesmo sem arte real.
+const FALLBACK_ITEM_ICON_PATH := "res://tiles/pouch_LVL_01.png"
+const FALLBACK_CREATURE_ICON_PATH := "res://tiles/eyeball_01.png"
 
 var save_slots_scene: PackedScene = preload("res://scenes/save_slots/save_slots.tscn")
 
+var _active_tab: Tab = Tab.CREATURES
+var _tab_buttons: Dictionary = {}
+var _content_container: VBoxContainer
+var _creature_detail_container: VBoxContainer
+var _attribute_points_container: VBoxContainer
+## Persiste entre refreshes (ex: depois de gastar um ponto de atributo) pra
+## nao perder o "quem esta selecionado" ao reconstruir a aba.
+var _selected_creature: CreatureData = null
+
+var _fallback_item_icon: Texture2D
+var _fallback_creature_icon: Texture2D
+
 func _ready() -> void:
 	visible = false
-	creatures_panel.visible = false
-	creatures_toggle_btn.pressed.connect(_toggle_creatures_panel)
-	save_btn.pressed.connect(_open_save_slots)
-
-## Acesso rapido a "Salvar" sem precisar voltar ao menu principal — reaproveita
-## a mesma SaveSlotsUI que o menu usa pra "Continuar", so' que em modo SAVE.
-func _open_save_slots() -> void:
-	var slots: SaveSlotsUI = save_slots_scene.instantiate()
-	get_tree().root.add_child(slots)
-	slots.open_for_save(_get_player_position)
-
-func _get_player_position() -> Vector2:
-	var player_node := get_tree().get_first_node_in_group("player")
-	return player_node.position if player_node != null else Vector2.ZERO
+	_fallback_item_icon = load(FALLBACK_ITEM_ICON_PATH) as Texture2D
+	_fallback_creature_icon = load(FALLBACK_CREATURE_ICON_PATH) as Texture2D
+	_build_ui()
 
 func toggle() -> void:
 	if visible:
@@ -42,96 +63,290 @@ func open() -> void:
 func close() -> void:
 	visible = false
 
-func _toggle_creatures_panel() -> void:
-	creatures_panel.visible = not creatures_panel.visible
+func _build_ui() -> void:
+	var background := ColorRect.new()
+	background.color = Color(0, 0, 0, 0.6)
+	background.anchor_right = 1.0
+	background.anchor_bottom = 1.0
+	add_child(background)
+
+	var content := VBoxContainer.new()
+	content.anchor_left = 0.5
+	content.anchor_top = 0.5
+	content.anchor_right = 0.5
+	content.anchor_bottom = 0.5
+	content.offset_left = -290.0
+	content.offset_top = -280.0
+	content.offset_right = 290.0
+	content.offset_bottom = 280.0
+	content.add_theme_constant_override("separation", 10)
+	add_child(content)
+
+	var title := Label.new()
+	title.text = "BOLSA"
+	title.add_theme_font_size_override("font_size", 28)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	content.add_child(title)
+
+	var tab_bar := HBoxContainer.new()
+	tab_bar.add_theme_constant_override("separation", 4)
+	content.add_child(tab_bar)
+	for tab in [Tab.CREATURES, Tab.HEALING, Tab.GENERAL, Tab.KEY]:
+		_add_tab_button(tab_bar, tab)
+
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(580, 380)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	content.add_child(scroll)
+
+	_content_container = VBoxContainer.new()
+	_content_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_content_container.add_theme_constant_override("separation", 6)
+	scroll.add_child(_content_container)
+
+	var bottom_row := HBoxContainer.new()
+	bottom_row.add_theme_constant_override("separation", 8)
+	content.add_child(bottom_row)
+
+	var save_btn := Button.new()
+	save_btn.text = "Salvar Jogo"
+	save_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	save_btn.pressed.connect(_open_save_slots)
+	bottom_row.add_child(save_btn)
+
+	var close_btn := Button.new()
+	close_btn.text = "Fechar"
+	close_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	close_btn.pressed.connect(close)
+	bottom_row.add_child(close_btn)
+
+func _add_tab_button(parent: HBoxContainer, tab: Tab) -> void:
+	var btn := Button.new()
+	btn.text = TAB_LABELS[tab]
+	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn.pressed.connect(_on_tab_pressed.bind(tab))
+	parent.add_child(btn)
+	_tab_buttons[tab] = btn
+
+func _on_tab_pressed(tab: Tab) -> void:
+	_active_tab = tab
+	_refresh()
+
+## Acesso rapido a "Salvar" sem precisar voltar ao menu principal — reaproveita
+## a mesma SaveSlotsUI que o menu usa pra "Continuar", so' que em modo SAVE.
+func _open_save_slots() -> void:
+	var slots: SaveSlotsUI = save_slots_scene.instantiate()
+	get_tree().root.add_child(slots)
+	slots.open_for_save(_get_player_position)
+
+func _get_player_position() -> Vector2:
+	var player_node := get_tree().get_first_node_in_group("player")
+	return player_node.position if player_node != null else Vector2.ZERO
 
 func _refresh() -> void:
 	if GameState.player == null:
 		return
+
+	for tab in _tab_buttons.keys():
+		var btn: Button = _tab_buttons[tab]
+		btn.add_theme_color_override("font_color", ACTIVE_TAB_COLOR if tab == _active_tab else INACTIVE_TAB_COLOR)
+		btn.disabled = tab == _active_tab
+
+	for child in _content_container.get_children():
+		child.queue_free()
+
 	var inventory: InventoryData = GameState.player.inventory
+	match _active_tab:
+		Tab.CREATURES:
+			_build_creatures_tab(inventory)
+		Tab.HEALING:
+			_build_item_tab(inventory.healing_items)
+		Tab.GENERAL:
+			_build_item_tab(inventory.general_items)
+		Tab.KEY:
+			_build_item_tab(inventory.key_items)
 
-	creatures_toggle_btn.text = "Monstros Domados (%d/%d)" % [inventory.tamed_creatures.size(), InventoryData.MAX_TAMED_CREATURES]
+func _make_row_button(icon: Texture2D, label: String) -> Button:
+	var btn := Button.new()
+	btn.icon = icon
+	btn.text = label
+	btn.custom_minimum_size = Vector2(0, 44)
+	btn.add_theme_constant_override("icon_max_width", 32)
+	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	return btn
 
-	for child in creatures_list.get_children():
-		child.queue_free()
-	creature_detail_label.text = ""
-	for child in attribute_points_container.get_children():
-		child.queue_free()
+func _item_icon(item: ItemData) -> Texture2D:
+	if item != null and item.icon != null:
+		return item.icon
+	return _fallback_item_icon
+
+func _creature_icon(creature: CreatureData) -> Texture2D:
+	if creature.portrait != null:
+		return creature.portrait
+	return _fallback_creature_icon
+
+func _build_creatures_tab(inventory: InventoryData) -> void:
+	var header := Label.new()
+	header.text = "Monstros Domados (%d/%d)" % [inventory.tamed_creatures.size(), InventoryData.MAX_TAMED_CREATURES]
+	_content_container.add_child(header)
 
 	for creature in inventory.tamed_creatures:
-		var btn := Button.new()
-		btn.text = "%s (Lv %d/%d)" % [creature.creature_name, creature.level, CreatureData.MAX_LEVEL]
+		var label := "%s (Lv %d/%d)" % [creature.creature_name, creature.level, CreatureData.MAX_LEVEL]
 		if creature.pending_attribute_points > 0:
-			btn.text += " [+%d ponto(s)!]" % creature.pending_attribute_points
+			label += " [+%d ponto(s)!]" % creature.pending_attribute_points
+		var btn := _make_row_button(_creature_icon(creature), label)
 		btn.pressed.connect(_show_creature_detail.bind(creature))
-		creatures_list.add_child(btn)
+		_content_container.add_child(btn)
 
-	healing_label.text = _format_stack_list("ITENS DE CURA", inventory.healing_items)
-	general_label.text = _format_stack_list("ITENS GERAIS", inventory.general_items)
-	key_label.text = _format_stack_list("ITENS CHAVE", inventory.key_items)
+	_creature_detail_container = VBoxContainer.new()
+	_creature_detail_container.add_theme_constant_override("separation", 4)
+	_content_container.add_child(_creature_detail_container)
+
+	_attribute_points_container = VBoxContainer.new()
+	_attribute_points_container.add_theme_constant_override("separation", 4)
+	_content_container.add_child(_attribute_points_container)
+
+	if _selected_creature != null and inventory.tamed_creatures.has(_selected_creature):
+		_show_creature_detail(_selected_creature)
+
+func _build_item_tab(stacks: Array[ItemStackData]) -> void:
+	if stacks.is_empty():
+		var empty_label := Label.new()
+		empty_label.text = "(vazio)"
+		_content_container.add_child(empty_label)
+		return
+
+	for stack in stacks:
+		var btn := _make_row_button(_item_icon(stack.item), "%s x%d" % [stack.item.item_name, stack.quantity])
+		## So' itens de CURA sao clicaveis em combat_mode (ver item_use_requested)
+		## — gerais/chave continuam so' informativos, mesmo durante um combate.
+		if combat_mode and stack.item is HealingItemData:
+			btn.pressed.connect(_on_item_row_pressed.bind(stack))
+		_content_container.add_child(btn)
+
+func _on_item_row_pressed(stack: ItemStackData) -> void:
+	item_use_requested.emit(stack)
 
 func _show_creature_detail(creature: CreatureData) -> void:
-	var attrs := creature.attributes
-	var text := "%s — %s (Lv %d/%d)\n" % [creature.creature_name, creature.species, creature.level, CreatureData.MAX_LEVEL]
+	_selected_creature = creature
+	for child in _creature_detail_container.get_children():
+		child.queue_free()
 
+	var header := Label.new()
+	header.text = "%s — %s (Lv %d/%d)" % [creature.creature_name, creature.species, creature.level, CreatureData.MAX_LEVEL]
+	header.add_theme_font_size_override("font_size", 18)
+	_creature_detail_container.add_child(header)
+
+	var type_label := Label.new()
 	if creature.types.is_empty():
-		text += "Tipo: nenhum\n"
+		type_label.text = "Tipo: nenhum"
 	else:
 		var type_names: Array[String] = []
 		for t in creature.types:
 			type_names.append(CreatureType.type_name(t))
-		text += "Tipo: %s\n" % ", ".join(type_names)
+		type_label.text = "Tipo: %s" % ", ".join(type_names)
+	_creature_detail_container.add_child(type_label)
 
+	var xp_label := Label.new()
 	if creature.level < CreatureData.MAX_LEVEL:
-		text += "XP: %d/%d para o nivel %d\n" % [creature.current_xp, CreatureData.xp_required_for_level(creature.level + 1), creature.level + 1]
+		xp_label.text = "XP: %d/%d para o nivel %d" % [creature.current_xp, CreatureData.xp_required_for_level(creature.level + 1), creature.level + 1]
 	else:
-		text += "XP: nivel maximo\n"
+		xp_label.text = "XP: nivel maximo"
+	_creature_detail_container.add_child(xp_label)
 
-	text += "Vida: %d/%d   Vigor: %d/%d\n" % [creature.vida.current_value, creature.vida.max_value, creature.vigor.current_value, creature.vigor.max_value]
-	text += "Movimentacao: %d   Classe de Esquiva: %d   Esquivas/rodada: %d\n\n" % [creature.movement, creature.dodge_class, creature.max_dodges]
-	text += "Combate: %d   Magia: %d   Conhecimento: %d   Pericia: %d\n" % [attrs.combate, attrs.magia, attrs.conhecimento, attrs.pericia]
-	text += "Resistencia: %d   Carisma: %d   Fortuna: %d   Sentidos: %d\n\n" % [attrs.resistencia, attrs.carisma, attrs.fortuna, attrs.sentidos]
+	_add_section_header(_creature_detail_container, "Estado atual")
+	_add_stat_bar(_creature_detail_container, "Vida", creature.vida)
+	_add_stat_bar(_creature_detail_container, "Vigor", creature.vigor)
+	## So' mostra os poois de energia que a criatura realmente usa (max > 0) —
+	## a maioria fica zerada (ver EnergyPool), listar todo mundo so' poluiria.
+	for pool_name in ["mana", "ki", "usos", "runas", "bruxarias", "feiticarias"]:
+		var stat: Stat = creature.energia.get(pool_name)
+		if stat != null and stat.max_value > 0:
+			_add_stat_bar(_creature_detail_container, pool_name.capitalize(), stat)
 
+	var combat_stats := Label.new()
+	combat_stats.text = "Movimentacao: %d   Classe de Esquiva: %d   Esquivas/rodada: %d" % [creature.movement, creature.dodge_class, creature.max_dodges]
+	_creature_detail_container.add_child(combat_stats)
+
+	_add_section_header(_creature_detail_container, "Atributos")
+	var attrs_grid := GridContainer.new()
+	attrs_grid.columns = 2
+	attrs_grid.add_theme_constant_override("h_separation", 24)
+	_creature_detail_container.add_child(attrs_grid)
+	for attr_name in CombatAttributes.AttributeType.keys():
+		var attr: int = CombatAttributes.AttributeType[attr_name]
+		var value := creature.attributes.get_value(attr)
+		var attr_lbl := Label.new()
+		attr_lbl.text = "%s: %s" % [attr_name.capitalize(), ("+%d" % value) if value >= 0 else str(value)]
+		attrs_grid.add_child(attr_lbl)
+
+	_add_section_header(_creature_detail_container, "Ataques")
 	if creature.attacks.is_empty():
-		text += "Ataques: nenhum (so ataque basico e defender)\n"
+		var none_lbl := Label.new()
+		none_lbl.text = "Nenhum (so ataque basico e defender)"
+		_creature_detail_container.add_child(none_lbl)
 	else:
-		text += "Ataques:\n"
 		for attack in creature.attacks:
-			text += "  - %s\n" % attack.attack_name
+			var kind_name := "Tecnica" if attack.kind == AttackData.AttackKind.TECNICA else "Magica"
+			var cost_name: String = AttackData.CostType.keys()[attack.cost_type].capitalize()
+			var attack_lbl := Label.new()
+			attack_lbl.text = "  - %s [%s] (%s %d)" % [attack.attack_name, kind_name, cost_name, attack.cost_amount]
+			_creature_detail_container.add_child(attack_lbl)
 
 	if creature.special_ability != null:
-		text += "Habilidade especial: %s\n" % creature.special_ability.ability_name
+		var ability_lbl := Label.new()
+		ability_lbl.text = "Habilidade especial: %s" % creature.special_ability.ability_name
+		_creature_detail_container.add_child(ability_lbl)
 
 	if creature.passive_trait != null:
-		text += "Passiva de evolucao: %s\n" % creature.passive_trait.trait_name
+		var passive_lbl := Label.new()
+		passive_lbl.text = "Passiva de evolucao: %s" % creature.passive_trait.trait_name
+		_creature_detail_container.add_child(passive_lbl)
 
-	creature_detail_label.text = text
-
-	for child in attribute_points_container.get_children():
+	for child in _attribute_points_container.get_children():
 		child.queue_free()
 
 	if creature.pending_attribute_points > 0:
 		var label := Label.new()
 		label.text = "Voce tem %d ponto(s) de atributo pra distribuir:" % creature.pending_attribute_points
-		attribute_points_container.add_child(label)
+		_attribute_points_container.add_child(label)
 
 		for attr_name in CombatAttributes.AttributeType.keys():
 			var attr: int = CombatAttributes.AttributeType[attr_name]
 			var btn := Button.new()
-			btn.text = "+1 %s (atual: %d)" % [attr_name.capitalize(), attrs.get_value(attr)]
-			btn.disabled = attrs.get_value(attr) >= 5
+			btn.text = "+1 %s (atual: %d)" % [attr_name.capitalize(), creature.attributes.get_value(attr)]
+			btn.disabled = creature.attributes.get_value(attr) >= 5
 			btn.pressed.connect(_on_attribute_point_chosen.bind(creature, attr))
-			attribute_points_container.add_child(btn)
+			_attribute_points_container.add_child(btn)
+
+func _add_section_header(parent: VBoxContainer, text: String) -> void:
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.add_theme_font_size_override("font_size", 15)
+	parent.add_child(lbl)
+
+## Numero exato (current/max) acima de uma barra — a ProgressBar sozinha so'
+## daria a fracao, e "estado atual" pede o valor certo, nao so' aproximado.
+func _add_stat_bar(parent: VBoxContainer, label_text: String, stat: Stat) -> void:
+	var row := VBoxContainer.new()
+	row.add_theme_constant_override("separation", 2)
+
+	var lbl := Label.new()
+	lbl.text = "%s: %d/%d" % [label_text, stat.current_value, stat.max_value]
+	lbl.add_theme_font_size_override("font_size", 13)
+	row.add_child(lbl)
+
+	var bar := ProgressBar.new()
+	bar.min_value = 0
+	bar.max_value = maxi(stat.max_value, 1)
+	bar.value = stat.current_value
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(0, 10)
+	row.add_child(bar)
+
+	parent.add_child(row)
 
 func _on_attribute_point_chosen(creature: CreatureData, attr: CombatAttributes.AttributeType) -> void:
 	creature.apply_attribute_point(attr)
+	_selected_creature = creature
 	_refresh()
-	_show_creature_detail(creature)
-
-func _format_stack_list(title: String, stacks: Array[ItemStackData]) -> String:
-	var text := title + "\n"
-	if stacks.is_empty():
-		text += "  (vazio)\n"
-	for stack in stacks:
-		text += "  - %s x%d\n" % [stack.item.item_name, stack.quantity]
-	return text

@@ -1,5 +1,7 @@
 extends Node2D
 
+const LitReceiver := preload("res://common/lit_receiver.gd")
+
 @export var grid_size: int = 12
 @export var tile_width: float = 64.0
 @export var tile_height: float = 32.0
@@ -8,6 +10,7 @@ var player_scene: PackedScene = preload("res://scenes/player/player.tscn")
 var bag_ui_scene: PackedScene = preload("res://scenes/bag_ui/bag_ui.tscn")
 var combat_scene: PackedScene = preload("res://scenes/combat/combat.tscn")
 var wild_monster_scene: PackedScene = preload("res://scenes/wild_monster/wild_monster.tscn")
+const healer_npc_script := preload("res://scenes/main/healer_npc.gd")
 
 ## Criaturas de exemplo usadas so pelo combate de debug (tecla C) e pela
 ## luta coop multiplayer (ver _on_wild_monster_bumped — mesma simplificacao
@@ -42,6 +45,19 @@ const MAX_WILD_MONSTERS := 6
 ## Distancia minima (em pixels) do jogador pra uma criatura nova poder nascer ali.
 const MIN_SPAWN_DISTANCE_FROM_PLAYER := 96.0
 
+## "Aparicao de ninhada": chance de um encontro selvagem vir com um GRUPO da
+## MESMA especie (1d6) em vez de 1 so' — ver _build_wild_encounter. So' se
+## aplica ao encontro (bump em combate), nao ao monstro vagando pelo mapa,
+## que continua sendo sempre 1 CharacterBody2D ate' esbarrar no jogador.
+const LITTER_CHANCE := 0.3
+
+## Ambiente de luz (addon Lit, ver addons/lit) — um so por overworld, guardado
+## aqui pra' poder ser "reaplicado" depois que um combate acaba (o combate tem
+## seu proprio LitCanvasModulate mais escuro pra' clima de batalha, e o Lit so'
+## restaura o global shader param no _enter_tree do seu proprio no; quando o
+## combate e' liberado ninguem reaplica o nosso automaticamente).
+var lit_ambient: LitCanvasModulate
+
 var bag_ui: CanvasLayer
 ## Sempre o avatar CONTROLADO LOCALMENTE (solo: o unico; multiplayer: o
 ## deste peer especificamente — ver _setup_multiplayer_players()).
@@ -62,6 +78,11 @@ func _is_multiplayer_active() -> bool:
 	return multiplayer.multiplayer_peer != null
 
 func _ready() -> void:
+	## Sem isso o sinal input_event de CollisionObject2D (usado pelo NPC
+	## curandeiro pra' detectar clique — ver healer_npc.gd) nunca dispara: o
+	## Godot nao testa clique do mouse contra corpos fisicos por padrao.
+	get_viewport().physics_object_picking = true
+	_setup_lighting()
 	_build_ground()
 
 	if _is_multiplayer_active():
@@ -70,6 +91,7 @@ func _ready() -> void:
 		_place_player()
 
 	_setup_bag_ui()
+	_spawn_healer_npc()
 
 	if not _is_multiplayer_active() or multiplayer.is_server():
 		_spawn_wild_monster(wild_creature_pool[2].duplicate(true), _grid_to_iso(2, grid_size - 2), WILD_CREATURE_PATHS[2])
@@ -86,7 +108,81 @@ func _setup_bag_ui() -> void:
 	bag_ui = bag_ui_scene.instantiate()
 	add_child(bag_ui)
 
+## NPC curandeiro parado, num canto fixo do mapa — posicao deterministica
+## (nao sorteada), entao cada peer em multiplayer pode criar o dele por
+## conta propria sem precisar de RPC nenhum pra' sincronizar. Cura e' um
+## efeito puramente LOCAL sobre GameState.player (ver _show_heal_confirmation/
+## _on_heal_confirmed), entao nao ha nada a sincronizar mesmo.
+func _spawn_healer_npc() -> void:
+	var npc: StaticBody2D = healer_npc_script.new()
+	npc.position = _grid_to_iso(grid_size - 3, 3)
+	npc.z_index = int(npc.position.y)
+	npc.heal_requested.connect(_show_heal_confirmation)
+	add_child(npc)
+
+## Dialog simples de confirmacao "Quer que eu cure seus monstros? Sim/Nao" —
+## Sim chama _on_heal_confirmed, Nao so' fecha (nada acontece).
+func _show_heal_confirmation() -> void:
+	var overlay := CanvasLayer.new()
+	overlay.layer = 15
+	add_child(overlay)
+
+	var bg := ColorRect.new()
+	bg.color = Color(0, 0, 0, 0.5)
+	bg.anchor_right = 1.0
+	bg.anchor_bottom = 1.0
+	overlay.add_child(bg)
+
+	var panel := VBoxContainer.new()
+	panel.anchor_left = 0.5
+	panel.anchor_top = 0.5
+	panel.anchor_right = 0.5
+	panel.anchor_bottom = 0.5
+	panel.offset_left = -170.0
+	panel.offset_top = -55.0
+	panel.offset_right = 170.0
+	panel.offset_bottom = 55.0
+	panel.add_theme_constant_override("separation", 12)
+	overlay.add_child(panel)
+
+	var label := Label.new()
+	label.text = "Quer que eu cure seus monstros?"
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	panel.add_child(label)
+
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 16)
+	panel.add_child(buttons)
+
+	var yes_btn := Button.new()
+	yes_btn.text = "Sim"
+	yes_btn.pressed.connect(_on_heal_confirmed.bind(overlay))
+	buttons.add_child(yes_btn)
+
+	var no_btn := Button.new()
+	no_btn.text = "Nao"
+	no_btn.pressed.connect(overlay.queue_free)
+	buttons.add_child(no_btn)
+
+## Cura vida/vigor/energia de TODOS os monstros domados do jogador ate' o
+## maximo — de graca, sem custo nenhum (o NPC so' pergunta uma vez por clique).
+func _on_heal_confirmed(overlay: CanvasLayer) -> void:
+	overlay.queue_free()
+	if GameState.player == null:
+		return
+	for creature: CreatureData in GameState.player.inventory.tamed_creatures:
+		creature.vida.current_value = creature.vida.max_value
+		creature.vigor.current_value = creature.vigor.max_value
+		for pool_name in ["mana", "ki", "usos", "runas", "bruxarias", "feiticarias"]:
+			var stat: Stat = creature.energia.get(pool_name)
+			if stat != null:
+				stat.current_value = stat.max_value
+
 func _start_debug_combat() -> void:
+	if in_combat:
+		return
 	_enter_combat()
 
 	var combat := combat_scene.instantiate()
@@ -154,7 +250,32 @@ func rpc_spawn_wild_monster(id: int, creature_path: String, spawn_position: Vect
 ## monstro). Em multiplayer monta uma luta COOP (as 2 criaturas fixas dos
 ## jogadores contra o monstro, que fica sem dono = IA — ver combat.gd) e
 ## avisa o cliente via RPC pra montar a mesma luta do lado dele.
+## Monta o time inimigo de um encontro selvagem solo: normalmente 1 copia de
+## base_creature, mas com LITTER_CHANCE de chance vem em grupo de 1d6 —
+## quanto maior o grupo, menor a vida de CADA membro (1 = vida normal, 2 =
+## metade, 3 = terco, ... 6 = sexto — mais alvos, mas cada um cai mais rapido).
+func _build_wild_encounter(base_creature: CreatureData) -> Array[CreatureData]:
+	var count := 1
+	if randf() < LITTER_CHANCE:
+		count = Dice.roll(6)
+
+	var team: Array[CreatureData] = []
+	for i in count:
+		var copy: CreatureData = base_creature.duplicate(true)
+		if count > 1:
+			copy.vida.max_value = maxi(1, copy.vida.max_value / count)
+			copy.vida.current_value = copy.vida.max_value
+		team.append(copy)
+	return team
+
 func _on_wild_monster_bumped(monster: CharacterBody2D) -> void:
+	## Com varios monstros vagando (ate' MAX_WILD_MONSTERS), mais de um podia
+	## esbarrar no jogador no MESMO frame de fisica antes do primeiro conseguir
+	## pausar tudo — cada esbarrao emitia player_bumped, entao o segundo
+	## disparava OUTRO combate por cima do primeiro. in_combat vira true de
+	## forma sincrona dentro de _enter_combat(), entao esse guard basta.
+	if in_combat:
+		return
 	_enter_combat()
 
 	var combat := combat_scene.instantiate()
@@ -181,7 +302,7 @@ func _on_wild_monster_bumped(monster: CharacterBody2D) -> void:
 		return
 
 	var player_team: Array[CreatureData] = GameState.player.inventory.tamed_creatures
-	var enemy_team: Array[CreatureData] = [monster.creature.duplicate(true)]
+	var enemy_team := _build_wild_encounter(monster.creature)
 	combat.start_combat(player_team, enemy_team)
 
 ## So' o CLIENTE recebe isso. O nome/especie exibido da criatura inimiga
@@ -192,6 +313,7 @@ func _on_wild_monster_bumped(monster: CharacterBody2D) -> void:
 func rpc_start_coop_combat(host_id: int, client_id: int) -> void:
 	if player != null:
 		player.set_physics_process(false)
+	_set_all_torches_enabled(false)
 
 	var combat := combat_scene.instantiate()
 	combat.name = "Combat"
@@ -207,6 +329,8 @@ func rpc_start_coop_combat(host_id: int, client_id: int) -> void:
 
 func _on_client_combat_finished(_victory: bool, combat: CanvasLayer) -> void:
 	combat.queue_free()
+	_restore_overworld_ambient()
+	_set_all_torches_enabled(true)
 	if player != null:
 		player.set_physics_process(true)
 
@@ -218,15 +342,28 @@ func _on_client_combat_finished(_victory: bool, combat: CanvasLayer) -> void:
 func _enter_combat() -> void:
 	in_combat = true
 	player.set_physics_process(false)
+	_set_all_torches_enabled(false)
 	for monster in wild_monsters:
 		if is_instance_valid(monster):
 			monster.set_physics_process(false)
 	if wild_spawn_timer != null:
 		wild_spawn_timer.paused = true
 
+## A luz do addon Lit e' global (nao respeita CanvasLayer — ver
+## light_packer.gd), entao a tocha de QUALQUER avatar (o nosso ou, em
+## multiplayer, o do outro jogador) continuaria vazando pra' tela do combate
+## se nao fosse desligada explicitamente. Reaplicado em todo handler de fim
+## de combate (ver _on_combat_finished/_on_client_combat_finished).
+func _set_all_torches_enabled(value: bool) -> void:
+	for player_node in get_tree().get_nodes_in_group("player"):
+		if player_node.has_method("set_torch_enabled"):
+			player_node.set_torch_enabled(value)
+
 ## defeated_monster e' null pro combate de debug (essa criatura nao existe no mapa).
 func _on_combat_finished(_victory: bool, combat: CanvasLayer, defeated_monster: CharacterBody2D) -> void:
 	combat.queue_free()
+	_restore_overworld_ambient()
+	_set_all_torches_enabled(true)
 
 	if is_instance_valid(defeated_monster):
 		wild_monsters.erase(defeated_monster)
@@ -240,6 +377,14 @@ func _on_combat_finished(_victory: bool, combat: CanvasLayer, defeated_monster: 
 	in_combat = false
 	if wild_spawn_timer != null:
 		wild_spawn_timer.paused = false
+
+## O combate tem seu proprio LitCanvasModulate (mais escuro); ao ser liberado
+## ninguem reaplica o nosso automaticamente (Lit so' publica o global shader
+## param no _enter_tree/em mudanca de propriedade), entao a escuridao do
+## combate ficaria "grudada" no overworld sem isso.
+func _restore_overworld_ambient() -> void:
+	if lit_ambient != null:
+		lit_ambient.color = lit_ambient.color
 
 func _setup_wild_spawn_timer() -> void:
 	wild_spawn_timer = Timer.new()
@@ -332,11 +477,35 @@ func rpc_spawn_scenery(props: Array) -> void:
 		var cell := Vector2i(int(d["cell"][0]), int(d["cell"][1]))
 		_place_scenery_prop(int(d["kind"]), cell)
 
+## Fonte de escuridao ambiente do overworld — o addon Lit substitui o
+## CanvasModulate nativo por isso (ver addons/lit/nodes/lit_canvas_modulate.gd).
+## Tom de anoitecer discreto: da' pra' ver o mapa inteiro sem luz nenhuma, mas
+## a luz do jogador (ver player.gd) se destaca de verdade contra o fundo.
+func _setup_lighting() -> void:
+	lit_ambient = LitCanvasModulate.new()
+	lit_ambient.color = Color(0.34, 0.34, 0.42)
+	lit_ambient.ambient_energy = 1.0
+	add_child(lit_ambient)
+
+## Verde de grama: extremos do gradiente de ruido abaixo (nao alternancia
+## tipo xadrez — ver _build_ground). Nao ha tileset de terreno no projeto (so'
+## icones de item, ver tiles/*.png/tilemap/RPG_Fantasy_Starter_Pack.png), esse
+## e' o jeito escolhido de dar uma variacao mais organica sem arte nova.
+const GROUND_COLOR_LOW := Color(0.27, 0.48, 0.26)
+const GROUND_COLOR_HIGH := Color(0.44, 0.70, 0.40)
+
 func _build_ground() -> void:
 	var ground := Node2D.new()
 	ground.name = "Ground"
 	ground.z_index = -100
 	add_child(ground)
+
+	## Ruido suave (Perlin/simplex via FastNoiseLite) em vez de alternancia
+	## tipo xadrez — manchas organicas de grama mais clara/escura, parecido
+	## com variacao natural de terreno em vez de um padrao mecanico repetido.
+	var noise := FastNoiseLite.new()
+	noise.seed = randi()
+	noise.frequency = 0.18
 
 	for row in range(grid_size):
 		for col in range(grid_size):
@@ -349,9 +518,10 @@ func _build_ground() -> void:
 				Vector2(0, hh),
 				Vector2(-hw, 0),
 			])
-			var is_even := (row + col) % 2 == 0
-			tile.color = Color(0.36, 0.62, 0.36) if is_even else Color(0.31, 0.55, 0.31)
+			var shade := (noise.get_noise_2d(col, row) + 1.0) / 2.0
+			tile.color = GROUND_COLOR_LOW.lerp(GROUND_COLOR_HIGH, shade)
 			tile.position = _grid_to_iso(col, row)
+			tile.material = LitReceiver.shared_material()
 			ground.add_child(tile)
 
 func _grid_to_iso(col: int, row: int) -> Vector2:

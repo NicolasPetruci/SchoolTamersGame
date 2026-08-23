@@ -7,6 +7,13 @@ var grid_pos: Vector2i = Vector2i.ZERO
 var initiative: int = 0
 var has_fled: bool = false
 
+## Raio (em celulas) de visao limpa em combate — parte do sistema de visao/
+## tocha (ver player.gd:starter_torch e combat.gd:VISION_DIM_BAND/
+## VISION_DARK_BAND/_vision_darkness_factor). So' usado pras unidades do
+## time do jogador; alem disso a celula fica progressivamente mais escura
+## pra quem esta jogando, sem esconder nada de verdade da logica do jogo.
+var vision_range: int = 4
+
 var stunned_turns: int = 0
 var poison_turns: int = 0
 var poison_damage: int = 0

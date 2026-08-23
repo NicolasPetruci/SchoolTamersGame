@@ -1,5 +1,7 @@
 extends CharacterBody2D
 
+const LitReceiver := preload("res://common/lit_receiver.gd")
+
 ## Dados do personagem (nome + bolsa). Atributos de combate proprios
 ## do personagem ainda serao definidos e entram aqui futuramente.
 @export var data: PlayerData = PlayerData.new()
@@ -13,8 +15,20 @@ extends CharacterBody2D
 @export var starter_healing_item: ItemData = preload("res://resources/healing_item/exemplo_pocao_pequena.tres")
 @export var starter_healing_item_amount: int = 3
 
+## Item chave com que o jogador comeca a bolsa — carregar a tocha e' o que faz
+## o avatar emitir luz (ver _has_torch/_add_torch_glow), pra' dar pra' enxergar
+## algo no overworld escurecido pelo ambiente do addon Lit.
+@export var starter_torch: KeyItemData = preload("res://resources/key_item/tocha.tres")
+
 var facing: Vector2 = Vector2(0, 1)
 var walk_time: float = 0.0
+
+## Referencia direta pra' poder desligar a luz enquanto dura um combate (ver
+## set_torch_enabled) — sem isso ela continuava acesa em cima do avatar
+## parado no overworld, e o addon Lit e' GLOBAL (nao respeita CanvasLayer:
+## ver light_packer.gd), entao ela vazava e aparecia no meio da tela do
+## combate tambem.
+var _torch_light: LitPointLight2D
 
 ## Multiplayer (Fase 1, MVP): qual peer controla ESTE avatar. Em modo solo
 ## (sem NetworkManager conectado) isso e' ignorado — o jogador sempre
@@ -24,9 +38,14 @@ var peer_id: int = 1
 
 func _ready() -> void:
 	add_to_group("player")
+	material = LitReceiver.shared_material()
 	if not _is_locally_controlled():
 		## Avatar do OUTRO jogador — nao mexe em GameState/save, so' existe
-		## pra ser desenhado na posicao que ele mandar via RPC.
+		## pra ser desenhado na posicao que ele mandar via RPC. Nao da' pra'
+		## saber se ele esta' com a tocha sem sincronizar inventario por RPC
+		## (fora de escopo aqui), entao assume que sim — mesma simplificacao
+		## das criaturas fixas do duelo coop.
+		_add_torch_glow()
 		return
 
 	if SaveManager.pending_load_data != null:
@@ -38,7 +57,43 @@ func _ready() -> void:
 			data.inventory.add_creature(starter_creature.duplicate(true))
 		if data.inventory.healing_items.is_empty():
 			data.inventory.add_item(starter_healing_item, starter_healing_item_amount)
+		if data.inventory.key_items.is_empty():
+			data.inventory.add_item(starter_torch)
 	GameState.register_player(data)
+
+	if _has_torch():
+		_add_torch_glow()
+
+## Compara por resource_path (nao por referencia direta) pra' sobreviver ao
+## save/load: o item volta desserializado como uma instancia nova, mas ainda
+## apontando pro mesmo arquivo .tres externo.
+func _has_torch() -> bool:
+	for stack in data.inventory.key_items:
+		if stack.item != null and stack.item.resource_path == starter_torch.resource_path:
+			return true
+	return false
+
+## Luz suave que acompanha o avatar enquanto ele carrega a tocha (Lit, ver
+## addons/lit).
+func _add_torch_glow() -> void:
+	var glow := LitPointLight2D.new()
+	glow.color = Color(1.0, 0.92, 0.75)
+	glow.energy = 1.3
+	glow.range = 260.0
+	glow.height = 24.0
+	## Sem isso pedra/arvore (ver scenes/main/scenery_prop.gd:_add_light_occluder)
+	## nao bloqueavam nada — a luz atravessava tudo. shadow_enabled desligado
+	## e' o padrao do LitPointLight2D.
+	glow.shadow_enabled = true
+	add_child(glow)
+	_torch_light = glow
+
+## Chamado por main.gd ao entrar/sair de combate (ver _enter_combat/
+## _on_combat_finished) — a luz do overworld nao deve aparecer durante a
+## luta, que tem seu proprio ambiente/iluminacao (ver combat.gd:_build_ui).
+func set_torch_enabled(value: bool) -> void:
+	if _torch_light != null:
+		_torch_light.enabled = value
 
 func _is_locally_controlled() -> bool:
 	if multiplayer.multiplayer_peer == null:
