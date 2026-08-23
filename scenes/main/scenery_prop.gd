@@ -1,21 +1,30 @@
 class_name SceneryProp
 extends StaticBody2D
 
-## Decoracao/obstaculo do overworld. Ocupa exatamente 1 celula do grid
-## isometrico: a colisao e' um losango do mesmo tamanho de
-## IsoGrid.TILE_WIDTH/TILE_HEIGHT (identico ao chao desenhado em main.gd),
-## centrado na propria position (que ja vem de IsoGrid.to_world()/
-## main.gd:_grid_to_iso) — nao um retangulo generico que podia vazar/
-## invadir celulas vizinhas de forma inconsistente. So bloqueia o jogador
-## via colisao fisica (StaticBody2D) — nao ha grade nem sistema de altura no
-## mapa livre, isso e' exclusivo do grid tatico de combate (ver scenes/combat/combat.gd).
+## Decoracao/obstaculo do overworld. Fica centrado em exatamente 1 celula do
+## grid isometrico (position ja vem de IsoGrid.to_world()/main.gd:_grid_to_iso),
+## com a colisao sendo um losango BEM menor que a celula inteira — nao um
+## retangulo generico, e nao mais o losango do tamanho exato da celula (ver
+## COLLISION_SHRINK abaixo pro motivo). So bloqueia o jogador via colisao
+## fisica (StaticBody2D) — nao ha grade nem sistema de altura no mapa livre,
+## isso e' exclusivo do grid tatico de combate (ver scenes/combat/combat.gd).
 enum Kind { PEDRA, ARVORE }
 
 @export var kind: Kind = Kind.PEDRA
 
+## Losangos de celula vizinha colam borda com borda (sem gap nenhum, e' a
+## propria matematica da grade iso). Se a colisao do obstaculo ocupasse o
+## losango INTEIRO da celula, a capsula de colisao do player (raio ~10, ver
+## player.tscn) somada a esse losango sem folga vazava pra celula vizinha —
+## bem mais perto das pontas do losango, onde ele fica fino — travando
+## passagens que deveriam estar livres do lado do obstaculo. Encolhido a 55%
+## do meio-eixo deixa folga real pro player passar colado num obstaculo sem
+## prender, mantendo a propria celula do obstaculo bloqueada.
+const COLLISION_SHRINK := 0.55
+
 func _ready() -> void:
-	var hw := IsoGrid.TILE_WIDTH / 2.0
-	var hh := IsoGrid.TILE_HEIGHT / 2.0
+	var hw := (IsoGrid.TILE_WIDTH / 2.0) * COLLISION_SHRINK
+	var hh := (IsoGrid.TILE_HEIGHT / 2.0) * COLLISION_SHRINK
 	var collision := CollisionPolygon2D.new()
 	collision.polygon = PackedVector2Array([
 		Vector2(0, -hh),
