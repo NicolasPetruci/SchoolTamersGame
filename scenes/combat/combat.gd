@@ -99,6 +99,15 @@ const VISION_FACTOR_DARK := 0.42
 const VISION_FACTOR_HIDDEN := 0.22
 
 var units: Array[CombatUnit] = []
+## Criaturas domadas que NAO estao lutando agora (so' preenchido em modo
+## local — ver start_combat/_swap_active_creature). Trocar pela bolsa poe a
+## ativa aqui e tira uma daqui pra' dentro.
+var player_bench: Array[CreatureData] = []
+## Toda criatura NOSSA que esteve ativa em algum momento desta luta (a
+## inicial + qualquer uma trocada pra' dentro) — usado pra' dividir o XP no
+## final entre todo mundo que participou, nao so' quem terminou a luta (ver
+## _apply_victory_xp). Chave = CreatureData, valor sempre true (so' um set).
+var _player_creatures_used: Dictionary = {}
 var turn_order: Array[CombatUnit] = []
 var turn_index: int = -1
 var round_number: int = 0
@@ -345,12 +354,31 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 	_apply_fit_zoom()
 	_apply_camera_offset()
 
-	for i in player_creatures.size():
-		var u := CombatUnit.new()
-		u.creature = player_creatures[i]
-		u.team = TEAM_PLAYER
-		u.grid_pos = player_spawns[i]
-		units.append(u)
+	player_bench.clear()
+	_player_creatures_used.clear()
+	if network_mode == "local":
+		## So' 1 criatura sua luta por vez agora — as outras ficam de fora
+		## (ver player_bench) ate' voce trocar pela bolsa (ver
+		## _swap_active_creature/_on_combat_swap_requested). So' vale pro
+		## solo: a luta coop em rede continua 1 unidade POR PEER (nao por
+		## criatura — cada indice de player_creatures ali e' um jogador
+		## diferente, ver unit_owner_peer_by_index), entao mantem o
+		## comportamento antigo nesse caso (branch "else" abaixo).
+		if not player_creatures.is_empty():
+			var u := CombatUnit.new()
+			u.creature = player_creatures[0]
+			u.team = TEAM_PLAYER
+			u.grid_pos = player_spawns[0]
+			units.append(u)
+			_player_creatures_used[player_creatures[0]] = true
+			player_bench = player_creatures.slice(1)
+	else:
+		for i in player_creatures.size():
+			var u := CombatUnit.new()
+			u.creature = player_creatures[i]
+			u.team = TEAM_PLAYER
+			u.grid_pos = player_spawns[i]
+			units.append(u)
 
 	for i in enemy_creatures.size():
 		var u := CombatUnit.new()
@@ -1330,9 +1358,13 @@ func _check_victory() -> bool:
 
 const XP_PERCENT_OF_ENEMY_LEVEL_REQUIREMENT := 0.1
 
-## Cada criatura do jogador que sobreviveu ganha XP pelos inimigos derrotados.
 ## Um inimigo de nivel N vale 10% do XP que o nivel N exige (ex: nivel 1 =
-## 10% de 100 = 10 XP), somado entre todos os inimigos da luta.
+## 10% de 100 = 10 XP), somado entre todos os inimigos da luta. Em modo local,
+## esse total e' DIVIDIDO entre toda criatura NOSSA que participou em algum
+## momento (a que comecou + qualquer uma trocada pra' dentro pela bolsa — ver
+## _player_creatures_used/_swap_active_creature): 1 = xp cheio, 2 = metade,
+## 3 = um terco. Fora do modo local (coop em rede), cada unidade sobrevivente
+## ganha o total cheio, como sempre foi (nao ha' troca de criatura nesse modo).
 func _apply_victory_xp() -> void:
 	var total_xp := 0
 	for u in units:
@@ -1342,18 +1374,29 @@ func _apply_victory_xp() -> void:
 	if total_xp <= 0:
 		return
 
-	for u in units:
-		if u.team == TEAM_PLAYER and u.is_alive():
-			var levels_gained := u.creature.add_xp(total_xp)
-			if levels_gained > 0:
-				var msg := "%s ganha %d XP e sobe para o nivel %d!" % [u.creature.creature_name, total_xp, u.creature.level]
-				if u.creature.pending_attribute_points > 0:
-					msg += " Tem ponto(s) de atributo pra distribuir!"
-				_log(msg)
-				for stage_label in u.creature.last_evolutions:
-					_log("%s evolui para %s (%s)!" % [u.creature.creature_name, u.creature.species, stage_label])
-			else:
-				_log("%s ganha %d XP." % [u.creature.creature_name, total_xp])
+	if network_mode == "local":
+		var participants := _player_creatures_used.keys()
+		var share := int(total_xp / maxi(participants.size(), 1))
+		if share <= 0:
+			return
+		for creature: CreatureData in participants:
+			_award_xp(creature, share)
+	else:
+		for u in units:
+			if u.team == TEAM_PLAYER and u.is_alive():
+				_award_xp(u.creature, total_xp)
+
+func _award_xp(creature: CreatureData, amount: int) -> void:
+	var levels_gained := creature.add_xp(amount)
+	if levels_gained > 0:
+		var msg := "%s ganha %d XP e sobe para o nivel %d!" % [creature.creature_name, amount, creature.level]
+		if creature.pending_attribute_points > 0:
+			msg += " Tem ponto(s) de atributo pra distribuir!"
+		_log(msg)
+		for stage_label in creature.last_evolutions:
+			_log("%s evolui para %s (%s)!" % [creature.creature_name, creature.species, stage_label])
+	else:
+		_log("%s ganha %d XP." % [creature.creature_name, amount])
 
 ## Mistura a cor "de base" de uma celula com a cor do destaque atual (se
 ## houver) — assim uma pedra/arvore/unidade dentro do alcance continua
@@ -1745,25 +1788,76 @@ func _attack_tooltip(attack: AttackData) -> String:
 	return "\n".join(lines)
 
 ## Abre a MESMA bolsa do overworld (bag_ui.gd) como dialog dentro do combate —
-## em combat_mode, clicar num item de cura pede pra' usa-lo (ver bag_ui.gd:
-## item_use_requested/combat_mode) em vez de so' mostrar detalhes. Continua
-## sendo uma "acao de jogador" (bonus, nao consome o turno — ver
+## em combat_mode, clicar num item de cura pede pra' usa-lo, e uma criatura do
+## banco pode ser trocada pra dentro (ver bag_ui.gd: item_use_requested/
+## creature_swap_requested/combat_mode) em vez de so' mostrar detalhes.
+## Continua sendo uma "acao de jogador" (bonus, nao consome o turno — ver
 ## player_bonus_actions_remaining).
+##
+## NOTA (bug corrigido): antes conectava bag.visibility_changed, mas
+## CanvasLayer nao tem esse sinal (so' CanvasItem/Control tem) — a conexao
+## dava erro e abortava a funcao ANTES de bag.open() rodar, entao o botao
+## "Bolsa" nao abria nada. bag_ui.gd:close() agora se libera sozinha quando
+## combat_mode esta ligado, entao nao precisa mais desse sinal.
 func _open_combat_bag() -> void:
 	if network_mode != "local" or player_bonus_actions_remaining <= 0:
 		return
 	var bag: CanvasLayer = bag_ui_scene.instantiate()
 	bag.combat_mode = true
+	bag.active_combat_creature = current_unit.creature if current_unit != null else null
+	bag.bench_creatures = player_bench
 	add_child(bag)
 	bag.item_use_requested.connect(_on_combat_bag_item_selected.bind(bag))
-	bag.visibility_changed.connect(func() -> void:
-		if not bag.visible:
-			bag.queue_free())
+	bag.creature_swap_requested.connect(_on_combat_swap_requested.bind(bag))
 	bag.open()
 
 func _on_combat_bag_item_selected(stack: ItemStackData, bag: CanvasLayer) -> void:
 	bag.close()
 	_use_item_stack(stack)
+
+func _on_combat_swap_requested(creature: CreatureData, bag: CanvasLayer) -> void:
+	bag.close()
+	_swap_active_creature(creature)
+
+## Troca a criatura ativa do jogador por uma do banco (ver player_bench) — o
+## banco recebe a que estava lutando, e a estado de batalha (defesa/guardas/
+## atordoamento/etc) e' resetado, ja que e' uma criatura "fresca" entrando.
+## Custa uma acao de jogador (mesmo recurso que usar item — ver
+## player_bonus_actions_remaining), nao consome o turno inteiro.
+func _swap_active_creature(new_creature: CreatureData) -> void:
+	if network_mode != "local" or player_bonus_actions_remaining <= 0:
+		return
+	if not player_bench.has(new_creature):
+		return
+	var player_unit: CombatUnit = null
+	for u in units:
+		if u.team == TEAM_PLAYER:
+			player_unit = u
+			break
+	if player_unit == null:
+		return
+
+	player_bench.erase(new_creature)
+	player_bench.append(player_unit.creature)
+
+	player_unit.creature = new_creature
+	player_unit.is_defending = false
+	player_unit.active_guards.clear()
+	player_unit.temp_defenses.clear()
+	player_unit.active_negative_effect = null
+	player_unit.stunned_turns = 0
+	player_unit.poison_turns = 0
+	player_unit.poison_damage = 0
+	player_unit.rage_bonus_percent = 0.0
+	player_unit.dodges_remaining = new_creature.max_dodges
+
+	_player_creatures_used[new_creature] = true
+	player_bonus_actions_remaining -= 1
+
+	_log("Voce troca para %s!" % new_creature.creature_name)
+	if current_unit == player_unit:
+		_show_action_menu()
+	_refresh_grid_ui()
 
 func _enter_move_mode() -> void:
 	pending_mode = "move"

@@ -10,11 +10,19 @@ enum Tab { CREATURES, HEALING, GENERAL, KEY }
 ## item de CURA (ver _on_item_row_pressed) — quem abriu a bolsa (combat.gd:
 ## _open_combat_bag) decide o que fazer com isso.
 signal item_use_requested(stack: ItemStackData)
+## Emitido so' quando combat_mode esta ligado e o jogador clica em "Trocar"
+## numa criatura do banco (ver _on_creature_swap_pressed) — combat.gd:
+## _on_combat_swap_requested decide o que fazer com isso.
+signal creature_swap_requested(creature: CreatureData)
 
 ## Ligado pelo dialog de combate (ver combat.gd:_open_combat_bag) — muda
-## apenas a interatividade da aba "Cura" (ver _build_item_tab). No overworld
-## (uso normal) fica sempre false.
+## a interatividade das abas "Cura" (ver _build_item_tab) e "Criaturas" (ver
+## _build_creatures_tab). No overworld (uso normal) fica sempre false.
 var combat_mode: bool = false
+## So' preenchido em combat_mode — quem esta lutando agora (nao mostra botao
+## de troca pra ela mesma) e quem esta no banco (ganha botao de troca).
+var active_combat_creature: CreatureData = null
+var bench_creatures: Array[CreatureData] = []
 
 const TAB_LABELS := {
 	Tab.CREATURES: "Criaturas",
@@ -60,8 +68,13 @@ func open() -> void:
 	_refresh()
 	visible = true
 
+## Em combat_mode isso e' sempre uma instancia descartavel criada so' pra
+## esse dialog (ver combat.gd:_open_combat_bag) — se liberta sozinha ao
+## fechar. A bolsa persistente do overworld (combat_mode=false) so' esconde.
 func close() -> void:
 	visible = false
+	if combat_mode:
+		queue_free()
 
 func _build_ui() -> void:
 	var background := ColorRect.new()
@@ -194,9 +207,19 @@ func _build_creatures_tab(inventory: InventoryData) -> void:
 		var label := "%s (Lv %d/%d)" % [creature.creature_name, creature.level, CreatureData.MAX_LEVEL]
 		if creature.pending_attribute_points > 0:
 			label += " [+%d ponto(s)!]" % creature.pending_attribute_points
+		if combat_mode and creature == active_combat_creature:
+			label += " [lutando agora]"
 		var btn := _make_row_button(_creature_icon(creature), label)
 		btn.pressed.connect(_show_creature_detail.bind(creature))
 		_content_container.add_child(btn)
+
+		## So' quem esta no banco (nao a que esta lutando agora) ganha o
+		## botao de troca — ver combat.gd:_swap_active_creature.
+		if combat_mode and bench_creatures.has(creature):
+			var swap_btn := Button.new()
+			swap_btn.text = "Trocar por %s" % creature.creature_name
+			swap_btn.pressed.connect(_on_creature_swap_pressed.bind(creature))
+			_content_container.add_child(swap_btn)
 
 	_creature_detail_container = VBoxContainer.new()
 	_creature_detail_container.add_theme_constant_override("separation", 4)
@@ -226,6 +249,9 @@ func _build_item_tab(stacks: Array[ItemStackData]) -> void:
 
 func _on_item_row_pressed(stack: ItemStackData) -> void:
 	item_use_requested.emit(stack)
+
+func _on_creature_swap_pressed(creature: CreatureData) -> void:
+	creature_swap_requested.emit(creature)
 
 func _show_creature_detail(creature: CreatureData) -> void:
 	_selected_creature = creature
