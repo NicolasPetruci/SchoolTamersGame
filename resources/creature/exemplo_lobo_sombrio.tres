@@ -48,7 +48,7 @@ cost_amount = 3
 damage_dice = 8
 range_squares = 1
 has_damage_type = true
-damage_type = 0
+damage_type = 18
 
 [sub_resource type="Resource" id="Resource_attack_uivo"]
 script = ExtResource("5")
@@ -75,6 +75,7 @@ creature_name = "Lobo Sombrio"
 species = "Lobo"
 level = 5
 types = [0, 9]
+arcane_affinities = [18]
 movement = 4
 attributes = SubResource("Resource_attrs")
 vida = SubResource("Resource_vida")

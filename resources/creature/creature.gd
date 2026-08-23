@@ -23,9 +23,24 @@ const ATTRIBUTE_BONUS_LEVELS := [5, 10, 15, 20, 25, 30]
 
 const MAX_TYPES := 2
 
-## Ate 2 tipos de especie (ver CreatureType). Define vantagem/resistencia/imunidade
-## de dano contra outras criaturas.
+## Ate 2 tipos de especie (ver CreatureType). Isto e' so classificacao/flavor
+## da criatura (Bestas, Humanoides, etc) — desde a taxonomia "Danos &
+## Efeitos" (DamageType/EffectCatalog), NAO tem mais efeito no calculo de
+## dano do combate. Ver arcane_affinities abaixo pro que hoje afeta dano.
 @export var types: Array[CreatureType.Type] = []
+
+const MAX_ARCANE_AFFINITIES := 2
+
+## Afinidades arcanas (ver DamageType.ARCANE_TYPES) — usadas na matriz
+## pedra-papel-tesoura quando esta criatura DEFENDE de um ataque com
+## damage_type Arcano, e no bonus de "mesmo tipo" (+25%) quando ela ATACA
+## com um AttackData de tipo Arcano que tambem esteja aqui.
+@export var arcane_affinities: Array[DamageType.Type] = []
+
+## Defesas equipadas (ver DefenseData): Fisica/Magica/Arcana reduzem dano da
+## categoria correspondente pela metade; Especifica anula 1-3 DamageType.Type
+## inteiros; Especial anula ate 6 efeitos do EffectCatalog.
+@export var defenses: Array[DefenseData] = []
 
 ## Vida mantem a criatura viva. Vigor e usado para tecnicas/ataques sem magia.
 @export var vida: Stat = Stat.new()

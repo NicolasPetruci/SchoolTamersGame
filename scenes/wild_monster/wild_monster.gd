@@ -17,7 +17,18 @@ func _ready() -> void:
 	_home_position = position
 	_pick_new_direction()
 
+## Multiplayer (Fase 1, MVP): so' o HOST simula o vaguear/bump — os outros
+## peers so' recebem a posicao por RPC e desenham. Em modo solo (sem sessao
+## de rede) isso e' sempre true, igual o comportamento de sempre.
+func _is_host_authoritative() -> bool:
+	return multiplayer.multiplayer_peer == null or multiplayer.is_server()
+
 func _physics_process(delta: float) -> void:
+	if not _is_host_authoritative():
+		z_index = int(position.y)
+		queue_redraw()
+		return
+
 	if _triggered:
 		return
 
@@ -31,24 +42,41 @@ func _physics_process(delta: float) -> void:
 	velocity = _direction * speed
 	move_and_slide()
 
+	var clamped_position := IsoGrid.clamp_to_bounds(position)
+	if clamped_position != position:
+		position = clamped_position
+		_pick_new_direction()
+
 	z_index = int(position.y)
 	queue_redraw()
 
+	if multiplayer.multiplayer_peer != null:
+		rpc_receive_position.rpc(position)
+
 	_check_player_bump()
+
+## Espelha player.gd: broadcast leve e "unreliable" da posicao pros outros
+## peers (so' o host chama isso, so' quem nao e' host aplica).
+@rpc("authority", "call_remote", "unreliable")
+func rpc_receive_position(new_position: Vector2) -> void:
+	if _is_host_authoritative():
+		return
+	position = new_position
 
 func _pick_new_direction() -> void:
 	var angle := randf() * TAU
 	_direction = Vector2(cos(angle), sin(angle) * 0.5).normalized()
 	_wander_timer = randf_range(1.0, 3.0)
 
+## Iterar TODOS os nos do grupo "player" (nao so' o primeiro) — em multiplayer
+## pode haver mais de um avatar, e qualquer um esbarrando dispara a luta.
 func _check_player_bump() -> void:
-	var player_node := get_tree().get_first_node_in_group("player")
-	if player_node == null:
-		return
-	if global_position.distance_to(player_node.global_position) <= BUMP_DISTANCE:
-		_triggered = true
-		_direction = Vector2.ZERO
-		player_bumped.emit()
+	for player_node in get_tree().get_nodes_in_group("player"):
+		if global_position.distance_to(player_node.global_position) <= BUMP_DISTANCE:
+			_triggered = true
+			_direction = Vector2.ZERO
+			player_bumped.emit()
+			return
 
 func _draw() -> void:
 	_draw_ellipse(Vector2(0, 4), Vector2(14, 6), Color(0, 0, 0, 0.35))

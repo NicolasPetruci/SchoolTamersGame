@@ -8,11 +8,26 @@ extends CanvasLayer
 @onready var healing_label: Label = $Content/HealingLabel
 @onready var general_label: Label = $Content/GeneralLabel
 @onready var key_label: Label = $Content/KeyLabel
+@onready var save_btn: Button = $Content/SaveButton
+
+var save_slots_scene: PackedScene = preload("res://scenes/save_slots/save_slots.tscn")
 
 func _ready() -> void:
 	visible = false
 	creatures_panel.visible = false
 	creatures_toggle_btn.pressed.connect(_toggle_creatures_panel)
+	save_btn.pressed.connect(_open_save_slots)
+
+## Acesso rapido a "Salvar" sem precisar voltar ao menu principal — reaproveita
+## a mesma SaveSlotsUI que o menu usa pra "Continuar", so' que em modo SAVE.
+func _open_save_slots() -> void:
+	var slots: SaveSlotsUI = save_slots_scene.instantiate()
+	get_tree().root.add_child(slots)
+	slots.open_for_save(_get_player_position)
+
+func _get_player_position() -> Vector2:
+	var player_node := get_tree().get_first_node_in_group("player")
+	return player_node.position if player_node != null else Vector2.ZERO
 
 func toggle() -> void:
 	if visible:

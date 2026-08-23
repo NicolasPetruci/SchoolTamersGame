@@ -16,15 +16,43 @@ extends CharacterBody2D
 var facing: Vector2 = Vector2(0, 1)
 var walk_time: float = 0.0
 
+## Multiplayer (Fase 1, MVP): qual peer controla ESTE avatar. Em modo solo
+## (sem NetworkManager conectado) isso e' ignorado — o jogador sempre
+## controla o proprio avatar, como antes. So' importa quando main.gd spawna
+## um avatar por peer conectado (ver _setup_multiplayer_players()).
+var peer_id: int = 1
+
 func _ready() -> void:
 	add_to_group("player")
-	if data.inventory.tamed_creatures.is_empty():
-		data.inventory.add_creature(starter_creature.duplicate(true))
-	if data.inventory.healing_items.is_empty():
-		data.inventory.add_item(starter_healing_item, starter_healing_item_amount)
+	if not _is_locally_controlled():
+		## Avatar do OUTRO jogador — nao mexe em GameState/save, so' existe
+		## pra ser desenhado na posicao que ele mandar via RPC.
+		return
+
+	if SaveManager.pending_load_data != null:
+		data = SaveManager.pending_load_data.player_data
+		position = SaveManager.pending_load_data.overworld_position
+		SaveManager.pending_load_data = null
+	else:
+		if data.inventory.tamed_creatures.is_empty():
+			data.inventory.add_creature(starter_creature.duplicate(true))
+		if data.inventory.healing_items.is_empty():
+			data.inventory.add_item(starter_healing_item, starter_healing_item_amount)
 	GameState.register_player(data)
 
+func _is_locally_controlled() -> bool:
+	if multiplayer.multiplayer_peer == null:
+		return true
+	return peer_id == multiplayer.get_unique_id()
+
 func _physics_process(delta: float) -> void:
+	if not _is_locally_controlled():
+		## So' desenha onde o dono mandou por ultimo (ver rpc_receive_position) —
+		## nao le input nem processa fisica local pro avatar de outro jogador.
+		z_index = int(position.y)
+		queue_redraw()
+		return
+
 	var input_dir := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	var iso_dir := Vector2(input_dir.x - input_dir.y, (input_dir.x + input_dir.y) * 0.5)
 
@@ -37,9 +65,23 @@ func _physics_process(delta: float) -> void:
 
 	velocity = iso_dir * speed
 	move_and_slide()
+	position = IsoGrid.clamp_to_bounds(position)
 
 	z_index = int(position.y)
 	queue_redraw()
+
+	if multiplayer.multiplayer_peer != null:
+		rpc_receive_position.rpc(position, facing)
+
+## Broadcast leve e "unreliable" de proposito (posicao continua, perder um
+## pacote de vez em quando nao importa — o proximo corrige). So' quem NAO e'
+## dono deste avatar aplica o valor recebido.
+@rpc("any_peer", "call_remote", "unreliable")
+func rpc_receive_position(new_position: Vector2, new_facing: Vector2) -> void:
+	if _is_locally_controlled():
+		return
+	position = new_position
+	facing = new_facing
 
 func _draw() -> void:
 	var bob := sin(walk_time) * 2.0 if velocity.length() > 0.0 else 0.0

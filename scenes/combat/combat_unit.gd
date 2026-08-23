@@ -23,6 +23,72 @@ var rage_bonus_percent: float = 0.0
 
 var _modifiers: Dictionary = {}
 
+## Guardas (efeitos positivos do EffectCatalog) ativas nesta unidade — podem
+## empilhar livremente (regra do sistema: positivos sem limite). Cada
+## entrada: {"kind": EffectCatalog.Kind, "turns_left": int, "magnitude": int}.
+## A logica de CADA guarda (o que ela realmente faz) mora em combat.gd
+## (_apply_guard/_revert_expired_guard) — esta classe so guarda o estado.
+var active_guards: Array[Dictionary] = []
+
+## Defesas temporarias concedidas por Guardas (Resistencia Fisica/Magica/
+## Arcana) — somadas as defesas permanentes da criatura (creature.defenses)
+## enquanto durar. Ver combat.gd: _apply_common_defense_modifiers/_apply_arcane_modifiers.
+var temp_defenses: Array[DefenseData] = []
+
+## Regeneracao (Guarda) — cura por turno, espelhando poison_turns/poison_damage.
+var regen_turns: int = 0
+var regen_amount: int = 0
+
+## O UNICO efeito negativo (Controle de Grupo/Efeito Especial) ativo nesta
+## unidade agora — regra do sistema: negativos nao empilham (max 1 por vez).
+## null = nenhum. Formato igual ao de active_guards quando preenchido:
+## {"kind": EffectCatalog.Kind, "turns_left": int, "magnitude": int}.
+## A mecanica de aplicar/tickar isso vem na proxima leva (Controles de
+## Grupo/Efeitos Especiais) — por enquanto so existe pra Purificacao poder
+## limpar (ver combat.gd _apply_guard, caso PURIFICACAO).
+var active_negative_effect = null
+
+## Passa 1 turno no efeito negativo ativo (se tiver); retorna o que acabou de
+## expirar (pra combat.gd limpar o mecanismo por baixo, ex: poison_turns) ou
+## null se nada expirou/nada estava ativo.
+func tick_negative_effect_end_of_turn():
+	if active_negative_effect == null:
+		return null
+	active_negative_effect["turns_left"] -= 1
+	if active_negative_effect["turns_left"] <= 0:
+		var expired = active_negative_effect
+		active_negative_effect = null
+		return expired
+	return null
+
+func add_guard(kind: int, turns_left: int, magnitude: int) -> Dictionary:
+	var entry := {"kind": kind, "turns_left": turns_left, "magnitude": magnitude}
+	active_guards.append(entry)
+	return entry
+
+func has_guard(kind: int) -> bool:
+	for g in active_guards:
+		if g["kind"] == kind:
+			return true
+	return false
+
+## Soma a magnitude de TODAS as instancias empilhadas dessa guarda (ex: 2x
+## Abencoar = bonus somado das duas).
+func guard_magnitude_sum(kind: int) -> int:
+	var total := 0
+	for g in active_guards:
+		if g["kind"] == kind:
+			total += g["magnitude"]
+	return total
+
+## Remove uma unica instancia (a primeira encontrada) dessa guarda — usado
+## por efeitos consumiveis como Sobrevida/Ressurreicao.
+func remove_one_guard(kind: int) -> void:
+	for i in active_guards.size():
+		if active_guards[i]["kind"] == kind:
+			active_guards.remove_at(i)
+			return
+
 func is_alive() -> bool:
 	return creature.is_alive() and not has_fled
 
@@ -44,12 +110,33 @@ func tick_start_of_turn() -> int:
 		return poison_damage
 	return 0
 
+## Espelha tick_start_of_turn(), mas pra cura (Regeneracao). Separado porque
+## cura nao passa pelas mesmas regras de dano/passivas.
+func tick_regen_start_of_turn() -> int:
+	if regen_turns > 0:
+		regen_turns -= 1
+		return regen_amount
+	return 0
+
 ## Chamado no fim do turno da unidade (duracao de buffs/debuffs).
 func tick_end_of_turn() -> void:
 	for attr in _modifiers.keys().duplicate():
 		_modifiers[attr].turns_left -= 1
 		if _modifiers[attr].turns_left <= 0:
 			_modifiers.erase(attr)
+
+## Passa 1 turno nas Guardas ativas; retorna as que expiraram agora, pra quem
+## chamou (combat.gd) poder desfazer efeitos persistentes (ex: bonus de
+## atributo maximo temporario de Sobremana/Sobrevigor/Camuflagem/Aceleracao).
+func tick_guards_end_of_turn() -> Array[Dictionary]:
+	for g in active_guards:
+		g["turns_left"] -= 1
+	var expired: Array[Dictionary] = []
+	for g in active_guards.duplicate():
+		if g["turns_left"] <= 0:
+			expired.append(g)
+			active_guards.erase(g)
+	return expired
 
 ## Retorna true (e consome) se a unidade esta atordoada e deve perder o turno.
 func consume_stun() -> bool:

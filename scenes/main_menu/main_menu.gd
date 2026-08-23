@@ -1,0 +1,61 @@
+extends Control
+
+var save_slots_scene: PackedScene = preload("res://scenes/save_slots/save_slots.tscn")
+
+func _ready() -> void:
+	anchor_right = 1.0
+	anchor_bottom = 1.0
+	_build_ui()
+
+func _build_ui() -> void:
+	var background := ColorRect.new()
+	background.color = Color(0.08, 0.1, 0.14, 1.0)
+	background.anchor_right = 1.0
+	background.anchor_bottom = 1.0
+	add_child(background)
+
+	var title := Label.new()
+	title.text = "School Tamers"
+	title.position = Vector2(60, 60)
+	title.add_theme_font_size_override("font_size", 32)
+	add_child(title)
+
+	var buttons := VBoxContainer.new()
+	buttons.position = Vector2(60, 140)
+	buttons.custom_minimum_size = Vector2(260, 0)
+	add_child(buttons)
+
+	_add_menu_button(buttons, "Novo Jogo", _on_new_game_pressed)
+	_add_menu_button(buttons, "Continuar", _on_continue_pressed)
+	_add_menu_button(buttons, "Multiplayer", _on_multiplayer_pressed)
+	_add_menu_button(buttons, "Opcoes", _on_options_pressed)
+	_add_menu_button(buttons, "Sair", _on_quit_pressed)
+
+func _add_menu_button(parent: VBoxContainer, label: String, callback: Callable) -> void:
+	var btn := Button.new()
+	btn.text = label
+	btn.custom_minimum_size = Vector2(240, 44)
+	btn.pressed.connect(callback)
+	parent.add_child(btn)
+
+func _on_new_game_pressed() -> void:
+	## Garante que o overworld sempre abre puramente solo por aqui, mesmo se
+	## sobrou uma sessao de rede ativa de uma ida anterior ao Multiplayer.
+	NetworkManager.disconnect_game()
+	SaveManager.pending_load_data = null
+	get_tree().change_scene_to_file("res://scenes/main/main.tscn")
+
+func _on_continue_pressed() -> void:
+	NetworkManager.disconnect_game()
+	var slots: SaveSlotsUI = save_slots_scene.instantiate()
+	add_child(slots)
+	slots.open_for_load()
+
+func _on_multiplayer_pressed() -> void:
+	get_tree().change_scene_to_file("res://scenes/multiplayer_menu/multiplayer_menu.tscn")
+
+func _on_options_pressed() -> void:
+	get_tree().change_scene_to_file("res://scenes/main_menu/options_menu.tscn")
+
+func _on_quit_pressed() -> void:
+	get_tree().quit()

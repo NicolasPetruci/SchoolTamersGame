@@ -49,7 +49,7 @@ cost_amount = 2
 damage_dice = 6
 range_squares = 1
 has_damage_type = true
-damage_type = 7
+damage_type = 13
 
 [sub_resource type="Resource" id="Resource_attack_acido"]
 script = ExtResource("5")
@@ -82,6 +82,7 @@ creature_name = "Slime Verde"
 species = "Slime"
 level = 3
 types = [7]
+arcane_affinities = [13]
 movement = 2
 attributes = SubResource("Resource_attrs")
 growth = SubResource("Resource_growth")

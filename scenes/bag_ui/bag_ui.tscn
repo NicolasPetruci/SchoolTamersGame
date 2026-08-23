@@ -59,3 +59,7 @@ text = "Itens Gerais"
 [node name="KeyLabel" type="Label" parent="Content"]
 layout_mode = 2
 text = "Itens Chave"
+
+[node name="SaveButton" type="Button" parent="Content"]
+layout_mode = 2
+text = "Salvar Jogo"
