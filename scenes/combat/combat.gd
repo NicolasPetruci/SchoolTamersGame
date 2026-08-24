@@ -172,6 +172,10 @@ var _grid_origin: Vector2 = Vector2.ZERO
 
 var action_panel: VBoxContainer
 var log_label: Label
+## Fica sempre visivel (mesmo com o log minimizado) pra' poder reabrir — ver
+## _toggle_log_minimized.
+var log_minimize_btn: Button
+var _log_minimized: bool = false
 var turn_label: Label
 ## Barra de vida logo abaixo do turno (ver _build_ui/_refresh_grid_ui) — segue
 ## a ultima unidade NOSSA que teve turno (ver _hud_tracked_unit), entao
@@ -552,13 +556,23 @@ func _build_ui() -> void:
 	_apply_label_backdrop(inspect_label)
 	add_child(inspect_label)
 
-	## --- Topo-direita: log de combate ---
+	## --- Topo-direita: log de combate (minimizavel) ---
 	log_label = Label.new()
 	log_label.position = Vector2(screen_size.x - LOG_WIDTH - 20, 16)
 	log_label.custom_minimum_size = Vector2(LOG_WIDTH, LOG_HEIGHT)
 	log_label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_apply_label_backdrop(log_label)
 	add_child(log_label)
+	log_label.visible = not _log_minimized
+
+	## Fica no canto superior direito do proprio log, por cima dele — sempre
+	## visivel (mesmo minimizado), ja que e' o unico jeito de reabrir.
+	log_minimize_btn = Button.new()
+	log_minimize_btn.custom_minimum_size = Vector2(26, 26)
+	log_minimize_btn.position = Vector2(screen_size.x - 20 - 26, 16)
+	log_minimize_btn.pressed.connect(_toggle_log_minimized)
+	add_child(log_minimize_btn)
+	_update_log_minimize_button()
 
 	## --- Barra de acao inferior: Ataque/Defesa/Bolsa/Fugir (+ submenus) ---
 	## Fundo escuro atras dela pra destacar da arena clara; o menu fica
@@ -598,6 +612,15 @@ func _apply_label_backdrop(label: Label, padding: float = 8.0) -> void:
 	style.content_margin_top = padding
 	style.content_margin_bottom = padding
 	label.add_theme_stylebox_override("normal", style)
+
+func _toggle_log_minimized() -> void:
+	_log_minimized = not _log_minimized
+	log_label.visible = not _log_minimized
+	_update_log_minimize_button()
+
+func _update_log_minimize_button() -> void:
+	log_minimize_btn.text = "+" if _log_minimized else "-"
+	log_minimize_btn.tooltip_text = "Mostrar log" if _log_minimized else "Minimizar log"
 
 ## Zoom inicial de cada combate: encaixa o tabuleiro inteiro na janela (que
 ## agora e' sempre a tela cheia — ver _build_ui) e aproxima mais um pouco (90%
