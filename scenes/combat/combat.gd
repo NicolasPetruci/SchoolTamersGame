@@ -1806,6 +1806,12 @@ func _open_combat_bag() -> void:
 	bag.combat_mode = true
 	bag.active_combat_creature = current_unit.creature if current_unit != null else null
 	bag.bench_creatures = player_bench
+	## CanvasLayer empilha por VALOR GLOBAL, nao por hierarquia pai/filho — o
+	## proprio combate esta' no layer 20 (ver combat.tscn) e bag_ui.tscn vem
+	## com layer 10 (pensado pro overworld, layer 1). Sem isso a bolsa abria
+	## de verdade, so' que renderizada ATRAS do combate inteiro — por isso
+	## "nada acontecia" ao clicar, sem erro nenhum.
+	bag.layer = 25
 	add_child(bag)
 	bag.item_use_requested.connect(_on_combat_bag_item_selected.bind(bag))
 	bag.creature_swap_requested.connect(_on_combat_swap_requested.bind(bag))
