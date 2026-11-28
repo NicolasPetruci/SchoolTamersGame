@@ -11,6 +11,8 @@ var bag_ui_scene: PackedScene = preload("res://scenes/bag_ui/bag_ui.tscn")
 var combat_scene: PackedScene = preload("res://scenes/combat/combat.tscn")
 var wild_monster_scene: PackedScene = preload("res://scenes/wild_monster/wild_monster.tscn")
 const healer_npc_script := preload("res://scenes/main/healer_npc.gd")
+## So' pra' ler o enum Outcome de combat.gd (ver _on_combat_finished).
+const CombatScript := preload("res://scenes/combat/combat.gd")
 
 ## Criaturas de exemplo usadas so pelo combate de debug (tecla C) e pela
 ## luta coop multiplayer (ver _on_wild_monster_bumped — mesma simplificacao
@@ -66,6 +68,13 @@ var wild_monsters: Array[CharacterBody2D] = []
 var in_combat: bool = false
 var wild_spawn_timer: Timer
 var _wild_monster_next_id: int = 0
+## Aviso modal aberto agora (ver _show_notice) — guardado pra' nao empilhar
+## varios avisos iguais se o jogador esbarrar de novo antes de fechar.
+var _notice_overlay: CanvasLayer = null
+
+## Recarga (segundos) dada ao monstro quando a luta acaba sem vitoria ou nem
+## comeca por falta de criatura viva — ver wild_monster.gd:start_cooldown.
+const MONSTER_COOLDOWN_SECONDS := 5.0
 
 ## --- Multiplayer (Fase 1, MVP) ---
 ## Se ha' uma sessao de rede ativa quando o overworld carrega (chegou aqui
@@ -170,6 +179,11 @@ func _show_heal_confirmation() -> void:
 ## maximo — de graca, sem custo nenhum (o NPC so' pergunta uma vez por clique).
 func _on_heal_confirmed(overlay: CanvasLayer) -> void:
 	overlay.queue_free()
+	_heal_team()
+
+## Mesma cura do curandeiro, separada pra' o desmaio (derrota total — ver
+## _faint) curar exatamente igual sem duplicar o codigo.
+func _heal_team() -> void:
 	if GameState.player == null:
 		return
 	for creature: CreatureData in GameState.player.inventory.tamed_creatures:
@@ -179,6 +193,56 @@ func _on_heal_confirmed(overlay: CanvasLayer) -> void:
 			var stat: Stat = creature.energia.get(pool_name)
 			if stat != null:
 				stat.current_value = stat.max_value
+
+## Aviso modal simples (texto + OK), mesmo padrao/layer do dialog do curandeiro
+## (_show_heal_confirmation). Um aviso novo substitui o anterior em vez de empilhar.
+func _show_notice(text: String) -> void:
+	if is_instance_valid(_notice_overlay):
+		_notice_overlay.queue_free()
+	var overlay := CanvasLayer.new()
+	overlay.layer = 15
+	add_child(overlay)
+	_notice_overlay = overlay
+
+	var bg := ColorRect.new()
+	bg.color = Color(0, 0, 0, 0.5)
+	bg.anchor_right = 1.0
+	bg.anchor_bottom = 1.0
+	overlay.add_child(bg)
+
+	var panel := VBoxContainer.new()
+	panel.anchor_left = 0.5
+	panel.anchor_top = 0.5
+	panel.anchor_right = 0.5
+	panel.anchor_bottom = 0.5
+	panel.offset_left = -170.0
+	panel.offset_top = -55.0
+	panel.offset_right = 170.0
+	panel.offset_bottom = 55.0
+	panel.add_theme_constant_override("separation", 12)
+	overlay.add_child(panel)
+
+	var label := Label.new()
+	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	panel.add_child(label)
+
+	var ok_btn := Button.new()
+	ok_btn.text = "OK"
+	ok_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	ok_btn.pressed.connect(overlay.queue_free)
+	panel.add_child(ok_btn)
+
+## Derrota total no solo: time curado (mesma cura do curandeiro) e avatar
+## posto na celula ao lado do curandeiro (_spawn_healer_npc usa grid_size - 3;
+## grid_size - 4 fica a ~36 px, dentro do INTERACT_DISTANCE do NPC).
+func _faint() -> void:
+	_heal_team()
+	if player != null:
+		player.position = IsoGrid.clamp_to_bounds(_grid_to_iso(grid_size - 4, 3))
+		player.velocity = Vector2.ZERO
+	_show_notice("Voce desmaiou e acordou perto do curandeiro.")
 
 func _start_debug_combat() -> void:
 	if in_combat:
@@ -268,6 +332,14 @@ func _build_wild_encounter(base_creature: CreatureData) -> Array[CreatureData]:
 		team.append(copy)
 	return team
 
+func _has_living_tamed_creature() -> bool:
+	if GameState.player == null:
+		return false
+	for creature: CreatureData in GameState.player.inventory.tamed_creatures:
+		if creature.is_alive():
+			return true
+	return false
+
 func _on_wild_monster_bumped(monster: CharacterBody2D) -> void:
 	## Com varios monstros vagando (ate' MAX_WILD_MONSTERS), mais de um podia
 	## esbarrar no jogador no MESMO frame de fisica antes do primeiro conseguir
@@ -276,6 +348,15 @@ func _on_wild_monster_bumped(monster: CharacterBody2D) -> void:
 	## forma sincrona dentro de _enter_combat(), entao esse guard basta.
 	if in_combat:
 		return
+
+	## Solo sem nenhuma criatura viva: nem comeca a luta (antes virava derrota
+	## instantanea que ainda apagava o monstro). Checado ANTES de _enter_combat
+	## pra' nao pausar nada que depois precisasse ser restaurado.
+	if not _is_multiplayer_active() and not _has_living_tamed_creature():
+		monster.start_cooldown(MONSTER_COOLDOWN_SECONDS)
+		_show_notice("Seus monstros estao sem forcas. Procure o curandeiro.")
+		return
+
 	_enter_combat()
 
 	var combat := combat_scene.instantiate()
@@ -359,15 +440,15 @@ func _set_all_torches_enabled(value: bool) -> void:
 		if player_node.has_method("set_torch_enabled"):
 			player_node.set_torch_enabled(value)
 
-## defeated_monster e' null pro combate de debug (essa criatura nao existe no mapa).
-func _on_combat_finished(_victory: bool, combat: CanvasLayer, defeated_monster: CharacterBody2D) -> void:
+## wild_monster e' null pro combate de debug (essa criatura nao existe no mapa).
+## O monstro so' sai do mapa na VITORIA; fuga/derrota deixam ele com recarga.
+## Solo le combat.outcome (distingue fuga de derrota); o host coop so' tem o
+## bool (sem desmaio nem troca no coop — nao sincronizados).
+func _on_combat_finished(victory: bool, combat: CanvasLayer, wild_monster: CharacterBody2D) -> void:
+	var outcome: int = combat.outcome
 	combat.queue_free()
 	_restore_overworld_ambient()
 	_set_all_torches_enabled(true)
-
-	if is_instance_valid(defeated_monster):
-		wild_monsters.erase(defeated_monster)
-		defeated_monster.queue_free()
 
 	player.set_physics_process(true)
 	for monster in wild_monsters:
@@ -377,6 +458,22 @@ func _on_combat_finished(_victory: bool, combat: CanvasLayer, defeated_monster: 
 	in_combat = false
 	if wild_spawn_timer != null:
 		wild_spawn_timer.paused = false
+
+	if not is_instance_valid(wild_monster):
+		return
+
+	var monster_defeated := victory
+	if not _is_multiplayer_active():
+		monster_defeated = outcome == CombatScript.Outcome.VITORIA
+
+	if monster_defeated:
+		wild_monsters.erase(wild_monster)
+		wild_monster.queue_free()
+		return
+
+	wild_monster.start_cooldown(MONSTER_COOLDOWN_SECONDS)
+	if not _is_multiplayer_active() and outcome == CombatScript.Outcome.DERROTA:
+		_faint()
 
 ## O combate tem seu proprio LitCanvasModulate (mais escuro); ao ser liberado
 ## ninguem reaplica o nosso automaticamente (Lit so' publica o global shader
@@ -442,6 +539,10 @@ func _spawn_scenery() -> void:
 	var center := grid_size / 2
 	occupied[Vector2i(center, center)] = true
 	occupied[Vector2i(2, grid_size - 2)] = true
+	## Celula do curandeiro e a do lado (onde o jogador acorda depois de
+	## desmaiar, ver _faint) — sem pedra/arvore pra' ele nao nascer preso.
+	occupied[Vector2i(grid_size - 3, 3)] = true
+	occupied[Vector2i(grid_size - 4, 3)] = true
 
 	var prop_count := randi_range(SCENERY_MIN_PROPS, SCENERY_MAX_PROPS)
 	var attempts := 0
