@@ -28,6 +28,10 @@ var bench_creatures: Array[CreatureData] = []
 ## e Lentidao, reserva de Sobremana/Sobrevigor). Fora do combate a bolsa
 ## mostra so' o valor base salvo no CreatureData.
 var active_combat_unit: CombatUnit = null
+## Ligado por combat.gd:_open_forced_swap_bag quando a criatura ativa caiu e
+## ainda ha' banco vivo — a escolha e' OBRIGATORIA: sem Fechar/Salvar e sem
+## abas de item (so' a de Criaturas), pra' nao dar pra' sair sem escolher.
+var forced_swap: bool = false
 
 const TAB_LABELS := {
 	Tab.CREATURES: "Criaturas",
@@ -46,6 +50,9 @@ const FALLBACK_CREATURE_ICON_PATH := "res://tiles/eyeball_01.png"
 var save_slots_scene: PackedScene = preload("res://scenes/save_slots/save_slots.tscn")
 
 var _active_tab: Tab = Tab.CREATURES
+var _title_label: Label
+var _tab_bar: HBoxContainer
+var _bottom_row: HBoxContainer
 var _tab_buttons: Dictionary = {}
 var _content_container: VBoxContainer
 var _creature_detail_container: VBoxContainer
@@ -70,6 +77,13 @@ func toggle() -> void:
 		open()
 
 func open() -> void:
+	## Aplicado aqui (e nao em _build_ui) porque quem abre pode setar
+	## forced_swap depois do add_child — open() sempre vem por ultimo.
+	_title_label.text = "Escolha a proxima criatura" if forced_swap else "BOLSA"
+	_tab_bar.visible = not forced_swap
+	_bottom_row.visible = not forced_swap
+	if forced_swap:
+		_active_tab = Tab.CREATURES
 	_refresh()
 	visible = true
 
@@ -100,17 +114,17 @@ func _build_ui() -> void:
 	content.add_theme_constant_override("separation", 10)
 	add_child(content)
 
-	var title := Label.new()
-	title.text = "BOLSA"
-	title.add_theme_font_size_override("font_size", 28)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	content.add_child(title)
+	_title_label = Label.new()
+	_title_label.text = "BOLSA"
+	_title_label.add_theme_font_size_override("font_size", 28)
+	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	content.add_child(_title_label)
 
-	var tab_bar := HBoxContainer.new()
-	tab_bar.add_theme_constant_override("separation", 4)
-	content.add_child(tab_bar)
+	_tab_bar = HBoxContainer.new()
+	_tab_bar.add_theme_constant_override("separation", 4)
+	content.add_child(_tab_bar)
 	for tab in [Tab.CREATURES, Tab.HEALING, Tab.GENERAL, Tab.KEY]:
-		_add_tab_button(tab_bar, tab)
+		_add_tab_button(_tab_bar, tab)
 
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(580, 380)
@@ -122,21 +136,21 @@ func _build_ui() -> void:
 	_content_container.add_theme_constant_override("separation", 6)
 	scroll.add_child(_content_container)
 
-	var bottom_row := HBoxContainer.new()
-	bottom_row.add_theme_constant_override("separation", 8)
-	content.add_child(bottom_row)
+	_bottom_row = HBoxContainer.new()
+	_bottom_row.add_theme_constant_override("separation", 8)
+	content.add_child(_bottom_row)
 
 	var save_btn := Button.new()
 	save_btn.text = "Salvar Jogo"
 	save_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	save_btn.pressed.connect(_open_save_slots)
-	bottom_row.add_child(save_btn)
+	_bottom_row.add_child(save_btn)
 
 	var close_btn := Button.new()
 	close_btn.text = "Fechar"
 	close_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	close_btn.pressed.connect(close)
-	bottom_row.add_child(close_btn)
+	_bottom_row.add_child(close_btn)
 
 func _add_tab_button(parent: HBoxContainer, tab: Tab) -> void:
 	var btn := Button.new()
@@ -212,15 +226,18 @@ func _build_creatures_tab(inventory: InventoryData) -> void:
 		var label := "%s (Lv %d/%d)" % [creature.creature_name, creature.level, CreatureData.MAX_LEVEL]
 		if creature.pending_attribute_points > 0:
 			label += " [+%d ponto(s)!]" % creature.pending_attribute_points
-		if combat_mode and creature == active_combat_creature:
+		if combat_mode and not creature.is_alive():
+			label += " [sem forcas]"
+		elif combat_mode and creature == active_combat_creature:
 			label += " [lutando agora]"
 		var btn := _make_row_button(_creature_icon(creature), label)
 		btn.pressed.connect(_show_creature_detail.bind(creature))
 		_content_container.add_child(btn)
 
-		## So' quem esta no banco (nao a que esta lutando agora) ganha o
-		## botao de troca — ver combat.gd:_swap_active_creature.
-		if combat_mode and bench_creatures.has(creature):
+		## So' quem esta no banco (nao a que esta lutando agora) E viva ganha
+		## o botao de troca — criatura caida nao pode entrar em campo (o
+		## combate tambem rejeita, ver combat.gd:_replace_player_creature).
+		if combat_mode and bench_creatures.has(creature) and creature.is_alive():
 			var swap_btn := Button.new()
 			swap_btn.text = "Trocar por %s" % creature.creature_name
 			swap_btn.pressed.connect(_on_creature_swap_pressed.bind(creature))

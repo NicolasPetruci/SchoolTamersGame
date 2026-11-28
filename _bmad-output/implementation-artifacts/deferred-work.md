@@ -9,3 +9,10 @@ Achados reais que já existiam antes da mudança que os revelou. Cada item cita 
 - **Purificação só limpa o marcador.** Ela zera `active_negative_effect`, mas `stunned_turns`, `poison_turns` e modificadores de atributo criados pelo efeito continuam (Atordoamento purificado ainda tira turnos; Sangramento purificado ainda causa dano).
 - **Cliente em coop calcula movimento/reserva sem as guardas do host.** `rpc_apply_state` não sincroniza `active_guards`/`active_negative_effect`, então destaque de movimento e botão de custo no cliente podem divergir do host (o host valida e recusa em silêncio). Já existia antes com `creature.movement`.
 - **Guarda consumida para resistir não tira a defesa temporária.** Resistência Física/Mágica/Arcana consumida por "qualquer Guarda" (`_consume_any_guard_to_resist`) sai de `active_guards`, mas a entrada correspondente em `temp_defenses` fica até o fim da luta.
+
+## Da revisão de `spec-derrota-troca-monstro.md` (2026-11-28)
+
+- **Espaço abre a bolsa do overworld durante o combate.** `main.gd:_unhandled_input` (`toggle_bag`) não checa `in_combat`; a bolsa (layer 10) fica atrás do combate (20) e aparece no fim da luta, com botão Salvar — dá pra salvar criaturas com vida 0 no meio da luta.
+- **XP dividida inclui criaturas que caíram.** `_apply_victory_xp` reparte entre todas de `_player_creatures_used`. Com a troca obrigatória, vencer depois de perder uma criatura ficou possível: a caída leva parte da XP (e pode subir de nível com vida 0). Decidir a regra com o usuário.
+- **Criatura que saiu pelo Portal do Fim pode voltar por troca voluntária.** Ela vai viva para o banco; a regra "saída de campo" não diz se é definitiva.
+- **Cliente coop nunca remove a cópia do monstro** (sem RPC de despawn) e não vê a transparência da recarga.

@@ -4,6 +4,13 @@ const LitReceiver := preload("res://common/lit_receiver.gd")
 
 signal finished(victory: bool)
 
+## Resultado detalhado da luta, setado ANTES de emitir finished. O sinal
+## continua so' com o bool (host/cliente dependem dele), mas o solo precisa
+## distinguir fuga de derrota (ver main.gd:_on_combat_finished): fuga = monstro
+## em recarga; derrota total = desmaio + recarga.
+enum Outcome { VITORIA, FUGA, DERROTA }
+var outcome: Outcome = Outcome.DERROTA
+
 const TEAM_PLAYER := 0
 const TEAM_ENEMY := 1
 const EFFECT_DURATION_TURNS := 3
@@ -192,6 +199,14 @@ var log_lines: Array[String] = []
 const MAX_PLAYER_BONUS_ACTIONS := 3
 var player_bonus_actions_remaining := MAX_PLAYER_BONUS_ACTIONS
 
+## true quando o jogador fugiu pelo botao Fugir — a luta acaba como FUGA sem
+## abrir a troca obrigatoria (fugir e' sair da luta, nao so' tirar a criatura).
+var _player_chose_flee: bool = false
+## true enquanto a bolsa de troca obrigatoria esta aberta (ativa caiu com
+## banco vivo) — o combate fica "pausado": _start_next_turn nao avanca, e
+## cliques na grade/menu sao ignorados ate a escolha (ver _open_forced_swap_bag).
+var _awaiting_forced_swap: bool = false
+
 ## Menu principal de acao (Ataque/Defesa/Bolsa/Fugir + submenus — ver
 ## _show_main_action_menu), na barra escura centralizada no rodape do HUD.
 var main_action_menu: HBoxContainer
@@ -368,14 +383,23 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 		## criatura — cada indice de player_creatures ali e' um jogador
 		## diferente, ver unit_owner_peer_by_index), entao mantem o
 		## comportamento antigo nesse caso (branch "else" abaixo).
-		if not player_creatures.is_empty():
+		## Entra a PRIMEIRA criatura viva (nao a [0] cega): uma derrota antiga
+		## deixava a lider com vida 0 e toda luta seguinte virava derrota
+		## instantanea. main.gd so' chama isso com pelo menos uma viva; as
+		## caidas ficam no banco so' pra' aparecer na bolsa (a troca rejeita).
+		var lead := _first_living_creature(player_creatures)
+		if lead == null and not player_creatures.is_empty():
+			lead = player_creatures[0]
+		if lead != null:
 			var u := CombatUnit.new()
-			u.creature = player_creatures[0]
+			u.creature = lead
 			u.team = TEAM_PLAYER
 			u.grid_pos = player_spawns[0]
 			units.append(u)
-			_player_creatures_used[player_creatures[0]] = true
-			player_bench = player_creatures.slice(1)
+			_player_creatures_used[lead] = true
+			for c in player_creatures:
+				if c != lead:
+					player_bench.append(c)
 	else:
 		for i in player_creatures.size():
 			var u := CombatUnit.new()
@@ -411,10 +435,20 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 	turn_index = -1
 	round_number = 1
 	player_bonus_actions_remaining = MAX_PLAYER_BONUS_ACTIONS
+	_player_chose_flee = false
+	_awaiting_forced_swap = false
 	for u in units:
 		u.dodges_remaining = u.effective_max_dodges()
 		u.is_defending = false
 	_start_next_turn()
+
+## Funcao pura (static) pra' facilitar teste: primeira criatura com vida, ou
+## null se o time inteiro caiu.
+static func _first_living_creature(creatures: Array[CreatureData]) -> CreatureData:
+	for c in creatures:
+		if c.is_alive():
+			return c
+	return null
 
 func _build_ui() -> void:
 	## Preto acinzentado, simples — o xadrez do grid (ver _refresh_grid_ui)
@@ -732,6 +766,9 @@ func _zoom_camera(delta: float, anchor: Vector2) -> void:
 ## move — ver iso_cell_button.gd.
 func _on_cell_raw_input(event: InputEvent, pos: Vector2i) -> void:
 	if grid_viewport == null or grid_container == null:
+		return
+	## Troca obrigatoria aberta: combate pausado, nada de mover/mirar.
+	if _awaiting_forced_swap:
 		return
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
@@ -1084,6 +1121,15 @@ func _knock_unit_out_of(unit: CombatUnit, from_pos: Vector2i, fall_dir: Vector2i
 	_log("%s fica sem espaco pra ser empurrado — preso junto ao tronco!" % unit.creature.creature_name)
 
 func _start_next_turn() -> void:
+	## Troca obrigatoria (so' solo — coop nao sincroniza troca): checada ANTES
+	## de avancar o indice, entao cobre queda por qualquer fonte (dano, area,
+	## veneno, turno inimigo) e, se a queda foi no proprio turno da criatura,
+	## a substituta nao age agora — o avanco ja' passa pra' proxima da ordem.
+	if _awaiting_forced_swap:
+		return
+	if _needs_forced_swap():
+		_open_forced_swap_bag()
+		return
 	if _check_victory():
 		return
 
@@ -1332,7 +1378,9 @@ func rpc_apply_state(state: Dictionary) -> void:
 		var winner_peer_id: int = state.get("winner_peer_id", -1)
 		for child in action_panel.get_children():
 			child.queue_free()
-		finished.emit(winner_peer_id == multiplayer.get_unique_id())
+		var won: bool = winner_peer_id == multiplayer.get_unique_id()
+		outcome = Outcome.VITORIA if won else Outcome.DERROTA
+		finished.emit(won)
 		return
 
 	if current_unit == null:
@@ -1358,16 +1406,14 @@ func _check_victory() -> bool:
 			else:
 				enemy_alive = true
 
-	if not player_alive:
-		_log("Voce perdeu a luta...")
-		for child in action_panel.get_children():
-			child.queue_free()
-		if network_mode == "host":
-			_broadcast_state_to_client()
-		finished.emit(false)
-		return true
-
+	## Vitoria e' checada ANTES da derrota: se a mesma acao derruba os dois
+	## lados (ex: dano refletido num ataque em area), o inimigo foi vencido —
+	## e _needs_forced_swap ja' pulou a troca contando com isso. Na ordem
+	## inversa o jogador desmaiava com banco vivo e o monstro ficava no mapa.
 	if not enemy_alive:
+		## Inimigo fugindo (Portal do Fim do selvagem) tambem cai aqui: conta
+		## como vitoria com XP, como sempre foi.
+		outcome = Outcome.VITORIA
 		_log("Vitoria!")
 		_apply_victory_xp()
 		for child in action_panel.get_children():
@@ -1375,6 +1421,22 @@ func _check_victory() -> bool:
 		if network_mode == "host":
 			_broadcast_state_to_client()
 		finished.emit(true)
+		return true
+
+	if not player_alive:
+		## Unidade do jogador "nao viva" com has_fled = saiu da luta (Fugir ou
+		## Portal do Fim sem banco vivo) -> FUGA; senao caiu -> DERROTA.
+		var fled := false
+		for u in units:
+			if u.team == TEAM_PLAYER and u.has_fled:
+				fled = true
+		outcome = Outcome.FUGA if fled else Outcome.DERROTA
+		_log("Voce saiu da luta." if fled else "Voce perdeu a luta...")
+		for child in action_panel.get_children():
+			child.queue_free()
+		if network_mode == "host":
+			_broadcast_state_to_client()
+		finished.emit(false)
 		return true
 
 	return false
@@ -1684,7 +1746,7 @@ func _show_main_action_menu() -> void:
 		return
 	for child in main_action_menu.get_children():
 		child.queue_free()
-	if current_unit == null or current_unit.team != TEAM_PLAYER:
+	if current_unit == null or current_unit.team != TEAM_PLAYER or _awaiting_forced_swap:
 		return
 
 	var attack_btn := Button.new()
@@ -1859,15 +1921,32 @@ func _on_combat_swap_requested(creature: CreatureData, bag: CanvasLayer) -> void
 func _swap_active_creature(new_creature: CreatureData) -> void:
 	if network_mode != "local" or player_bonus_actions_remaining <= 0:
 		return
-	if not player_bench.has(new_creature):
-		return
-	var player_unit: CombatUnit = null
-	for u in units:
-		if u.team == TEAM_PLAYER:
-			player_unit = u
-			break
+	var player_unit := _replace_player_creature(new_creature)
 	if player_unit == null:
 		return
+	player_bonus_actions_remaining -= 1
+
+	_log("Voce troca para %s!" % new_creature.creature_name)
+	if current_unit == player_unit:
+		_show_action_menu()
+	_refresh_grid_ui()
+
+func _get_player_unit() -> CombatUnit:
+	for u in units:
+		if u.team == TEAM_PLAYER:
+			return u
+	return null
+
+## Nucleo comum da troca voluntaria (_swap_active_creature) e da obrigatoria
+## (_on_forced_swap_chosen): so' a contabilidade do banco + reset do estado de
+## batalha. Mesma unidade = mesma celula e mesma posicao na iniciativa.
+## Rejeita criatura fora do banco ou sem vida (retorna null).
+func _replace_player_creature(new_creature: CreatureData) -> CombatUnit:
+	if not player_bench.has(new_creature) or not new_creature.is_alive():
+		return null
+	var player_unit := _get_player_unit()
+	if player_unit == null:
+		return null
 
 	player_bench.erase(new_creature)
 	player_bench.append(player_unit.creature)
@@ -1876,12 +1955,62 @@ func _swap_active_creature(new_creature: CreatureData) -> void:
 	player_unit.reset_battle_state()
 
 	_player_creatures_used[new_creature] = true
-	player_bonus_actions_remaining -= 1
+	return player_unit
 
-	_log("Voce troca para %s!" % new_creature.creature_name)
-	if current_unit == player_unit:
-		_show_action_menu()
+func _needs_forced_swap() -> bool:
+	if network_mode != "local" or _player_chose_flee:
+		return false
+	var player_unit := _get_player_unit()
+	if player_unit == null or player_unit.is_alive():
+		return false
+	## Inimigos todos fora (ex: dano refletido derrubou os dois lados) -> a
+	## luta ja' acabou em vitoria; nao faz sentido pedir substituta.
+	var enemy_alive := false
+	for u in units:
+		if u.team == TEAM_ENEMY and u.is_alive():
+			enemy_alive = true
+	if not enemy_alive:
+		return false
+	return _first_living_creature(player_bench) != null
+
+## Abre a bolsa em modo troca obrigatoria e "pausa" o combate: nao ha' await,
+## entao pausar = nao avancar o turno ate _on_forced_swap_chosen chamar
+## _start_next_turn de novo. O menu de acao some pra' nao agir com a caida.
+func _open_forced_swap_bag() -> void:
+	_awaiting_forced_swap = true
+	pending_mode = ""
+	for child in action_panel.get_children():
+		child.queue_free()
+	for child in main_action_menu.get_children():
+		child.queue_free()
+	var player_unit := _get_player_unit()
+	_log("%s nao pode continuar. Escolha a proxima criatura." % player_unit.creature.creature_name)
 	_refresh_grid_ui()
+
+	var bag: CanvasLayer = bag_ui_scene.instantiate()
+	bag.combat_mode = true
+	bag.forced_swap = true
+	bag.active_combat_creature = player_unit.creature
+	bag.active_combat_unit = player_unit
+	bag.bench_creatures = player_bench
+	## Mesmo layer da bolsa de combate normal (acima do combate, layer 20).
+	bag.layer = 25
+	add_child(bag)
+	bag.creature_swap_requested.connect(_on_forced_swap_chosen.bind(bag))
+	bag.open()
+
+## Troca obrigatoria NAO gasta acao bonus (a queda nao foi escolha do jogador).
+## Escolha invalida (caida/fora do banco) mantem a bolsa aberta.
+func _on_forced_swap_chosen(creature: CreatureData, bag: CanvasLayer) -> void:
+	if not _awaiting_forced_swap:
+		return
+	if _replace_player_creature(creature) == null:
+		return
+	bag.close()
+	_awaiting_forced_swap = false
+	_log("%s entra em campo!" % creature.creature_name)
+	_refresh_grid_ui()
+	_start_next_turn()
 
 func _enter_move_mode() -> void:
 	pending_mode = "move"
@@ -1920,6 +2049,8 @@ func _enter_ability_target_mode() -> void:
 ## clique nao fazia nada nesse caso antes; agora "fixa" a descricao da
 ## celula em inspect_label, ja' que o tooltip nativo some ao tirar o mouse).
 func _on_cell_pressed(pos: Vector2i) -> void:
+	if _awaiting_forced_swap:
+		return
 	if pending_mode == "":
 		_show_cell_inspection(pos)
 		return
@@ -2074,6 +2205,11 @@ func _deal_damage(target: CombatUnit, amount: int) -> void:
 	if would_die and _get_passive_kind(target.creature) == PassiveTraitData.Kind.PORTAL_DO_FIM:
 		var roll := Dice.roll(20)
 		if roll > target.creature.passive_trait.escape_dc:
+			## INTERPRETACAO da regra do Son of History pra' combate com time:
+			## na criatura ativa do jogador (solo), escapar = sair de campo. Se
+			## o banco tem criatura viva, abre a troca obrigatoria (ver
+			## _needs_forced_swap); senao a luta acaba como FUGA (ver
+			## _check_victory). A substituta entra sem has_fled (reset_battle_state).
 			target.has_fled = true
 			_log("%s ativa Portal do Fim e escapa da batalha com vida! (rolou %d)" % [target.creature.creature_name, roll])
 			_refresh_grid_ui()
@@ -3099,9 +3235,13 @@ func _try_flee() -> void:
 		_guaranteed_counter_attack(_closest_enemy_of(current_unit), current_unit)
 	elif roll == 20:
 		current_unit.has_fled = true
+		if current_unit.team == TEAM_PLAYER:
+			_player_chose_flee = true
 		_log("%s tira 20 e foge do combate com sucesso garantido!" % current_unit.creature.creature_name)
 	elif roll > 10:
 		current_unit.has_fled = true
+		if current_unit.team == TEAM_PLAYER:
+			_player_chose_flee = true
 		_log("%s fugiu do combate! (rolou %d)" % [current_unit.creature.creature_name, roll])
 	else:
 		_log("%s tentou fugir mas falhou. (rolou %d)" % [current_unit.creature.creature_name, roll])

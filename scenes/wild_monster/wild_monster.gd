@@ -14,6 +14,15 @@ var _home_position: Vector2
 var _direction: Vector2 = Vector2.ZERO
 var _wander_timer: float = 0.0
 var _triggered: bool = false
+## Segundos restantes de recarga (ver start_cooldown) — enquanto > 0 o monstro
+## vagueia mas nao inicia luta, pra' nao emendar uma luta na outra logo apos
+## fuga/derrota (antes _triggered nunca voltava a false e o monstro sumia).
+var _cooldown_left: float = 0.0
+## Depois da recarga, o esbarrao so' volta a valer quando o jogador SAIR do
+## raio de esbarrao — senao quem ficou parado do lado (lendo o aviso, por
+## exemplo) entrava numa luta nova sozinho assim que os 5 s acabavam.
+var _wait_player_leave: bool = false
+const COOLDOWN_ALPHA := 0.4
 
 func _ready() -> void:
 	material = LitReceiver.shared_material()
@@ -34,6 +43,12 @@ func _physics_process(delta: float) -> void:
 
 	if _triggered:
 		return
+
+	if _cooldown_left > 0.0:
+		_cooldown_left -= delta
+		if _cooldown_left <= 0.0:
+			_cooldown_left = 0.0
+			modulate.a = 1.0
 
 	_wander_timer -= delta
 	if _wander_timer <= 0.0:
@@ -56,7 +71,28 @@ func _physics_process(delta: float) -> void:
 	if multiplayer.multiplayer_peer != null:
 		rpc_receive_position.rpc(position)
 
-	_check_player_bump()
+	if _cooldown_left <= 0.0:
+		if _wait_player_leave:
+			if not _is_any_player_in_bump_range():
+				_wait_player_leave = false
+		else:
+			_check_player_bump()
+
+## Chamado por main.gd quando a luta acaba sem vitoria (ou nem comeca, por
+## falta de criatura viva): libera o monstro pra' vaguear de novo, mas sem
+## esbarrar por `seconds` segundos, semitransparente como aviso visual.
+func start_cooldown(seconds: float) -> void:
+	_triggered = false
+	_cooldown_left = seconds
+	_wait_player_leave = true
+	modulate.a = COOLDOWN_ALPHA if seconds > 0.0 else 1.0
+	_pick_new_direction()
+
+func _is_any_player_in_bump_range() -> bool:
+	for player_node in get_tree().get_nodes_in_group("player"):
+		if global_position.distance_to(player_node.global_position) <= BUMP_DISTANCE:
+			return true
+	return false
 
 ## Espelha player.gd: broadcast leve e "unreliable" da posicao pros outros
 ## peers (so' o host chama isso, so' quem nao e' host aplica).

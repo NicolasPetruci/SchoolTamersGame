@@ -165,7 +165,10 @@ func _clamp_dodges_to_effective_max() -> void:
 ## guardas, modificadores, regeneracao, raiva, defesa) — usado quando outra
 ## criatura assume a mesma unidade (troca). Posicao, time e iniciativa ficam.
 ## Chamar DEPOIS de trocar `creature`, pra as esquivas usarem o novo maximo.
+## has_fled tambem zera: quem fugiu (Portal do Fim) foi a criatura ANTERIOR —
+## sem isso a substituta entraria "ja fugida" e a unidade nunca voltaria a agir.
 func reset_battle_state() -> void:
+	has_fled = false
 	is_defending = false
 	active_guards.clear()
 	temp_defenses.clear()
