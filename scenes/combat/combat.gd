@@ -114,7 +114,7 @@ var round_number: int = 0
 var current_unit: CombatUnit
 ## Quantos quadrados current_unit ja andou NESTE turno — pode mover em
 ## varias vezes seguidas, contanto que a soma nao ultrapasse
-## creature.movement (ver _enter_move_mode/_undo_movement). Reseta a cada
+## current_unit.effective_movement() (ver _enter_move_mode/_undo_movement). Reseta a cada
 ## _start_next_turn().
 var movement_used_this_turn: int = 0
 ## Posicao de current_unit no INICIO do turno atual — "Desfazer Movimentacao"
@@ -412,7 +412,7 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 	round_number = 1
 	player_bonus_actions_remaining = MAX_PLAYER_BONUS_ACTIONS
 	for u in units:
-		u.dodges_remaining = u.creature.max_dodges
+		u.dodges_remaining = u.effective_max_dodges()
 		u.is_defending = false
 	_start_next_turn()
 
@@ -755,7 +755,7 @@ func _start_press(pos: Vector2i) -> void:
 	## com movimento sobrando — as mesmas checagens que o antigo botao
 	## "Mover" fazia antes de entrar no modo de selecionar celula.
 	if pending_mode == "" and current_unit != null and _unit_at(pos) == current_unit \
-			and _is_local_player_turn() and current_unit.creature.movement - movement_used_this_turn > 0:
+			and _is_local_player_turn() and current_unit.effective_movement() - movement_used_this_turn > 0:
 		_drag_mode = "unit"
 		_enter_move_mode()
 
@@ -1195,7 +1195,7 @@ func rpc_request_action(action: Dictionary) -> void:
 	match String(action.get("kind", "")):
 		"move":
 			var pos := Vector2i(int(action["pos"][0]), int(action["pos"][1]))
-			var remaining := current_unit.creature.movement - movement_used_this_turn
+			var remaining := current_unit.effective_movement() - movement_used_this_turn
 			if remaining <= 0 or _unit_at(pos) != null or _is_movement_blocked(pos):
 				return
 			var dist := _grid_distance(current_unit.grid_pos, pos)
@@ -1345,7 +1345,7 @@ func rpc_apply_state(state: Dictionary) -> void:
 func _start_new_round() -> void:
 	round_number += 1
 	for u in units:
-		u.dodges_remaining = u.creature.max_dodges
+		u.dodges_remaining = u.effective_max_dodges()
 	_log("--- Rodada %d ---" % round_number)
 
 func _check_victory() -> bool:
@@ -1453,7 +1453,7 @@ func _compute_highlighted_cells() -> void:
 
 	match pending_mode:
 		"move":
-			var remaining := current_unit.creature.movement - movement_used_this_turn
+			var remaining := current_unit.effective_movement() - movement_used_this_turn
 			for pos in cell_buttons.keys():
 				if pos == current_unit.grid_pos:
 					continue
@@ -1828,6 +1828,9 @@ func _open_combat_bag() -> void:
 	var bag: CanvasLayer = bag_ui_scene.instantiate()
 	bag.combat_mode = true
 	bag.active_combat_creature = current_unit.creature if current_unit != null else null
+	## Pra bolsa mostrar movimento/esquivas/reserva EFETIVOS da criatura ativa
+	## (bonus de guardas/negativo vivem no CombatUnit, nao no CreatureData).
+	bag.active_combat_unit = current_unit
 	bag.bench_creatures = player_bench
 	## CanvasLayer empilha por VALOR GLOBAL, nao por hierarquia pai/filho — o
 	## proprio combate esta' no layer 20 (ver combat.tscn) e bag_ui.tscn vem
@@ -1870,15 +1873,7 @@ func _swap_active_creature(new_creature: CreatureData) -> void:
 	player_bench.append(player_unit.creature)
 
 	player_unit.creature = new_creature
-	player_unit.is_defending = false
-	player_unit.active_guards.clear()
-	player_unit.temp_defenses.clear()
-	player_unit.active_negative_effect = null
-	player_unit.stunned_turns = 0
-	player_unit.poison_turns = 0
-	player_unit.poison_damage = 0
-	player_unit.rage_bonus_percent = 0.0
-	player_unit.dodges_remaining = new_creature.max_dodges
+	player_unit.reset_battle_state()
 
 	_player_creatures_used[new_creature] = true
 	player_bonus_actions_remaining -= 1
@@ -1890,7 +1885,7 @@ func _swap_active_creature(new_creature: CreatureData) -> void:
 
 func _enter_move_mode() -> void:
 	pending_mode = "move"
-	var remaining := current_unit.creature.movement - movement_used_this_turn
+	var remaining := current_unit.effective_movement() - movement_used_this_turn
 	_log("Selecione uma celula (ate %d quadrados restantes)." % remaining)
 	_refresh_grid_ui()
 
@@ -1939,7 +1934,7 @@ func _on_cell_pressed(pos: Vector2i) -> void:
 
 	match pending_mode:
 		"move":
-			var remaining := current_unit.creature.movement - movement_used_this_turn
+			var remaining := current_unit.effective_movement() - movement_used_this_turn
 			if remaining <= 0 or _unit_at(pos) != null or _is_movement_blocked(pos):
 				return
 			var dist := _grid_distance(current_unit.grid_pos, pos)
@@ -2609,15 +2604,17 @@ func _apply_guard(caster: CombatUnit, target: CombatUnit, kind: EffectCatalog.Ki
 			_log("%s usa %s e recupera energia de %s (%d%%)." % [caster.creature.creature_name, name, target.creature.creature_name, magnitude])
 
 		EffectCatalog.Kind.SOBREMANA:
-			_apply_temp_max_stat(target, kind, target.creature.energia.mana, magnitude, duration_turns)
-			_log("%s usa %s: +%d de mana maxima em %s por %d turnos." % [caster.creature.creature_name, name, magnitude, target.creature.creature_name, duration_turns])
+			## Reserva temporaria (interpretacao provisoria — ver CombatUnit.reserve_total).
+			target.add_guard(kind, duration_turns, magnitude)
+			_log("%s usa %s: %s ganha uma reserva de %d de mana por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, magnitude, duration_turns])
 
 		EffectCatalog.Kind.REVIGOR:
 			target.creature.vigor.modify(magnitude)
 			_log("%s usa %s e recupera %d de vigor em %s." % [caster.creature.creature_name, name, magnitude, target.creature.creature_name])
 
 		EffectCatalog.Kind.CAMUFLAGEM:
-			target.creature.max_dodges += 1
+			## O +1 no maximo vem de CombatUnit.effective_max_dodges(); aqui so'
+			## libera a esquiva extra ja nesta rodada.
 			target.dodges_remaining += 1
 			target.add_guard(kind, duration_turns, magnitude)
 			_log("%s usa %s: %s ganha +1 esquiva por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, duration_turns])
@@ -2657,8 +2654,9 @@ func _apply_guard(caster: CombatUnit, target: CombatUnit, kind: EffectCatalog.Ki
 			_log("%s usa %s: %s regenera %d de vida por turno, por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, magnitude, duration_turns])
 
 		EffectCatalog.Kind.SOBREVIGOR:
-			_apply_temp_max_stat(target, kind, target.creature.vigor, magnitude, duration_turns)
-			_log("%s usa %s: +%d de vigor maximo em %s por %d turnos." % [caster.creature.creature_name, name, magnitude, target.creature.creature_name, duration_turns])
+			## Reserva temporaria (interpretacao provisoria — ver CombatUnit.reserve_total).
+			target.add_guard(kind, duration_turns, magnitude)
+			_log("%s usa %s: %s ganha uma reserva de %d de vigor por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, magnitude, duration_turns])
 
 		EffectCatalog.Kind.PROTECAO:
 			target.add_guard(kind, duration_turns, magnitude)
@@ -2669,7 +2667,7 @@ func _apply_guard(caster: CombatUnit, target: CombatUnit, kind: EffectCatalog.Ki
 			_log("%s usa %s e cura %d de vida em %s." % [caster.creature.creature_name, name, magnitude, target.creature.creature_name])
 
 		EffectCatalog.Kind.ACELERACAO:
-			target.creature.movement += magnitude
+			## Somado em CombatUnit.effective_movement(), nunca no CreatureData.
 			target.add_guard(kind, duration_turns, magnitude)
 			_log("%s usa %s: +%d de movimento em %s por %d turnos." % [caster.creature.creature_name, name, magnitude, target.creature.creature_name, duration_turns])
 
@@ -2681,12 +2679,6 @@ func _apply_guard(caster: CombatUnit, target: CombatUnit, kind: EffectCatalog.Ki
 			_log("%s tenta usar %s em %s, mas essa Guarda ainda nao tem mecanica implementada." % [caster.creature.creature_name, name, target.creature.creature_name])
 
 	_refresh_grid_ui()
-
-## Aumenta o maximo de um Stat temporariamente (Sobremana/Sobrevigor) e
-## registra a Guarda pra _revert_expired_guard desfazer na expiracao.
-func _apply_temp_max_stat(target: CombatUnit, kind: EffectCatalog.Kind, stat: Stat, amount: int, duration_turns: int) -> void:
-	stat.increase_max(amount)
-	target.add_guard(kind, duration_turns, amount)
 
 ## Concede uma Defesa temporaria (Resistencia Fisica/Magica/Arcana) e registra
 ## a Guarda pra _revert_expired_guard remove-la na expiracao.
@@ -2702,28 +2694,15 @@ func _remove_one_temp_defense(unit: CombatUnit, defense_kind: DefenseData.Kind) 
 			unit.temp_defenses.remove_at(i)
 			return
 
-## Desfaz efeitos persistentes de uma Guarda que acabou de expirar (chamado
-## de _end_action logo apos tick_guards_end_of_turn()). A maioria das Guardas
-## nao precisa de nada aqui — eram so um flag/bonus consultado ao vivo via
-## has_guard()/guard_magnitude_sum() em outro lugar. So as que MUTAM algo
-## persistente (maximo de stat, esquivas extras, movimento extra, defesa
-## temporaria) precisam reverter na expiracao.
+## Chamado de _end_action logo apos tick_guards_end_of_turn() pra cada Guarda
+## que acabou de expirar. Quase todas sao so um flag/bonus consultado ao vivo
+## (has_guard()/guard_magnitude_sum() e os efetivos de CombatUnit —
+## Camuflagem/Aceleracao/Sobremana/Sobrevigor NAO tocam o CreatureData, entao
+## nao ha nada a desfazer). So as Resistencias guardam uma defesa temporaria
+## no CombatUnit que precisa sair junto.
 func _revert_expired_guard(unit: CombatUnit, guard: Dictionary) -> void:
 	var kind: int = guard["kind"]
-	var magnitude: int = guard["magnitude"]
 	match kind:
-		EffectCatalog.Kind.SOBREMANA:
-			var stat := unit.creature.energia.mana
-			stat.max_value = maxi(0, stat.max_value - magnitude)
-			stat.current_value = clampi(stat.current_value - magnitude, 0, stat.max_value)
-		EffectCatalog.Kind.SOBREVIGOR:
-			var stat := unit.creature.vigor
-			stat.max_value = maxi(0, stat.max_value - magnitude)
-			stat.current_value = clampi(stat.current_value - magnitude, 0, stat.max_value)
-		EffectCatalog.Kind.CAMUFLAGEM:
-			unit.creature.max_dodges = maxi(1, unit.creature.max_dodges - 1)
-		EffectCatalog.Kind.ACELERACAO:
-			unit.creature.movement = maxi(1, unit.creature.movement - magnitude)
 		EffectCatalog.Kind.RESISTENCIA_MAGICA:
 			_remove_one_temp_defense(unit, DefenseData.Kind.MAGICA)
 		EffectCatalog.Kind.RESISTENCIA_FISICA:
@@ -2767,7 +2746,7 @@ func _consume_any_guard_to_resist(target: CombatUnit, kind: EffectCatalog.Kind) 
 	if target.active_guards.is_empty():
 		return false
 	var blocking: Dictionary = target.active_guards[0]
-	target.active_guards.remove_at(0)
+	target.remove_guard_at(0)
 	_log("%s usa %s pra resistir a %s!" % [target.creature.creature_name, EffectCatalog.name_of(blocking["kind"]), EffectCatalog.name_of(kind)])
 	return true
 
@@ -2901,7 +2880,14 @@ func _apply_instant_group_control(caster: CombatUnit, target: CombatUnit, kind: 
 				return
 			var stolen := 0
 			for stat in [target.creature.energia.mana, target.creature.energia.ki, target.creature.energia.usos, target.creature.energia.runas, target.creature.energia.bruxarias, target.creature.energia.feiticarias]:
-				var amount := mini(stat.current_value, magnitude)
+				var to_steal := magnitude
+				## Reserva de Sobremana conta como mana disponivel: sai primeiro,
+				## mesma regra do gasto (ver _spend_resource).
+				if stat == target.creature.energia.mana:
+					var from_reserve := to_steal - target.consume_reserve(EffectCatalog.Kind.SOBREMANA, to_steal)
+					stolen += from_reserve
+					to_steal -= from_reserve
+				var amount := mini(stat.current_value, to_steal)
 				stat.modify(-amount)
 				stolen += amount
 			_log("%s rouba %d de energia de %s!" % [caster.creature.creature_name, stolen, target.creature.creature_name])
@@ -2917,8 +2903,12 @@ func _apply_instant_group_control(caster: CombatUnit, target: CombatUnit, kind: 
 		EffectCatalog.Kind.ROUBO_DE_VIGOR:
 			if _consume_guard_to_resist(target, EffectCatalog.Kind.PROTECAO, kind):
 				return
-			var amount := mini(target.creature.vigor.current_value, magnitude)
-			target.creature.vigor.modify(-amount)
+			## Reserva de Sobrevigor sai primeiro (mesma regra do gasto); o
+			## ladrao recebe tudo no vigor base dele.
+			var from_reserve := magnitude - target.consume_reserve(EffectCatalog.Kind.SOBREVIGOR, magnitude)
+			var from_base := mini(target.creature.vigor.current_value, magnitude - from_reserve)
+			target.creature.vigor.modify(-from_base)
+			var amount := from_reserve + from_base
 			caster.creature.vigor.modify(amount)
 			_log("%s rouba %d de vigor de %s!" % [caster.creature.creature_name, amount, target.creature.creature_name])
 
@@ -3046,7 +3036,9 @@ func _apply_special_effect(caster: CombatUnit, target: CombatUnit, kind: EffectC
 			_log("%s usa %s em %s: -%d de Resistencia por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, magnitude, duration_turns])
 
 		EffectCatalog.Kind.LENTIDAO:
-			target.creature.movement = maxi(0, target.creature.movement - magnitude)
+			## Subtraido em CombatUnit.effective_movement() enquanto este for o
+			## active_negative_effect — Purificacao/substituicao/fim da luta
+			## devolvem o movimento sozinhos, o CreatureData nunca muda.
 			_log("%s usa %s em %s: -%d de movimento por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, magnitude, duration_turns])
 
 		EffectCatalog.Kind.INUTILIZACAO:
@@ -3066,16 +3058,14 @@ func _apply_special_effect(caster: CombatUnit, target: CombatUnit, kind: EffectC
 ## Desfaz o mecanismo por baixo de um Controle de Grupo/Efeito Especial
 ## persistente que acabou de expirar (chamado de _end_action). Os "de veneno"
 ## encerram poison_turns na forca (caso o marcador expire antes/depois do
-## proprio contador por qualquer motivo de sincronia); Lentidao devolve o
-## movimento perdido.
+## proprio contador por qualquer motivo de sincronia). Lentidao nao precisa de
+## nada aqui: e' derivada de active_negative_effect em
+## CombatUnit.effective_movement(), entao some sozinha quando o marcador sai.
 func _revert_expired_negative_effect(unit: CombatUnit, negative: Dictionary) -> void:
 	var kind: int = negative["kind"]
-	var magnitude: int = negative["magnitude"]
 	match kind:
 		EffectCatalog.Kind.AFOGADO, EffectCatalog.Kind.RADIOATIVO, EffectCatalog.Kind.QUEIMADURA, EffectCatalog.Kind.EPIDEMIA, EffectCatalog.Kind.SUFOCADO, EffectCatalog.Kind.ENVENENADO, EffectCatalog.Kind.IMPUREZA, EffectCatalog.Kind.SANGRAMENTO, EffectCatalog.Kind.ANEMICO, EffectCatalog.Kind.NECROSE:
 			unit.poison_turns = 0
-		EffectCatalog.Kind.LENTIDAO:
-			unit.creature.movement += magnitude
 		_:
 			pass
 	_log("O efeito de %s em %s termina." % [EffectCatalog.name_of(kind), unit.creature.creature_name])
@@ -3168,11 +3158,14 @@ func _run_ai_turn() -> void:
 			_end_action()
 			return
 
-		var steps := mini(path.size(), current_unit.creature.movement)
-		current_unit.grid_pos = path[steps - 1]
-		_log("%s se aproxima." % current_unit.creature.creature_name)
-		_refresh_grid_ui()
-		dist = _grid_distance(current_unit.grid_pos, target.grid_pos)
+		## Movimento efetivo pode ser 0 (Lentidao) — sem o guard, path[-1]
+		## teleportaria a IA pro fim do caminho.
+		var steps := mini(path.size(), current_unit.effective_movement())
+		if steps > 0:
+			current_unit.grid_pos = path[steps - 1]
+			_log("%s se aproxima." % current_unit.creature.creature_name)
+			_refresh_grid_ui()
+			dist = _grid_distance(current_unit.grid_pos, target.grid_pos)
 
 	if dist <= 1:
 		_use_basic_attack(target)
@@ -3310,7 +3303,7 @@ func _find_height_advantage_move(unit: CombatUnit, target: CombatUnit) -> Array[
 				continue
 
 			var path := _bfs_path_to_exact_cell(unit.grid_pos, candidate)
-			if path.is_empty() or path.size() > unit.creature.movement:
+			if path.is_empty() or path.size() > unit.effective_movement():
 				continue
 
 			best_height = candidate_height
@@ -3362,14 +3355,31 @@ func _get_resource_stat(unit: CombatUnit, cost_type: AttackData.CostType) -> Sta
 		AttackData.CostType.FEITICARIAS: return unit.creature.energia.feiticarias
 		_: return null
 
+## Guarda cuja reserva temporaria cobre esse custo (Sobremana → Mana,
+## Sobrevigor → Vigor), ou -1 se nenhuma.
+func _reserve_guard_for(cost_type: AttackData.CostType) -> int:
+	match cost_type:
+		AttackData.CostType.MANA: return EffectCatalog.Kind.SOBREMANA
+		AttackData.CostType.VIGOR: return EffectCatalog.Kind.SOBREVIGOR
+		_: return -1
+
 func _has_enough_resource(unit: CombatUnit, cost_type: AttackData.CostType, amount: int) -> bool:
 	var stat := _get_resource_stat(unit, cost_type)
-	return stat == null or stat.current_value >= amount
+	if stat == null:
+		return true
+	var reserve_kind := _reserve_guard_for(cost_type)
+	var reserve := unit.reserve_total(reserve_kind) if reserve_kind >= 0 else 0
+	return stat.current_value + reserve >= amount
 
+## A reserva temporaria (Sobremana/Sobrevigor) e' gasta primeiro; so' o que
+## sobrar sai do recurso base da criatura.
 func _spend_resource(unit: CombatUnit, cost_type: AttackData.CostType, amount: int) -> void:
 	var stat := _get_resource_stat(unit, cost_type)
-	if stat != null:
-		stat.modify(-amount)
+	if stat == null:
+		return
+	var reserve_kind := _reserve_guard_for(cost_type)
+	var rest := unit.consume_reserve(reserve_kind, amount) if reserve_kind >= 0 else amount
+	stat.modify(-rest)
 
 func _cost_type_name(cost_type: AttackData.CostType) -> String:
 	match cost_type:
