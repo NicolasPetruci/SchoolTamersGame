@@ -1873,15 +1873,7 @@ func _swap_active_creature(new_creature: CreatureData) -> void:
 	player_bench.append(player_unit.creature)
 
 	player_unit.creature = new_creature
-	player_unit.is_defending = false
-	player_unit.active_guards.clear()
-	player_unit.temp_defenses.clear()
-	player_unit.active_negative_effect = null
-	player_unit.stunned_turns = 0
-	player_unit.poison_turns = 0
-	player_unit.poison_damage = 0
-	player_unit.rage_bonus_percent = 0.0
-	player_unit.dodges_remaining = player_unit.effective_max_dodges()
+	player_unit.reset_battle_state()
 
 	_player_creatures_used[new_creature] = true
 	player_bonus_actions_remaining -= 1

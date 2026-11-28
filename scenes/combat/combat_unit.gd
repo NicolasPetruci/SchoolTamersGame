@@ -161,6 +161,24 @@ func consume_reserve(kind: int, amount: int) -> int:
 func _clamp_dodges_to_effective_max() -> void:
 	dodges_remaining = mini(dodges_remaining, effective_max_dodges())
 
+## Zera tudo que pertence a criatura que estava nesta unidade (efeitos,
+## guardas, modificadores, regeneracao, raiva, defesa) — usado quando outra
+## criatura assume a mesma unidade (troca). Posicao, time e iniciativa ficam.
+## Chamar DEPOIS de trocar `creature`, pra as esquivas usarem o novo maximo.
+func reset_battle_state() -> void:
+	is_defending = false
+	active_guards.clear()
+	temp_defenses.clear()
+	active_negative_effect = null
+	stunned_turns = 0
+	poison_turns = 0
+	poison_damage = 0
+	regen_turns = 0
+	regen_amount = 0
+	rage_bonus_percent = 0.0
+	_modifiers.clear()
+	dodges_remaining = effective_max_dodges()
+
 func is_alive() -> bool:
 	return creature.is_alive() and not has_fled
 
