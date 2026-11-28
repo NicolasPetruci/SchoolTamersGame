@@ -1,0 +1,3 @@
+# Override do time: carrega as regras do projeto ao ativar o agente.
+[agent]
+persistent_facts = ["file:{project-root}/_bmad-output/project-context.md"]
