@@ -23,6 +23,11 @@ var combat_mode: bool = false
 ## de troca pra ela mesma) e quem esta no banco (ganha botao de troca).
 var active_combat_creature: CreatureData = null
 var bench_creatures: Array[CreatureData] = []
+## So' preenchido em combat_mode — a unidade de combate da criatura ativa,
+## de onde saem os valores EFETIVOS (movimento/esquivas com bonus de guardas
+## e Lentidao, reserva de Sobremana/Sobrevigor). Fora do combate a bolsa
+## mostra so' o valor base salvo no CreatureData.
+var active_combat_unit: CombatUnit = null
 
 const TAB_LABELS := {
 	Tab.CREATURES: "Criaturas",
@@ -280,18 +285,33 @@ func _show_creature_detail(creature: CreatureData) -> void:
 		xp_label.text = "XP: nivel maximo"
 	_creature_detail_container.add_child(xp_label)
 
+	## Unidade de combate SO' quando a criatura detalhada e' a que esta lutando
+	## agora — banco e overworld mostram o valor base.
+	var unit: CombatUnit = null
+	if combat_mode and active_combat_unit != null and active_combat_unit.creature == creature:
+		unit = active_combat_unit
+
 	_add_section_header(_creature_detail_container, "Estado atual")
 	_add_stat_bar(_creature_detail_container, "Vida", creature.vida)
-	_add_stat_bar(_creature_detail_container, "Vigor", creature.vigor)
+	var vigor_reserve := unit.reserve_total(EffectCatalog.Kind.SOBREVIGOR) if unit != null else 0
+	_add_stat_bar(_creature_detail_container, "Vigor", creature.vigor, vigor_reserve)
 	## So' mostra os poois de energia que a criatura realmente usa (max > 0) —
 	## a maioria fica zerada (ver EnergyPool), listar todo mundo so' poluiria.
 	for pool_name in ["mana", "ki", "usos", "runas", "bruxarias", "feiticarias"]:
 		var stat: Stat = creature.energia.get(pool_name)
-		if stat != null and stat.max_value > 0:
-			_add_stat_bar(_creature_detail_container, pool_name.capitalize(), stat)
+		var reserve := 0
+		if pool_name == "mana" and unit != null:
+			reserve = unit.reserve_total(EffectCatalog.Kind.SOBREMANA)
+		if stat != null and (stat.max_value > 0 or reserve > 0):
+			_add_stat_bar(_creature_detail_container, pool_name.capitalize(), stat, reserve)
 
 	var combat_stats := Label.new()
-	combat_stats.text = "Movimentacao: %d   Classe de Esquiva: %d   Esquivas/rodada: %d" % [creature.movement, creature.dodge_class, creature.max_dodges]
+	var movement_text := str(creature.movement)
+	var dodges_text := str(creature.max_dodges)
+	if unit != null:
+		movement_text = _effective_text(unit.effective_movement(), creature.movement)
+		dodges_text = _effective_text(unit.effective_max_dodges(), creature.max_dodges)
+	combat_stats.text = "Movimentacao: %s   Classe de Esquiva: %d   Esquivas/rodada: %s" % [movement_text, creature.dodge_class, dodges_text]
 	_creature_detail_container.add_child(combat_stats)
 
 	_add_section_header(_creature_detail_container, "Atributos")
@@ -353,12 +373,14 @@ func _add_section_header(parent: VBoxContainer, text: String) -> void:
 
 ## Numero exato (current/max) acima de uma barra — a ProgressBar sozinha so'
 ## daria a fracao, e "estado atual" pede o valor certo, nao so' aproximado.
-func _add_stat_bar(parent: VBoxContainer, label_text: String, stat: Stat) -> void:
+func _add_stat_bar(parent: VBoxContainer, label_text: String, stat: Stat, reserve: int = 0) -> void:
 	var row := VBoxContainer.new()
 	row.add_theme_constant_override("separation", 2)
 
 	var lbl := Label.new()
 	lbl.text = "%s: %d/%d" % [label_text, stat.current_value, stat.max_value]
+	if reserve > 0:
+		lbl.text += " (+%d reserva)" % reserve
 	lbl.add_theme_font_size_override("font_size", 13)
 	row.add_child(lbl)
 
@@ -371,6 +393,13 @@ func _add_stat_bar(parent: VBoxContainer, label_text: String, stat: Stat) -> voi
 	row.add_child(bar)
 
 	parent.add_child(row)
+
+## "4 (3 +1)" quando ha bonus/penalidade; so' "3" quando efetivo == base.
+func _effective_text(effective: int, base: int) -> String:
+	if effective == base:
+		return str(base)
+	var delta := effective - base
+	return "%d (%d %s%d)" % [effective, base, "+" if delta > 0 else "-", absi(delta)]
 
 func _on_attribute_point_chosen(creature: CreatureData, attr: CombatAttributes.AttributeType) -> void:
 	creature.apply_attribute_point(attr)

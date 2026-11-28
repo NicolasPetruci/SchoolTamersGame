@@ -33,8 +33,10 @@ var _modifiers: Dictionary = {}
 ## Guardas (efeitos positivos do EffectCatalog) ativas nesta unidade — podem
 ## empilhar livremente (regra do sistema: positivos sem limite). Cada
 ## entrada: {"kind": EffectCatalog.Kind, "turns_left": int, "magnitude": int}.
-## A logica de CADA guarda (o que ela realmente faz) mora em combat.gd
-## (_apply_guard/_revert_expired_guard) — esta classe so guarda o estado.
+## Em Sobremana/Sobrevigor, "magnitude" e' o quanto AINDA RESTA da reserva
+## (consume_reserve debita direto da entrada). A aplicacao de cada guarda mora
+## em combat.gd (_apply_guard/_revert_expired_guard); os bonus derivados delas
+## (esquivas, movimento, reserva) sao calculados aqui — ver effective_*().
 var active_guards: Array[Dictionary] = []
 
 ## Defesas temporarias concedidas por Guardas (Resistencia Fisica/Magica/
@@ -93,8 +95,71 @@ func guard_magnitude_sum(kind: int) -> int:
 func remove_one_guard(kind: int) -> void:
 	for i in active_guards.size():
 		if active_guards[i]["kind"] == kind:
-			active_guards.remove_at(i)
+			remove_guard_at(i)
 			return
+
+## Unico jeito de tirar uma guarda da lista fora da expiracao (ver tambem
+## tick_guards_end_of_turn) — garante que bonus derivados dela (ex: esquiva
+## extra da Camuflagem) somem junto, sem precisar de reversao nenhuma.
+func remove_guard_at(index: int) -> void:
+	active_guards.remove_at(index)
+	_clamp_dodges_to_effective_max()
+
+## --- Valores efetivos de combate (bonus derivados de guardas/negativo) ---
+## Camuflagem/Aceleracao/Lentidao/Sobremana/Sobrevigor NUNCA escrevem no
+## CreatureData (que e' a criatura domada persistente, salva em disco) — o
+## bonus e' recalculado a partir de active_guards/active_negative_effect a
+## cada leitura. Assim, qualquer caminho que tire a guarda/efeito da lista
+## (expiracao, fim da luta, troca, guarda consumida pra resistir, Purificacao,
+## substituicao de negativo) tira o bonus junto, sem reversao pareada.
+
+## max_dodges da criatura + 1 por Camuflagem ativa (empilha).
+func effective_max_dodges() -> int:
+	var bonus := 0
+	for g in active_guards:
+		if g["kind"] == EffectCatalog.Kind.CAMUFLAGEM:
+			bonus += 1
+	return creature.max_dodges + bonus
+
+## Movimento da criatura + Aceleracoes ativas - Lentidao ativa, nunca abaixo de 0.
+func effective_movement() -> int:
+	return maxi(0, creature.movement + movement_bonus())
+
+## So o delta (pode ser negativo) — usado pra exibir "4 (3 +1)" na bolsa.
+func movement_bonus() -> int:
+	var delta := guard_magnitude_sum(EffectCatalog.Kind.ACELERACAO)
+	if active_negative_effect != null and active_negative_effect["kind"] == EffectCatalog.Kind.LENTIDAO:
+		delta -= int(active_negative_effect["magnitude"])
+	return delta
+
+## Reserva temporaria de Sobremana (mana) / Sobrevigor (vigor): a magnitude
+## de cada entrada da guarda e' o quanto ainda resta da reserva dela.
+## INTERPRETACAO PROVISORIA da regra do Son of History: a fonte so diz
+## "+mana/+vigor"; aqui virou uma reserva gasta antes do recurso base, que
+## some quando a guarda sai (expiracao ou descarte) e nunca mexe no maximo
+## salvo da criatura. Energizacao/Revigor recarregam so o recurso base.
+func reserve_total(kind: int) -> int:
+	return guard_magnitude_sum(kind)
+
+## Debita amount das reservas dessa guarda (mais antigas primeiro) e devolve
+## o que FALTOU cobrir — o chamador cobra esse resto do recurso base.
+## Entradas zeradas continuam ate expirar (ainda contam como "qualquer Guarda").
+func consume_reserve(kind: int, amount: int) -> int:
+	var remaining := amount
+	for g in active_guards:
+		if remaining <= 0:
+			break
+		if g["kind"] != kind:
+			continue
+		var used := mini(int(g["magnitude"]), remaining)
+		g["magnitude"] -= used
+		remaining -= used
+	return remaining
+
+## Camuflagem saindo (qualquer caminho) nao deixa sobrar esquiva acima do
+## novo maximo efetivo.
+func _clamp_dodges_to_effective_max() -> void:
+	dodges_remaining = mini(dodges_remaining, effective_max_dodges())
 
 func is_alive() -> bool:
 	return creature.is_alive() and not has_fled
@@ -133,16 +198,17 @@ func tick_end_of_turn() -> void:
 			_modifiers.erase(attr)
 
 ## Passa 1 turno nas Guardas ativas; retorna as que expiraram agora, pra quem
-## chamou (combat.gd) poder desfazer efeitos persistentes (ex: bonus de
-## atributo maximo temporario de Sobremana/Sobrevigor/Camuflagem/Aceleracao).
+## chamou (combat.gd) poder desfazer o que ainda e' persistente (ex: defesa
+## temporaria de Resistencia Fisica/Magica/Arcana) e logar o fim.
 func tick_guards_end_of_turn() -> Array[Dictionary]:
 	for g in active_guards:
 		g["turns_left"] -= 1
 	var expired: Array[Dictionary] = []
-	for g in active_guards.duplicate():
-		if g["turns_left"] <= 0:
-			expired.append(g)
-			active_guards.erase(g)
+	for i in range(active_guards.size() - 1, -1, -1):
+		if active_guards[i]["turns_left"] <= 0:
+			expired.push_front(active_guards[i])
+			active_guards.remove_at(i)
+	_clamp_dodges_to_effective_max()
 	return expired
 
 ## Retorna true (e consome) se a unidade esta atordoada e deve perder o turno.
