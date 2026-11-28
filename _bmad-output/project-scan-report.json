@@ -1,0 +1,51 @@
+{
+  "workflow_version": "1.2.0",
+  "timestamps": {
+    "started": "2026-11-28T00:00:00Z",
+    "last_updated": "2026-11-28T00:00:00Z",
+    "completed": "2026-11-28T00:00:00Z"
+  },
+  "mode": "initial_scan",
+  "scan_level": "exhaustive",
+  "project_root": "D:/Projetos Nicolas/RepoSchoolTamers/SchoolTamersGame",
+  "output_folder": "D:/Projetos Nicolas/RepoSchoolTamers/SchoolTamersGame/docs",
+  "completed_steps": [
+    {"step": "step_1", "status": "completed", "summary": "Classificado como monolito, 1 parte, project_type_id=game (Godot 4.7 / GDScript)"},
+    {"step": "step_2", "status": "completed", "summary": "Nenhuma doc existente no projeto (docs/ vazia); usuario pediu cobertura total sem foco"},
+    {"step": "step_3", "status": "completed", "summary": "Stack: Godot 4.7 Forward Plus, GDScript, addon Lit 1.1.2, ENet, ResourceSaver"},
+    {"step": "step_4", "status": "completed", "summary": "Leitura exaustiva em lotes: common/ (6 scripts), resources/ (22 scripts + 15 .tres), scenes/ (14 scripts + 9 .tscn, incluindo combat.gd 3384 linhas); estado, componentes, dados e assets documentados"},
+    {"step": "step_5", "status": "completed", "summary": "source-tree-analysis.md escrito"},
+    {"step": "step_6", "status": "completed", "summary": "Sem CI/CD, export presets, testes ou CONTRIBUTING; development-guide.md escrito"},
+    {"step": "step_7", "status": "skipped", "summary": "Projeto de parte unica, sem integracao multi-parte"},
+    {"step": "step_8", "status": "completed", "summary": "architecture.md escrito (inclui secao de riscos e divida tecnica)"},
+    {"step": "step_9", "status": "completed", "summary": "project-overview, combat-system, data-models, component-inventory, asset-inventory, development-guide escritos"},
+    {"step": "step_10", "status": "completed", "summary": "index.md escrito, sem marcadores de documento pendente"},
+    {"step": "step_11", "status": "completed", "summary": "Validacao: todos os links do index existem; nenhum marcador _(To be generated)_"}
+  ],
+  "current_step": "completed",
+  "findings": {
+    "project_classification": "monolith, 1 part, game (Godot 4.7, GDScript)",
+    "project_types": [{"part_id": "main", "project_type_id": "game", "display_name": "School Tamers (Godot)"}],
+    "technology_stack": "Godot 4.7 + GDScript + addon Lit 1.1.2 + ENet",
+    "batches_completed": [
+      {"path": "common/", "files_scanned": 6, "summary": "Autoloads GameState/SaveManager/NetworkManager, IsoGrid, Dice, LitReceiver"},
+      {"path": "resources/", "files_scanned": 37, "summary": "22 classes Resource/tabelas + 15 .tres de conteudo"},
+      {"path": "scenes/ (overworld, menus, ui)", "files_scanned": 20, "summary": "main, player, wild_monster, healer, scenery, menus, bag, save slots, multiplayer"},
+      {"path": "scenes/combat/", "files_scanned": 4, "summary": "combat.gd (regras, UI, camera, IA, rede), combat_unit.gd, iso_cell_button.gd"},
+      {"path": "tiles/, tilemap/, addons/lit/", "files_scanned": 0, "summary": "Inventario por listagem (64 icones, 1 spritesheet nao usado, addon de terceiro)"}
+    ]
+  },
+  "outputs_generated": [
+    "_bmad-output/project-scan-report.json",
+    "docs/index.md",
+    "docs/project-overview.md",
+    "docs/architecture.md",
+    "docs/combat-system.md",
+    "docs/data-models.md",
+    "docs/component-inventory.md",
+    "docs/asset-inventory.md",
+    "docs/source-tree-analysis.md",
+    "docs/development-guide.md"
+  ],
+  "resume_instructions": "Workflow completo. Para atualizar, rode novamente e escolha re-scan ou deep-dive."
+}
