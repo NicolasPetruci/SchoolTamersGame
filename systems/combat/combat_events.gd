@@ -29,3 +29,12 @@ signal command_resolved(command: Dictionary)
 ## Item usado na bolsa: a cena tira a pilha vazia do inventário (o sistema de
 ## combate não mexe no GameState).
 signal item_consumed(stack: ItemStackData)
+## Rolagem de d20 relevante (acerto, teste oposto, iniciativa, fuga), em dados
+## para a cena montar o texto por chave (Story 1.6). Chaves:
+## kind (&"hit", &"opposed", &"initiative", &"flee"), actor, target, natural,
+## terms [{label, value}], total, against ({label, value} ou, no oposto,
+## {label: &"defense", actor, natural, terms, total}; vazio na iniciativa) e
+## outcome (&"hit", &"miss", &"critical", &"fumble", &"no_dodges",
+## &"auto_hit", &"perfect_block", &"defense_fumble", &"fled", &"flee_failed",
+## &"initiative").
+signal roll_made(roll: Dictionary)

@@ -1,6 +1,10 @@
+---
+baseline_commit: c432fef1e3f949b0bf655710ed3c4dc6748d6f3d
+---
+
 # Story 1.6: Rolagens visíveis com a conta
 
-Status: ready-for-dev
+Status: review
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -21,44 +25,44 @@ so that eu sinta a mesa de RPG.
 
 ## Tasks / Subtasks
 
-- [ ] **T1. Registro de rolagem no `CombatEvents`** (AC: 1, 2, 5)
-  - [ ] Novo sinal `roll_made(roll: Dictionary)`. Formato do registro:
+- [x] **T1. Registro de rolagem no `CombatEvents`** (AC: 1, 2, 5)
+  - [x] Novo sinal `roll_made(roll: Dictionary)`. Formato do registro:
     - `kind: StringName` — `&"hit"`, `&"opposed"`, `&"initiative"`, `&"flee"`;
     - `actor: CombatUnit`, `target: CombatUnit` (ou `null`);
     - `natural: int` (o d20), `terms: Array` de `{label: StringName, value: int}` (atributo, altura, Abençoar), `total: int`;
     - `against: Dictionary` — o que a rolagem enfrenta: `{label: &"dodge_class", value: 15}` (CE), `{label: &"flee_threshold", value: 10}`, ou, no teste oposto, `{label: &"defense", natural, terms, total}` do defensor; vazio na iniciativa;
     - `outcome: StringName` — `&"hit"`, `&"miss"`, `&"critical"`, `&"fumble"`, `&"no_dodges"`, `&"auto_hit"` (Cegueira/Ilusório/Flutuar), `&"perfect_block"`, `&"defense_fumble"`, `&"fled"`, `&"flee_failed"`, `&"initiative"`.
-  - [ ] Registro é **dado**, não texto (o texto é da view, por chave).
-- [ ] **T2. Emitir nas rolagens que já existem** (AC: 1, 5)
-  - [ ] Controlador (`systems/combat/combat_controller.gd`):
+  - [x] Registro é **dado**, não texto (o texto é da view, por chave).
+- [x] **T2. Emitir nas rolagens que já existem** (AC: 1, 5)
+  - [x] Controlador (`systems/combat/combat_controller.gd`):
     - `basic_attack`, `use_attack`, `use_area_attack`: 1 natural → `outcome &"fumble"`; 20 natural → `&"critical"` (a área emite um por alvo com o mesmo d20).
     - `resolve_attack_hit`: o caminho normal monta os termos (atributo usado, altura `state.height_to_hit_modifier`, Abençoar) e emite com o resultado do `CombatRules.resolve_hit` (`no_dodges`, `dodge_class` → `hit`/`miss`, `opposed` → `kind &"opposed"` com o `against` do defensor, `defense_fumble`, `perfect_block`); o atalho de Cegueira/Ilusório/Flutuar emite `auto_hit`.
-  - [ ] Cena (`scenes/combat/combat.gd`), enquanto essas partes não saem (Stories 1.7 e 1.10): `_roll_initiative` (um registro por unidade, termo Sentidos) e `_try_flee` (contra `BalanceConfig.flee_threshold`; 1 e 20 naturais). Emitir por `events.roll_made`.
-  - [ ] **Não** emitir para dano, Portal do Fim, resistência a efeito, queda de árvore nem cura: não estão no AC (anotar como próximo passo nas Dev Notes da história que mexer neles).
-  - [ ] **Nenhuma chamada nova a `Dice`** e nenhuma linha nova de `_say`/`_log`: só emitir com os números que já existem.
-- [ ] **T3. Texto por chave** (AC: 1, 2, 4)
-  - [ ] `scenes/combat/roll_text.gd` (`class_name RollText`, `static`): `format(roll: Dictionary) -> String` monta o texto com `TranslationServer.translate(chave)` / `tr` e `String.format`. Sinais: `+ Combate 3`, `− Altura 5` (valor negativo vira "−" e o número sem sinal). Atributos pelo nome traduzido (`ATTR.COMBATE`…).
-  - [ ] Exemplos esperados (pt_BR):
+  - [x] Cena (`scenes/combat/combat.gd`), enquanto essas partes não saem (Stories 1.7 e 1.10): `_roll_initiative` (um registro por unidade, termo Sentidos) e `_try_flee` (contra `BalanceConfig.flee_threshold`; 1 e 20 naturais). Emitir por `events.roll_made`.
+  - [x] **Não** emitir para dano, Portal do Fim, resistência a efeito, queda de árvore nem cura: não estão no AC (anotar como próximo passo nas Dev Notes da história que mexer neles).
+  - [x] **Nenhuma chamada nova a `Dice`** e nenhuma linha nova de `_say`/`_log`: só emitir com os números que já existem.
+- [x] **T3. Texto por chave** (AC: 1, 2, 4)
+  - [x] `scenes/combat/roll_text.gd` (`class_name RollText`, `static`): `format(roll: Dictionary) -> String` monta o texto com `TranslationServer.translate(chave)` / `tr` e `String.format`. Sinais: `+ Combate 3`, `− Altura 5` (valor negativo vira "−" e o número sem sinal). Atributos pelo nome traduzido (`ATTR.COMBATE`…).
+  - [x] Exemplos esperados (pt_BR):
     - acerto: `Lia: d20 (14) + Combate 3 = 17 vs CE 15: acerto!`
     - erro: `… = 9 vs CE 15: errou.`
     - oposto: `Lobo: d20 (12) + Combate 2 = 14 vs Slime: d20 (9) + Resistência 3 = 12: acerto!`
     - 20/1: `d20 (20): crítico! Dano em dobro.` / `d20 (1): falha crítica!`
     - iniciativa: `Slime: d20 (7) + Sentidos 1 = 8 (iniciativa)`
     - fuga: `Slime: d20 (13) vs 10: fugiu!` / `… : não conseguiu fugir.`
-  - [ ] `data/localization/ui.csv` com `keys,pt_BR,en,it` e as chaves `ROLL.*`, `ATTR.*` (8 atributos), `ROLL_LOG.TITLE`, `ROLL_LOG.TOGGLE`; registrar o CSV em `project.godot` (`internationalization/locale/translations`) e garantir que o Godot importe (o `--headless --editor --quit` gera o `.translation`).
-- [ ] **T4. Popup e log na view** (AC: 1, 2, 3)
-  - [ ] `scenes/combat/dice_popup.gd` (`CanvasLayer`, **layer 23** pelo UI Layer Map), montado em código como o resto da HUD do combate: fundo `night-900` (`#141a2e`), número do d20 grande (fonte mono 24 px da DESIGN.md) e a conta ao lado; no oposto, os dois d20. 20 natural em `#ffe066`, 1 natural em `#8b5cf6`. Some sozinho depois de ~1,5 s (um `Tween`); uma rolagem nova substitui a atual. Animação de giro simples (~0,8 s) é opcional — o visual final é do Epic 9.
-  - [ ] Log de rolagens: botão "Rolagens" (chave `ROLL_LOG.TOGGLE`) que abre/fecha um painel com as últimas 20 (`ROLL_LOG.TITLE`), mais nova em cima. Histórico na view (`Array[String]`, corte em 20) — é apresentação.
-  - [ ] `combat.gd` liga `events.roll_made` ao popup e ao histórico em `_connect_controller`.
-  - [ ] O popup **não** pausa o combate nem espera clique (a fila de comandos continua síncrona); com a IA encadeando turnos no mesmo frame, o popup mostra a última e o log guarda todas. Ritmo/espera do popup é do Epic 9 (opção de velocidade do dado).
-- [ ] **T5. Testes** (AC: 6)
-  - [ ] `tests/systems/combat/test_combat_rolls.gd`: com `Dice.set_seed` e o `_seed_for` da 1.4, conferir os registros do `roll_made` para: acerto contra CE (termos e total), erro, sem esquiva, teste oposto (os dois lados), 1 e 20 naturais, Cegueira (`auto_hit`), área com 2 alvos (2 registros, mesmo `natural`).
-  - [ ] `tests/scenes/combat/test_roll_text.gd`: texto de cada tipo (comparar com as frases do T3; se a tradução não estiver carregada no teste, conferir pela chave e pelos números) e o sinal "−" para altura negativa.
-  - [ ] Histórico: no máximo 20, mais nova primeiro (função pura na view ou num helper estático).
-  - [ ] Suíte inteira verde.
-- [ ] **T6. Regressão** (AC: 5)
-  - [ ] As três fumaças: hash igual (`862de3af…`), e as outras terminam sem erro.
-  - [ ] Pedir ao usuário: tecla C, ver o popup no ataque, na Técnica, defendendo (teste oposto), na fuga e no começo da luta (iniciativa), e abrir o log de rolagens.
+  - [x] `data/localization/ui.csv` com `keys,pt_BR,en,it` e as chaves `ROLL.*`, `ATTR.*` (8 atributos), `ROLL_LOG.TITLE`, `ROLL_LOG.TOGGLE`; registrar o CSV em `project.godot` (`internationalization/locale/translations`) e garantir que o Godot importe (o `--headless --editor --quit` gera o `.translation`).
+- [x] **T4. Popup e log na view** (AC: 1, 2, 3)
+  - [x] `scenes/combat/dice_popup.gd` (`CanvasLayer`, **layer 23** pelo UI Layer Map), montado em código como o resto da HUD do combate: fundo `night-900` (`#141a2e`), número do d20 grande (fonte mono 24 px da DESIGN.md) e a conta ao lado; no oposto, os dois d20. 20 natural em `#ffe066`, 1 natural em `#8b5cf6`. Some sozinho depois de ~1,5 s (um `Tween`); uma rolagem nova substitui a atual. Animação de giro simples (~0,8 s) é opcional — o visual final é do Epic 9.
+  - [x] Log de rolagens: botão "Rolagens" (chave `ROLL_LOG.TOGGLE`) que abre/fecha um painel com as últimas 20 (`ROLL_LOG.TITLE`), mais nova em cima. Histórico na view (`Array[String]`, corte em 20) — é apresentação.
+  - [x] `combat.gd` liga `events.roll_made` ao popup e ao histórico em `_connect_controller`.
+  - [x] O popup **não** pausa o combate nem espera clique (a fila de comandos continua síncrona); com a IA encadeando turnos no mesmo frame, o popup mostra a última e o log guarda todas. Ritmo/espera do popup é do Epic 9 (opção de velocidade do dado).
+- [x] **T5. Testes** (AC: 6)
+  - [x] `tests/systems/combat/test_combat_rolls.gd`: com `Dice.set_seed` e o `_seed_for` da 1.4, conferir os registros do `roll_made` para: acerto contra CE (termos e total), erro, sem esquiva, teste oposto (os dois lados), 1 e 20 naturais, Cegueira (`auto_hit`), área com 2 alvos (2 registros, mesmo `natural`).
+  - [x] `tests/scenes/combat/test_roll_text.gd`: texto de cada tipo (comparar com as frases do T3; se a tradução não estiver carregada no teste, conferir pela chave e pelos números) e o sinal "−" para altura negativa.
+  - [x] Histórico: no máximo 20, mais nova primeiro (função pura na view ou num helper estático).
+  - [x] Suíte inteira verde.
+- [x] **T6. Regressão** (AC: 5)
+  - [x] As três fumaças: hash igual (`862de3af…`), e as outras terminam sem erro.
+  - [x] Pedir ao usuário: tecla C, ver o popup no ataque, na Técnica, defendendo (teste oposto), na fuga e no começo da luta (iniciativa), e abrir o log de rolagens.
 
 ## Dev Notes
 
@@ -126,12 +130,37 @@ so that eu sinta a mesa de RPG.
 
 ### Agent Model Used
 
-{{agent_model_name_version}}
+Claude Opus 5.5 (claude-opus-5-5)
 
 ### Debug Log References
 
+- Primeira importação: o Godot só gera `ui.pt_BR.translation`; as colunas `en` e `it` vazias não viram arquivo. O `project.godot` registra só o `pt_BR` (as outras entram na Story 4.11), com `locale/fallback="pt_BR"`.
+- `smoke_seed.gd` duas vezes: **hash `862de3af90f42fcbcaab8ce288d92e2c`, 14 turnos — igual**. `smoke_attack.gd` (debug e `-- bump`) e `smoke_bump.gd` terminam sem erro.
+- Fumaça nova `smoke_rolls.gd` (luta de debug real): o log do popup recebe as rolagens, por exemplo `Lobo Sombrio: d20 (17) + Combate 3 = 20 vs Slime Verde: d20 (14) + Resistência 2 = 16: acerto!` e `Slime Verde: d20 (16) + Sentidos 0 = 16 (iniciativa)`.
+
 ### Completion Notes List
 
-- Ultimate context engine analysis completed - comprehensive developer guide created
+- **`CombatEvents.roll_made(roll)`** com o registro em dados (`kind`, `actor`, `target`, `natural`, `terms`, `total`, `against`, `outcome`).
+- **Controlador:** `_emit_roll`, `hit_terms` (atributo usado, altura ±5 e Abençoar quando diferentes de 0) e `_emit_natural_roll`. Emite no 1/20 do ataque básico, da Técnica e da área (um registro por alvo, mesmo d20) e em `resolve_attack_hit` (sem esquiva, CE, teste oposto com o d20 e a Resistência do defensor, 1/20 da defesa, Cegueira/Ilusório/Flutuar como `auto_hit`). Só números já calculados: nenhuma chamada nova a `Dice`, nenhuma linha nova de log.
+- **Cena:** `_roll_initiative` (um registro por unidade, termo Sentidos) e `_try_flee` (contra `flee_threshold`, 1 e 20 naturais) emitem pelo `events.roll_made`. `DicePopup` (`CanvasLayer` camada 23, montado em código): d20 grande (24 px), a conta ao lado, os dois d20 no oposto; 20 em `#ffe066`, 1 em `#8b5cf6`, fundo `#141a2e`; some sozinho em ~1,5 s; botão "Rolagens" abre o painel com as últimas 20 (mais nova em cima). Ligado em `_connect_controller`.
+- **Texto:** `RollText.format` monta pelo `TranslationServer` com as chaves `ROLL.*`, `ATTR.*` e `ROLL_LOG.*` de `data/localization/ui.csv` (pt_BR com acentos; en/it vazias). Valor negativo aparece como "− Altura 5".
+- **Limites (registrados):** sem popup para dano, Portal do Fim, resistência a efeito, queda de árvore e cura (fora do AC); no cliente em rede não há popup (o cliente não tem controlador; Epic 8); o popup não pausa o combate (ritmo e velocidade do dado no Epic 9).
+- **Testes:** `test_combat_rolls.gd` (8: acerto contra CE com termos e total, sem esquiva, oposto com os dois lados, 20 e 1, Cegueira, altura negativa, área com 2 registros e mesmo d20, nenhum dado a mais) e `test_roll_text.gd` (8: tradução carregada, formato do épico, erro com "−", oposto, naturais, iniciativa e fuga, histórico de 20, cores). Suíte: 159 casos, 0 falhas.
+- **Pendente do usuário:** tecla C e ver o popup no ataque, na Técnica, defendendo (teste oposto), na fuga e na iniciativa; abrir o log de rolagens.
 
 ### File List
+
+- `systems/combat/combat_events.gd` (modificado)
+- `systems/combat/combat_controller.gd` (modificado)
+- `scenes/combat/combat.gd` (modificado)
+- `scenes/combat/roll_text.gd` (novo)
+- `scenes/combat/dice_popup.gd` (novo)
+- `data/localization/ui.csv` (novo, + `ui.csv.import` e `ui.pt_BR.translation` gerados pelo Godot)
+- `project.godot` (modificado: tradução)
+- `tests/systems/combat/test_combat_rolls.gd` (novo)
+- `tests/scenes/combat/test_roll_text.gd` (novo)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (modificado)
+
+## Change Log
+
+- 2026-11-29: Implementação da Story 1.6. Registro `roll_made` no controlador e na cena (acerto, teste oposto, iniciativa, fuga), popup do dado e log das últimas 20 rolagens com texto por chave em `ui.csv`. Mesmo hash da fumaça. 16 testes novos.

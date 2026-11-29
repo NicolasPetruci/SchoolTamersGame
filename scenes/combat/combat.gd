@@ -273,6 +273,9 @@ var unit_owner_peer_by_index: Dictionary = {}
 var _ai_stage: int = 0
 var _ai_target: CombatUnit
 
+## Popup do dado e log de rolagens (ver DicePopup).
+var _dice_popup: DicePopup
+
 func _ready() -> void:
 	## A UI so' e' construida dentro de start_combat(), depois que o formato
 	## da arena (variavel agora — ver _generate_arena_shape) e' decidido.
@@ -952,7 +955,10 @@ func _log(text: String) -> void:
 
 func _roll_initiative() -> void:
 	for u in units:
-		u.initiative = CombatRules.initiative(Dice.roll(20), u.get_attribute(CombatAttributes.AttributeType.SENTIDOS))
+		var natural := Dice.roll(20)
+		var sentidos := u.get_attribute(CombatAttributes.AttributeType.SENTIDOS)
+		u.initiative = CombatRules.initiative(natural, sentidos)
+		events.roll_made.emit({"kind": &"initiative", "actor": u, "target": null, "natural": natural, "terms": [{"label": &"SENTIDOS", "value": sentidos}], "total": u.initiative, "against": {}, "outcome": &"initiative"})
 	turn_order.assign(CombatRules.sort_by_initiative(units, func(unit): return unit.initiative))
 
 	var order_text := "Ordem de turno: "
@@ -1212,6 +1218,10 @@ func _connect_controller() -> void:
 	if events.message_logged.is_connected(_log):
 		return
 	events.message_logged.connect(_log)
+	## Popup do dado e log de rolagens (Story 1.6, camada 23).
+	_dice_popup = DicePopup.new()
+	add_child(_dice_popup)
+	events.roll_made.connect(_dice_popup.show_roll)
 	events.state_changed.connect(_refresh_grid_ui)
 	controller.turn_ready.connect(_on_turn_ready)
 	controller.turn_ending.connect(_on_turn_ending)
@@ -2655,6 +2665,9 @@ func _revert_expired_negative_effect(unit: CombatUnit, negative: Dictionary) -> 
 
 func _try_flee() -> void:
 	var roll := Dice.roll(20)
+	var threshold := BalanceConfig.current().flee_threshold
+	var flee_outcome: StringName = &"fumble" if CombatRules.is_fumble(roll) else (&"critical" if CombatRules.is_critical(roll) else (&"fled" if roll > threshold else &"flee_failed"))
+	events.roll_made.emit({"kind": &"flee", "actor": current_unit, "target": null, "natural": roll, "terms": [], "total": roll, "against": {"label": &"flee_threshold", "value": threshold}, "outcome": flee_outcome})
 	if CombatRules.is_fumble(roll):
 		_log("%s tira 1 tentando fugir — falha critica!" % current_unit.creature.creature_name)
 		controller.guaranteed_counter_attack(_closest_enemy_of(current_unit), current_unit)

@@ -45,6 +45,11 @@ debug_combat={
 ]
 }
 
+[internationalization]
+
+locale/translations=PackedStringArray("res://data/localization/ui.pt_BR.translation")
+locale/fallback="pt_BR"
+
 [physics]
 
 3d/physics_engine="Jolt Physics"

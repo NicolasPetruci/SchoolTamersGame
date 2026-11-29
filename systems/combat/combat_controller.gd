@@ -277,6 +277,7 @@ func basic_attack(attacker: CombatUnit, target: CombatUnit) -> void:
 	var attr_value := basic_attack_attribute_value(attacker)
 
 	if CombatRules.is_fumble(natural):
+		_emit_natural_roll(attacker, target, natural)
 		_say("%s tira 1 no ataque basico — falha critica!" % attacker.creature.creature_name)
 		events.attack_missed.emit({"attacker": attacker, "target": target, "natural": natural, "kind": &"basic"})
 		guaranteed_counter_attack(target, attacker)
@@ -284,6 +285,7 @@ func basic_attack(attacker: CombatUnit, target: CombatUnit) -> void:
 		return
 
 	if CombatRules.is_critical(natural):
+		_emit_natural_roll(attacker, target, natural)
 		var result := resolve_damage(attacker, target, null, CombatRules.basic_damage(attr_value), true)
 		var dmg: int = result["damage"]
 		deal_damage(target, dmg, attacker)
@@ -367,6 +369,7 @@ func use_attack(attacker: CombatUnit, attack: AttackData, target: CombatUnit) ->
 	var natural := Dice.roll(20)
 
 	if CombatRules.is_fumble(natural):
+		_emit_natural_roll(attacker, target, natural)
 		spend_resource(attacker, attack.cost_type, attack.cost_amount)
 		_say("%s tira 1 usando %s — falha critica!" % [attacker.creature.creature_name, attack.attack_name])
 		events.technique_used.emit({"attacker": attacker, "attack": attack, "targets": [target]})
@@ -376,6 +379,7 @@ func use_attack(attacker: CombatUnit, attack: AttackData, target: CombatUnit) ->
 		return
 
 	if CombatRules.is_critical(natural):
+		_emit_natural_roll(attacker, target, natural)
 		var base_dmg := CombatRules.technique_damage(Dice.roll(attack.damage_dice), attacker.get_attribute(attack.attribute_used))
 		var result := resolve_damage(attacker, target, attack, base_dmg, true)
 		var dmg: int = result["damage"]
@@ -452,6 +456,8 @@ func use_area_attack(attacker: CombatUnit, attack: AttackData) -> void:
 	var natural := Dice.roll(20)
 
 	if CombatRules.is_fumble(natural):
+		for target in targets:
+			_emit_natural_roll(attacker, target, natural)
 		spend_resource(attacker, attack.cost_type, attack.cost_amount)
 		_say("%s tira 1 conjurando %s — o feitico fraqueja e nao causa dano!" % [attacker.creature.creature_name, attack.attack_name])
 		events.technique_used.emit({"attacker": attacker, "attack": attack, "targets": targets})
@@ -471,6 +477,8 @@ func use_area_attack(attacker: CombatUnit, attack: AttackData) -> void:
 	events.technique_used.emit({"attacker": attacker, "attack": attack, "targets": targets})
 
 	for target in targets:
+		if critical:
+			_emit_natural_roll(attacker, target, natural)
 		if not critical and not resolve_attack_hit(natural, attacker, target, attack.attribute_used):
 			_say("  %s desvia de %s." % [target.creature.creature_name, attack.attack_name])
 			events.attack_missed.emit({"attacker": attacker, "target": target, "natural": natural, "kind": &"area"})
@@ -716,7 +724,9 @@ static func cost_type_name(cost_type: AttackData.CostType) -> String:
 ## Resolve se um ataque acerta (o chamador já tratou o 1/20 natural do
 ## atacante). Consome a esquiva do alvo se ele tiver.
 func resolve_attack_hit(natural: int, attacker: CombatUnit, target: CombatUnit, attack_attribute: CombatAttributes.AttributeType) -> bool:
+	var terms := hit_terms(attacker, target, attack_attribute)
 	if target.active_negative_effect != null and AUTO_HIT_NEGATIVE_KINDS.has(target.active_negative_effect["kind"]):
+		_emit_roll(&"hit", attacker, target, natural, terms, {}, &"auto_hit")
 		_say("%s esta %s e e' atingido em cheio!" % [target.creature.creature_name, EffectCatalog.name_of(target.active_negative_effect["kind"]).to_lower()])
 		return true
 
@@ -729,9 +739,20 @@ func resolve_attack_hit(natural: int, attacker: CombatUnit, target: CombatUnit, 
 	if target.dodges_remaining > 0 and target.is_defending:
 		def_natural = Dice.roll(20)
 
-	var result := CombatRules.resolve_hit(natural, attack_bonus, target.dodges_remaining, target.creature.dodge_class, target.is_defending, def_natural, target.get_attribute(CombatAttributes.AttributeType.RESISTENCIA))
+	var resistencia := target.get_attribute(CombatAttributes.AttributeType.RESISTENCIA)
+	var result := CombatRules.resolve_hit(natural, attack_bonus, target.dodges_remaining, target.creature.dodge_class, target.is_defending, def_natural, resistencia)
 	if result.dodge_used:
 		target.dodges_remaining -= 1
+
+	match result.reason:
+		&"no_dodges":
+			_emit_roll(&"hit", attacker, target, natural, terms, {}, &"no_dodges")
+		&"dodge_class":
+			_emit_roll(&"hit", attacker, target, natural, terms, {"label": &"dodge_class", "value": target.creature.dodge_class}, &"hit" if result.hit else &"miss")
+		_:
+			var defense := {"label": &"defense", "actor": target, "natural": def_natural, "terms": [{"label": &"RESISTENCIA", "value": resistencia}], "total": def_natural + resistencia}
+			var outcome: StringName = result.reason if result.reason != &"opposed" else (&"hit" if result.hit else &"miss")
+			_emit_roll(&"opposed", attacker, target, natural, terms, defense, outcome)
 
 	match result.reason:
 		&"no_dodges":
@@ -957,6 +978,36 @@ static func passive_kind(creature: CreatureData) -> int:
 static func refund_all_energy(creature: CreatureData, percent: float) -> void:
 	for stat in [creature.energia.mana, creature.energia.ki, creature.energia.usos, creature.energia.runas, creature.energia.bruxarias, creature.energia.feiticarias]:
 		stat.modify(int(round(stat.max_value * percent)))
+
+
+# --- Registro de rolagens (Story 1.6) ---
+
+## Só monta e emite o registro com números já calculados: nada de Dice aqui.
+func _emit_roll(kind: StringName, actor: CombatUnit, target: CombatUnit, natural: int, terms: Array, against: Dictionary, outcome: StringName) -> void:
+	var total := natural
+	for term in terms:
+		total += int(term.value)
+	events.roll_made.emit({
+		"kind": kind, "actor": actor, "target": target, "natural": natural,
+		"terms": terms, "total": total, "against": against, "outcome": outcome,
+	})
+
+
+## Termos do acerto: atributo usado, altura (±5, se houver) e Abençoar.
+func hit_terms(attacker: CombatUnit, target: CombatUnit, attack_attribute: CombatAttributes.AttributeType) -> Array:
+	var terms: Array = [{"label": StringName(CombatAttributes.AttributeType.keys()[attack_attribute]), "value": attacker.get_attribute(attack_attribute)}]
+	var height := state.height_to_hit_modifier(attacker, target)
+	if height != 0:
+		terms.append({"label": &"HEIGHT", "value": height})
+	var blessing := attacker.guard_magnitude_sum(EffectCatalog.Kind.ABENCOAR)
+	if blessing != 0:
+		terms.append({"label": &"BLESSING", "value": blessing})
+	return terms
+
+
+## 1 ou 20 natural do atacante, tratados antes do acerto (sem conta de CE).
+func _emit_natural_roll(attacker: CombatUnit, target: CombatUnit, natural: int) -> void:
+	_emit_roll(&"hit", attacker, target, natural, [], {}, &"critical" if CombatRules.is_critical(natural) else &"fumble")
 
 
 # --- Saída para a cena ---

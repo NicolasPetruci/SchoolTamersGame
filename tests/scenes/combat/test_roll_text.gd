@@ -1,0 +1,67 @@
+extends GdUnitTestSuite
+## Texto das rolagens (Story 1.6): a conta no formato do épico, por chave de
+## tradução (pt_BR de data/localization/ui.csv).
+
+
+func before_test() -> void:
+	TranslationServer.set_locale("pt_BR")
+
+
+func _unit(name: String) -> CombatUnit:
+	var u := CombatUnit.new()
+	u.creature = CreatureData.new()
+	u.creature.creature_name = name
+	return u
+
+
+func test_translation_is_loaded() -> void:
+	assert_str(String(TranslationServer.translate("ATTR.RESISTENCIA"))).is_equal("Resistência")
+
+
+func test_hit_matches_epic_format() -> void:
+	var text := RollText.format({"kind": &"hit", "actor": _unit("Lia"), "target": _unit("Lobo"), "natural": 14,
+		"terms": [{"label": &"COMBATE", "value": 3}], "total": 17, "against": {"label": &"dodge_class", "value": 15}, "outcome": &"hit"})
+	assert_str(text).is_equal("Lia: d20 (14) + Combate 3 = 17 vs CE 15: acerto!")
+
+
+func test_miss_and_negative_height() -> void:
+	var text := RollText.format({"kind": &"hit", "actor": _unit("Lia"), "target": _unit("Lobo"), "natural": 8,
+		"terms": [{"label": &"COMBATE", "value": 3}, {"label": &"HEIGHT", "value": -5}], "total": 6, "against": {"label": &"dodge_class", "value": 10}, "outcome": &"miss"})
+	assert_str(text).is_equal("Lia: d20 (8) + Combate 3 − Altura 5 = 6 vs CE 10: errou.")
+
+
+func test_opposed_shows_both_sides() -> void:
+	var text := RollText.format({"kind": &"opposed", "actor": _unit("Lobo"), "target": _unit("Slime"), "natural": 12,
+		"terms": [{"label": &"COMBATE", "value": 2}], "total": 14, "outcome": &"hit",
+		"against": {"label": &"defense", "actor": _unit("Slime"), "natural": 9, "terms": [{"label": &"RESISTENCIA", "value": 3}], "total": 12}})
+	assert_str(text).is_equal("Lobo: d20 (12) + Combate 2 = 14 vs Slime: d20 (9) + Resistência 3 = 12: acerto!")
+
+
+func test_naturals_have_their_own_text() -> void:
+	assert_str(RollText.format({"kind": &"hit", "actor": _unit("Lia"), "natural": 20, "outcome": &"critical"})).is_equal("Lia: d20 (20): crítico! Dano em dobro.")
+	assert_str(RollText.format({"kind": &"hit", "actor": _unit("Lia"), "natural": 1, "outcome": &"fumble"})).is_equal("Lia: d20 (1): falha crítica!")
+
+
+func test_initiative_and_flee() -> void:
+	assert_str(RollText.format({"kind": &"initiative", "actor": _unit("Slime"), "natural": 7, "terms": [{"label": &"SENTIDOS", "value": 1}], "total": 8, "outcome": &"initiative"})) \
+		.is_equal("Slime: d20 (7) + Sentidos 1 = 8 (iniciativa)")
+	assert_str(RollText.format({"kind": &"flee", "actor": _unit("Slime"), "natural": 13, "total": 13, "against": {"label": &"flee_threshold", "value": 10}, "outcome": &"fled"})) \
+		.is_equal("Slime: d20 (13) vs 10: fugiu!")
+	assert_str(RollText.format({"kind": &"flee", "actor": _unit("Slime"), "natural": 4, "total": 4, "against": {"label": &"flee_threshold", "value": 10}, "outcome": &"flee_failed"})) \
+		.is_equal("Slime: d20 (4) vs 10: não conseguiu fugir.")
+	assert_str(RollText.format({"kind": &"flee", "actor": _unit("Slime"), "natural": 20, "outcome": &"critical"})).is_equal("Slime: d20 (20): fuga garantida!")
+
+
+func test_history_keeps_last_20_newest_first() -> void:
+	var history: Array[String] = []
+	for i in 25:
+		RollText.push_history(history, "r%d" % i)
+	assert_int(history.size()).is_equal(20)
+	assert_str(history[0]).is_equal("r24")
+	assert_str(history[19]).is_equal("r5")
+
+
+func test_natural_colors() -> void:
+	assert_object(DicePopup.natural_color(20)).is_equal(DicePopup.COLOR_NATURAL_20)
+	assert_object(DicePopup.natural_color(1)).is_equal(DicePopup.COLOR_NATURAL_1)
+	assert_object(DicePopup.natural_color(10)).is_equal(DicePopup.COLOR_TEXT)
