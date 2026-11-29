@@ -1,0 +1,116 @@
+# Story 1.8: Os 64 efeitos do SoH no estado de combate
+
+Status: ready-for-dev
+
+<!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
+
+## Story
+
+As a jogador,
+I want status funcionando e sumindo no fim da luta,
+so that nada vaze para a criatura salva.
+
+## Acceptance Criteria
+
+1. **Escala e CD (FR10).** Os 64 efeitos do `EffectCatalog` (20 Guardas, 26 Controles de Grupo, 18 Efeitos Especiais) são aplicados com a escala por nível de `EffectLevelScaling` (magnitude e duração, quando o ataque ou a habilidade pede) e a resistência por CD de hoje (`10 + nível`, `5 + nível`, `15 + nível`, ou a CE de quem lançou, conforme o efeito). Nenhum efeito cai no ramo "ainda não tem mecânica".
+2. **Vive no combate.** O estado dos efeitos fica só em `CombatUnit`/`CombatState` (`active_guards`, `active_negative_effect`, `temp_defenses`, modificadores, veneno, regeneração, atordoamento). Quando a luta acaba, **nenhum campo de definição do `CreatureData` fica alterado**: atributos, defesas, movimento, esquivas, CE, tipos, afinidades, nível, passiva e os máximos de vida/vigor/energias. Vida, vigor e energia atuais mudam como hoje (dano, cura e custo são recurso da criatura, não status).
+3. **Regras de pilha.** No máximo 1 efeito negativo por alvo (o novo substitui o anterior e o anterior é revertido); Guardas empilham.
+4. **`EffectData` antigo.** Os 7 tipos antigos (`CURA`, `BUFF_ATAQUE`, `DEBUFF_ATAQUE`, `BUFF_DEFESA`, `DEBUFF_DEFESA`, `ATORDOAR`, `ENVENENAR`) continuam funcionando (itens e habilidades que ainda usam `EffectData`).
+5. **Módulo novo.** A aplicação, a resistência e a reversão dos efeitos saem do `combat.gd` para `systems/combat/` e passam a ser chamadas pelo `CombatController` (sem os ganchos `apply_effect`/`apply_catalog_effect` da Story 1.5 nem os sinais `guard_expired`/`negative_effect_expired`).
+6. **Mesmo jogo.** Mesmos textos de log e mesma ordem de `Dice.*`: o hash da fumaça (`862de3af90f42fcbcaab8ce288d92e2c`) continua igual e `smoke_attack.gd`/`smoke_bump.gd` terminam iguais.
+7. **Testes.** gdUnit4: os 64 tipos aplicam sem cair no ramo vazio; escala por nível; CD com seed fixo (resiste e não resiste); 1 negativo substitui o outro; Guardas empilham; expiração reverte (defesa temporária, modificador); `EffectData` antigo; o `CreatureData` volta intacto depois de aplicar todos os efeitos e terminar a luta.
+
+## Tasks / Subtasks
+
+- [ ] **T1. `CombatEffects`** (AC: 1, 3, 4, 5)
+  - [ ] `systems/combat/combat_effects.gd`, `class_name CombatEffects extends RefCounted`, uma instância por controlador (`controller.effects`), recebendo o `CombatController` (usa `state`, `deal_damage`, `_say`/`_changed` e `Dice`).
+  - [ ] Mover do `combat.gd`, **sem mudar regra, texto nem ordem de rolagem**: `_apply_effect` (EffectData antigo), `_apply_catalog_effect`, `_apply_guard`, `_apply_temp_defense`, `_remove_one_temp_defense`, `_revert_expired_guard`, `INSTANT_GROUP_CONTROLS`, `_is_instant_group_control`, `_roll_resistance`, `_consume_any_guard_to_resist`, `_consume_guard_to_resist`, `_resist_group_control`, `_resist_group_control_vs_caster`, `GROUP_CONTROL_INDEFINITE_TURNS`, `_resolve_group_control_duration`, `_apply_group_control`, `_apply_instant_group_control`, `_resist_special_effect`, `_apply_special_effect`, `_revert_expired_negative_effect`. Os públicos: `apply_effect(...)`, `apply_catalog_effect(...)`, `revert_expired_guard(...)`, `revert_expired_negative_effect(...)`.
+  - [ ] `_refresh_grid_ui()` dentro deles vira `_changed()` do controlador; `_log` vira `_say`.
+- [ ] **T2. Controlador chama os efeitos** (AC: 5)
+  - [ ] `use_attack`/`use_area_attack` (efeito bônus), `_handle_ability` e `_handle_use_item` chamam `effects.apply_*` direto; tirar os `Callable` `apply_effect`/`apply_catalog_effect`.
+  - [ ] `end_turn` chama `effects.revert_expired_guard`/`revert_expired_negative_effect` para o que expirou (mesma ordem de hoje: tiques do turno, Guardas expiradas, negativo expirado); tirar os sinais `guard_expired`/`negative_effect_expired` e as ligações no `combat.gd`.
+  - [ ] Item adiado da revisão 1.7: `deal_damage` passa a devolver o dano que de fato entrou (0 se Sobrevida/Ressurreição/Portal do Fim impediram, ou se o alvo já estava fora), e o `hit_landed` usa esse valor. Sem mudar log nem regra.
+- [ ] **T3. `combat.gd`** (AC: 5)
+  - [ ] Apagar as funções e constantes movidas e as ligações dos ganchos/sinais em `_connect_controller`. Se a view ainda precisar de algo dos efeitos (ex.: o tooltip de efeito ativo), ler do `CombatUnit` ou do `EffectCatalog`.
+- [ ] **T4. Testes** (AC: 7)
+  - [ ] `tests/systems/combat/test_combat_effects.gd`:
+    - laço sobre os 64 `EffectCatalog.Kind`: aplicar com um alvo comum (sem Guarda para não bloquear) e conferir que nenhum log tem "ainda nao tem mecanica";
+    - `CreatureData` intacto: tirar uma "foto" dos campos de definição (8 atributos, `defenses`, `movement`, `max_dodges`, `dodge_class`, `types`, `arcane_affinities`, `level`, `passive_trait`, máximos de vida/vigor/6 energias) de atacante e alvo; aplicar todos os efeitos; rodar turnos até expirar; comparar;
+    - substituição: aplicar dois negativos persistentes seguidos → só o segundo fica, e o modificador/veneno do primeiro foi revertido;
+    - Guardas empilham (`guard_magnitude_sum` soma duas Abençoar);
+    - expiração: Resistência Física temporária some do `temp_defenses` no fim da duração; modificador de atributo some;
+    - CD com `Dice.set_seed` (achar seed que resiste e que não resiste) para um controle com CD por nível (ex.: Cegueira `5 + nível` + Sentidos);
+    - escala por nível: efeito bônus de ataque com `bonus_effect_use_level_scaling` usa `EffectLevelScaling.scale_magnitude`/`scale_duration_turns`;
+    - `EffectData`: os 7 tipos.
+  - [ ] Ajustar `test_combat_actions.gd` (os ganchos de efeito saíram; conferir pelo estado do alvo, não pelo `Callable`).
+  - [ ] Suíte inteira verde.
+- [ ] **T5. Regressão** (AC: 6)
+  - [ ] Fumaças (hash igual). Pedir ao usuário: tecla C, usar uma Técnica com efeito bônus e a habilidade especial, ver o efeito no log e sumindo depois de alguns turnos.
+
+## Dev Notes
+
+### Escopo
+
+- Mover os efeitos para o módulo de sistemas, ligados direto ao controlador. **A regra dos 64 efeitos não muda** — as mecânicas de hoje já são "interpretações provisórias" do autor (comentários no código); não "corrigir" sem o usuário (regra do project-context).
+- **Fora:** rolagem de resistência no popup (dá para usar o `roll_made` depois, não está no AC), efeitos do aluno (Epic 4), IA usando efeitos (Story 1.9), fim de luta (Story 1.10).
+
+### Estado atual (lido no código)
+
+- `scenes/combat/combat.gd`, ~1864–2410: `_apply_effect` (EffectData antigo: cura, buff/debuff de Combate/Resistência por `apply_modifier`, atordoar, envenenar), `_apply_catalog_effect` (despacha por grupo), `_apply_guard` (20 Guardas, todas empilham por `add_guard`), Controles de Grupo (10 instantâneos em `INSTANT_GROUP_CONTROLS`, 16 persistentes em `active_negative_effect` com resistência por Guarda ou por CD + atributo), Efeitos Especiais (18) e as reversões.
+- O controlador chama a cena pelos ganchos `apply_effect`/`apply_catalog_effect` (Story 1.5) e avisa expiração por `guard_expired`/`negative_effect_expired` (Story 1.4).
+- `CreatureData` é tocado só em `vida`, `vigor` e energias (cura, roubo, Revigor, Energização) — os bônus de Camuflagem/Aceleração/Sobremana/Sobrevigor já são lidos ao vivo do `CombatUnit` (`effective_max_dodges`, `effective_movement`, `reserve_total`). A foto do teste confirma isso.
+- `EffectLevelScaling` (`resources/growth/effect_level_scaling.gd`): `scale_magnitude(base, level)` e `scale_duration_turns(level)` por faixa de nível.
+
+### Regra de ouro: mesmo jogo
+
+- Mesma ordem de `Dice` (resistências e dados de efeitos) e mesmos textos. O hash `862de3af…` e a fumaça de ataque (Técnicas com efeito bônus) conferem.
+
+### Arquivos
+
+- **NEW:** `systems/combat/combat_effects.gd`, `tests/systems/combat/test_combat_effects.gd`.
+- **UPDATE:** `systems/combat/combat_controller.gd`, `scenes/combat/combat.gd`, `tests/systems/combat/test_combat_actions.gd`.
+
+### Testing standards
+
+- gdUnit4; unidades com `CreatureData.new()` e `Stat.new(n)` para vida/vigor/energias; `Dice.set_seed` e o `_seed_for` das histórias anteriores para resistências.
+- Lambdas copiam locais simples (usar Array/Dictionary). `--headless --editor --quit` depois de `class_name` novo.
+
+### Previous Story Intelligence (Stories 1.4–1.7)
+
+- Controlador: handlers encerram com `end_turn()` (dentro da resolução, só marca); `_say`/`_changed`; `deal_damage(target, amount, source)`.
+- `CombatState` tem `unit_at`, `area_targets`, `player_unit`, `is_movement_blocked`, `is_valid_cell`, `is_standing_tree`.
+- `CombatEvents.roll_made` existe (Story 1.6) para rolagens de d20.
+- `systems/` não importa `scenes/`; nada de `Array.shuffle()`; scripts de edição em arquivo; `PYTHONIOENCODING=utf-8`.
+
+### Git intelligence
+
+- `930765d` revisão 1.7, `a54ceb6` Story 1.7, `09b55c2` criação da 1.7.
+
+### Project Context Rules
+
+- Efeito novo não altera campo do `CreatureData`; estado em `CombatUnit` (project-context).
+- Valores do `EffectCatalog`/Guardas vêm do autor; algumas são interpretações provisórias: não "corrigir" sem confirmar.
+- GDScript tipado, `class_name` em inglês, comentários `##` em português.
+- Não commitar sem pedido do usuário.
+[Source: _bmad-output/project-context.md]
+
+### References
+
+- [Source: _bmad-output/planning-artifacts/epics.md#Story 1.8] (FR10)
+- [Source: _bmad-output/planning-artifacts/game-architecture.md#Combat Architecture (D2)]
+- [Source: _bmad-output/implementation-artifacts/deferred-work.md] (hit_landed com o dano rolado → esta história)
+- [Source: _bmad-output/implementation-artifacts/1-7-arena-procedural-e-terreno-no-novo-modulo.md#Review Findings]
+
+## Dev Agent Record
+
+### Agent Model Used
+
+{{agent_model_name_version}}
+
+### Debug Log References
+
+### Completion Notes List
+
+- Ultimate context engine analysis completed - comprehensive developer guide created
+
+### File List
