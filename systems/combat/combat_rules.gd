@@ -13,12 +13,15 @@ const NATURAL_CRITICAL := 20
 const NATURAL_FUMBLE := 1
 
 
-## 20 natural: dano ×2 e o custo não é gasto.
+## 20 natural do atacante (ou do defensor, que bloqueia). As consequências
+## ficam com cada ação: no ataque, dano ×2 sem gastar o custo; na fuga, foge.
 static func is_critical(natural: int) -> bool:
 	return natural == NATURAL_CRITICAL
 
 
-## 1 natural: o alvo ganha um contra-ataque e o custo é gasto.
+## 1 natural. As consequências ficam com cada ação: ataque único dá
+## contra-ataque e gasta o custo; ataque em área só falha e gasta o custo;
+## defesa deixa o golpe acertar; fuga dá ataque garantido ao inimigo.
 static func is_fumble(natural: int) -> bool:
 	return natural == NATURAL_FUMBLE
 

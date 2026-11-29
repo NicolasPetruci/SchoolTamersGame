@@ -418,8 +418,8 @@ GameEvents.period_changed.connect(_on_game_events_period_changed)
 **Available Tools:**
 - **Overlay (F3):** FPS, modo de jogo, dia e período, combate atual e seed.
 - **Console de dev (F1):** comandos como `period next`, `day set N`, `give item <id> N`,
-  `friendship <npc> <nível>`, `beat trigger <id>`, `combat start <species_id...>`, `seed <n>` (fixa os
-  dados) e `save dump`.
+  `friendship <npc> <nível>`, `beat trigger <id>`, `combat start <species_id...>`, `seed <n>` (preenche o
+  `forced_seed` do próximo combate) e `save dump`.
 - **Combate de debug:** a tecla C sai e vira o comando `combat start`.
 
 **Activation:** só em build de debug (`OS.is_debug_build()`). As ferramentas não entram no build de
@@ -769,7 +769,7 @@ O valor de `CanvasLayer.layer` é global. Todo overlay novo usa esta tabela:
 - **Local:** `tests/` espelha `systems/` (`tests/systems/combat/test_combat_rules.gd`).
 - **Escopo:** só funções puras e serviços sem nó (regras de combate, XP, amizade, calendário, migração
   de save). A UI não é testada automaticamente.
-- **Determinismo:** `Dice.seed(n)` no início de cada teste com dado.
+- **Determinismo:** `Dice.set_seed(n)` (ou `Dice.begin_combat(n)`) no início de cada teste com dado.
 - **Execução:** pela CLI do gdUnit4 antes de cada commit de regra, e no CI quando ele existir: `addons\gdUnit4\runtest.cmd --godot_binary <Godot_v4.7.2-stable_win64_console.exe> --headless --ignoreHeadlessMode -c -a res://tests`. O `--ignoreHeadlessMode` é necessário porque os testes rodam sem janela (só testes sem UI). Os relatórios saem em `reports/` (ignorada no git; apagar antes de abrir o editor).
 
 **Example:**

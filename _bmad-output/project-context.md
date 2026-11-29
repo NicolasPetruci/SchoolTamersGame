@@ -131,7 +131,7 @@ Em qualquer conflito, `game-architecture.md` prevalece.
 - [ALVO] **gdUnit4** só para funções puras e serviços sem nó (regras de combate, XP, amizade, calendário,
   migração de save). A UI não é testada automaticamente.
 - Os testes espelham `systems/` (`tests/systems/combat/test_combat_rules.gd`, com `extends GdUnitTestSuite`).
-- Teste com dado chama `Dice.seed(n)` antes.
+- Teste com dado chama `Dice.set_seed(n)` (ou `Dice.begin_combat(n)`) antes.
 - Rodar os testes de regra pela CLI do gdUnit4 antes de commitar uma mudança de regra: `addons\gdUnit4\runtest.cmd --godot_binary <Godot_v4.7.2-stable_win64_console.exe> --headless --ignoreHeadlessMode -c -a res://tests` (sem janela, por isso o `--ignoreHeadlessMode`; relatórios em `reports/`, ignorada no git).
 - [ALVO] O `Log` grava em `user://logs/game/latest.log` (os `godot*.log` do engine ficam em `user://logs`).
 - Lógica nova de regra vai em função pura e testável, nunca presa a nó de UI.
@@ -183,8 +183,9 @@ Em qualquer conflito, `game-architecture.md` prevalece.
 - Efeito novo **não** altera campo do `CreatureData`; usar estado em `CombatUnit`.
 - Feature de combate ainda não sincronizada na rede fica desabilitada fora do modo solo, em vez de
   dessincronizar.
-- [ATUAL] `Dice.roll` usa o `randi()` global. [ALVO] Dados só via `Dice` com o RNG do combate (seed no
-  host). Proibido `randi()`/`randf()` fora do `Dice`.
+- Dados só via `Dice`: o combate usa o RNG próprio (`Dice.roll`, `range_i`, `chance`, `shuffle`…), com
+  seed por combate no host (`Dice.begin_combat`, `forced_seed` no combate para repetir); o overworld usa
+  `Dice.world`. Proibido `randi()`/`randf()`/`Array.shuffle()`/`pick_random()` fora do `Dice`.
 
 **Texto e localização**
 - [ATUAL] Textos sem acento direto no código. [ALVO] Todo texto para o jogador passa por `tr("CHAVE")`,

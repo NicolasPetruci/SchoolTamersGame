@@ -4,7 +4,7 @@ baseline_commit: 218409f02556d357769a5aa5f2e92aab31f42df8
 
 # Story 1.2: Dados com seed e regras de acerto testáveis
 
-Status: review
+Status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -59,6 +59,22 @@ so that eu possa confiar no dado.
 - [x] **T6. Regressão** (AC: 6)
   - [x] Teste de fumaça por script: combate de debug e encontro por esbarrão no solo, como na Story 1.1.
   - [x] Pedir ao usuário um teste manual curto (tecla C e um combate), como na Story 1.1.
+
+### Review Findings
+
+- [x] [Review][Decision] Repetir uma luta pelo seed do log — resolvido: gancho `forced_seed` no combate agora (opção a). `start_combat` sempre chama `Dice.begin_combat()` sem argumento; não há como passar o seed do log para repetir a luta sem editar código. Opções: (a) agora, um `forced_seed` no combate (padrão -1) usado pelo debug; (b) deixar para o console de debug (`seed <n>`) da arquitetura.
+- [x] [Review][Patch] `candidates.shuffle()` em `_carve_arena_holes` usa o RNG global: os buracos da arena mudam com o mesmo seed e desalinham toda a luta [scenes/combat/combat.gd:268]
+- [x] [Review][Patch] Teste de integração: gerar arena + terreno + iniciativa duas vezes com o mesmo seed e comparar (teria pegado o shuffle) [tests/systems/combat/]
+- [x] [Review][Patch] Cliente sorteia e registra um seed próprio que não reproduz nada; não chamar `begin_combat` no cliente e dizer no log que quem rola é o host [scenes/combat/combat.gd:348]
+- [x] [Review][Patch] Seed automático derivado do RNG do combate (encadeado na luta anterior e previsível depois de um seed fixo); sortear do `Dice.world` [common/dice.gd:73]
+- [x] [Review][Patch] Comentários de `is_fumble`/`is_critical` afirmam contra-ataque/custo para todos os chamadores (área com 1 só falha; básico não tem custo) [systems/combat/combat_rules.gd:18]
+- [x] [Review][Patch] Testes que rolam dado sem `set_seed` e estado estático do Dice vazando entre testes [tests/common/test_dice.gd]
+- [x] [Review][Patch] project-context e arquitetura ainda citam `Dice.seed(n)`; trocar por `Dice.set_seed(n)`/`begin_combat` e citar `Dice.world` e `shuffle` na regra [_bmad-output/project-context.md, game-architecture.md]
+- [x] [Review][Defer] Renovação de esquivas por rodada (AC5) sem teste automatizado; vive no `combat.gd` [scenes/combat/combat.gd:440,1388] — deferred, vai com o estado/controlador (Story 1.4)
+- [x] [Review][Defer] Consequências do 1/20 (dano ×2, custo, contra-ataque) sem teste; seguem inline nas ações [scenes/combat/combat.gd] — deferred, dano é da Story 1.3
+- [x] [Review][Defer] Empate de iniciativa sem regra estável (`sort_custom` não é estável), igual a antes [systems/combat/combat_rules.gd] — deferred, pre-existing
+- [x] [Review][Defer] Pool vazio / grade de tamanho 0 agora falham em silêncio (`range_i(0, -1)`) em vez de erro de módulo por zero [scenes/main/main.gd:517, scenes/combat/combat.gd:917] — deferred, validação de config (Story 1.11)
+- [x] [Review][Defer] `Dice.world` é um RNG público cru (pode ser reatribuído ou usado em combate por engano) [common/dice.gd:24] — deferred, avaliar wrapper quando o overworld virar sistema
 
 ## Dev Notes
 
@@ -175,7 +191,12 @@ Claude Opus 5.5 (claude-opus-5-5)
 - `tests/common/test_dice.gd` (novo)
 - `tests/systems/combat/test_combat_rules.gd` (novo)
 - `_bmad-output/implementation-artifacts/sprint-status.yaml` (modificado)
+- `tests/scenes/combat/test_combat_seed.gd` (novo, revisão)
+- `_bmad-output/implementation-artifacts/deferred-work.md` (modificado, revisão)
+- `_bmad-output/project-context.md` (modificado, revisão)
+- `_bmad-output/planning-artifacts/game-architecture.md` (modificado, revisão)
 
 ## Change Log
 
 - 2026-11-29: Implementação da Story 1.2. Dice com seed por combate e RNG separado para o overworld; CombatRules puro para acerto, esquiva, defesa, críticos e iniciativa, usado pelo combat.gd sem mudar regras; 30 testes novos.
+- 2026-11-29: Ajustes da revisão de código. Arena embaralhada pelo `Dice.shuffle` (o `Array.shuffle` usava o RNG global); `forced_seed` no combate para repetir uma luta; cliente não sorteia seed; seed automático vem do `Dice.world`; comentários de 1/20 corrigidos; testes com seed fixo e teste de integração da arena com o mesmo seed (falha com o `shuffle` antigo); docs com `Dice.set_seed`. 49 testes passam. 5 itens adiados em deferred-work.

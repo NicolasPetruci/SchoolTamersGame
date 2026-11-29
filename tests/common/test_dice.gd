@@ -2,6 +2,12 @@ extends GdUnitTestSuite
 ## Testes do Dice com seed (AC1/AC2 da Story 1.2).
 
 
+func before_test() -> void:
+	## Estado estático compartilhado: cada teste começa do mesmo ponto,
+	## sem depender da ordem dos testes.
+	Dice.set_seed(1)
+
+
 func test_same_seed_gives_same_sequence() -> void:
 	Dice.set_seed(12345)
 	var first: Array[int] = []
@@ -92,7 +98,7 @@ func test_world_rng_does_not_disturb_combat_sequence() -> void:
 	# Os monstros do overworld continuam vagando durante a luta: as rolagens
 	# deles não podem mudar a sequência do combate.
 	Dice.begin_combat(55)
-	var clean := [Dice.roll(20), Dice.roll(20), Dice.roll(20)]
+	var clean: Array[int] = [Dice.roll(20), Dice.roll(20), Dice.roll(20)]
 	Dice.begin_combat(55)
 	var mixed: Array[int] = []
 	for i in 3:
@@ -100,3 +106,38 @@ func test_world_rng_does_not_disturb_combat_sequence() -> void:
 		Dice.world.randi_range(1, 100)
 		mixed.append(Dice.roll(20))
 	assert_array(mixed).is_equal(clean)
+
+
+func test_shuffle_same_seed_same_order_and_keeps_elements() -> void:
+	var a := range(20)
+	var b := range(20)
+	Dice.set_seed(31)
+	Dice.shuffle(a)
+	Dice.set_seed(31)
+	Dice.shuffle(b)
+	assert_array(b).is_equal(a)
+	assert_array(a).is_not_equal(range(20))
+	var sorted := a.duplicate()
+	sorted.sort()
+	assert_array(sorted).is_equal(range(20))
+
+
+func test_shuffle_handles_empty_and_single() -> void:
+	var empty := []
+	Dice.shuffle(empty)
+	assert_array(empty).is_empty()
+	var one := ["x"]
+	Dice.shuffle(one)
+	assert_array(one).is_equal(["x"])
+
+
+func test_auto_seed_does_not_depend_on_combat_rolls() -> void:
+	# O seed sorteado vem do RNG do overworld: rolar no combate não o muda.
+	Dice.world.seed = 8
+	Dice.set_seed(100)
+	var s1 := Dice.begin_combat()
+	Dice.world.seed = 8
+	Dice.set_seed(100)
+	for i in 10:
+		Dice.roll(20)
+	assert_int(Dice.begin_combat()).is_equal(s1)

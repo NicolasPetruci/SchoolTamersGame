@@ -214,6 +214,9 @@ var network_mode: String = "local"
 ## Id do OUTRO peer na partida (quem monta a luta define isso antes de
 ## start_combat() — ver multiplayer_menu.gd).
 var remote_peer_id: int = -1
+## Seed fixo para repetir uma luta (o do log "Combate iniciado"). -1 = sortear.
+## Quem monta a luta (debug, script de teste) define antes de start_combat().
+var forced_seed: int = -1
 ## indice em "units" -> peer_id dono daquela unidade. Preenchido a partir de
 ## unit_owner_peer_by_index (setado por fora, antes de start_combat()) assim
 ## que "units" e' montado.
@@ -265,7 +268,9 @@ func _carve_arena_holes() -> void:
 	if target <= 0:
 		return
 	var candidates: Array = valid_cells.keys()
-	candidates.shuffle()
+	## Dice.shuffle e não Array.shuffle(): o shuffle do Array usa o RNG global
+	## e os buracos mudariam com o mesmo seed.
+	Dice.shuffle(candidates)
 	var carved := 0
 	for pos in candidates:
 		if carved >= target:
@@ -344,9 +349,13 @@ func _find_spawn_positions(column: int, count: int) -> Array[Vector2i]:
 
 func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[CreatureData]) -> void:
 	## Seed antes de qualquer rolagem (arena, terreno, iniciativa): com o seed
-	## do log dá para repetir a mesma luta. No cliente não importa (ele não rola).
-	var combat_seed := Dice.begin_combat()
-	Log.info("combat", "Combate iniciado (seed %d, modo %s)" % [combat_seed, network_mode])
+	## do log (via forced_seed) dá para repetir a mesma luta. O cliente não
+	## rola nada, então não sorteia seed: o que vale é o do log do host.
+	if network_mode == "client":
+		Log.info("combat", "Combate iniciado (cliente: as rolagens sao do host)")
+	else:
+		var combat_seed := Dice.begin_combat(forced_seed)
+		Log.info("combat", "Combate iniciado (seed %d, modo %s)" % [combat_seed, network_mode])
 	units.clear()
 	log_lines.clear()
 	terrain_heights.clear()

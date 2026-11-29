@@ -51,6 +51,16 @@ static func chance(p: float) -> bool:
 	return _rng.randf() < p
 
 
+## Embaralha o array no lugar (Fisher-Yates). Usar no lugar de Array.shuffle()
+## e pick_random(), que usam o RNG global.
+static func shuffle(items: Array) -> void:
+	for i in range(items.size() - 1, 0, -1):
+		var j := _rng.randi_range(0, i)
+		var tmp: Variant = items[i]
+		items[i] = items[j]
+		items[j] = tmp
+
+
 ## Elemento aleatório do array (null se vazio).
 static func pick(options: Array) -> Variant:
 	if options.is_empty():
@@ -66,7 +76,9 @@ static func set_seed(value: int) -> void:
 ## last_combat_seed. Quem chama registra o seed no log.
 static func begin_combat(combat_seed: int = -1) -> int:
 	if combat_seed == -1:
-		combat_seed = _rng.randi()
+		## Sorteado do RNG do overworld: não depende das rolagens da luta
+		## anterior nem fica previsível depois de um seed fixo.
+		combat_seed = world.randi()
 	set_seed(combat_seed)
 	last_combat_seed = combat_seed
 	return combat_seed

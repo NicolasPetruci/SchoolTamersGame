@@ -2,6 +2,10 @@ extends GdUnitTestSuite
 ## Testes das regras puras de acerto, esquiva, defesa, críticos e iniciativa (FR2-FR4).
 
 
+func before_test() -> void:
+	Dice.set_seed(1)
+
+
 # --- resolve_hit: sem esquiva ---
 
 func test_no_dodges_left_always_hits_without_using_dodge() -> void:

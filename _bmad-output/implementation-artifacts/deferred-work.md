@@ -22,3 +22,11 @@ Achados reais que já existiam antes da mudança que os revelou. Cada item cita 
 - **Cache estático compartilhado do `BalanceConfig`:** alterar `BalanceConfig.current()` em teste ou ferramenta de debug vaza para todo o jogo e deixa os testes dependentes de ordem. Motivo: não há mutação hoje; tratar quando surgir o primeiro teste que ajusta balanceamento (adicionar um gancho de reset/override).
 - **Sem validação dos valores do `BalanceConfig`:** mín > máx (obstáculos, HP de árvore, tamanho de arena), dado 0 em `tree_fall_damage_dice`, corte de canto grande demais. Motivo: o validador de conteúdo chega com o `ContentDB` (Story 1.11).
 - **Host e cliente com `balance.tres` diferentes no PvP:** os valores deixaram de ser constantes compiladas. Motivo: checagem de versão do jogo no lobby do PvP (Epic 8).
+
+## Deferred from: code review of 1-2-dados-com-seed-e-regras-de-acerto-testaveis (2026-11-29)
+
+- Renovação de esquivas por rodada (AC5) sem teste automatizado; a lógica vive no `combat.gd` (linhas ~440 e ~1388). Testar quando o estado/controlador sair do `combat.gd` (Story 1.4).
+- Consequências do 1 e 20 naturais (dano ×2, custo gasto ou não, contra-ataque) sem teste; continuam inline nas ações. Cobrir com a Story 1.3 (dano).
+- Empate de iniciativa sem regra estável: `sort_custom` não é estável. Igual a antes; definir regra de desempate se o GDD pedir.
+- Pool de criaturas vazio ou grade de tamanho 0 agora falham em silêncio (`Dice.range_i(0, -1)`) em vez do erro de módulo por zero. Entra na validação de config (Story 1.11).
+- `Dice.world` é um `RandomNumberGenerator` público e cru: pode ser reatribuído ou usado no combate por engano. Avaliar um wrapper quando o overworld virar sistema próprio.
