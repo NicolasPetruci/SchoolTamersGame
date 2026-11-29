@@ -1,6 +1,10 @@
+---
+baseline_commit: bac485b9da0db4aa4b9eed97efe8cfe9978cdf67
+---
+
 # Story 1.4: Estado e controlador de combate por comandos
 
-Status: ready-for-dev
+Status: review
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -22,50 +26,50 @@ so that ele fique estável e pronto para o aluno e para a rede.
 
 ## Tasks / Subtasks
 
-- [ ] **T1. Mover `CombatUnit` para `systems/combat/`** (AC: 1)
-  - [ ] `git mv scenes/combat/combat_unit.gd systems/combat/combat_unit.gd` (e o `.uid`). Regra de arquitetura: `systems/` nunca importa `scenes/`, e o estado vai referenciar unidades. Só há referência por `class_name` (`bag_ui.gd`, testes), então nada mais muda.
-- [ ] **T2. `CombatEvents`** (AC: 5)
-  - [ ] `systems/combat/combat_events.gd`, `class_name CombatEvents extends RefCounted`, uma instância por combate (não é autoload).
-  - [ ] Sinais: `turn_started(ctx)`, `attack_missed(ctx)`, `hit_landed(ctx)`, `technique_used(ctx)`, `unit_fell(ctx)`, `message_logged(text: String)`, `command_resolved(command: Dictionary)`.
-  - [ ] `message_logged` existe para o controlador pedir uma linha de log sem conhecer a UI (o texto é o mesmo de hoje; a chave de tradução vem depois).
-- [ ] **T3. `CombatState`** (AC: 1, 4)
-  - [ ] `systems/combat/combat_state.gd`, `class_name CombatState extends RefCounted`, com o estado de regra que hoje está solto no `combat.gd`: `units`, `turn_order`, `turn_index`, `current_unit`, `round_number`, `movement_used_this_turn`, `turn_start_pos`, `player_bonus_actions_remaining`, `grid_size`, `valid_cells`, `terrain_heights`, `terrain_obstacles`, `trees`, `network_mode`.
-  - [ ] Funções de leitura puras que o controlador precisa: `height_at(pos)`, `grid_distance(a, b)` (Chebyshev, igual a `_grid_distance`), `unit_at(pos)`, `has_height_advantage(attacker, target)`, `index_of(unit)`.
-  - [ ] **Sem renomear o `combat.gd` inteiro:** as variáveis do `combat.gd` viram propriedades que leem/escrevem no `state` (`var units: Array[CombatUnit]: get: return state.units` …). Assim as ~3.500 linhas continuam compilando sem trocar cada uso. `start_combat` cria um `CombatState` novo por luta.
-  - [ ] Não mover para o estado o que é só de tela: `pending_mode`, câmera, células da UI, `log_lines`.
-- [ ] **T4. `CombatController`** (AC: 1, 2, 3, 5)
-  - [ ] `systems/combat/combat_controller.gd`, `class_name CombatController extends RefCounted`; recebe `state` e `events` no `_init`.
-  - [ ] `enum Phase { TURN_START, AWAITING_COMMAND, RESOLVING, TURN_END, FINISHED }` (o `REACTION_WINDOW` chega no Epic 4; não criar agora), `const ALLOWED := {…}`, `static func can_transition(from, to) -> bool` (testável) e `_set_phase(next)` com `assert(can_transition(...))` e sinal `phase_changed`.
-  - [ ] `submit(command: Dictionary) -> bool`: recusa (devolve `false`, `Log.warn("combat", …)`) se a fase não é `AWAITING_COMMAND`, se `command.actor` não é o índice da `current_unit` ou se o tipo não tem handler. Senão **enfileira**; se não está processando, drena a fila em laço (ver "Fila sem recursão").
-  - [ ] Formato do comando (arquitetura D2): `{type: StringName, actor: int, cell: Vector2i, attack_index: int, ...}`. `actor` = índice em `state.units` (serializável). Tipos: `&"basic_attack"`, `&"technique"`, `&"area_attack"`, `&"ability"`, `&"defend"`, `&"flee"`, `&"pass"`, `&"move"`, `&"undo_move"`, `&"attack_tree"`, `&"use_item"`, `&"swap"`.
-  - [ ] `register_handler(type: StringName, handler: Callable, ends_turn: bool)` — os handlers de transição do `combat.gd` (T6). O `basic_attack` é do próprio controlador.
-  - [ ] Depois de cada comando: `command_resolved`; se `ends_turn` → `TURN_END` → fim de turno → próximo `TURN_START`; senão → `AWAITING_COMMAND` (movimento e bolsa não encerram o turno).
-  - [ ] Fluxo de turno no controlador: `start_next_turn()` e `end_turn()` com a lógica de hoje de `_start_next_turn`/`_end_action`/`_start_new_round` (avanço do índice, nova rodada com `dodges_remaining = effective_max_dodges()`, regeneração, veneno, atordoamento, tiques de fim de turno). O que é de tela ou de outra história sai por sinal/gancho que o `combat.gd` liga: pedir menu do jogador, pedir turno da IA, mensagem de espera, troca obrigatória, checagem de vitória, reverter Guarda/efeito expirado (`_revert_expired_guard`, `_revert_expired_negative_effect` seguem no `combat.gd` até a 1.8).
-- [ ] **T5. Ataque básico no controlador** (AC: 2, 4, 5)
-  - [ ] Mover para o controlador, sem mudar regra nem texto de log: `_use_basic_attack`, `_resolve_attack_hit` (com os atalhos de Cegueira/Ilusório/Flutuar e o Abençoar), `_guaranteed_counter_attack`, `_on_basic_attack_hit` (Garras do Fim), `_get_basic_attack_attribute_value`, `_resolve_damage` + `_damage_context` + `_format_damage_steps` e auxiliares (`_count_matching_defenses`, `_get_vulnerability_multiplier`, `_has_specific_defense`, `_reforco_kind`, `_defense_kind`, `_creature_types_label`, `_get_passive_kind`, `_refund_all_energy`), e `_deal_damage` (Ressurreição, Sobrevida, Portal do Fim).
-  - [ ] `deal_damage` fica **público** no controlador: as ações que ainda estão no `combat.gd` (Técnica, área, veneno, queda de árvore, reflexo, efeitos) passam a chamar `controller.deal_damage(...)`. `_deal_damage` do `combat.gd` some.
-  - [ ] Os `_log(...)` viram `events.message_logged.emit(...)` com o mesmo texto; o `combat.gd` escuta e chama o `_log` dele. Os `_refresh_grid_ui()` do meio da resolução viram um sinal `state_changed` (ou o `combat.gd` atualiza em `command_resolved` e `message_logged`). **A ordem das linhas de log tem que ficar idêntica** (é o que o hash da fumaça confere).
-  - [ ] Eventos: `attack_missed {attacker, target, natural, kind: &"basic"}` quando erra; `hit_landed {attacker, target, damage, critical, kind}` quando acerta (inclusive contra-ataque garantido, `kind: &"counter"`); `unit_fell {unit, by}` quando a vida chega a 0 em `deal_damage` (não quando foge pelo Portal do Fim); `turn_started {unit, round}` no começo do turno. `technique_used {attacker, attack, targets}` é emitido pelo handler de Técnica/área do `combat.gd` (ainda de transição).
-- [ ] **T6. `combat.gd` passa a ser só view + handlers de transição** (AC: 1, 2, 6)
-  - [ ] Clique/menu do jogador montam comandos e chamam `controller.submit` (ataque básico, Técnica, área confirmada, habilidade, defender, fugir, passar, mover, desfazer, árvore, item, troca).
-  - [ ] Registrar como handlers de transição (nomes atuais, sem mexer na regra): `_use_attack`, `_use_area_attack`, `_use_special_ability`, `_use_defend`, `_try_flee`, movimento e desfazer (hoje inline no `_on_cell_pressed` e no `rpc_request_action`), `_attack_tree`, uso de item e troca da bolsa (esses dois **não** encerram o turno; usam ação bônus como hoje).
-  - [ ] IA: `_run_ai_turn` decide e **envia comandos** (`move`, `attack_tree`, `basic_attack`, `defend`, `pass`) em vez de chamar as funções. A lógica de escolha não muda (Story 1.9).
-  - [ ] Rede: no cliente, a view manda o comando ao host (o `_send_remote_action` de hoje, convertendo `Vector2i` em `[x, y]` e o `type` em `String`). No host, `rpc_request_action` mantém a checagem de dono/vez e chama `controller.submit` com o comando convertido. O cliente não tem controlador resolvendo nada; ele continua aplicando `rpc_apply_state`.
-  - [ ] Remover os `if network_mode == "client": _send_remote_action(...)` de dentro das funções de ação: essa decisão passa a ser da view, antes do `submit`.
-- [ ] **T7. Testes** (AC: 7)
-  - [ ] `tests/systems/combat/test_combat_controller.gd`, montando `CombatState` com `CombatUnit`s (sem cena; dar vida com `Stat.new(10)`, como em `test_combat_damage_context.gd`):
+- [x] **T1. Mover `CombatUnit` para `systems/combat/`** (AC: 1)
+  - [x] `git mv scenes/combat/combat_unit.gd systems/combat/combat_unit.gd` (e o `.uid`). Regra de arquitetura: `systems/` nunca importa `scenes/`, e o estado vai referenciar unidades. Só há referência por `class_name` (`bag_ui.gd`, testes), então nada mais muda.
+- [x] **T2. `CombatEvents`** (AC: 5)
+  - [x] `systems/combat/combat_events.gd`, `class_name CombatEvents extends RefCounted`, uma instância por combate (não é autoload).
+  - [x] Sinais: `turn_started(ctx)`, `attack_missed(ctx)`, `hit_landed(ctx)`, `technique_used(ctx)`, `unit_fell(ctx)`, `message_logged(text: String)`, `command_resolved(command: Dictionary)`.
+  - [x] `message_logged` existe para o controlador pedir uma linha de log sem conhecer a UI (o texto é o mesmo de hoje; a chave de tradução vem depois).
+- [x] **T3. `CombatState`** (AC: 1, 4)
+  - [x] `systems/combat/combat_state.gd`, `class_name CombatState extends RefCounted`, com o estado de regra que hoje está solto no `combat.gd`: `units`, `turn_order`, `turn_index`, `current_unit`, `round_number`, `movement_used_this_turn`, `turn_start_pos`, `player_bonus_actions_remaining`, `grid_size`, `valid_cells`, `terrain_heights`, `terrain_obstacles`, `trees`, `network_mode`.
+  - [x] Funções de leitura puras que o controlador precisa: `height_at(pos)`, `grid_distance(a, b)` (Chebyshev, igual a `_grid_distance`), `unit_at(pos)`, `has_height_advantage(attacker, target)`, `index_of(unit)`.
+  - [x] **Sem renomear o `combat.gd` inteiro:** as variáveis do `combat.gd` viram propriedades que leem/escrevem no `state` (`var units: Array[CombatUnit]: get: return state.units` …). Assim as ~3.500 linhas continuam compilando sem trocar cada uso. `start_combat` cria um `CombatState` novo por luta.
+  - [x] Não mover para o estado o que é só de tela: `pending_mode`, câmera, células da UI, `log_lines`.
+- [x] **T4. `CombatController`** (AC: 1, 2, 3, 5)
+  - [x] `systems/combat/combat_controller.gd`, `class_name CombatController extends RefCounted`; recebe `state` e `events` no `_init`.
+  - [x] `enum Phase { TURN_START, AWAITING_COMMAND, RESOLVING, TURN_END, FINISHED }` (o `REACTION_WINDOW` chega no Epic 4; não criar agora), `const ALLOWED := {…}`, `static func can_transition(from, to) -> bool` (testável) e `_set_phase(next)` com `assert(can_transition(...))` e sinal `phase_changed`.
+  - [x] `submit(command: Dictionary) -> bool`: recusa (devolve `false`, `Log.warn("combat", …)`) se a fase não é `AWAITING_COMMAND`, se `command.actor` não é o índice da `current_unit` ou se o tipo não tem handler. Senão **enfileira**; se não está processando, drena a fila em laço (ver "Fila sem recursão").
+  - [x] Formato do comando (arquitetura D2): `{type: StringName, actor: int, cell: Vector2i, attack_index: int, ...}`. `actor` = índice em `state.units` (serializável). Tipos: `&"basic_attack"`, `&"technique"`, `&"area_attack"`, `&"ability"`, `&"defend"`, `&"flee"`, `&"pass"`, `&"move"`, `&"undo_move"`, `&"attack_tree"`, `&"use_item"`, `&"swap"`.
+  - [x] `register_handler(type: StringName, handler: Callable, ends_turn: bool)` — os handlers de transição do `combat.gd` (T6). O `basic_attack` é do próprio controlador.
+  - [x] Depois de cada comando: `command_resolved`; se `ends_turn` → `TURN_END` → fim de turno → próximo `TURN_START`; senão → `AWAITING_COMMAND` (movimento e bolsa não encerram o turno).
+  - [x] Fluxo de turno no controlador: `start_next_turn()` e `end_turn()` com a lógica de hoje de `_start_next_turn`/`_end_action`/`_start_new_round` (avanço do índice, nova rodada com `dodges_remaining = effective_max_dodges()`, regeneração, veneno, atordoamento, tiques de fim de turno). O que é de tela ou de outra história sai por sinal/gancho que o `combat.gd` liga: pedir menu do jogador, pedir turno da IA, mensagem de espera, troca obrigatória, checagem de vitória, reverter Guarda/efeito expirado (`_revert_expired_guard`, `_revert_expired_negative_effect` seguem no `combat.gd` até a 1.8).
+- [x] **T5. Ataque básico no controlador** (AC: 2, 4, 5)
+  - [x] Mover para o controlador, sem mudar regra nem texto de log: `_use_basic_attack`, `_resolve_attack_hit` (com os atalhos de Cegueira/Ilusório/Flutuar e o Abençoar), `_guaranteed_counter_attack`, `_on_basic_attack_hit` (Garras do Fim), `_get_basic_attack_attribute_value`, `_resolve_damage` + `_damage_context` + `_format_damage_steps` e auxiliares (`_count_matching_defenses`, `_get_vulnerability_multiplier`, `_has_specific_defense`, `_reforco_kind`, `_defense_kind`, `_creature_types_label`, `_get_passive_kind`, `_refund_all_energy`), e `_deal_damage` (Ressurreição, Sobrevida, Portal do Fim).
+  - [x] `deal_damage` fica **público** no controlador: as ações que ainda estão no `combat.gd` (Técnica, área, veneno, queda de árvore, reflexo, efeitos) passam a chamar `controller.deal_damage(...)`. `_deal_damage` do `combat.gd` some.
+  - [x] Os `_log(...)` viram `events.message_logged.emit(...)` com o mesmo texto; o `combat.gd` escuta e chama o `_log` dele. Os `_refresh_grid_ui()` do meio da resolução viram um sinal `state_changed` (ou o `combat.gd` atualiza em `command_resolved` e `message_logged`). **A ordem das linhas de log tem que ficar idêntica** (é o que o hash da fumaça confere).
+  - [x] Eventos: `attack_missed {attacker, target, natural, kind: &"basic"}` quando erra; `hit_landed {attacker, target, damage, critical, kind}` quando acerta (inclusive contra-ataque garantido, `kind: &"counter"`); `unit_fell {unit, by}` quando a vida chega a 0 em `deal_damage` (não quando foge pelo Portal do Fim); `turn_started {unit, round}` no começo do turno. `technique_used {attacker, attack, targets}` é emitido pelo handler de Técnica/área do `combat.gd` (ainda de transição).
+- [x] **T6. `combat.gd` passa a ser só view + handlers de transição** (AC: 1, 2, 6)
+  - [x] Clique/menu do jogador montam comandos e chamam `controller.submit` (ataque básico, Técnica, área confirmada, habilidade, defender, fugir, passar, mover, desfazer, árvore, item, troca).
+  - [x] Registrar como handlers de transição (nomes atuais, sem mexer na regra): `_use_attack`, `_use_area_attack`, `_use_special_ability`, `_use_defend`, `_try_flee`, movimento e desfazer (hoje inline no `_on_cell_pressed` e no `rpc_request_action`), `_attack_tree`, uso de item e troca da bolsa (esses dois **não** encerram o turno; usam ação bônus como hoje).
+  - [x] IA: `_run_ai_turn` decide e **envia comandos** (`move`, `attack_tree`, `basic_attack`, `defend`, `pass`) em vez de chamar as funções. A lógica de escolha não muda (Story 1.9).
+  - [x] Rede: no cliente, a view manda o comando ao host (o `_send_remote_action` de hoje, convertendo `Vector2i` em `[x, y]` e o `type` em `String`). No host, `rpc_request_action` mantém a checagem de dono/vez e chama `controller.submit` com o comando convertido. O cliente não tem controlador resolvendo nada; ele continua aplicando `rpc_apply_state`.
+  - [x] Remover os `if network_mode == "client": _send_remote_action(...)` de dentro das funções de ação: essa decisão passa a ser da view, antes do `submit`.
+- [x] **T7. Testes** (AC: 7)
+  - [x] `tests/systems/combat/test_combat_controller.gd`, montando `CombatState` com `CombatUnit`s (sem cena; dar vida com `Stat.new(10)`, como em `test_combat_damage_context.gd`):
     - `can_transition` para cada par válido e alguns inválidos (ex.: `AWAITING_COMMAND → TURN_START`, `FINISHED → *`);
     - `submit` recusa ator que não é o da vez, fase errada e tipo desconhecido;
     - ataque básico com `Dice.set_seed(n)`: acerto/erro e dano batem com `CombatRules` para a mesma sequência; `hit_landed`/`attack_missed` emitidos com o `ctx` certo; `unit_fell` quando zera a vida;
     - fila: um handler que faz `submit` de dentro (como a IA encadeando turnos) não recursa — o segundo comando roda depois do primeiro terminar;
     - nova rodada renova `dodges_remaining` (item adiado da revisão 1.2);
     - `turn_started` emitido com `round` certo.
-  - [ ] Atualizar `tests/scenes/combat/test_combat_damage_context.gd` (as funções foram para o controlador) e manter `test_combat_seed.gd` verde.
-  - [ ] Suíte inteira verde.
-- [ ] **T8. Regressão** (AC: 4, 6)
-  - [ ] `smoke_seed.gd` duas vezes: hash **igual a `862de3af90f42fcbcaab8ce288d92e2c`** (14 turnos). Se mudar, a ordem de rolagens ou de log mudou: corrigir antes de seguir.
-  - [ ] `smoke_attack.gd` (debug e `-- bump`) e `smoke_bump.gd`: terminam sem erro, mesmas notas de dano.
-  - [ ] Pedir ao usuário: combate de debug (tecla C) usando mover, desfazer, ataque, Técnica, área, bolsa, defender e fugir; e, se possível, uma partida host/cliente na mesma máquina.
+  - [x] Atualizar `tests/scenes/combat/test_combat_damage_context.gd` (as funções foram para o controlador) e manter `test_combat_seed.gd` verde.
+  - [x] Suíte inteira verde.
+- [x] **T8. Regressão** (AC: 4, 6)
+  - [x] `smoke_seed.gd` duas vezes: hash **igual a `862de3af90f42fcbcaab8ce288d92e2c`** (14 turnos). Se mudar, a ordem de rolagens ou de log mudou: corrigir antes de seguir.
+  - [x] `smoke_attack.gd` (debug e `-- bump`) e `smoke_bump.gd`: terminam sem erro, mesmas notas de dano.
+  - [x] Pedir ao usuário: combate de debug (tecla C) usando mover, desfazer, ataque, Técnica, área, bolsa, defender e fugir; e, se possível, uma partida host/cliente na mesma máquina.
 
 ## Dev Notes
 
@@ -146,12 +150,37 @@ so that ele fique estável e pronto para o aluno e para a rede.
 
 ### Agent Model Used
 
-{{agent_model_name_version}}
+Claude Opus 5.5 (claude-opus-5-5)
 
 ### Debug Log References
 
+- Primeira rodada da fumaça: `assert` de transição inválida (`AWAITING_COMMAND -> TURN_END`). Causa: os scripts de fumaça chamavam `_use_defend()` direto, pulando o controlador — exatamente o que a história proíbe. As fumaças passaram a usar `combat._request(...)`.
+- `smoke_seed.gd` (defendendo, `Dice.world.seed = 777`), duas execuções: **hash `862de3af90f42fcbcaab8ce288d92e2c`, 14 turnos — idêntico ao de antes da história.**
+- `smoke_attack.gd` travou a luta na versão antiga: ela atacava de qualquer distância chamando a função direto; agora o handler confere o alcance (como o clique e a rede já conferiam). A fumaça passou a se aproximar antes de atacar. Debug e `-- bump` terminam, com as mesmas notas de dano da 1.3.
+- Script de fumaça (`-s`) que cita `CombatController` no topo falha ao compilar (`Identifier not found: Log`): o script compila a classe antes dos autoloads existirem. No jogo e nos testes do gdUnit4 isso não acontece. Na fumaça, a fase é comparada pelo número.
+
 ### Completion Notes List
 
-- Ultimate context engine analysis completed - comprehensive developer guide created
+- **`CombatUnit`** movido para `systems/combat/` (regra: `systems/` não importa `scenes/`); referências só por `class_name`.
+- **`CombatEvents`**: `turn_started`, `attack_missed`, `hit_landed`, `technique_used`, `unit_fell`, mais `message_logged`, `state_changed`, `command_resolved`.
+- **`CombatState`**: estado de regra (unidades, ordem, índice, rodada, movimento, ações bônus, grade, terreno, modo de rede) e leituras puras (altura, distância, unidade na célula, vantagem de altura, modificador de acerto). No `combat.gd` as variáveis viraram propriedades que leem/escrevem no `state`, então o resto do arquivo não mudou.
+- **`CombatController`**: `Phase` + `ALLOWED` + `can_transition` + `_set_phase` com `assert`; `submit` com fila (comando enviado de dentro de outro espera o atual); `command()`; `register_handler`; `start_next_turn` (portão `turn_gate` para troca obrigatória/fim de luta, rodada nova com esquivas renovadas, regeneração, veneno, atordoamento, em laço em vez de recursão) e `end_turn` (tiques e sinais `guard_expired`/`negative_effect_expired`). Ataque básico, acerto, contra-ataque garantido, Garras do Fim, contexto/notas de dano e `deal_damage` (Ressurreição, Sobrevida, Portal do Fim, `unit_fell`) moram aqui, com os mesmos textos.
+- **`combat.gd`**: jogador local manda comandos por `_request` (no cliente, vai ao host); `rpc_request_action` converte o pedido em comando e chama `submit` depois de checar dono/vez. Handlers de transição registrados: Técnica, área, habilidade, defender, fugir, passar, mover (jogador e IA), desfazer, árvore, item e troca. A IA virou etapas (`_ai_stage`): cada etapa envia um comando e o controlador pede a próxima depois de um comando que não encerra o turno — mesmo plano e ordem do protótipo.
+- **Desvios do texto da história:** (1) os handlers de transição não recebem `ends_turn`: quem encerra o turno é o próprio handler chamando `end_turn()` (algumas ações não encerram em certos casos, como recurso insuficiente); (2) a IA em etapas não estava descrita, mas foi o jeito de ter "IA envia comandos" + fila sem mudar o plano dela; (3) o protocolo de rede mudou de `{"kind", "pos"}` para `{"type", "cell", "attack_index"}` (host e cliente rodam a mesma versão).
+- **Testes:** `test_combat_controller.gd` (17): transições válidas e inválidas, primeiro turno, `submit` recusando antes do turno/ator errado/tipo desconhecido, passar turno, comando que não encerra o turno, ataque básico com seed conferido com `CombatRules`, erro com `attack_missed` e esquiva gasta, alvo inválido sem encerrar o turno, `unit_fell`, fila sem recursão, rodada nova com esquivas e `turn_started`, portão de pausa/fim, atordoado perde o turno. `test_combat_damage_context.gd` passou a usar o controlador. Suíte: 109 casos, 0 falhas.
+- **Não testado automaticamente:** host/cliente em rede. **Pendente do usuário:** combate de debug (mover, desfazer, ataque, Técnica, área, bolsa, defender, fugir) e, se possível, uma partida host/cliente na mesma máquina.
 
 ### File List
+
+- `systems/combat/combat_unit.gd` (movido de `scenes/combat/`, + `.uid`; comentário)
+- `systems/combat/combat_events.gd` (novo)
+- `systems/combat/combat_state.gd` (novo)
+- `systems/combat/combat_controller.gd` (novo)
+- `scenes/combat/combat.gd` (modificado)
+- `tests/systems/combat/test_combat_controller.gd` (novo)
+- `tests/scenes/combat/test_combat_damage_context.gd` (modificado)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (modificado)
+
+## Change Log
+
+- 2026-11-29: Implementação da Story 1.4. Combate por comandos com `CombatState`, `CombatController` (fases, fila, fluxo de turno, ataque básico e dano) e `CombatEvents`; `combat.gd` virou view + handlers de transição; IA e rede passam pelo `submit`. Mesmo hash da fumaça de antes. 17 testes novos.

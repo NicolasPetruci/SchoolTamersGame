@@ -1,0 +1,72 @@
+class_name CombatState
+extends RefCounted
+## Estado de regra de uma luta: unidades, ordem de turno, rodada, grade e
+## terreno. Só dado e leituras puras; quem muda é o CombatController (e, até
+## as Stories 1.5-1.10, os handlers de transição do combat.gd).
+##
+## O que é só de tela (modo de mira, câmera, células da UI, linhas de log)
+## fica na cena.
+
+const TEAM_PLAYER := 0
+const TEAM_ENEMY := 1
+
+var units: Array[CombatUnit] = []
+var turn_order: Array[CombatUnit] = []
+var turn_index: int = -1
+var round_number: int = 0
+var current_unit: CombatUnit
+## Quadrados que current_unit já andou neste turno (pode mover em partes).
+var movement_used_this_turn: int = 0
+## Posição de current_unit no início do turno ("Desfazer Movimentação").
+var turn_start_pos: Vector2i = Vector2i.ZERO
+## Ações bônus da bolsa nesta luta (BalanceConfig.bonus_actions_per_combat).
+var player_bonus_actions_remaining: int = 0
+
+var grid_size: Vector2i = Vector2i(8, 6)
+## Células que existem na arena (os cantos e buracos cortados não estão aqui).
+var valid_cells: Dictionary = {}
+## grid_pos -> altura extra (pedra +1; ausente = chão, altura 0).
+var terrain_heights: Dictionary = {}
+## grid_pos -> "pedra", "arvore" ou "arvore_caida".
+var terrain_obstacles: Dictionary = {}
+## grid_pos -> {"hp", "max_hp", "fallen"} das árvores.
+var trees: Dictionary = {}
+
+## "local" | "host" | "client".
+var network_mode: String = "local"
+
+
+func height_at(pos: Vector2i) -> int:
+	return terrain_heights.get(pos, 0)
+
+
+## Distância de Chebyshev (8 direções, diagonal custa 1).
+static func grid_distance(a: Vector2i, b: Vector2i) -> int:
+	return maxi(absi(a.x - b.x), absi(a.y - b.y))
+
+
+## Unidade viva na célula (null se vazia).
+func unit_at(pos: Vector2i) -> CombatUnit:
+	for u in units:
+		if u.is_alive() and u.grid_pos == pos:
+			return u
+	return null
+
+
+## Atacante colado ao alvo e mais alto: dano ×2.
+func has_height_advantage(attacker: CombatUnit, target: CombatUnit) -> bool:
+	return grid_distance(attacker.grid_pos, target.grid_pos) == 1 and height_at(attacker.grid_pos) > height_at(target.grid_pos)
+
+
+## Modificador de acerto por altura entre duas células (±5 se coladas).
+func height_to_hit_modifier_for_positions(attacker_pos: Vector2i, target_pos: Vector2i) -> int:
+	return CombatRules.height_to_hit_modifier(height_at(attacker_pos), height_at(target_pos), grid_distance(attacker_pos, target_pos) == 1)
+
+
+func height_to_hit_modifier(attacker: CombatUnit, target: CombatUnit) -> int:
+	return height_to_hit_modifier_for_positions(attacker.grid_pos, target.grid_pos)
+
+
+## Índice da unidade em `units` (é o `actor` dos comandos; -1 se não está).
+func index_of(unit: CombatUnit) -> int:
+	return units.find(unit)

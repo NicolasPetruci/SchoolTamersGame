@@ -1,0 +1,26 @@
+class_name CombatEvents
+extends RefCounted
+## Eventos de um combate (uma instância por luta, não é autoload).
+##
+## O controlador emite; a cena (log, grade, HUD) e, no Epic 4, o
+## ReactionSystem do aluno escutam. `ctx` é um Dictionary para poder crescer
+## sem mudar a assinatura (ver Dev Notes da Story 1.4 para as chaves).
+
+## Começo do turno de uma unidade: {unit, round}.
+signal turn_started(ctx: Dictionary)
+## Golpe que errou: {attacker, target, natural, kind}.
+signal attack_missed(ctx: Dictionary)
+## Golpe que acertou: {attacker, target, damage, critical, kind}.
+signal hit_landed(ctx: Dictionary)
+## Técnica, Magia ou área usada: {attacker, attack, targets}.
+signal technique_used(ctx: Dictionary)
+## Unidade cuja vida chegou a 0: {unit}.
+signal unit_fell(ctx: Dictionary)
+
+## Linha de log pedida pelo controlador (o texto é o mesmo do protótipo; a
+## chave de tradução vem depois). A cena escreve no painel de log.
+signal message_logged(text: String)
+## O estado mudou no meio de uma resolução: a cena redesenha a grade.
+signal state_changed
+## Um comando terminou de ser resolvido.
+signal command_resolved(command: Dictionary)

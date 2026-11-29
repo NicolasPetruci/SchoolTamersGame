@@ -195,7 +195,7 @@ func apply_modifier(attr: CombatAttributes.AttributeType, amount: int, turns: in
 	_modifiers[attr] = {"amount": amount, "turns_left": turns}
 
 ## Chamado no inicio do turno da unidade. Retorna o dano de veneno pendente
-## (0 se nao tiver) — o chamador aplica via Combat._deal_damage() pra
+## (0 se nao tiver) — o chamador aplica via CombatController.deal_damage() pra
 ## respeitar passivas como Portal do Fim.
 func tick_start_of_turn() -> int:
 	if poison_turns > 0:
