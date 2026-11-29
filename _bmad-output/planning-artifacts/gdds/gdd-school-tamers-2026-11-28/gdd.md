@@ -343,6 +343,7 @@ O jogo cobre **um ano letivo**. São **4 mapas**: a própria ilha-escola, que é
 - **Vitória:** dá 1d10 + número de vitórias seguidas. Não há teto, então o valor pode passar de 10.
 - **Derrota:** tira 1d20 pontos e zera a sequência de vitórias.
 - **Promoção de liga:** acumular 100 pontos **e** vencer 3 partidas seguidas.
+- **Desconexão:** quem desconecta perde **20 pontos fixos** e zera a sequência de vitórias. O oponente não ganha pontos, e a sequência dele não muda [ASSUMPTION].
 
 ### Controls and Input
 
