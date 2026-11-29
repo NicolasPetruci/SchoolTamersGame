@@ -30,3 +30,9 @@ Achados reais que já existiam antes da mudança que os revelou. Cada item cita 
 - Empate de iniciativa sem regra estável: `sort_custom` não é estável. Igual a antes; definir regra de desempate se o GDD pedir.
 - Pool de criaturas vazio ou grade de tamanho 0 agora falham em silêncio (`Dice.range_i(0, -1)`) em vez do erro de módulo por zero. Entra na validação de config (Story 1.11).
 - `Dice.world` é um `RandomNumberGenerator` público e cru: pode ser reatribuído ou usado no combate por engano. Avaliar um wrapper quando o overworld virar sistema próprio.
+
+## Deferred from: code review of 1-3-dano-completo-com-fraqueza-2-e-matriz-de-tipos (2026-11-29)
+
+- Nota do Rei do Fim mostra "+N%" mesmo quando a fúria já está no teto (`rage_cap_percent`). Já era assim antes.
+- Prévia de dano do tooltip (`combat.gd:_attack_tooltip`) ignora a matriz de tipos (agora pode errar muito: ×0,25, ×2,25, 0) e soma atributo negativo sem `max(attr, 0)`. Resolver junto com a conta na tela (Story 1.6), usando `CombatRules.resolve_damage`.
+- Dados de exemplo caem nos extremos da matriz: selvagens fazem ×0,25 na Fagulha (Dracônicos/Celestiais) e a Fera Vermelha (Bestas) não fere o Lobo Sombrio (Bestas/Espirituais). Revisar o balanceamento com o conteúdo real (Story 1.11 / bestiário).

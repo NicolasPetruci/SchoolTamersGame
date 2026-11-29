@@ -94,6 +94,8 @@ static func technique_damage(natural_die: int, attribute: int) -> int:
 ## Devolve {damage, reflect, nullified, immune, rage_triggered, steps}; `steps`
 ## é a conta em dados ({step: StringName, mult: float}) para o log e para a
 ## conta na tela (Story 1.6).
+## Efeito colateral fica com quem chama: se `rage_triggered`, o alvo (Rei do
+## Fim) acumula fúria (ver combat.gd:_resolve_damage).
 static func resolve_damage(ctx: Dictionary) -> Dictionary:
 	var base: int = ctx.get("base", 0)
 	var steps: Array = []
@@ -101,6 +103,13 @@ static func resolve_damage(ctx: Dictionary) -> Dictionary:
 	var mult := 1.0
 
 	if ctx.get("has_damage_type", false):
+		## Defesa Específica primeiro: o golpe bloqueado não chega a interagir
+		## com o alvo (sem Resiste/reflexo, sem fúria do Rei do Fim, sem Reforço).
+		if ctx.get("specific_blocks", false):
+			steps.append({"step": &"specific", "mult": 0.0})
+			result.nullified = true
+			return result
+
 		var damage_type: DamageType.Type = ctx.get("damage_type", DamageType.Type.DILACERANTE)
 		var reforco: int = ctx.get("reforco_percent", 0)
 
@@ -110,7 +119,7 @@ static func resolve_damage(ctx: Dictionary) -> Dictionary:
 				steps.append({"step": &"same_type", "mult": 1.25})
 			if reforco > 0:
 				mult *= 1.0 + reforco / 100.0
-				steps.append({"step": &"reforco", "mult": 1.0 + reforco / 100.0})
+				steps.append({"step": &"reforco", "mult": 1.0 + reforco / 100.0, "percent": reforco})
 
 			var relation := defender_arcane_relation(ctx.get("defender_affinities", []), damage_type)
 			if relation == DamageType.ArcaneRelation.FRAQUEZA and ctx.get("defender_is_rei_do_fim", false):
@@ -134,16 +143,10 @@ static func resolve_damage(ctx: Dictionary) -> Dictionary:
 					steps.append({"step": &"fraqueza", "mult": 2.0})
 		elif reforco > 0:
 			mult *= 1.0 + reforco / 100.0
-			steps.append({"step": &"reforco", "mult": 1.0 + reforco / 100.0})
+			steps.append({"step": &"reforco", "mult": 1.0 + reforco / 100.0, "percent": reforco})
 
-		## Defesas: a Específica anula (nas 3 categorias); depois ×0,5 por Defesa
-		## da categoria e a Fraqueza de categoria (efeito).
-		if ctx.get("specific_blocks", false):
-			steps.append({"step": &"specific", "mult": 0.0})
-			## Golpe anulado não chega ao alvo: não há o que refletir.
-			result.reflect = 0
-			result.nullified = true
-			return result
+		## Defesas: ×0,5 por Defesa da categoria e a Fraqueza de categoria (efeito).
+		## (A Defesa Específica, que anula, já foi checada no começo.)
 		var halvings: int = ctx.get("defense_halvings", 0)
 		if halvings > 0:
 			mult *= pow(0.5, halvings)
@@ -157,6 +160,8 @@ static func resolve_damage(ctx: Dictionary) -> Dictionary:
 	if type_mult == 0.0:
 		steps.append({"step": &"immune", "mult": 0.0})
 		result.immune = true
+		## Golpe que não fere o alvo não tem o que refletir.
+		result.reflect = 0
 		return result
 	if type_mult != 1.0:
 		mult *= type_mult

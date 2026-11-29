@@ -4,7 +4,7 @@ baseline_commit: 691d81aa95ef1e234e5c0e5c3591c7a6e9740425
 
 # Story 1.3: Dano completo, com Fraqueza ×2 e matriz de tipos
 
-Status: review
+Status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -78,6 +78,20 @@ so that a escolha de criatura e de ataque importe.
 - [x] **T5. Regressão e fumaça** (AC: 1-4)
   - [x] Fumaça por script (combate de debug com seed fixo, defendendo; e encontro por esbarrão) como na 1.2. O hash do log **vai mudar** (a matriz e a Fraqueza mudam o dano): conferir só que a luta termina sem erro e que o log mostra os passos novos.
   - [x] Pedir ao usuário um teste manual: tecla C, um combate usando Técnica.
+
+### Review Findings
+
+- [x] [Review][Decision] IA ataca alvo imune para sempre — resolvido: ajuste mínimo agora (opção a). agora um golpe pode dar 0 (matriz). A IA escolhe o inimigo mais próximo e segue batendo mesmo se ele for imune (ex.: Fera Vermelha Bestas contra Lobo Sombrio Bestas/Espirituais). Fada contra Fada é imune nos dois sentidos: luta travada se só houver básico. Opções: (a) agora, a IA pula alvo imune quando houver outro e, se todos forem imunes, defende; (b) deixar para a Story 1.9 (IA).
+- [x] [Review][Patch] Alvo imune pela matriz ainda reflete o dano do Resiste no atacante [systems/combat/combat_rules.gd:156]
+- [x] [Review][Patch] Defesa Específica checada depois do arcano: o log mostra "resiste… reflete o dobro"/Reforço antes de "dano anulado" e o Rei do Fim ganha fúria num golpe que a Específica bloquearia; checar a Específica primeiro [systems/combat/combat_rules.gd:141]
+- [x] [Review][Patch] Nota "Defesa Arcano" no lugar de "Defesa Arcana" (texto antigo) [scenes/combat/combat.gd:_format_damage_steps]
+- [x] [Review][Patch] "dano dobrado por altura" aparece em golpe de 0 de dano (imune/anulado) no básico, crítico e Técnica [scenes/combat/combat.gd:_terrain_note]
+- [x] [Review][Patch] Porcentagem do Reforço recalculada a partir do float para o log; guardar o inteiro no passo [systems/combat/combat_rules.gd]
+- [x] [Review][Patch] Comentários velhos: reflexo "Resiste/Fraqueza" e `combat_unit.gd:44` citando funções removidas; documentar que quem chama `resolve_damage` aplica a fúria do Rei do Fim [scenes/combat/combat.gd, scenes/combat/combat_unit.gd:44]
+- [x] [Review][Patch] Testes que faltam: Reforço no Arcano, 2×2 tipos, imune + Resiste, e o mapeamento categoria → Reforço/Defesa do `_damage_context` [tests/]
+- [x] [Review][Defer] Nota do Rei do Fim mostra o incremento mesmo quando a fúria já está no teto [scenes/combat/combat.gd] — deferred, pre-existing
+- [x] [Review][Defer] Prévia de dano do tooltip (`_attack_tooltip`) ignora a matriz e soma atributo negativo [scenes/combat/combat.gd:1847] — deferred, vai com a conta na tela (Story 1.6)
+- [x] [Review][Defer] Dados de exemplo caem em extremos da matriz (selvagens fazem ×0,25 na Fagulha; Fera Vermelha não fere o Lobo Sombrio) [resources/creature/*.tres] — deferred, balanceamento de conteúdo (Story 1.11 / bestiário)
 
 ## Dev Notes
 
@@ -182,7 +196,11 @@ Claude Opus 5.5 (claude-opus-5-5)
 - `tests/resources/test_creature_type.gd` (novo)
 - `_bmad-output/project-context.md` (modificado)
 - `_bmad-output/implementation-artifacts/sprint-status.yaml` (modificado)
+- `scenes/combat/combat_unit.gd` (modificado, revisão: comentário)
+- `tests/scenes/combat/test_combat_damage_context.gd` (novo, revisão)
+- `_bmad-output/implementation-artifacts/deferred-work.md` (modificado, revisão)
 
 ## Change Log
 
 - 2026-11-29: Implementação da Story 1.3. Dano na ordem do FR5 em `CombatRules.resolve_damage`, Fraqueza arcana ×2 sem reflexo, matriz 11×11 de tipos de criatura em todo golpe de criatura, Defesa Específica também contra Arcano; 34 testes novos.
+- 2026-11-29: Ajustes da revisão de código. Alvo imune não reflete o Resiste; Defesa Específica checada antes do arcano (sem nota de Resiste/Reforço nem fúria num golpe bloqueado); nota "Defesa Arcana"; nota de altura só com dano; Reforço inteiro no passo; IA pula alvo imune e defende se todos forem imunes; comentários atualizados; testes de Reforço arcano, 2×2 tipos, imune + Resiste, `_damage_context` e alvo da IA. 92 testes passam. 3 itens adiados.

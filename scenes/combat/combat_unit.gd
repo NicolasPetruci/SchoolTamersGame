@@ -41,7 +41,7 @@ var active_guards: Array[Dictionary] = []
 
 ## Defesas temporarias concedidas por Guardas (Resistencia Fisica/Magica/
 ## Arcana) — somadas as defesas permanentes da criatura (creature.defenses)
-## enquanto durar. Ver combat.gd: _apply_common_defense_modifiers/_apply_arcane_modifiers.
+## enquanto durar. Ver combat.gd: _damage_context (conta as Defesas para o CombatRules.resolve_damage).
 var temp_defenses: Array[DefenseData] = []
 
 ## Regeneracao (Guarda) — cura por turno, espelhando poison_turns/poison_damage.

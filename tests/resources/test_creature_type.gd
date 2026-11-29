@@ -33,3 +33,9 @@ func test_attacker_uses_best_of_two_types() -> void:
 
 func test_any_immune_defender_type_zeroes() -> void:
 	assert_float(CreatureType.attack_multiplier([C.BESTAS], [C.HUMANOIDES, C.ESPIRITUAIS])).is_equal(0.0)
+
+
+func test_two_by_two_types() -> void:
+	# Bestas contra [Humanoides, Celestiais] = 1,5 × 0,5 = 0,75
+	# Humanoides contra [Humanoides, Celestiais] = 1 × 1 = 1  -> vale o maior
+	assert_float(CreatureType.attack_multiplier([C.BESTAS, C.HUMANOIDES], [C.HUMANOIDES, C.CELESTIAIS])).is_equal(1.0)

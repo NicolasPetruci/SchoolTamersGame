@@ -236,3 +236,32 @@ func test_specific_defense_cancels_resiste_reflect() -> void:
 	var r := CombatRules.resolve_damage(_arcane(T.IGNEO, {"specific_blocks": true}))
 	assert_int(r.damage).is_equal(0)
 	assert_int(r.reflect).is_equal(0)
+
+
+# --- ajustes da revisão ---
+
+func test_arcane_reforco_percent() -> void:
+	var r := CombatRules.resolve_damage(_arcane(T.SONORO, {"reforco_percent": 20}))
+	assert_int(r.damage).is_equal(12)
+	assert_bool(_has_step(r, &"reforco")).is_true()
+
+
+func test_immune_target_does_not_reflect_resiste() -> void:
+	# Resiste arma o reflexo, mas a matriz zera o golpe: nada volta ao atacante.
+	var r := CombatRules.resolve_damage(_arcane(T.IGNEO, {"attacker_types": [C.BESTAS], "defender_types": [C.ESPIRITUAIS]}))
+	assert_int(r.damage).is_equal(0)
+	assert_bool(r.immune).is_true()
+	assert_int(r.reflect).is_equal(0)
+
+
+func test_specific_defense_is_checked_before_arcane_steps() -> void:
+	# Só o passo da Específica aparece; Rei do Fim não ganha fúria num golpe bloqueado.
+	var r := CombatRules.resolve_damage(_arcane(T.AEREO, {"specific_blocks": true, "defender_is_rei_do_fim": true, "attacker_affinities": [T.AEREO], "reforco_percent": 50}))
+	assert_bool(r.nullified).is_true()
+	assert_bool(r.rage_triggered).is_false()
+	assert_array(r.steps.map(func(s): return s.step)).is_equal([&"specific"])
+
+
+func test_reforco_step_keeps_integer_percent() -> void:
+	var r := CombatRules.resolve_damage(_ctx({"has_damage_type": true, "damage_type": T.CORTANTE, "reforco_percent": 15}))
+	assert_int(r.steps[0].percent).is_equal(15)

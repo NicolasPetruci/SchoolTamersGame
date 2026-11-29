@@ -2255,7 +2255,7 @@ func _use_basic_attack(target: CombatUnit) -> void:
 		var result := _resolve_damage(current_unit, target, null, CombatRules.basic_damage(attr_value), true)
 		var dmg: int = result["damage"]
 		_deal_damage(target, dmg)
-		_log("%s tira 20 — acerto critico garantido no ataque basico em %s (%d de dano)%s%s!" % [current_unit.creature.creature_name, target.creature.creature_name, dmg, _format_notes(result["notes"]), _terrain_note(current_unit, target, true)])
+		_log("%s tira 20 — acerto critico garantido no ataque basico em %s (%d de dano)%s%s!" % [current_unit.creature.creature_name, target.creature.creature_name, dmg, _format_notes(result["notes"]), _terrain_note(current_unit, target, dmg > 0)])
 		_on_basic_attack_hit(current_unit, target)
 		_refresh_grid_ui()
 		_end_action()
@@ -2265,7 +2265,7 @@ func _use_basic_attack(target: CombatUnit) -> void:
 		var result := _resolve_damage(current_unit, target, null, CombatRules.basic_damage(attr_value), false)
 		var dmg: int = result["damage"]
 		_deal_damage(target, dmg)
-		_log("%s acerta um ataque basico em %s (%d de dano)%s%s." % [current_unit.creature.creature_name, target.creature.creature_name, dmg, _format_notes(result["notes"]), _terrain_note(current_unit, target, true)])
+		_log("%s acerta um ataque basico em %s (%d de dano)%s%s." % [current_unit.creature.creature_name, target.creature.creature_name, dmg, _format_notes(result["notes"]), _terrain_note(current_unit, target, dmg > 0)])
 		_on_basic_attack_hit(current_unit, target)
 	else:
 		_log("%s erra o ataque em %s%s." % [current_unit.creature.creature_name, target.creature.creature_name, _terrain_note(current_unit, target, false)])
@@ -2347,9 +2347,9 @@ func _format_damage_steps(steps: Array, attacker: CombatUnit, target: CombatUnit
 				notes.append("mesmo tipo arcano (+25%)")
 			&"reforco":
 				if category == DamageType.Category.ARCANO:
-					notes.append("Reforco Arcano (+%d%%)" % percent)
+					notes.append("Reforco Arcano (+%d%%)" % s.percent)
 				else:
-					notes.append("%s (+%d%%)" % [EffectCatalog.name_of(_reforco_kind(category)), percent])
+					notes.append("%s (+%d%%)" % [EffectCatalog.name_of(_reforco_kind(category)), s.percent])
 			&"rei_do_fim":
 				var trait_data := target.creature.passive_trait
 				notes.append("%s vira Anula por Rei do Fim e fica com +%d%% de dano (total %d%%)" % [target_name, int(trait_data.rage_increment_percent * 100), int(target.rage_bonus_percent * 100)])
@@ -2363,7 +2363,8 @@ func _format_damage_steps(steps: Array, attacker: CombatUnit, target: CombatUnit
 				notes.append("%s tem Defesa Especifica contra %s — dano anulado" % [target_name, type_label])
 			&"defense":
 				var category_label := DamageType.category_name(category)
-				notes.append("%s reduz dano %s pela metade (%dx, Defesa %s)" % [target_name, category_label, s.count, category_label])
+				var defense_label := "Arcana" if category == DamageType.Category.ARCANO else category_label
+				notes.append("%s reduz dano %s pela metade (%dx, Defesa %s)" % [target_name, category_label, s.count, defense_label])
 			&"vulnerability":
 				var weakness_label := "Fraqueza Arcana" if category == DamageType.Category.ARCANO else "Fraqueza %s" % DamageType.category_name(category)
 				notes.append("%s esta com %s (+%d%% de dano)" % [target_name, weakness_label, percent])
@@ -2407,8 +2408,8 @@ func _get_vulnerability_multiplier(target: CombatUnit, category: DamageType.Cate
 	)
 	return BalanceConfig.current().category_weakness_multiplier if matches else 1.0
 
-## Reflexo de dano arcano (Resiste/Fraqueza): o atacante recebe de volta uma
-## parte do proprio ataque. Passa por _deal_damage() como qualquer outro
+## Reflexo de dano arcano (so Resiste; a Fraqueza dobra o dano e nao reflete):
+## o atacante recebe de volta uma parte do proprio ataque. Passa por _deal_damage() como qualquer outro
 ## dano (respeita Portal do Fim etc.).
 func _apply_reflect_damage(amount: int, attacker: CombatUnit, target: CombatUnit) -> void:
 	if amount <= 0 or not attacker.is_alive():
@@ -2441,7 +2442,7 @@ func _use_attack(attack: AttackData, target: CombatUnit) -> void:
 		var result := _resolve_damage(current_unit, target, attack, base_dmg, true)
 		var dmg: int = result["damage"]
 		_deal_damage(target, dmg)
-		var suffix := _format_notes(result["notes"]) + _terrain_note(current_unit, target, true)
+		var suffix := _format_notes(result["notes"]) + _terrain_note(current_unit, target, dmg > 0)
 		_log("%s tira 20 — acerto critico gratuito e garantido com %s em %s (%d de dano)%s!" % [current_unit.creature.creature_name, attack.attack_name, target.creature.creature_name, dmg, suffix])
 		_apply_reflect_damage(int(result["reflect"]), current_unit, target)
 		if dmg > 0:
@@ -2456,7 +2457,7 @@ func _use_attack(attack: AttackData, target: CombatUnit) -> void:
 		var base_dmg := CombatRules.technique_damage(Dice.roll(attack.damage_dice), current_unit.get_attribute(attack.attribute_used))
 		var result := _resolve_damage(current_unit, target, attack, base_dmg, false)
 		var dmg: int = result["damage"]
-		var suffix := _format_notes(result["notes"]) + _terrain_note(current_unit, target, true)
+		var suffix := _format_notes(result["notes"]) + _terrain_note(current_unit, target, dmg > 0)
 		_deal_damage(target, dmg)
 		if dmg == 0:
 			_log("%s usa %s, mas %s e imune a esse tipo!%s" % [current_unit.creature.creature_name, attack.attack_name, target.creature.creature_name, suffix])
@@ -3239,7 +3240,13 @@ func _end_action() -> void:
 func _run_ai_turn() -> void:
 	var target := _get_forced_taunt_target(current_unit)
 	if target == null:
-		target = _closest_enemy_of(current_unit)
+		## Pula inimigo imune a ela pela matriz de tipos (golpe daria 0); se
+		## todos os visiveis forem imunes, defende em vez de bater a toa.
+		target = _closest_enemy_of(current_unit, true)
+		if target == null and _closest_enemy_of(current_unit) != null:
+			_log("%s nao consegue ferir nenhum inimigo e se defende." % current_unit.creature.creature_name)
+			_use_defend()
+			return
 	if target == null:
 		_end_action()
 		return
@@ -3291,12 +3298,15 @@ func _get_forced_taunt_target(unit: CombatUnit) -> CombatUnit:
 	return null
 
 ## Ignora unidades invisiveis (Guarda Invisibilidade) como alvo — a IA nao
-## consegue mira-las enquanto durar.
-func _closest_enemy_of(unit: CombatUnit) -> CombatUnit:
+## consegue mira-las enquanto durar. Com skip_immune, ignora tambem quem e'
+## imune a `unit` pela matriz de tipos de criatura.
+func _closest_enemy_of(unit: CombatUnit, skip_immune: bool = false) -> CombatUnit:
 	var best: CombatUnit = null
 	var best_dist := 9999
 	for u in units:
 		if u.team != unit.team and u.is_alive() and not u.has_guard(EffectCatalog.Kind.INVISIBILIDADE):
+			if skip_immune and CreatureType.attack_multiplier(unit.creature.types, u.creature.types) == 0.0:
+				continue
 			var d := _grid_distance(unit.grid_pos, u.grid_pos)
 			if d < best_dist:
 				best_dist = d
