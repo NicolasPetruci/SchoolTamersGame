@@ -1,6 +1,10 @@
+---
+baseline_commit: 92ae1b79dd2f325d761abb0d9b1d082adedaabaf
+---
+
 # Story 1.9: IA que usa Técnicas, Magias e terreno
 
-Status: ready-for-dev
+Status: review
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -23,23 +27,23 @@ so that o combate desafie.
 
 ## Tasks / Subtasks
 
-- [ ] **T1. `CombatAI`** (AC: 4, 5, 6)
-  - [ ] `systems/combat/combat_ai.gd`, `class_name CombatAI extends RefCounted`, uma instância por luta (dona: a cena; ou `controller.ai`, se ficar mais simples — sem ciclo de referência forte, ver o `WeakRef` do `CombatEffects`).
-  - [ ] Mover do `combat.gd`, **sem mudar regra nem texto**: `AI_DETOUR_ALLOWANCE`, `_run_ai_turn` (vira `next_command(unit) -> Dictionary`, guardando `stage`/`target` na instância), `_get_forced_taunt_target`, `_closest_enemy_of`, `_bfs_path_to_adjacent`, `_bfs_path_to_exact_cell`, `_find_height_advantage_move`, `_find_attackable_tree_towards`. Usar `state` (`is_valid_cell`, `is_movement_blocked`, `unit_at`, `height_at`, `is_standing_tree`, `grid_distance`).
-  - [ ] Os dois logs da IA ("nao consegue ferir nenhum inimigo e se defende", "desiste de rodear e ataca a arvore no caminho") saem por `events.message_logged`, antes do comando, como hoje.
-  - [ ] `begin_turn()` zera `stage`/`target` (hoje `_on_turn_ready` com `first == true`).
-  - [ ] Na cena, `_run_ai_turn()` vira `controller.submit(ai.next_command(current_unit))`; `_is_ai_controlled` fica na cena (é regra de rede). O uso de `_closest_enemy_of` na fuga (`combat.gd` ~1860, contra-ataque garantido) passa a chamar o `CombatAI` (ou um helper estático dele).
-- [ ] **T2. Escolha da Técnica/Magia** (AC: 1, 2, 3)
-  - [ ] `expected_basic_damage(attacker, target)` e `expected_attack_damage(attacker, attack, target)`: média inteira arredondada (`roundi`) do dado + atributo → `CombatRules.resolve_damage(controller.damage_context(attacker, target, attack, base, false))["damage"]`. **Não** usar `controller.resolve_damage` (aplica a fúria do Rei do Fim como efeito colateral).
-  - [ ] `best_attack(attacker, target) -> int` (índice em `creature.attacks`, ou `-1` para o básico): ignora tudo se `is_silenced`; para cada ataque com recurso: área → soma em `state.area_targets(attacker, range)` (pula se vazio); alvo único → só se `grid_distance <= range_squares`. Vence o maior estritamente maior que o básico (o básico só conta se adjacente; se não estiver colado, compara com 0); empate entre Técnicas fica com o menor índice.
-  - [ ] Na etapa de perseguição: se `best_attack` já der uma Técnica de onde está, pula a perseguição. Na etapa final: Técnica → `&"technique"` com `{"attack_index", "cell": target.grid_pos}`; área → `&"area_attack"` com `{"attack_index"}`; senão o básico/passar de hoje.
-  - [ ] Sem `Dice.*` na decisão (a IA não rola nada; a ordem de rolagens do resto do combate continua a mesma).
-- [ ] **T3. Movimento da IA** (AC: 7)
-  - [ ] `_handle_move` (controlador): aplicar a checagem de orçamento antes do `match ai_reason` e somar `movement_used_this_turn` também no movimento da IA; `ai_reason` só troca o texto ("busca uma posicao elevada...", "se aproxima.").
-  - [ ] Conferir que a IA nunca pede mais que `effective_movement` (o caminho de perseguição já corta em `steps`; o de altura já exige `path.size() <= effective_movement`). O orçamento compara a distância em grade, e a distância do destino é ≤ o tamanho do caminho, então a IA atual não é recusada.
-  - [ ] Atualizar o item correspondente no `deferred-work.md` (resolvido nesta história).
-- [ ] **T4. Testes** (AC: 8)
-  - [ ] `tests/systems/combat/test_combat_ai.gd` (estado montado à mão como em `test_combat_actions.gd`/`test_combat_effects.gd`; arena pequena com `valid_cells`; ataques com `AttackData.new()`):
+- [x] **T1. `CombatAI`** (AC: 4, 5, 6)
+  - [x] `systems/combat/combat_ai.gd`, `class_name CombatAI extends RefCounted`, uma instância por luta (dona: a cena; ou `controller.ai`, se ficar mais simples — sem ciclo de referência forte, ver o `WeakRef` do `CombatEffects`).
+  - [x] Mover do `combat.gd`, **sem mudar regra nem texto**: `AI_DETOUR_ALLOWANCE`, `_run_ai_turn` (vira `next_command(unit) -> Dictionary`, guardando `stage`/`target` na instância), `_get_forced_taunt_target`, `_closest_enemy_of`, `_bfs_path_to_adjacent`, `_bfs_path_to_exact_cell`, `_find_height_advantage_move`, `_find_attackable_tree_towards`. Usar `state` (`is_valid_cell`, `is_movement_blocked`, `unit_at`, `height_at`, `is_standing_tree`, `grid_distance`).
+  - [x] Os dois logs da IA ("nao consegue ferir nenhum inimigo e se defende", "desiste de rodear e ataca a arvore no caminho") saem por `events.message_logged`, antes do comando, como hoje.
+  - [x] `begin_turn()` zera `stage`/`target` (hoje `_on_turn_ready` com `first == true`).
+  - [x] Na cena, `_run_ai_turn()` vira `controller.submit(ai.next_command(current_unit))`; `_is_ai_controlled` fica na cena (é regra de rede). O uso de `_closest_enemy_of` na fuga (`combat.gd` ~1860, contra-ataque garantido) passa a chamar o `CombatAI` (ou um helper estático dele).
+- [x] **T2. Escolha da Técnica/Magia** (AC: 1, 2, 3)
+  - [x] `expected_basic_damage(attacker, target)` e `expected_attack_damage(attacker, attack, target)`: média inteira arredondada (`roundi`) do dado + atributo → `CombatRules.resolve_damage(controller.damage_context(attacker, target, attack, base, false))["damage"]`. **Não** usar `controller.resolve_damage` (aplica a fúria do Rei do Fim como efeito colateral).
+  - [x] `best_attack(attacker, target) -> int` (índice em `creature.attacks`, ou `-1` para o básico): ignora tudo se `is_silenced`; para cada ataque com recurso: área → soma em `state.area_targets(attacker, range)` (pula se vazio); alvo único → só se `grid_distance <= range_squares`. Vence o maior estritamente maior que o básico (o básico só conta se adjacente; se não estiver colado, compara com 0); empate entre Técnicas fica com o menor índice.
+  - [x] Na etapa de perseguição: se `best_attack` já der uma Técnica de onde está, pula a perseguição. Na etapa final: Técnica → `&"technique"` com `{"attack_index", "cell": target.grid_pos}`; área → `&"area_attack"` com `{"attack_index"}`; senão o básico/passar de hoje.
+  - [x] Sem `Dice.*` na decisão (a IA não rola nada; a ordem de rolagens do resto do combate continua a mesma).
+- [x] **T3. Movimento da IA** (AC: 7)
+  - [x] `_handle_move` (controlador): aplicar a checagem de orçamento antes do `match ai_reason` e somar `movement_used_this_turn` também no movimento da IA; `ai_reason` só troca o texto ("busca uma posicao elevada...", "se aproxima.").
+  - [x] Conferir que a IA nunca pede mais que `effective_movement` (o caminho de perseguição já corta em `steps`; o de altura já exige `path.size() <= effective_movement`). O orçamento compara a distância em grade, e a distância do destino é ≤ o tamanho do caminho, então a IA atual não é recusada.
+  - [x] Atualizar o item correspondente no `deferred-work.md` (resolvido nesta história).
+- [x] **T4. Testes** (AC: 8)
+  - [x] `tests/systems/combat/test_combat_ai.gd` (estado montado à mão como em `test_combat_actions.gd`/`test_combat_effects.gd`; arena pequena com `valid_cells`; ataques com `AttackData.new()`):
     - Técnica 1d10 + Magia contra básico de Combate baixo → escolhe a Técnica; Técnica pior ou igual → básico;
     - silenciado (Mudez) → básico; sem recurso (vigor/mana 0) → básico; fora do alcance e colado → básico;
     - área: dois inimigos no raio somam e vencem; ninguém no raio → não escolhe;
@@ -48,11 +52,11 @@ so that o combate desafie.
     - Provocar escolhe quem provocou mesmo mais longe; inimigo com Invisibilidade é ignorado; todos imunes → `defend`;
     - IA abaixo do alvo com célula alta alcançável → `move` com `ai_reason = height`; caminho bloqueado com árvore → `attack_tree`;
     - comando final recusado → próximo `next_command` é `pass`.
-  - [ ] Em `test_combat_actions.gd`: `move` com `ai_reason` acima do orçamento é recusado; dentro do orçamento passa e soma `movement_used_this_turn` (o `test_ai_move_also_validates_cell` atual afirma `movement_used_this_turn == 0` — "IA não gasta o orçamento"; passa a ser 2).
-  - [ ] Suíte inteira verde.
-- [ ] **T5. Regressão** (AC: 8)
-  - [ ] Fumaças (`smoke_seed` duas vezes, `smoke_attack`, `smoke_attack -- bump`, `smoke_bump`, `smoke_rolls`, `smoke_popup_end`) terminam. O hash de `smoke_seed` **pode mudar** (o inimigo de debug agora usa Técnicas): rodar duas vezes, conferir que é igual entre as duas, e registrar o novo hash no Dev Agent Record como oráculo daqui pra frente. Se o inimigo de debug não tiver Técnica, o hash deve ficar `862de3af90f42fcbcaab8ce288d92e2c`.
-  - [ ] Pedir ao usuário: tecla C, ver o inimigo usar uma Técnica/Magia (log), subir numa pedra quando der, e atacar de longe com Técnica de alcance.
+  - [x] Em `test_combat_actions.gd`: `move` com `ai_reason` acima do orçamento é recusado; dentro do orçamento passa e soma `movement_used_this_turn` (o `test_ai_move_also_validates_cell` atual afirma `movement_used_this_turn == 0` — "IA não gasta o orçamento"; passa a ser 2).
+  - [x] Suíte inteira verde.
+- [x] **T5. Regressão** (AC: 8)
+  - [x] Fumaças (`smoke_seed` duas vezes, `smoke_attack`, `smoke_attack -- bump`, `smoke_bump`, `smoke_rolls`, `smoke_popup_end`) terminam. O hash de `smoke_seed` **pode mudar** (o inimigo de debug agora usa Técnicas): rodar duas vezes, conferir que é igual entre as duas, e registrar o novo hash no Dev Agent Record como oráculo daqui pra frente. Se o inimigo de debug não tiver Técnica, o hash deve ficar `862de3af90f42fcbcaab8ce288d92e2c`.
+  - [x] Pedir ao usuário: tecla C, ver o inimigo usar uma Técnica/Magia (log), subir numa pedra quando der, e atacar de longe com Técnica de alcance.
 
 ## Dev Notes
 
@@ -124,12 +128,33 @@ so that o combate desafie.
 
 ### Agent Model Used
 
-{{agent_model_name_version}}
+Claude Opus 5.5 (claude-opus-5-5)
 
 ### Debug Log References
+
+- Primeira suíte: `tests/scenes/combat/test_combat_damage_context.gd` chamava `combat._closest_enemy_of` (saiu da cena); passou a usar `combat.controller.ai.closest_enemy_of`.
+- `smoke_attack.gd` (script da fumaça, fora do repositório) também chamava `_closest_enemy_of`/`_bfs_path_to_adjacent` da cena e ficava em erro até o limite de quadros; atualizado para `c.controller.ai.*`.
 
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created
+- T1: `systems/combat/combat_ai.gd` (`CombatAI`), criado pelo controlador (`controller.ai`, `WeakRef` de volta como no `CombatEffects`). Etapas, alvo (Provocar, mais próximo visível não-imune, todos imunes → defender), terreno alto, perseguição, árvore no caminho e "recusado → passa" vieram do `combat.gd` com os mesmos textos. Na cena, `_run_ai_turn()` só faz `controller.submit(controller.ai.next_command(current_unit))`; `begin_turn()` no começo do turno; a fuga usa `controller.ai.closest_enemy_of`.
+- T2: `expected_basic_damage`/`expected_attack_damage` (média `roundi((dado + 1) / 2)` + atributo → `CombatRules.resolve_damage(controller.damage_context(...))`, sem a fúria do `resolve_damage` do controlador) e `best_attack`: silêncio → básico; recurso; área soma `area_targets` (vazio não conta); alvo único só no alcance; estritamente maior que o básico; empate entre Técnicas fica com a primeira. A perseguição é pulada quando `best_attack` já dá uma Técnica. Sem `Dice` na decisão.
+- **Desvio da T2:** a T2 dizia "se não estiver colado, compara com 0"; segui o AC1/AC3 (a Técnica de longe precisa vencer o dano do básico), então a comparação é sempre com o básico em `target`. Uma Técnica pior que o básico não é usada de longe: a IA se aproxima.
+- T3: `_handle_move` confere e gasta o orçamento para todo movimento; `ai_reason` só escolhe o texto. A IA desconta `movement_used_this_turn` ao planejar. Itens do `deferred-work.md` marcados como resolvidos.
+- T4: `test_combat_ai.gd` com 19 casos; `test_combat_actions.gd`: IA gasta o orçamento e é recusada acima dele. 224 testes passam.
+- T5: hash novo da fumaça com seed (`Dice.world.seed = 777`, defendendo): **`6dbc93124bba5bb80fe9ffd2192308f3`**, 6 turnos, arena 20×10, igual nas duas rodadas — o Lobo Sombrio usa Uivo Amaldiçoado (7 e 4 de dano). `smoke_attack` (normal e `bump`), `smoke_bump`, `smoke_rolls`, `smoke_popup_end` terminam. Teste manual pedido ao usuário.
 
 ### File List
+
+- systems/combat/combat_ai.gd (NEW)
+- tests/systems/combat/test_combat_ai.gd (NEW)
+- systems/combat/combat_controller.gd (UPDATE)
+- scenes/combat/combat.gd (UPDATE)
+- tests/systems/combat/test_combat_actions.gd (UPDATE)
+- tests/scenes/combat/test_combat_damage_context.gd (UPDATE)
+- _bmad-output/implementation-artifacts/deferred-work.md (UPDATE)
+
+## Change Log
+
+- 2026-11-29: Implementação da Story 1.9. IA em `CombatAI` (`systems/combat/`), só comandos pelo `submit()`; inimigo usa Técnica/Magia quando o dano esperado vence o básico; movimento da IA no orçamento. 21 testes novos; 224 passam; hash novo da fumaça `6dbc9312…`.

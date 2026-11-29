@@ -348,7 +348,18 @@ func test_ai_move_also_validates_cell() -> void:
 	assert_object(player.grid_pos).is_equal(Vector2i(0, 0))
 	controller.submit(_cmd(&"move", {"cell": Vector2i(0, 2), "ai_reason": &"chase"}))
 	assert_object(player.grid_pos).is_equal(Vector2i(0, 2))
-	assert_int(state.movement_used_this_turn).is_equal(0)  # IA não gasta o orçamento
+	# Story 1.9: a IA gasta o mesmo orçamento do jogador
+	assert_int(state.movement_used_this_turn).is_equal(2)
+	assert_bool(lines.has("time0 se aproxima.")).is_true()
+
+
+func test_ai_move_over_budget_is_refused() -> void:
+	controller.submit(_cmd(&"move", {"cell": Vector2i(0, 4), "ai_reason": &"chase"}))  # 4 > 3
+	assert_object(player.grid_pos).is_equal(Vector2i(0, 0))
+	controller.submit(_cmd(&"move", {"cell": Vector2i(0, 3), "ai_reason": &"height"}))
+	assert_object(player.grid_pos).is_equal(Vector2i(0, 3))
+	controller.submit(_cmd(&"move", {"cell": Vector2i(1, 3), "ai_reason": &"chase"}))  # orçamento acabou
+	assert_object(player.grid_pos).is_equal(Vector2i(0, 3))
 
 
 func test_undo_returns_to_turn_start_and_restores_movement() -> void:

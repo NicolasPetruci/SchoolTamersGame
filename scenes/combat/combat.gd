@@ -155,9 +155,6 @@ var pending_ability: AbilityData
 
 ## Sentinela de "celula invalida/nao encontrada" (coordenadas de grade sao sempre >= 0).
 const INVALID_CELL := Vector2i(-1, -1)
-## Quantos passos a mais (sobre a distancia direta) a IA aceita andar a mais
-## pra contornar um obstaculo antes de preferir atacar uma arvore no caminho.
-const AI_DETOUR_ALLOWANCE := 2
 
 ## grid_pos -> altura extra da celula (pedras elevam +1; ausente = chao normal, altura 0).
 var terrain_heights: Dictionary:
@@ -256,8 +253,6 @@ var unit_owner_peer_by_index: Dictionary = {}
 ## IA em etapas: cada etapa envia UM comando; quando um comando que não
 ## encerra o turno (mover) termina, o controlador pede de novo (turn_ready com
 ## first = false) e a IA segue da etapa seguinte. Mesmo plano do protótipo.
-var _ai_stage: int = 0
-var _ai_target: CombatUnit
 
 ## Popup do dado e log de rolagens (ver DicePopup).
 var _dice_popup: DicePopup
@@ -944,8 +939,7 @@ func _on_turn_ready(unit: CombatUnit, first: bool) -> void:
 	_refresh_grid_ui()
 
 	if _is_ai_controlled(unit):
-		_ai_stage = 0
-		_ai_target = null
+		controller.ai.begin_turn()
 		_run_ai_turn()
 	elif network_mode == "local" or _get_owner_peer_id(unit) == multiplayer.get_unique_id():
 		_show_action_menu()
@@ -1857,7 +1851,7 @@ func _try_flee() -> void:
 	events.roll_made.emit({"kind": &"flee", "actor": current_unit, "target": null, "natural": roll, "terms": [], "total": roll, "against": {"label": &"flee_threshold", "value": threshold}, "outcome": flee_outcome})
 	if flee_outcome == &"fumble":
 		_log("%s tira 1 tentando fugir — falha critica!" % current_unit.creature.creature_name)
-		controller.guaranteed_counter_attack(_closest_enemy_of(current_unit), current_unit)
+		controller.guaranteed_counter_attack(controller.ai.closest_enemy_of(current_unit), current_unit)
 	elif flee_outcome == &"critical":
 		current_unit.has_fled = true
 		if current_unit.team == TEAM_PLAYER:
@@ -1878,239 +1872,10 @@ func _try_flee() -> void:
 func _end_action() -> void:
 	controller.end_turn()
 
-## Decisao da IA: primeiro tenta se posicionar numa celula elevada colada ao
-## alvo (neutraliza ou inverte a desvantagem de atacar de baixo — ver
-## _find_height_advantage_move). So depois disso entra a logica de perseguir
-## (que pode contornar obstaculos) ate ficar colada no alvo; se a rota exigir
-## um desvio grande demais (ou nem existir), prefere atacar uma arvore em pe
-## que esteja no caminho — especialmente se derruba-la vai deixar a arvore
-## cair em cima do alvo — em vez de insistir em rodear.
+## IA dos inimigos (Story 1.9): a decisão mora no CombatAI; a cena só manda o
+## comando pelo mesmo submit() do jogador.
 func _run_ai_turn() -> void:
-	var actor := state.index_of(current_unit)
-	if _ai_stage == 0:
-		_ai_stage = 1
-		var target := _get_forced_taunt_target(current_unit)
-		if target == null:
-			## Pula inimigo imune a ela pela matriz de tipos (golpe daria 0); se
-			## todos os visiveis forem imunes, defende em vez de bater a toa.
-			target = _closest_enemy_of(current_unit, true)
-			if target == null and _closest_enemy_of(current_unit) != null:
-				_log("%s nao consegue ferir nenhum inimigo e se defende." % current_unit.creature.creature_name)
-				controller.submit(CombatController.command(&"defend", actor))
-				return
-		if target == null:
-			controller.submit(CombatController.command(&"pass", actor))
-			return
-		_ai_target = target
-
-		var height_path := _find_height_advantage_move(current_unit, target)
-		if not height_path.is_empty():
-			controller.submit(CombatController.command(&"move", actor, {"cell": height_path[height_path.size() - 1], "ai_reason": &"height"}))
-			return
-
-	var target := _ai_target
-	if _ai_stage == 1:
-		_ai_stage = 2
-		var dist := _grid_distance(current_unit.grid_pos, target.grid_pos)
-		if dist > 1:
-			var path := _bfs_path_to_adjacent(current_unit.grid_pos, target.grid_pos)
-			var detour_is_short := not path.is_empty() and path.size() <= dist + AI_DETOUR_ALLOWANCE
-
-			if not detour_is_short:
-				var blocking_tree := _find_attackable_tree_towards(current_unit, target)
-				if blocking_tree != INVALID_CELL:
-					_log("%s desiste de rodear e ataca a arvore no caminho." % current_unit.creature.creature_name)
-					controller.submit(CombatController.command(&"attack_tree", actor, {"cell": blocking_tree}))
-					return
-
-			if path.is_empty():
-				controller.submit(CombatController.command(&"pass", actor))
-				return
-
-			## Movimento efetivo pode ser 0 (Lentidao) — sem o guard, path[-1]
-			## teleportaria a IA pro fim do caminho.
-			var steps := mini(path.size(), current_unit.effective_movement())
-			if steps > 0:
-				controller.submit(CombatController.command(&"move", actor, {"cell": path[steps - 1], "ai_reason": &"chase"}))
-				return
-
-	if _ai_stage >= 3:
-		## A última etapa já enviou o comando final e o turno não acabou (o
-		## comando foi recusado, ex.: o alvo não está mais na célula): passa a
-		## vez em vez de reenviar o mesmo comando para sempre.
-		controller.submit(CombatController.command(&"pass", actor))
-		return
-	_ai_stage = 3
-	if target.is_alive() and _grid_distance(current_unit.grid_pos, target.grid_pos) <= 1:
-		controller.submit(CombatController.command(&"basic_attack", actor, {"cell": target.grid_pos}))
-	else:
-		controller.submit(CombatController.command(&"pass", actor))
-
-## Provocar: se a unidade estiver provocada e quem provocou ainda estiver
-## vivo, ela e' forcada a mirar nele em vez do inimigo mais proximo.
-func _get_forced_taunt_target(unit: CombatUnit) -> CombatUnit:
-	if unit.active_negative_effect == null or unit.active_negative_effect["kind"] != EffectCatalog.Kind.PROVOCAR:
-		return null
-	var source = unit.active_negative_effect.get("source")
-	if source is CombatUnit and source.is_alive():
-		return source
-	return null
-
-## Ignora unidades invisiveis (Guarda Invisibilidade) como alvo — a IA nao
-## consegue mira-las enquanto durar. Com skip_immune, ignora tambem quem e'
-## imune a `unit` pela matriz de tipos de criatura.
-func _closest_enemy_of(unit: CombatUnit, skip_immune: bool = false) -> CombatUnit:
-	var best: CombatUnit = null
-	var best_dist := 9999
-	for u in units:
-		if u.team != unit.team and u.is_alive() and not u.has_guard(EffectCatalog.Kind.INVISIBILIDADE):
-			if skip_immune and CreatureType.attack_multiplier(unit.creature.types, u.creature.types) == 0.0:
-				continue
-			var d := _grid_distance(unit.grid_pos, u.grid_pos)
-			if d < best_dist:
-				best_dist = d
-				best = u
-	return best
-
-## Busca em largura (8 direcoes, custo 1 por celula) evitando obstaculos que
-## bloqueiam movimento e celulas ocupadas por outras unidades. Retorna o
-## caminho completo (sem contar a celula de partida) ate a celula MAIS
-## PROXIMA que fique colada ao alvo, ou um array vazio se nao existir rota.
-func _bfs_path_to_adjacent(from: Vector2i, target: Vector2i) -> Array[Vector2i]:
-	if _grid_distance(from, target) <= 1:
-		return []
-
-	var came_from := {}
-	var visited := {from: true}
-	var queue: Array[Vector2i] = [from]
-	var goal := INVALID_CELL
-
-	while not queue.is_empty():
-		var current: Vector2i = queue.pop_front()
-		if _grid_distance(current, target) == 1:
-			goal = current
-			break
-		for dx in [-1, 0, 1]:
-			for dy in [-1, 0, 1]:
-				if dx == 0 and dy == 0:
-					continue
-				var next_pos := current + Vector2i(dx, dy)
-				if not _is_valid_cell(next_pos) or visited.has(next_pos) or _is_movement_blocked(next_pos) or _unit_at(next_pos) != null:
-					continue
-				visited[next_pos] = true
-				came_from[next_pos] = current
-				queue.append(next_pos)
-
-	if goal == INVALID_CELL:
-		return []
-
-	var path: Array[Vector2i] = []
-	var step := goal
-	while step != from:
-		path.push_front(step)
-		step = came_from[step]
-	return path
-
-## Mesma busca em largura de _bfs_path_to_adjacent, mas mirando numa celula
-## EXATA (nao "qualquer uma colada") — usado pra IA subir numa celula
-## elevada especifica (ver _find_height_advantage_move).
-func _bfs_path_to_exact_cell(from: Vector2i, destination: Vector2i) -> Array[Vector2i]:
-	if from == destination or _is_movement_blocked(destination):
-		return []
-	var occupant := _unit_at(destination)
-	if occupant != null and occupant.grid_pos != from:
-		return []
-
-	var came_from := {}
-	var visited := {from: true}
-	var queue: Array[Vector2i] = [from]
-	var found := false
-
-	while not queue.is_empty():
-		var current: Vector2i = queue.pop_front()
-		if current == destination:
-			found = true
-			break
-		for dx in [-1, 0, 1]:
-			for dy in [-1, 0, 1]:
-				if dx == 0 and dy == 0:
-					continue
-				var next_pos := current + Vector2i(dx, dy)
-				if not _is_valid_cell(next_pos) or visited.has(next_pos) or _is_movement_blocked(next_pos) or _unit_at(next_pos) != null:
-					continue
-				visited[next_pos] = true
-				came_from[next_pos] = current
-				queue.append(next_pos)
-
-	if not found:
-		return []
-
-	var path: Array[Vector2i] = []
-	var step := destination
-	while step != from:
-		path.push_front(step)
-		step = came_from[step]
-	return path
-
-## Se a IA estiver numa celula MAIS BAIXA que o alvo (desvantagem: -5 pra
-## acertar), procura entre as celulas coladas ao alvo uma que neutralize
-## (mesma altura) ou inverta (mais alta: +5 e dano dobrado) essa desvantagem,
-## e so' considera se der pra alcanca-la dentro do movimento deste turno.
-## Prefere a mais alta entre as opcoes alcancaveis. Retorna vazio se a IA ja
-## estiver bem posicionada ou se nao achar nenhuma opcao alcancavel — nesse
-## caso quem chamou segue com o comportamento normal (perseguir/atacar de
-## onde estiver, mesmo em desvantagem).
-func _find_height_advantage_move(unit: CombatUnit, target: CombatUnit) -> Array[Vector2i]:
-	var target_height := _get_height(target.grid_pos)
-	if _get_height(unit.grid_pos) >= target_height:
-		return []
-
-	var best_path: Array[Vector2i] = []
-	var best_height := target_height - 1
-
-	for dx in [-1, 0, 1]:
-		for dy in [-1, 0, 1]:
-			if dx == 0 and dy == 0:
-				continue
-			var candidate := target.grid_pos + Vector2i(dx, dy)
-			if not _is_valid_cell(candidate):
-				continue
-			var candidate_height := _get_height(candidate)
-			if candidate_height < target_height or candidate_height <= best_height:
-				continue
-
-			var path := _bfs_path_to_exact_cell(unit.grid_pos, candidate)
-			if path.is_empty() or path.size() > unit.effective_movement():
-				continue
-
-			best_height = candidate_height
-			best_path = path
-
-	return best_path
-
-## Escolhe uma arvore em pe colada a IA pra atacar quando o caminho normal
-## esta bloqueado ou e' longo demais. Prioriza uma cuja queda (sentido oposto
-## a IA, a mesma regra de CombatController.fell_tree) vai acertar exatamente a celula do
-## alvo; na falta de uma "perfeita", qualquer arvore adjacente serve pra
-## tentar abrir caminho.
-func _find_attackable_tree_towards(unit: CombatUnit, target: CombatUnit) -> Vector2i:
-	var fallback := INVALID_CELL
-	var to_target := target.grid_pos - unit.grid_pos
-	for dx in [-1, 0, 1]:
-		for dy in [-1, 0, 1]:
-			if dx == 0 and dy == 0:
-				continue
-			var pos := unit.grid_pos + Vector2i(dx, dy)
-			if not _is_standing_tree(pos):
-				continue
-			if pos + Vector2i(dx, dy) == target.grid_pos:
-				return pos
-			## Fallback so considera arvores que nao fiquem no sentido
-			## totalmente oposto ao alvo (produto escalar >= 0) — nao faz
-			## sentido cortar uma arvore as costas do alvo.
-			if fallback == INVALID_CELL and (dx * to_target.x + dy * to_target.y) >= 0:
-				fallback = pos
-	return fallback
+	controller.submit(controller.ai.next_command(current_unit))
 
 func _grid_distance(a: Vector2i, b: Vector2i) -> int:
 	return CombatState.grid_distance(a, b)

@@ -51,6 +51,8 @@ var events: CombatEvents
 var turn_gate: Callable = func() -> StringName: return GATE_CONTINUE
 ## Os 64 efeitos do SoH (Story 1.8).
 var effects: CombatEffects
+## Decisão dos inimigos (Story 1.9): devolve comandos para o submit().
+var ai: CombatAI
 
 var _phase: Phase = Phase.TURN_END
 var _handlers: Dictionary = {}
@@ -66,6 +68,7 @@ func _init(p_state: CombatState, p_events: CombatEvents) -> void:
 	state = p_state
 	events = p_events
 	effects = CombatEffects.new(self)
+	ai = CombatAI.new(self)
 	register_handler(&"basic_attack", _handle_basic_attack)
 	register_handler(&"technique", _handle_technique)
 	register_handler(&"area_attack", _handle_area_attack)
@@ -559,17 +562,6 @@ func _handle_move(cmd: Dictionary) -> void:
 	if state.is_movement_blocked(pos) or state.unit_at(pos) != null:
 		Log.warn("combat", "Movimento recusado: celula %s bloqueada ou ocupada" % [pos])
 		return
-	match cmd.get("ai_reason", &""):
-		&"height":
-			unit.grid_pos = pos
-			_say("%s busca uma posicao elevada pra atacar com vantagem." % unit.creature.creature_name)
-			_changed()
-			return
-		&"chase":
-			unit.grid_pos = pos
-			_say("%s se aproxima." % unit.creature.creature_name)
-			_changed()
-			return
 	var remaining := unit.effective_movement() - state.movement_used_this_turn
 	var dist := CombatState.grid_distance(unit.grid_pos, pos)
 	if remaining <= 0 or dist > remaining:
@@ -577,7 +569,14 @@ func _handle_move(cmd: Dictionary) -> void:
 		return
 	unit.grid_pos = pos
 	state.movement_used_this_turn += dist
-	_say("%s se move." % unit.creature.creature_name)
+	## `ai_reason` (movimento da IA) só escolhe o texto; o orçamento é o mesmo.
+	match cmd.get("ai_reason", &""):
+		&"height":
+			_say("%s busca uma posicao elevada pra atacar com vantagem." % unit.creature.creature_name)
+		&"chase":
+			_say("%s se aproxima." % unit.creature.creature_name)
+		_:
+			_say("%s se move." % unit.creature.creature_name)
 	_changed()
 
 
