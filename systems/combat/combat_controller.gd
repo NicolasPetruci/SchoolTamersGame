@@ -10,7 +10,8 @@ extends RefCounted
 ## os efeitos moram no CombatEffects (Story 1.8).
 ##
 ## Não conhece a UI: pede log por CombatEvents.message_logged e avisa a cena
-## por sinais (turn_ready, turn_ending, *_expired).
+## por sinais (turn_ready, turn_ending); as reversões dos efeitos expirados
+## vão direto para o CombatEffects.
 
 enum Phase { TURN_START, AWAITING_COMMAND, RESOLVING, TURN_END, FINISHED }
 
@@ -866,8 +867,10 @@ static func format_notes(notes: PackedStringArray) -> String:
 ## Ponto central de dano de combate. Toda fonte de dano (ataques,
 ## contra-ataques, veneno, reflexo, árvore, efeitos) passa por aqui, para
 ## respeitar Ressurreição, Sobrevida e Portal do Fim.
-## Devolve a vida que o alvo de fato perdeu (0 se uma Guarda ou o Portal do
-## Fim impediu o golpe, ou se o alvo já estava fora).
+## Devolve a vida que o alvo de fato perdeu: no máximo a vida que tinha; 0 se
+## o Portal do Fim o tirou da luta ou se já estava fora; com Sobrevida, até
+## ficar com 1; com Ressurreição, a diferença para a metade da vida (0 se
+## voltou com mais do que tinha).
 func deal_damage(target: CombatUnit, amount: int, source: CombatUnit = null) -> int:
 	if amount <= 0 or not target.is_alive():
 		return 0

@@ -199,6 +199,7 @@ func test_area_command_refuses_single_target_attack() -> void:
 func test_ability_applies_effect_and_ends_turn() -> void:
 	var ability := AbilityData.new()
 	ability.ability_name = "Grito"
+	ability.effect = EffectData.EffectType.BUFF_ATAQUE
 	ability.magnitude = 3
 	ability.range_squares = 2
 	player.creature.special_ability = ability
@@ -212,6 +213,7 @@ func test_ability_applies_effect_and_ends_turn() -> void:
 func test_ability_refused_out_of_range_or_silenced() -> void:
 	var ability := AbilityData.new()
 	ability.ability_name = "Grito"
+	ability.effect = EffectData.EffectType.BUFF_ATAQUE
 	ability.range_squares = 1
 	player.creature.special_ability = ability
 	enemy.grid_pos = Vector2i(3, 0)

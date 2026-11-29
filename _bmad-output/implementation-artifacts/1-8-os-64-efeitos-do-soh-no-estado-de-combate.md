@@ -4,7 +4,7 @@ baseline_commit: 7b9e1eb785206a4ae4b3fd9de78ff113490f5ffa
 
 # Story 1.8: Os 64 efeitos do SoH no estado de combate
 
-Status: review
+Status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -50,6 +50,24 @@ so that nada vaze para a criatura salva.
   - [x] Suíte inteira verde.
 - [x] **T5. Regressão** (AC: 6)
   - [x] Fumaças (hash igual). Pedir ao usuário: tecla C, usar uma Técnica com efeito bônus e a habilidade especial, ver o efeito no log e sumindo depois de alguns turnos.
+
+### Review Findings
+
+- [x] [Review][Decision] Substituir um negativo (e a Purificação) não reverte o anterior — **Decidido: reverter já.** AC3 pede "o anterior é revertido", mas `_apply_group_control`/`_apply_special_effect` só sobrescrevem `active_negative_effect` e a Purificação só zera o marcador: o modificador (Amaldiçoar, Sedução, Surdez), o `stunned_turns` e o veneno do anterior continuam. Regra veio igual do protótipo (AC6/Dev Notes: não mudar regra). Implementado `_undo_negative` (tira o atordoamento restante, o veneno e o debuff do anterior; um buff posterior no mesmo atributo fica).
+- [x] [Review][Patch] Teste de substituição não confere a reversão pedida na T4 (MUDEZ→PROVOCAR não tem modificador/veneno) [tests/systems/combat/test_combat_effects.gd:115]
+- [x] [Review][Patch] Teste dos 64 passa com efeito resistido (seed 1; só a linha "resiste") — achar, por efeito, um seed em que a mecânica roda [tests/systems/combat/test_combat_effects.gd:85]
+- [x] [Review][Patch] Teste do CreatureData intacto: Execuções matam cedo (efeitos seguintes caem em unidade fora), só confere o alvo, não passa pelo início do turno (veneno/regeneração) — curar antes de cada efeito, conferir os dois e rodar `tick_start_of_turn`/regeneração [tests/systems/combat/test_combat_effects.gd:94]
+- [x] [Review][Patch] `deal_damage`: comentário diz "0 se uma Guarda impediu" (Sobrevida/Ressurreição devolvem a vida perdida, até 0) e faltam testes de Ressurreição, Portal do Fim e dano maior que a vida [systems/combat/combat_controller.gd:749]
+- [x] [Review][Patch] `_seed_for_natural` sem `assert != -1` [tests/systems/combat/test_combat_effects.gd:156]
+- [x] [Review][Patch] Testes de habilidade dependem do `effect` padrão do `AbilityData` — fixar `BUFF_ATAQUE` [tests/systems/combat/test_combat_actions.gd]
+- [x] [Review][Patch] Teste dos 7 tipos antigos não aplica `DEBUFF_ATAQUE`; falta teste de CD pela CE de quem lançou (Sedução) [tests/systems/combat/test_combat_effects.gd:203]
+- [x] [Review][Patch] `WeakRef` sem `assert` de controlador vivo [systems/combat/combat_effects.gd:19]
+- [x] [Review][Patch] Comentários velhos: `*_expired` no controlador, "combat.gd (_apply_guard/_revert_expired_guard)" e "quem chamou (combat.gd)" no `CombatUnit`, "Chamado de _end_action", `_revert_expired_guard`, `_get_vulnerability_multiplier` [systems/combat/combat_controller.gd:13, systems/combat/combat_unit.gd:38, systems/combat/combat_effects.gd:191]
+- [x] [Review][Defer] Defesa temporária órfã: Guarda de Resistência gasta para resistir sai sem levar a `DefenseData`; Roubo de Resistências passa a defesa sem Guarda (fica até o fim da luta) [systems/combat/combat_effects.gd:252] — deferred, pre-existing
+- [x] [Review][Defer] Roubo de Vida tira vida direto (`vida.modify`), sem passar pelo `deal_damage` (ignora Ressurreição/Sobrevida/Portal; `unit_fell` não dispara) [systems/combat/combat_effects.gd:405] — deferred, pre-existing
+- [x] [Review][Defer] Mortes por efeito (Execuções, Justiça, Penetração, Perfuração) chamam `deal_damage` sem `source` (`unit_fell.by` nulo) [systems/combat/combat_effects.gd:436] — deferred, pre-existing
+- [x] [Review][Defer] Fim de um negativo de veneno zera `poison_turns` inteiro, levando junto Envenenar antigo/Impureza [systems/combat/combat_effects.gd:575] — deferred, pre-existing
+- [x] [Review][Defer] Efeito bônus do ataque ainda entra com `dmg > 0` quando o alvo fugiu pelo Portal do Fim ou caiu [systems/combat/combat_controller.gd] — deferred, pre-existing
 
 ## Dev Notes
 
@@ -136,3 +154,4 @@ Claude Opus 5.5 (claude-opus-5-5)
 ## Change Log
 
 - 2026-11-29: Implementação da Story 1.8. Efeitos em `CombatEffects` (`systems/combat/`), chamados direto pelo `CombatController`; ganchos e sinais de efeito removidos; `deal_damage` devolve o dano aplicado e o `hit_landed` usa esse valor. 14 testes novos; 198 passam; hash da fumaça igual.
+- 2026-11-29: Ajustes da revisão de código. Negativo substituído ou purificado agora é revertido (AC3; decisão do usuário): `CombatEffects._undo_negative` e `CombatUnit.remove_modifier`. Testes: reversão (debuff, veneno, atordoamento, buff posterior preservado, Purificação), os 64 com a mecânica rodando de fato, `CreatureData` intacto conferindo as duas unidades com início de turno, CD pela CE de quem lançou, `DEBUFF_ATAQUE`, `deal_damage` com Ressurreição/Portal/dano maior que a vida. `assert` no `WeakRef`, comentários atualizados. 204 testes passam; hash da fumaça igual. 5 itens adiados.

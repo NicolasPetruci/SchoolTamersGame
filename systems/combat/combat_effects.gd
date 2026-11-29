@@ -17,7 +17,10 @@ extends RefCounted
 ## forte de volta formaria um ciclo (nenhum dos dois seria liberado).
 var _controller_ref: WeakRef
 var _controller: CombatController:
-	get: return _controller_ref.get_ref()
+	get:
+		var controller: CombatController = _controller_ref.get_ref()
+		assert(controller != null, "CombatEffects usado depois do seu CombatController ser liberado")
+		return controller
 
 
 func _init(controller: CombatController) -> void:
@@ -99,6 +102,8 @@ func _apply_guard(caster: CombatUnit, target: CombatUnit, kind: EffectCatalog.Ki
 
 		EffectCatalog.Kind.PURIFICACAO:
 			var had_negative := target.active_negative_effect != null
+			if had_negative:
+				_undo_negative(target, target.active_negative_effect)
 			target.active_negative_effect = null
 			if had_negative:
 				_log("%s usa %s e purifica o efeito negativo de %s." % [caster.creature.creature_name, name, target.creature.creature_name])
@@ -188,7 +193,7 @@ func _apply_guard(caster: CombatUnit, target: CombatUnit, kind: EffectCatalog.Ki
 	_refresh_grid_ui()
 
 ## Concede uma Defesa temporaria (Resistencia Fisica/Magica/Arcana) e registra
-## a Guarda pra _revert_expired_guard remove-la na expiracao.
+## a Guarda pra revert_expired_guard remove-la na expiracao.
 func _apply_temp_defense(target: CombatUnit, kind: EffectCatalog.Kind, defense_kind: DefenseData.Kind, duration_turns: int) -> void:
 	var defense := DefenseData.new()
 	defense.kind = defense_kind
@@ -201,7 +206,7 @@ func _remove_one_temp_defense(unit: CombatUnit, defense_kind: DefenseData.Kind) 
 			unit.temp_defenses.remove_at(i)
 			return
 
-## Chamado de _end_action logo apos tick_guards_end_of_turn() pra cada Guarda
+## Chamado do CombatController._finish_turn logo apos tick_guards_end_of_turn() pra cada Guarda
 ## que acabou de expirar. Quase todas sao so um flag/bonus consultado ao vivo
 ## (has_guard()/guard_magnitude_sum() e os efetivos de CombatUnit —
 ## Camuflagem/Aceleracao/Sobremana/Sobrevigor NAO tocam o CreatureData, entao
@@ -339,6 +344,7 @@ func _apply_group_control(caster: CombatUnit, target: CombatUnit, kind: EffectCa
 
 	if target.active_negative_effect != null:
 		_log("%s substitui o efeito anterior (%s) em %s." % [name, EffectCatalog.name_of(target.active_negative_effect["kind"]), target.creature.creature_name])
+		_undo_negative(target, target.active_negative_effect)
 	target.active_negative_effect = {"kind": kind, "turns_left": duration_turns, "magnitude": magnitude, "source": caster}
 
 	match kind:
@@ -470,7 +476,7 @@ func _apply_instant_group_control(caster: CombatUnit, target: CombatUnit, kind: 
 ## 1 por vez, reaproveita stun/veneno/debuff de atributo) — so' 3 mecanicas
 ## novas: silencio (INUTILIZACAO, ver CombatController.SILENCE_NEGATIVE_KINDS), acerto
 ## automatico (ILUSORIO/FLUTUAR, ver AUTO_HIT_NEGATIVE_KINDS) e vulnerabilidade
-## de dano (as 3 Fraquezas, ver _get_vulnerability_multiplier).
+## de dano (as 3 Fraquezas, ver CombatController.vulnerability_multiplier).
 func _resist_special_effect(target: CombatUnit, kind: EffectCatalog.Kind) -> bool:
 	var lvl := target.creature.level
 	match kind:
@@ -518,6 +524,7 @@ func _apply_special_effect(caster: CombatUnit, target: CombatUnit, kind: EffectC
 
 	if target.active_negative_effect != null:
 		_log("%s substitui o efeito anterior (%s) em %s." % [name, EffectCatalog.name_of(target.active_negative_effect["kind"]), target.creature.creature_name])
+		_undo_negative(target, target.active_negative_effect)
 	target.active_negative_effect = {"kind": kind, "turns_left": duration_turns, "magnitude": magnitude, "source": caster}
 
 	match kind:
@@ -563,7 +570,7 @@ func _apply_special_effect(caster: CombatUnit, target: CombatUnit, kind: EffectC
 	_refresh_grid_ui()
 
 ## Desfaz o mecanismo por baixo de um Controle de Grupo/Efeito Especial
-## persistente que acabou de expirar (chamado de _end_action). Os "de veneno"
+## persistente que acabou de expirar (chamado do CombatController._finish_turn). Os "de veneno"
 ## encerram poison_turns na forca (caso o marcador expire antes/depois do
 ## proprio contador por qualquer motivo de sincronia). Lentidao nao precisa de
 ## nada aqui: e' derivada de active_negative_effect em
@@ -576,3 +583,41 @@ func revert_expired_negative_effect(unit: CombatUnit, negative: Dictionary) -> v
 		_:
 			pass
 	_log("O efeito de %s em %s termina." % [EffectCatalog.name_of(kind), unit.creature.creature_name])
+
+
+const _STUN_NEGATIVES := [
+	EffectCatalog.Kind.TRAICAO, EffectCatalog.Kind.PESADELO, EffectCatalog.Kind.CONGELADO, EffectCatalog.Kind.SONHO,
+	EffectCatalog.Kind.DESCARGA, EffectCatalog.Kind.PRISAO, EffectCatalog.Kind.ATORDOAMENTO,
+]
+const _POISON_NEGATIVES := [
+	EffectCatalog.Kind.AFOGADO, EffectCatalog.Kind.RADIOATIVO, EffectCatalog.Kind.QUEIMADURA, EffectCatalog.Kind.EPIDEMIA,
+	EffectCatalog.Kind.SUFOCADO, EffectCatalog.Kind.ENVENENADO, EffectCatalog.Kind.IMPUREZA,
+	EffectCatalog.Kind.SANGRAMENTO, EffectCatalog.Kind.ANEMICO, EffectCatalog.Kind.NECROSE,
+]
+## Atributos que cada negativo de debuff baixa (mesmos de _apply_group_control
+## e _apply_special_effect).
+const _MODIFIER_NEGATIVES := {
+	EffectCatalog.Kind.SURDEZ: [CombatAttributes.AttributeType.SENTIDOS],
+	EffectCatalog.Kind.SEDUCAO: [CombatAttributes.AttributeType.COMBATE],
+	EffectCatalog.Kind.AMALDICOAR: [CombatAttributes.AttributeType.COMBATE, CombatAttributes.AttributeType.MAGIA],
+	EffectCatalog.Kind.LOUCURA: [CombatAttributes.AttributeType.COMBATE],
+	EffectCatalog.Kind.AMEDRONTADO: [CombatAttributes.AttributeType.COMBATE],
+	EffectCatalog.Kind.DESLEIXO: [CombatAttributes.AttributeType.COMBATE],
+	EffectCatalog.Kind.EMBURRECIDO: [CombatAttributes.AttributeType.PERICIA],
+	EffectCatalog.Kind.ABALADO: [CombatAttributes.AttributeType.RESISTENCIA],
+}
+
+## Desfaz o mecanismo de um negativo que sai antes da hora (substituído por
+## outro ou purificado; AC3 da Story 1.8): o atordoamento que ele ainda daria,
+## o veneno e o debuff de atributo dele. Sem log (quem chama já registra).
+## Lentidão, Mudez, Cegueira etc. são lidas do marcador e somem com ele.
+func _undo_negative(unit: CombatUnit, negative: Dictionary) -> void:
+	var kind: int = negative["kind"]
+	if kind in _STUN_NEGATIVES:
+		unit.stunned_turns = maxi(0, unit.stunned_turns - maxi(0, negative["turns_left"]))
+	elif kind in _POISON_NEGATIVES:
+		unit.poison_turns = 0
+		unit.poison_damage = 0
+	elif _MODIFIER_NEGATIVES.has(kind):
+		for attr in _MODIFIER_NEGATIVES[kind]:
+			unit.remove_modifier(attr, -negative["magnitude"])

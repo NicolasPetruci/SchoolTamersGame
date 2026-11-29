@@ -35,13 +35,13 @@ var _modifiers: Dictionary = {}
 ## entrada: {"kind": EffectCatalog.Kind, "turns_left": int, "magnitude": int}.
 ## Em Sobremana/Sobrevigor, "magnitude" e' o quanto AINDA RESTA da reserva
 ## (consume_reserve debita direto da entrada). A aplicacao de cada guarda mora
-## em combat.gd (_apply_guard/_revert_expired_guard); os bonus derivados delas
+## no CombatEffects (_apply_guard/revert_expired_guard); os bonus derivados delas
 ## (esquivas, movimento, reserva) sao calculados aqui — ver effective_*().
 var active_guards: Array[Dictionary] = []
 
 ## Defesas temporarias concedidas por Guardas (Resistencia Fisica/Magica/
 ## Arcana) — somadas as defesas permanentes da criatura (creature.defenses)
-## enquanto durar. Ver combat.gd: _damage_context (conta as Defesas para o CombatRules.resolve_damage).
+## enquanto durar. Ver CombatController.count_matching_defenses (conta as Defesas para o CombatRules.resolve_damage).
 var temp_defenses: Array[DefenseData] = []
 
 ## Regeneracao (Guarda) — cura por turno, espelhando poison_turns/poison_damage.
@@ -52,13 +52,13 @@ var regen_amount: int = 0
 ## unidade agora — regra do sistema: negativos nao empilham (max 1 por vez).
 ## null = nenhum. Formato igual ao de active_guards quando preenchido:
 ## {"kind": EffectCatalog.Kind, "turns_left": int, "magnitude": int}.
-## A mecanica de aplicar/tickar isso vem na proxima leva (Controles de
-## Grupo/Efeitos Especiais) — por enquanto so existe pra Purificacao poder
-## limpar (ver combat.gd _apply_guard, caso PURIFICACAO).
+## Marcador do unico efeito negativo persistente (Controle de Grupo/Efeito
+## Especial): {kind, turns_left, magnitude, source}. Aplicado, substituido e
+## purificado no CombatEffects.
 var active_negative_effect = null
 
 ## Passa 1 turno no efeito negativo ativo (se tiver); retorna o que acabou de
-## expirar (pra combat.gd limpar o mecanismo por baixo, ex: poison_turns) ou
+## expirar (pro CombatEffects limpar o mecanismo por baixo, ex: poison_turns) ou
 ## null se nada expirou/nada estava ativo.
 func tick_negative_effect_end_of_turn():
 	if active_negative_effect == null:
@@ -194,6 +194,12 @@ func get_attribute(attr: CombatAttributes.AttributeType) -> int:
 func apply_modifier(attr: CombatAttributes.AttributeType, amount: int, turns: int) -> void:
 	_modifiers[attr] = {"amount": amount, "turns_left": turns}
 
+## Tira o modificador do atributo se ainda for o mesmo valor (um buff posterior
+## no mesmo atributo já o substituiu e fica).
+func remove_modifier(attr: CombatAttributes.AttributeType, amount: int) -> void:
+	if _modifiers.has(attr) and _modifiers[attr].amount == amount:
+		_modifiers.erase(attr)
+
 ## Chamado no inicio do turno da unidade. Retorna o dano de veneno pendente
 ## (0 se nao tiver) — o chamador aplica via CombatController.deal_damage() pra
 ## respeitar passivas como Portal do Fim.
@@ -219,7 +225,7 @@ func tick_end_of_turn() -> void:
 			_modifiers.erase(attr)
 
 ## Passa 1 turno nas Guardas ativas; retorna as que expiraram agora, pra quem
-## chamou (combat.gd) poder desfazer o que ainda e' persistente (ex: defesa
+## chamou (CombatEffects) poder desfazer o que ainda e' persistente (ex: defesa
 ## temporaria de Resistencia Fisica/Magica/Arcana) e logar o fim.
 func tick_guards_end_of_turn() -> Array[Dictionary]:
 	for g in active_guards:

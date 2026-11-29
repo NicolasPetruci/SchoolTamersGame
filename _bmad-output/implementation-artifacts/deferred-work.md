@@ -54,3 +54,11 @@ Achados reais que já existiam antes da mudança que os revelou. Cada item cita 
 ## Deferred from: code review of 1-7-arena-procedural-e-terreno-no-novo-modulo (2026-11-29)
 
 - `hit_landed` informa o dano rolado mesmo quando uma Guarda (Sobrevida, Ressurreição) ou o Portal do Fim impede o dano — vale para todos os golpes, não só a queda de árvore. Revisar junto com os efeitos (Story 1.8), quando o `deal_damage` puder dizer quanto dano entrou.
+
+## Deferred from: code review of 1-8-os-64-efeitos-do-soh-no-estado-de-combate (2026-11-29)
+
+- Defesa temporária órfã: uma Guarda de Resistência gasta para resistir (`_consume_any_guard_to_resist`) sai sem remover sua `DefenseData`, e o Roubo de Resistências passa a defesa para o lançador sem Guarda — a defesa fica até o fim da luta. Não vaza para o `CreatureData`; regra do protótipo, decidir com o autor.
+- Roubo de Vida tira vida com `vida.modify` direto, sem `deal_damage`: ignora Ressurreição/Sobrevida/Portal do Fim e não dispara `unit_fell`.
+- Mortes por efeito (Execução Verdadeira/Falsa, Justiça, Penetração, Perfuração) chamam `deal_damage` sem `source`: `unit_fell.by` vem nulo (afeta crédito de abate/XP futuros).
+- Fim de um negativo de veneno zera `poison_turns` inteiro, levando junto um Envenenar antigo ou Impureza ativos.
+- Efeito bônus do ataque é aplicado com `dmg > 0` mesmo quando o alvo fugiu pelo Portal do Fim ou caiu (o `deal_damage` já devolve o dano aplicado).
