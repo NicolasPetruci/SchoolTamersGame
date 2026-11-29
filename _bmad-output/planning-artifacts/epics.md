@@ -349,11 +349,11 @@ So that a escolha de criatura e de ataque importe.
 **When** ela roda
 **Then** há um teste por modificador e testes de combinação (Fraqueza + crítico + altura; alvo imune)
 
-### Story 1.4: Combate por comandos, sem regressão
+### Story 1.4: Estado e controlador de combate por comandos
 
 As a jogador,
-I want as ações de hoje funcionando pelo novo controlador,
-So that o combate fique estável e pronto para o aluno e para a rede.
+I want o combate rodando pelo novo controlador sem perder nada do que já funciona,
+So that ele fique estável e pronto para o aluno e para a rede.
 
 **Acceptance Criteria:**
 
@@ -361,6 +361,23 @@ So that o combate fique estável e pronto para o aluno e para a rede.
 **When** o jogador ou a IA agem
 **Then** toda ação é um comando `Dictionary` passado por `CombatController.submit()`
 **And** a view não aplica regra
+
+**Given** a fase do controlador
+**When** o turno avança
+**Then** segue a máquina de estados `TURN_START → AWAITING_COMMAND → RESOLVING → TURN_END`, com transições inválidas barradas por `assert`
+
+**Given** o combate de debug e um encontro no overworld
+**When** jogados no modo solo com o ataque básico
+**Then** o resultado é igual ao do protótipo
+**And** `CombatEvents` emite `attack_missed`, `technique_used`, `hit_landed`, `unit_fell` e `turn_started`
+
+### Story 1.5: Ações, movimento e câmera no controlador
+
+As a jogador,
+I want todas as ações, o movimento e a câmera funcionando pelo controlador,
+So that eu jogue o combate completo como antes.
+
+**Acceptance Criteria:**
 
 **Given** o turno de uma criatura
 **When** o jogador escolhe uma ação
@@ -370,12 +387,11 @@ So that o combate fique estável e pronto para o aluno e para a rede.
 **When** a criatura se move
 **Then** usa distância de Chebyshev (padrão 3), não encerra o turno e pode ser desfeito (FR8)
 
-**Given** o combate de debug e um encontro no overworld
-**When** jogados no modo solo
-**Then** o comportamento é igual ao do protótipo
-**And** `CombatEvents` emite `attack_missed`, `technique_used`, `hit_landed`, `unit_fell` e `turn_started`
+**Given** a câmera do combate
+**When** o jogador usa a roda do mouse ou arrasta/setas/WASD
+**Then** o zoom vai de 0,6× a 3× e o pan anda a 480 px/s, como no protótipo
 
-### Story 1.5: Rolagens visíveis com a conta
+### Story 1.6: Rolagens visíveis com a conta
 
 As a jogador,
 I want ver cada rolagem com a conta,
@@ -391,9 +407,9 @@ So that eu sinta a mesa de RPG.
 **Given** o log de rolagens
 **When** o jogador o abre
 **Then** ele lista as últimas 20 rolagens com as contas
-**And** os textos ficam centralizados em chaves prontas para tradução (a localização completa é da Story 4.10; o visual final é do Epic 9)
+**And** os textos ficam centralizados em chaves prontas para tradução (a localização completa é da Story 4.11; o visual final é do Epic 9)
 
-### Story 1.6: Arena procedural e terreno no novo módulo
+### Story 1.7: Arena procedural e terreno no novo módulo
 
 As a jogador,
 I want arenas variadas com altura, árvores, buracos e escuridão,
@@ -413,7 +429,7 @@ So that o posicionamento importe.
 **When** o teste roda
 **Then** todas têm conectividade entre as áreas jogáveis
 
-### Story 1.7: Os 64 efeitos do SoH no estado de combate
+### Story 1.8: Os 64 efeitos do SoH no estado de combate
 
 As a jogador,
 I want status funcionando e sumindo no fim da luta,
@@ -435,7 +451,7 @@ So that nada vaze para a criatura salva.
 **Then** há no máximo 1 negativo por alvo (o novo substitui) e as guardas empilham
 **And** o `EffectData` antigo continua funcionando
 
-### Story 1.8: IA que usa Técnicas, Magias e terreno
+### Story 1.9: IA que usa Técnicas, Magias e terreno
 
 As a jogador,
 I want inimigos que joguem de verdade,
@@ -445,7 +461,7 @@ So that o combate desafie.
 
 **Given** um inimigo com Técnicas/Magias e recurso
 **When** é o turno dele
-**Then** ele as usa quando valem mais que o ataque básico (FR11)
+**Then** ele as usa quando o dano esperado (média do dado + atributo, com os modificadores de tipo) é maior que o do ataque básico, o alvo está no alcance e há recurso (FR11)
 
 **Given** um aliado que provocou o inimigo
 **When** a IA escolhe o alvo
@@ -456,7 +472,7 @@ So that o combate desafie.
 **When** executada
 **Then** ela produz comandos pelo mesmo `submit()`
 
-### Story 1.9: Fim de luta, troca obrigatória, fuga e Portal do Fim
+### Story 1.10: Fim de luta, troca obrigatória, fuga e Portal do Fim
 
 As a jogador,
 I want regras claras de vitória, derrota, troca e fuga,
@@ -480,7 +496,7 @@ So that eu nunca perca por bug.
 **When** a luta continua
 **Then** ela fica fora até o fim e não volta por troca (FR14)
 
-### Story 1.10: Encontros selvagens pelo ContentDB
+### Story 1.11: Encontros selvagens pelo ContentDB
 
 As a jogador,
 I want encontros com até 4 inimigos, ninhadas e grupos mistos,
@@ -552,7 +568,7 @@ So that ele aja como suporte.
 **Given** um combate
 **When** ele começa
 **Then** o aluno não ocupa célula, nunca é alvo e nunca cai (FR16)
-**And** o painel do aluno mostra retrato, Vida, Vigor, Energia, a gema de ação e o botão Intervir com o rótulo do botão (glifos por dispositivo vêm na Story 9.6) (UX-DR7)
+**And** o painel do aluno mostra retrato, Vida, Vigor, Energia, a gema de ação e o botão Intervir com o rótulo do botão (glifos por dispositivo vêm na Story 9.8) (UX-DR7)
 
 **Given** o início de cada rodada
 **When** a rodada começa
@@ -765,7 +781,7 @@ So that a rotina tenha ritmo.
 
 **Given** o overworld
 **When** ele está visível
-**Then** a faixa do calendário mostra data, dia da semana, ícone do período, cota semanal e moedas (UX-DR5)
+**Then** a faixa do calendário mostra data, dia da semana, ícone do período e moedas, com o campo da cota semanal reservado (preenchido pela história das aulas) (UX-DR5)
 
 **Given** uma nova semana
 **When** ela começa
@@ -797,7 +813,27 @@ So that a escola seja o meu lar.
 **Then** o aluno volta à escola e perde o resto do dia (FR40)
 **And** a transição é diegética, sem spinner (UX-DR15)
 
-### Story 4.4: Aulas sorteadas e progressão do aluno
+### Story 4.4: Agendador de beats da história
+
+As a jogador,
+I want que a história aconteça em dias certos,
+So that a semana tenha eventos marcantes.
+
+**Acceptance Criteria:**
+
+**Given** o autoload `StoryDirector` e `StoryBeatData` (dia, período, cena, condições)
+**When** `period_changed` corresponde a um beat não disparado
+**Then** a cena toca se o aluno está na escola, ou fica pendente com o ícone de carta na faixa do calendário se ele está explorando, tocando na volta (UX-DR21)
+
+**Given** um beat com `retry_next_day`
+**When** a condição de vitória falha
+**Then** o beat é reagendado para o dia seguinte
+
+**Given** os beats disparados
+**When** o jogo salva
+**Then** `fired_beats` vai no save
+
+### Story 4.5: Aulas sorteadas e progressão do aluno
 
 As a jogador,
 I want ter aulas que me ensinem e me façam subir de nível,
@@ -809,8 +845,8 @@ So that a escola faça o aluno.
 **When** o `ScheduleGenerator` roda
 **Then** sorteia 4 aulas em 7 dias, evitando períodos bloqueados por beats (FR34)
 
-**Given** uma aula
-**When** o jogador comparece
+**Given** a especificação de cada atividade de aula (quiz, minigame, luta de treino), definida no design de conteúdo antes desta história
+**When** o jogador comparece a uma aula
 **Then** joga uma atividade curta (quiz, minigame ou luta de treino); aulas de XP dão XP; aulas de skill ensinam a skill só se ele acertar tudo; as disciplinas vêm das 20 Áreas do Conhecimento (FR35)
 
 **Given** o XP do aluno
@@ -821,7 +857,7 @@ So that a escola faça o aluno.
 **When** ele coincide com uma aula
 **Then** o jogador escolhe entre o evento e a aula
 
-### Story 4.5: Advertências, cota e confisco
+### Story 4.6: Advertências, cota e confisco
 
 As a jogador,
 I want consequências por faltar,
@@ -838,7 +874,7 @@ So that a rotina pese.
 **When** a décima chega
 **Then** todas as criaturas são recolhidas, o aluno fica 10 dias em aula obrigatória sem explorar, recupera 1 criatura à escolha e as demais ficam confiscadas, resgatáveis por 10 pontos de Provação cada (FR38)
 
-### Story 4.6: O Caderno do Aluno e a mochila
+### Story 4.7: A moldura do Caderno do Aluno
 
 As a jogador,
 I want um caderno que seja o meu menu,
@@ -851,15 +887,28 @@ So that tudo fique a um botão.
 **Then** o Caderno abre com as 8 abas (Calendário, Bolsa, Criaturas, Bestiário, Amizades, Missões, Biblioteca, Opções), ciclando com LB/RB ou Q/E e lembrando o cursor (UX-DR4)
 **And** o mundo escurece 60% e nenhum modal empilha
 
+**Given** abas cujo conteúdo vem de outras histórias
+**When** abertas antes delas
+**Then** mostram um estado vazio coerente ("Nenhuma anotação ainda")
+
+### Story 4.8: Calendário e mochila no Caderno
+
+As a jogador,
+I want ver a minha semana e a minha mochila no caderno,
+So that eu planeje os dias.
+
+**Acceptance Criteria:**
+
+**Given** a aba Calendário
+**When** aberta
+**Then** mostra a semana atual com as aulas sorteadas (✓ assistida, ✗ faltada), a cota, as advertências e os beats já revelados, como no mockup `key-notebook.html`
+
 **Given** a aba Bolsa
 **When** aberta
 **Then** é a mochila de couro com 4 bolsos (Criaturas, Cura, Gerais, Chave) (FR55)
+**And** usar um item fora do combate funciona a partir da bolsa
 
-**Given** abas cujo conteúdo vem de épicos futuros (Amizades, Missões, Biblioteca)
-**When** abertas
-**Then** mostram um estado vazio coerente ("Nenhuma anotação ainda")
-
-### Story 4.7: Moedas, mesada e loja da escola
+### Story 4.9: Moedas, mesada e loja da escola
 
 As a jogador,
 I want ganhar e gastar moedas,
@@ -876,7 +925,7 @@ So that eu me prepare para explorar.
 **When** o jogador compra
 **Then** encontra comida (Vida), líquidos (Vigor), poções (Energia, Vigor, Vida), mapas da cidade e itens básicos, com preços no `BalanceConfig`
 
-### Story 4.8: A carta dos pais
+### Story 4.10: A carta dos pais
 
 As a jogador,
 I want receber cartas dos meus pais,
@@ -897,27 +946,7 @@ So that eu sinta de onde vim.
 **Then** o jogador escolhe 1 item grátis (Pão caseiro, Torta da mamãe, Chá de ervas da vó, Adorno entalhado, Ninho de palha trançada), entregue na carta seguinte
 **And** a carta vai para a Biblioteca do Caderno
 
-### Story 4.9: Agendador de beats da história
-
-As a jogador,
-I want que a história aconteça em dias certos,
-So that a semana tenha eventos marcantes.
-
-**Acceptance Criteria:**
-
-**Given** o autoload `StoryDirector` e `StoryBeatData` (dia, período, cena, condições)
-**When** `period_changed` corresponde a um beat não disparado
-**Then** a cena toca se o aluno está na escola, ou fica pendente com o ícone de carta na faixa do calendário se ele está explorando, tocando na volta (UX-DR21)
-
-**Given** um beat com `retry_next_day`
-**When** a condição de vitória falha
-**Then** o beat é reagendado para o dia seguinte
-
-**Given** os beats disparados
-**When** o jogo salva
-**Then** `fired_beats` vai no save
-
-### Story 4.10: Textos por chave e voz do caderno
+### Story 4.11: Textos por chave e voz do caderno
 
 As a jogador,
 I want textos claros e com acento,
@@ -1050,7 +1079,8 @@ So that eu aproveite o tempo.
 
 **Given** `GameEvents.region_closed`
 **When** a região fecha
-**Then** ela não pode mais ser visitada e suas missões ativas ou disponíveis passam a "expirada" (FR45)
+**Then** ela não pode mais ser visitada e seus ninhos e encontros deixam de existir (FR45)
+**And** o sinal fica disponível para outros sistemas (as missões o usam no Epic 6)
 
 ---
 
@@ -1135,22 +1165,50 @@ So that eu tenha objetivos na região.
 **Then** ela passa por disponível → ativa → concluída, falhada ou expirada (FR51)
 **And** na falha o jogador indeniza o NPC e o saldo pode ficar negativo
 
+**Given** `GameEvents.region_closed`
+**When** uma região fecha
+**Then** as missões ativas ou disponíveis daquela região passam a "expirada" (FR45, FR51)
+
 **Given** a aba Missões do Caderno
 **When** aberta
 **Then** lista as missões por estado
 
-### Story 6.5: Os 12 NPCs principais
+### Story 6.5: NPCs principais da escola
 
 As a jogador,
-I want conhecer os NPCs marcantes da escola e da vila,
+I want conhecer o diretor, a incubadora, a loja e a monitora,
 So that a escola seja um lugar social.
 
 **Acceptance Criteria:**
 
-**Given** os 12 NPCs principais do documento de narrativa
+**Given** Diretor Montclair, Madre Tessália, Teo Malaquias e Irmã Marina
 **When** o conteúdo é criado
-**Then** cada um tem `NpcData` com as atitudes de raça e ambição da tabela, retrato e diálogos de nível 1 a 3 (o alcançável na v1.0)
-**And** a amizade com Cássio só abre depois do beat 12
+**Then** cada um tem `NpcData` com as atitudes de raça e ambição da tabela do documento de narrativa, retrato e diálogos dos níveis 1 a 3
+
+### Story 6.6: Professores principais e o xamã
+
+As a jogador,
+I want me aproximar dos professores que marcam a história e do xamã,
+So that a crítica e o cuidado da história ganhem rosto.
+
+**Acceptance Criteria:**
+
+**Given** Profa. Shaula, Prof. Dabih, Prof. Sadal e o Xamã Tobias
+**When** o conteúdo é criado
+**Then** cada um tem `NpcData` com atitudes, retrato e diálogos dos níveis 1 a 3
+
+### Story 6.7: Os colegas
+
+As a jogador,
+I want ter amigos e rivais entre os alunos,
+So that a rivalidade e a amizade pesem.
+
+**Acceptance Criteria:**
+
+**Given** Agatha Belvedere, Guto "Bolacha", Ícaro Penna e Cássio Valmont
+**When** o conteúdo é criado
+**Then** cada um tem `NpcData` com atitudes, retrato e diálogos dos níveis 1 a 3
+**And** a amizade com Cássio só abre depois do confronto final da v1.0
 
 ---
 
@@ -1199,7 +1257,7 @@ So that eu não perca a maestria por um dado ruim.
 
 **Acceptance Criteria:**
 
-**Given** o beat 9 da história
+**Given** o `StoryBeatData` da Provação (semana 3), criado nesta história e reaproveitado pela história do mês no Epic 10
 **When** chega a semana 3
 **Then** a primeira tentativa é obrigatória e a história segue mesmo com derrota (FR59)
 
@@ -1262,24 +1320,60 @@ So that as partidas sejam justas.
 **When** começa
 **Then** cada jogador envia o time do próprio save (aluno + 3 criaturas) como `Dictionary`, e o host valida ids no `ContentDB` e os limites das regras
 
-### Story 8.3: Combate completo em rede
+### Story 8.3: Arena procedural e comandos básicos em rede
 
 As a jogador,
-I want o mesmo combate do solo no PvP,
+I want que o PvP use a mesma arena e as mesmas ações do solo,
 So that minha estratégia funcione online.
 
 **Acceptance Criteria:**
 
 **Given** uma partida PvP
-**When** o combate roda
-**Then** a arena é procedural com terreno, como no solo (substituindo a arena fixa de 8×6 do protótipo), e o cliente só envia comandos; o host rola os dados e executa as regras pelas mesmas funções do solo
-**And** efeitos, guardas, terreno, bolsa e troca obrigatória ficam sincronizados (FR13 no PvP)
+**When** o combate começa
+**Then** o host gera a arena procedural com terreno e envia a seed ao cliente, que monta a mesma arena (substituindo a arena fixa de 8×6 do protótipo)
 
-**Given** uma reação disponível para um jogador
+**Given** um turno
+**When** o cliente age
+**Then** só envia comandos; o host rola os dados e executa as regras pelas mesmas funções do solo, e o estado volta ao cliente
+**And** ataque, Técnica/Magia, Área, habilidade, Defender, movimento e fuga funcionam em rede
+
+### Story 8.4: Efeitos, guardas e bolsa em rede
+
+As a jogador,
+I want status e itens funcionando no PvP,
+So that nenhuma parte do combate fique de fora online.
+
+**Acceptance Criteria:**
+
+**Given** efeitos e guardas ativos
+**When** o host os aplica
+**Then** o cliente vê os mesmos efeitos, guardas e durações
+
+**Given** a bolsa no PvP
+**When** um jogador usa item ou troca
+**Then** gasta a ação bônus e o resultado aparece nos dois lados
+
+### Story 8.5: Troca obrigatória, reações e pausa em rede
+
+As a jogador,
+I want troca obrigatória e reações do aluno no PvP,
+So that a dupla aluno + criatura valha online.
+
+**Acceptance Criteria:**
+
+**Given** a criatura de um jogador caída com reserva viva
+**When** ela cai
+**Then** aquele jogador escolhe a substituta, como no solo (FR13 no PvP)
+
+**Given** uma reação disponível
 **When** a janela abre
-**Then** ela tem anel de 15 s; ao estourar, conta como recusa
+**Then** tem anel de 15 s e, ao estourar, conta como recusa
 
-### Story 8.4: Ligas e pontuação
+**Given** um controle desconectado durante o PvP
+**When** a conexão do controle cai
+**Then** o jogo daquele jogador pausa localmente, mas o timer de reação continua no host
+
+### Story 8.6: Ligas e pontuação
 
 As a jogador,
 I want subir de liga de Ferro a Infinito,
@@ -1296,7 +1390,7 @@ So that eu tenha um objetivo competitivo.
 **Then** vão para o leaderboard do Steam (`ForceUpdate`) e para uma cópia no save
 **And** com 100 pontos e 3 vitórias seguidas o jogador é promovido (Ferro → Prata → Ouro → Esmeralda → Diamante → Infinito), com banner
 
-### Story 8.5: Desconexão
+### Story 8.7: Desconexão
 
 As a jogador,
 I want regras justas quando alguém cai,
@@ -1335,20 +1429,49 @@ So that o jogo tenha identidade.
 **Then** cores, fonte pixel (Latin Extended, licença comercial) nos 5 papéis, grade de 4 px e margem segura de 16 px vêm de um tema único (UX-DR1, UX-DR2)
 **And** a janela escala por inteiros a partir de 640×360 com filtro *nearest*
 
-### Story 9.2: Mundo em pixel art isométrica
+### Story 9.2: Pipeline de pixel art
 
-As a jogador,
-I want o mundo desenhado em pixel art,
-So that o jogo pareça pronto.
+As a desenvolvedor,
+I want importar tilesets e sprites de um jeito padrão,
+So that toda arte nova entre sem retrabalho.
 
 **Acceptance Criteria:**
 
-**Given** os tilesets 32×16 por ecossistema e os sprites 16×16 em atlas
-**When** a escola e o litoral são carregados
-**Then** substituem a arte desenhada por código (NFR11)
-**And** as criaturas têm sprite de macho e fêmea; o aluno tem 8 raças × 4 classes
+**Given** um atlas de sprite 16×16 e um tileset isométrico 32×16
+**When** importados
+**Then** seguem o padrão de nomes da arquitetura, usam filtro *nearest* e aparecem no jogo sem borrar na escala inteira
+**And** uma criatura de exemplo (macho e fêmea) e um aluno de exemplo substituem a arte desenhada por código
 
-### Story 9.3: HUD de combate final
+### Story 9.3: Tilesets da escola e do litoral
+
+As a jogador,
+I want a ilha e o litoral desenhados em pixel art,
+So that o mundo pareça vivo.
+
+**Acceptance Criteria:**
+
+**Given** os tilesets 32×16 da ilha-escola e do litoral
+**When** os mapas carregam
+**Then** nenhum polígono desenhado por código continua visível no chão ou no cenário (NFR11)
+**And** a luz da tocha (Lit) continua funcionando sobre os tiles
+
+### Story 9.4: Criaturas e alunos em pixel art
+
+As a jogador,
+I want ver minhas criaturas e meu aluno desenhados,
+So that eu me apegue a eles.
+
+**Acceptance Criteria:**
+
+**Given** as 4 espécies iniciais e as 16 do litoral
+**When** aparecem no jogo
+**Then** cada uma tem sprite 16×16 de macho e de fêmea e a linha de evolução (NFR11)
+
+**Given** o aluno
+**When** criado
+**Then** existe visual para as 8 raças × 4 classes, com o equipamento visível
+
+### Story 9.5: HUD de combate final
 
 As a jogador,
 I want uma HUD de combate clara e bonita,
@@ -1365,7 +1488,7 @@ So that eu leia a luta num relance.
 **Then** o d20 gira ~0,8 s com a conta; 20 natural com flash, parada ~80 ms e tremor; 1 natural com dado torto e tom grave; testes opostos com 2 dados lado a lado (UX-DR9)
 **And** o log recolhível e a barra de iniciativa seguem o UX-DR10 e o UX-DR11
 
-### Story 9.4: Itens como objetos
+### Story 9.6: Itens como objetos
 
 As a jogador,
 I want ver os itens como coisas reais,
@@ -1377,7 +1500,7 @@ So that a mochila pareça minha.
 **When** os itens aparecem
 **Then** são desenhados como objetos (pergaminhos, poções, selas, espadas, varinhas) e a bolsa é uma mochila de couro (UX-DR13)
 
-### Story 9.5: Áudio por período
+### Story 9.7: Áudio por período
 
 As a jogador,
 I want músicas que mudem com o dia e com a luta,
@@ -1393,7 +1516,7 @@ So that o clima acompanhe o momento.
 **When** um personagem fala
 **Then** toca no máximo um som curto do personagem, sem dublagem (NFR10)
 
-### Story 9.6: Controles, glifos e vibração
+### Story 9.8: Controles, glifos e vibração
 
 As a jogador,
 I want jogar do meu jeito, no controle ou no teclado,
@@ -1404,6 +1527,7 @@ So that o jogo se adapte a mim.
 **Given** o mapa de controles do EXPERIENCE.md
 **When** o jogador usa controle ou teclado
 **Then** as ações funcionam como definido, e os glifos trocam conforme o dispositivo detectado (UX-DR16)
+**And** no controle, o analógico direito move a câmera do combate e LT/RT fazem o zoom
 **And** todo o jogo, inclusive as reações do aluno, é jogável só com o controle (NFR5)
 
 **Given** a tela de remapeamento
@@ -1419,7 +1543,7 @@ So that o jogo se adapte a mim.
 **When** a conexão do controle cai
 **Then** o jogo pausa com "Reconecte o controle"; no PvP, só o timer de reação continua (UX-DR21)
 
-### Story 9.7: Acessibilidade
+### Story 9.9: Acessibilidade
 
 As a jogador,
 I want opções de acessibilidade,
@@ -1438,24 +1562,57 @@ So that todo mundo consiga jogar.
 
 O jogador vive a história do primeiro mês, do embarque ao confronto, e a v1.0 sai pelo Steam.
 
-### Story 10.1: Os beats e as cutscenes do primeiro mês
+### Story 10.1: Semana 1 — embarque, ovo e primeira aula
 
 As a jogador,
-I want viver a história do meu primeiro mês na ilha,
-So that eu me apegue à escola e aos personagens.
+I want viver a minha primeira semana na ilha,
+So that eu me apegue à escola desde o começo.
 
 **Acceptance Criteria:**
 
-**Given** os beats 1 a 11 do documento de narrativa
+**Given** os beats 1 a 5 do documento de narrativa (embarque, ovo inicial, primeira provocação, primeira aula, nascimento)
 **When** os dias e períodos chegam
-**Then** cada beat toca na data fixa pelo `StoryDirector`, com as cenas no motor (câmera roteirizada, caixas de diálogo, ilustrações nos momentos maiores) (FR64)
+**Then** cada beat toca na data fixa pelo `StoryDirector`, com cenas no motor (câmera roteirizada, caixas de diálogo, ilustrações no embarque e no nascimento) (FR64)
 **And** toda cena pode ser pulada ou acelerada
 
-**Given** a missão de Agatha (beat 7)
-**When** concluída
-**Then** ela rende o segundo ovo, que vai para a incubadora
+### Story 10.2: Semana 2 — a vila, o segundo ovo e a noite com Sadal
 
-### Story 10.2: O confronto final da v1.0
+As a jogador,
+I want sair pela primeira vez e conhecer a vila,
+So that a exploração e a escola se liguem.
+
+**Acceptance Criteria:**
+
+**Given** os beats 6 a 8 (primeira saída, o segundo ovo, a noite com o Prof. Sadal)
+**When** as datas chegam
+**Then** cada beat toca na data fixa (FR64)
+**And** a missão de Agatha rende o segundo ovo, que vai para a incubadora
+
+### Story 10.3: Semana 3 — a Provação na história
+
+As a jogador,
+I want que a Provação faça parte da história do mês,
+So that o desafio tenha peso narrativo.
+
+**Acceptance Criteria:**
+
+**Given** o beat da Provação criado no Epic 7
+**When** a semana 3 chega
+**Then** as cenas de antes e depois da Provação (incluindo a conversa com o Xamã Tobias) tocam em volta do combate (FR64)
+
+### Story 10.4: Semana 4 — os sumiços e as pistas
+
+As a jogador,
+I want descobrir que os ovos estão sumindo,
+So that a tensão suba até o confronto.
+
+**Acceptance Criteria:**
+
+**Given** os beats 10 e 11 (os sumiços, as pistas)
+**When** as datas chegam
+**Then** a cutscene da incubadora arrombada toca, o segundo ovo do jogador some e o bilhete amassado (documento 10) aparece em `serpent-red` (FR64)
+
+### Story 10.5: O confronto final da v1.0
 
 As a jogador,
 I want enfrentar os herdeiros e recuperar meu ovo,
@@ -1475,7 +1632,7 @@ So that o mês termine num clímax.
 **When** termina
 **Then** o jogo volta ao título
 
-### Story 10.3: Os 10 documentos de lore
+### Story 10.6: Os 10 documentos de lore
 
 As a jogador,
 I want achar documentos pelo mundo,
@@ -1488,7 +1645,7 @@ So that eu descubra os segredos da ilha.
 **Then** vão para a Biblioteca do Caderno (FR67)
 **And** os documentos 1, 2 e 10 chegam pela história; os 3 a 9 são opcionais e só dão lore
 
-### Story 10.4: Traduções em inglês e italiano
+### Story 10.7: Traduções em inglês e italiano
 
 As a jogador,
 I want jogar em inglês ou italiano,
@@ -1501,7 +1658,7 @@ So that mais pessoas joguem.
 **Then** a UI e os diálogos têm EN e IT completos, com os nomes italianos de lugares iguais em todos os idiomas (NFR6)
 **And** nenhuma tela corta texto com até 30% a mais de largura
 
-### Story 10.5: Desempenho e carregamento
+### Story 10.8: Desempenho e carregamento
 
 As a jogador,
 I want o jogo leve e rápido,
@@ -1517,7 +1674,7 @@ So that ele rode bem no meu PC.
 **When** medidos
 **Then** levam até 20 s (NFR2)
 
-### Story 10.6: O mês inteiro sem quebrar
+### Story 10.9: O mês inteiro sem quebrar
 
 As a jogador,
 I want jogar o mês inteiro sem perder nada,
@@ -1530,7 +1687,7 @@ So that eu confie no jogo.
 **Then** não há save corrompido nem travamento (NFR4)
 **And** os problemas encontrados viram histórias de correção
 
-### Story 10.7: Export e Steam
+### Story 10.10: Export e Steam
 
 As a jogador,
 I want comprar e instalar o jogo pelo Steam,

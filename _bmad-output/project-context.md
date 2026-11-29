@@ -43,9 +43,9 @@ Em qualquer conflito, `game-architecture.md` prevalece.
   o modo de rede entre `add_child()` e `start_combat()`.
 - O combate é um overlay (CanvasLayer 20) sobre o overworld, não uma troca de cena. Ao entrar, pausar o
   avatar, os monstros e os timers; ao sair, restaurar.
-- Camadas de CanvasLayer (o valor é GLOBAL): bolsa 10 · diálogo 15 · combate 20 · bolsa em combate 25 ·
-  save slots 30. Overlay novo sobre o combate precisa de valor > 20. `CanvasLayer` não tem
-  `visibility_changed`.
+- Camadas de CanvasLayer (o valor é GLOBAL): bolsa 10 · [ALVO] Caderno 12 · diálogo 15 · combate 20 ·
+  [ALVO] prompt de reação 22 · [ALVO] popup do dado 23 · bolsa em combate 25 · [ALVO] banners 28 ·
+  save slots 30 · [ALVO] debug 40 (tabela na arquitetura). `CanvasLayer` não tem `visibility_changed`.
 - A arte desenhada em `_draw()` chama `queue_redraw()` depois de mudar o estado visual.
 
 **Lit**

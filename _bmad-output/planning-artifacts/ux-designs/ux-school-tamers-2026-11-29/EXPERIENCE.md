@@ -258,7 +258,7 @@ seguidas na liga Ferro.
 
 1. No Lobby, o painel mostra "Ferro · 97 pts · Sequência 2" e os glifos de PlayStation. Ele aperta
    "Procurar partida" e o lobby do Steam encontra um oponente da mesma liga.
-2. A partida começa com um banner de corte diagonal. A arena tem 8×6 células e a barra de iniciativa mostra
+2. A partida começa com um banner de corte diagonal. A arena procedural com terreno aparece igual nos dois lados, e a barra de iniciativa mostra
    a ordem.
 3. A criatura inimiga erra um ataque. A gema de Davi pulsa, o prompt de **Ataque Rápido** entra com o anel
    de 15 s e ele aceita aos 11 s. O d20 mostra a conta inteira.

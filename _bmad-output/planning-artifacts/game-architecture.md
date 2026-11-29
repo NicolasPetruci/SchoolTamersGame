@@ -732,6 +732,25 @@ var npc: NpcData = ContentDB.npc(&"tessalia_ceres")
 var level: int = GameState.player.friendship.level_of(npc.id)
 ```
 
+### UI Layer Map (CanvasLayer)
+
+O valor de `CanvasLayer.layer` é global. Todo overlay novo usa esta tabela:
+
+| Camada | Overlay |
+|---|---|
+| 10 | Bolsa no overworld |
+| 12 | Caderno do Aluno |
+| 15 | Diálogo e cutscene |
+| 20 | Combate (grade e HUD) |
+| 22 | Prompt de reação |
+| 23 | Popup do dado e log de rolagens |
+| 25 | Bolsa em combate |
+| 28 | Banners (corte diagonal) e transições |
+| 30 | Save slots |
+| 40 | Debug (overlay F3, console F1) |
+
+**Controle desconectado no PvP:** o jogador afetado pausa só localmente (UI de "Reconecte o controle"); o
+`CombatNetBridge` não pausa o host, e o timer da janela de reação continua contando no host.
 ### Consistency Rules
 
 | Padrão | Convenção | Como é garantido |
