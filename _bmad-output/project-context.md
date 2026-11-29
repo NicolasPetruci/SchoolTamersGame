@@ -1,140 +1,207 @@
 ---
 project_name: 'School Tamers'
 user_name: 'Nicolas'
-date: '2026-11-28'
+date: '2026-11-29'
 sections_completed: ['technology_stack', 'engine_rules', 'performance_rules', 'organization_rules', 'testing_rules', 'platform_rules', 'anti_patterns']
 status: 'complete'
-rule_count: 69
+rule_count: 92
 optimized_for_llm: true
+architecture: '_bmad-output/planning-artifacts/game-architecture.md'
 ---
 
 # Project Context for AI Agents
 
 _This file contains critical rules and patterns that AI agents must follow when implementing game code in this project. Focus on unobvious details that agents might otherwise miss._
 
+**Marcas:**
+- **[ALVO]:** vale para código novo e para código migrado no épico certo.
+- **[ATUAL]:** descreve o protótipo de hoje. Não "corrigir" esse código fora do épico que o migra.
+- **Sem marca:** vale sempre.
+
+Em qualquer conflito, `game-architecture.md` prevalece.
+
 ---
 
 ## Technology Stack & Versions
 
-- Godot 4.7 (feature tag "4.7", Forward Plus), GDScript tipado (sem C#)
-- Addon Lit 1.1.2 (iluminação 2D) — plugin habilitado + autoload `LitManager` + 28 shader globals `lit_*` em `project.godot`
-- Rede: `ENetMultiplayerPeer` + `@rpc` nativo (porta 8910, 1 cliente)
-- Persistência: `ResourceSaver`/`ResourceLoader` em `user://saves/slot_N.tres`
-- Física 2D padrão (Jolt configurado só para 3D); driver Windows D3D12
-- Sem framework de testes, sem CI, sem export presets
-- Versionar os `.gd.uid` junto com cada `.gd`; nunca remover os blocos `lit_*` de `[shader_globals]`
+- Godot **4.7.2** (fixo em 4.7.x; trocar de versão menor exige decisão registrada). GDScript tipado, sem C#.
+- Renderer: [ATUAL] Forward Plus. [ALVO] Compatibility, se o spike do Lit passar (decisão D6).
+- Addon Lit 1.1.2 (iluminação 2D). Nunca remover os blocos `lit_*` de `[shader_globals]` no `project.godot`.
+  Versionar os `.gd.uid` junto com cada `.gd`.
+- [ALVO] Dialogue Manager 4.x, GodotSteam 4.17+ (`SteamMultiplayerPeer`) e gdUnit4 6.x. Instalados no
+  épico de cada um, depois do spike quando houver (E6, E8, E1). Nenhum está instalado hoje.
+- Desenvolvimento: MCPs GoPeak e Context7 (Node 18+). Os plugins do GoPeak ficam fora do export.
 
 ## Critical Implementation Rules
 
 ### Engine-Specific Rules (Godot)
 
-**Lifecycle & construção**
-- UI é construída 100% por código em `_build_ui()`; os `.tscn` têm só o nó raiz (+ colisão/câmera). Não crie hierarquias de UI no editor nem `Theme` novo sem pedir.
-- `combat.gd` NÃO monta nada em `_ready()`: tudo acontece em `start_combat(player_team, enemy_team)`, porque quem instancia seta `network_mode`/`remote_peer_id`/`unit_owner_peer_by_index` entre `add_child()` e `start_combat()`.
-- Combate não troca de cena: é instanciado como filho de `main.gd` e liberado com `queue_free()` ao emitir `finished(victory)`. Ao entrar, pausar via `set_physics_process(false)` (avatar + monstros) e `wild_spawn_timer.paused`; restaurar tudo nos handlers de fim.
-- Arte de personagens/props é desenhada em `_draw()` com `draw_colored_polygon`; chame `queue_redraw()` após mudar estado visual.
+**Lifecycle e construção**
+- A UI é construída por código em `_build_ui()`; os `.tscn` têm só o nó raiz (+ colisão/câmera). Não criar
+  hierarquia de UI nem `Theme` no editor sem pedir.
+- O combate não monta nada em `_ready()`; tudo acontece em `start_combat(...)`, porque quem instancia ajusta
+  o modo de rede entre `add_child()` e `start_combat()`.
+- O combate é um overlay (CanvasLayer 20) sobre o overworld, não uma troca de cena. Ao entrar, pausar o
+  avatar, os monstros e os timers; ao sair, restaurar.
+- Camadas de CanvasLayer (o valor é GLOBAL): bolsa 10 · diálogo 15 · combate 20 · bolsa em combate 25 ·
+  save slots 30. Overlay novo sobre o combate precisa de valor > 20. `CanvasLayer` não tem
+  `visibility_changed`.
+- A arte desenhada em `_draw()` chama `queue_redraw()` depois de mudar o estado visual.
 
-**CanvasLayer (empilha por valor GLOBAL, não por hierarquia)**
-- Camadas fixas: bolsa overworld 10 · diálogo curandeiro 15 · combate 20 · bolsa em combate 25 · save slots 30. Overlay novo por cima do combate precisa de layer > 20.
-- `CanvasLayer` não tem `visibility_changed` — não conecte esse sinal nele (já causou bug).
+**Lit**
+- O Lit é global e ignora CanvasLayer. Desligar as tochas do overworld ao entrar em combate e reaplicar o
+  ambiente ao sair.
+- Polígono que recebe luz usa `LitReceiver.shared_material()` (nunca `ShaderMaterial.new()` por nó).
+  Obstáculo que faz sombra recebe um `LightOccluder2D`.
+- Classes novas e o Lit entram por `preload`, não por `class_name` global (o cache atrasa).
+
+**Sinais e eventos**
+- Filho→pai: sinal direto, conectado com `.bind(...)` para passar contexto.
+- [ALVO] Combate: `CombatEvents`, uma instância por combate (não é autoload). Entre sistemas: o autoload
+  `GameEvents`.
+- Nome de sinal em snake_case no passado (`period_changed`, `attack_missed`), com parâmetros tipados.
+  Handler: `_on_<emissor>_<evento>`.
+- Proibido: caminho absoluto de nó (`/root/...`) e `get_parent().get_parent()`.
 
 **Autoloads**
-- `GameState.player` é a fonte da verdade do PlayerData; registrado em `player.gd._ready()`.
-- `SaveManager.pending_load_data` é setado antes de `change_scene_to_file` e consumido/zerado por `player.gd._ready()`.
-- "Novo Jogo"/"Continuar" devem chamar `NetworkManager.disconnect_game()` para garantir modo solo.
-
-**Lit (iluminação)**
-- Lit é GLOBAL: ignora CanvasLayer. Luz do overworld vaza no combate → desligar tochas (`set_torch_enabled(false)`) ao entrar e reaplicar `lit_ambient.color = lit_ambient.color` ao sair.
-- Polígono de cor sólida que deve receber luz: `material = LitReceiver.shared_material()`; obstáculo que deve fazer sombra: adicionar `LightOccluder2D`.
-- Importar `lit_receiver.gd` e classes novas via `const X := preload(...)`, não por `class_name` global (cache do Godot atrasa).
+- [ATUAL] `GameState`, `SaveManager`, `NetworkManager`, `LitManager`. `GameState.player` é registrado em
+  `player.gd._ready()`; `SaveManager.pending_load_data` é consumido e zerado ali.
+- [ALVO] Também `GameEvents`, `GameMode`, `Log`, `ContentDB`, `Settings`, `MusicDirector` e os serviços
+  `Calendar`, `StoryDirector`, `Quests`, `Friendship`, `Economy`.
+- [ALVO] Os serviços têm lógica e sinais, **sem estado próprio**; o estado salvo vive nos `*State` dentro de
+  `GameState.player`.
+- [ALVO] Só um `GameMode` controla o input por vez (Overworld, Combat, Dialogue, Cutscene, Menu).
 
 **Input / picking**
-- `get_viewport().physics_object_picking = true` é obrigatório para clique em `CollisionObject2D` (ex.: NPC).
-- Células de combate usam `IsoCellButton` (hit-test em losango + `on_raw_input`); nunca use `pressed` nativo nelas — o fluxo toque/arrasto-unidade/arrasto-câmera depende do input cru.
-
-**Signals**
-- Comunicação filho→pai por sinal (`player_bumped`, `heal_requested`, `finished`, `item_use_requested`, `creature_swap_requested`); conexão com `.bind(...)` para passar contexto.
+- Todo controle novo vira ação no Input Map, com binding de teclado e de **controle**; nunca checar
+  keycode direto. Todo o combate, inclusive as reações, tem que ser jogável só com o controle.
+- `physics_object_picking = true` é obrigatório para clicar em `CollisionObject2D`. Células de combate usam
+  `IsoCellButton` com input cru (nunca o `pressed` nativo).
+- O movimento do overworld é convertido para iso com `Vector2(x - y, (x + y) * 0.5)` e preso por
+  `IsoGrid.clamp_to_bounds()`.
 
 ### Performance Rules
 
-- Sem meta de FPS definida; manter o padrão atual de "redesenhar só quando muda": `_refresh_grid_ui()` é chamado por evento (ação/turno), nunca em `_process`.
-- `_refresh_grid_ui()` percorre TODAS as células (até 20×20 = 400) e, em modo host, dispara `rpc_apply_state` a cada chamada — não chame em loop nem várias vezes por ação sem necessidade.
-- `_unit_at(pos)` é busca linear em `units`; ok para poucos combatentes (≤ ~8). Se o número de unidades crescer, trocar por dicionário pos→unidade.
-- Luzes: só uma `LitPointLight2D` por avatar; sombras (`shadow_enabled`) têm custo — não ligue em luzes decorativas sem pedir.
-- Reutilizar `LitReceiver.shared_material()` (um único ShaderMaterial); nunca criar `ShaderMaterial.new()` por nó.
-- `rpc_receive_position` é unreliable e roda todo physics frame — não adicionar payload pesado nele; estado pesado vai em RPC reliable pontual.
-- `SaveManager.slot_summary()` lê do disco com `CACHE_MODE_IGNORE` — não chamar por frame.
-- Sem object pooling hoje; nós de combate são recriados a cada luta e liberados com `queue_free()` — aceitável na escala atual.
+- Meta: **≤ 16,6 ms por frame** no combate de 20×20 com 5 unidades e luzes Lit, e no overworld.
+  Carregamento de até 20 s. Máquina de referência: Core 2 Quad 2,7 GHz, 4 GB, GTX 660.
+- A grade é redesenhada por evento (`_refresh_grid_ui()` depois de uma ação ou turno), nunca em `_process`.
+  Ela percorre até 400 células e, no host, dispara RPC: não chamar várias vezes por ação.
+- No máximo 2 `LitPointLight2D` com sombra ao mesmo tempo; não ligar sombra em luz decorativa.
+- [ALVO] Sprites em atlas; dados de região carregados ao entrar nela; o `ContentDB` carrega no boot.
+- Sem object pooling (a escala não exige). `_unit_at` com busca linear está ok até ~8 unidades.
+- RPC unreliable a cada frame sem payload pesado; estado pesado vai em RPC reliable pontual.
+- Não ler save do disco por frame (ex.: `slot_summary()`).
+- Nada de log em caminho quente; no máximo DEBUG, com guarda.
 
 ### Code Organization Rules
 
-**Estrutura**
-- `resources/<conceito>/` = classe `Resource` (dados) + seus `.tres` de exemplo na MESMA pasta. Lógica de jogo NÃO vai aqui (só helpers de dados como `add_xp`, `get_value`).
-- `scenes/<cena>/` = `.tscn` + script(s) da cena. Nós auxiliares criados só por código (ex.: `HealerNpc`, `SceneryProp`) ficam na pasta da cena que os usa.
-- `common/` = autoloads e utilitários estáticos sem estado (`IsoGrid`, `Dice`).
-- Tabelas de regra estáticas (enums + dicionários constantes) são `RefCounted` com `static func` (`DamageType`, `EffectCatalog`, `CreatureType`, `EffectLevelScaling`).
-- Estado efêmero de batalha vive em `CombatUnit` (RefCounted), nunca no `CreatureData`.
+**Estrutura** [ALVO] (mover arquivos **só pelo editor do Godot**, para preservar os `.uid`, um épico por vez)
+- `resources/` = TIPOS de dado (`Resource`) + helpers de dado. Sem regra de jogo.
+- `systems/` = LÓGICA sem UI (combat, calendar, story, social, quests, economy, eggs, progression,
+  exploration, trials, save, net). **Nunca** importa `scenes/`.
+- `scenes/` = apresentação. Observa os sistemas por sinal e envia comandos.
+- `data/` = INSTÂNCIAS de conteúdo (`<id>.tres`, `.dialogue`, `balance.tres`, localização). Sem script.
+- `assets/` = arte, áudio e fontes. `tests/` espelha `systems/`. `common/` = autoloads e utilitários.
+- Só `systems/save/` toca em `user://saves`. Só `systems/net/` conhece o Steam.
+- [ATUAL] Os `.tres` de exemplo ficam junto da classe em `resources/<conceito>/` (`exemplo_<nome>.tres`).
 
 **Naming**
-- Classes em inglês, PascalCase, sufixo `Data` para Resources (`CreatureData`, `AttackData`); arquivo em snake_case com o mesmo nome (`creature.gd`, `attack.gd`).
-- Exemplos de conteúdo: `exemplo_<nome>.tres`; conteúdo "real" sem prefixo (`tocha.tres`, `portal_do_fim.tres`).
-- Valores de enum em MAIÚSCULAS e em português sem acento (`COMBATE`, `DILACERANTE`, `ROUBO_DE_VIDA`).
-- Privados com `_` (`_build_ui`, `_deal_damage`); RPCs com prefixo `rpc_`; handlers de sinal `_on_<emissor>_<evento>`.
-- Textos de jogo (labels, log) em português SEM acento ("Vitoria!", "Opcoes").
+- Classes em inglês, PascalCase; `Data` para Resource de dado e `State` para estado salvo. Arquivo em
+  snake_case com o mesmo nome.
+- Ids de conteúdo: `StringName` em snake_case ASCII (`&"tessalia_ceres"`), iguais ao nome do arquivo.
+- Enums: valores em UPPER_SNAKE sem acento; novo valor **sempre no fim** (eles são salvos como int).
+- Privados com `_`; RPCs com `rpc_`; chaves de tradução no formato `DOMINIO.CHAVE` (`NPC.TEO.GREETING`).
+- Tipagem estática em tudo (`:=`, retornos tipados, `Array[T]`). Tab, UTF-8, LF.
+- Campo de ajuda só leitura no Inspector: `@tool` + getter computado + setter vazio.
+- Comentários `##` em português explicando o PORQUÊ; atualizar o comentário ao mudar o comportamento.
+  Commits em português no imperativo.
 
-**Estilo**
-- GDScript com tipagem estática (`var x: int`, `:=`, retornos tipados); `Array[T]` tipado.
-- Tab para indentação, UTF-8, LF.
-- Comentários `##` em português explicando o PORQUÊ (decisão, bug evitado, simplificação). Ao mudar comportamento, atualizar o comentário correspondente.
-- Campos de ajuda só leitura no Inspector usam `@tool` + getter computado + setter vazio (ver `AttackData.damage_category_reference`).
-- Commits em português no imperativo ("Adiciona…", "Corrige…").
+**Combate** [ALVO] (decisão D2)
+- Toda ação, seja do jogador, do aluno, da IA ou remota, é um **comando `Dictionary`** enviado por
+  `CombatController.submit()`. A view não aplica regra.
+- As regras ficam em `CombatRules` (static, puro). O estado efêmero fica em `CombatState`/`CombatUnit`,
+  **nunca** no `CreatureData`.
+- Reação do aluno: a skill declara `trigger: StringName`; o `ReactionSystem` abre a janela (solo: espera;
+  PvP: 15 s, do `BalanceConfig`). O botão "Intervir" enfileira o comando para o próximo ponto de
+  interrupção. Vários gatilhos no mesmo evento abrem uma janela só.
+- Máquinas de estado explícitas (enum + transições permitidas + `assert`), sem flags soltas.
 
 ### Testing Rules
 
-- Não há framework de teste instalado (nem GUT nem gdUnit4). NÃO adicione um sem o usuário pedir; não invente comandos de teste.
-- Verificação atual é manual: rodar o jogo (F5), tecla **C** no overworld para combate de debug (Slime vs Lobo, só solo). Ao entregar uma mudança, dizer explicitamente que não foi testada em execução se for o caso.
-- Lógica nova de regra deve ficar em funções puras/estáticas testáveis (ex.: em `resources/` ou como `static func`), não presa a nós de UI — facilita adotar testes depois.
-- Alvos prioritários se testes forem adotados: `CreatureData.add_xp`/evolução, `Stat`, `DamageType.get_arcane_relation`, `EffectLevelScaling`, `InventoryData.add_item`.
-- Mudanças em combate devem ser checadas nos 3 modos: `network_mode` "local", "host" e "client" (multiplayer com 2 instâncias, host + `127.0.0.1`).
-- Rolagens usam `randi()` global (`Dice.roll`) sem seed fixa — para reproduzir um caso, setar `seed()` temporariamente, não alterar `Dice`.
+- [ALVO] **gdUnit4** só para funções puras e serviços sem nó (regras de combate, XP, amizade, calendário,
+  migração de save). A UI não é testada automaticamente.
+- Os testes espelham `systems/` (`tests/systems/combat/test_combat_rules.gd`, com `extends GdUnitTestSuite`).
+- Teste com dado chama `Dice.seed(n)` antes.
+- Rodar os testes de regra pela CLI do gdUnit4 antes de commitar uma mudança de regra.
+- Lógica nova de regra vai em função pura e testável, nunca presa a nó de UI.
+- Ao mudar o combate, testar manualmente os 3 modos: solo, host e cliente (2 instâncias).
+- Ao entregar algo não testado em execução, dizer isso explicitamente.
 
 ### Platform & Build Rules
 
-- Plataforma atual: PC Windows (driver `d3d12`); `/android/` no `.gitignore` indica Android como alvo futuro — evitar APIs exclusivas de desktop sem fallback e não depender de hover como única forma de ver informação (tooltip já é duplicado em `inspect_label` por clique).
-- Sem `export_presets.cfg`: não criar presets/CI sem pedir.
-- Inputs definidos em `project.godot`: `toggle_bag` (Espaço), `debug_combat` (C); movimento usa `ui_left/right/up/down`. Novos controles → criar ação no Input Map, nunca checar keycode direto.
-- Movimento do overworld é convertido para iso: `Vector2(x - y, (x + y) * 0.5)`; posições sempre presas por `IsoGrid.clamp_to_bounds()`.
-- Layout de HUD usa `get_viewport().get_visible_rect().size` (stretch `canvas_items`/`expand`) — posicionar por âncoras/tamanho da tela, não por pixels absolutos assumindo uma resolução.
-- Multiplayer: porta 8910 UDP, `MAX_PEERS = 1` (1v1 em LAN, sem descoberta). Não assumir mais de 2 jogadores.
-- Saves em `user://saves/` (no Windows: `%APPDATA%\Godot\app_userdata\School Tamers\saves`).
+- PC Windows, distribuído pelo **Steam**. [ALVO] Export preset Windows Desktop x86_64 (criado no E10).
+  Addons de desenvolvimento ficam fora do export. Não criar presets nem CI antes disso sem pedir.
+- [ATUAL] Rede ENet LAN, porta 8910, 1 cliente. [ALVO] `SteamMultiplayerPeer`, com quem cria o lobby como
+  host. Dev com AppID 480. Identidade pelo SteamID.
+- O cliente **nunca** rola dado nem muda estado; ele envia comandos, e o host valida e executa pelas mesmas
+  funções do solo.
+- O RPC leva só tipos primitivos (int, String, Array, Dictionary), nunca `Resource`. Nós com RPC têm nome
+  determinístico igual nos dois peers (`Player<id>`, `Combat`). No cliente, `get_peers()` inclui o host:
+  deduplicar.
+- O layout da HUD usa o tamanho do viewport (stretch `canvas_items`/`expand`), não pixels fixos.
+- [ALVO] Pixel art com filtro *nearest*, snap 2D e escala inteira a partir de 640×360.
+- [ALVO] Preferências do jogador em `user://settings.cfg` (`ConfigFile`). Saves em
+  `user://saves/slot_N.json`.
+- Não depender de hover como única forma de ver informação (Android é um alvo futuro).
 
 ### Critical Don't-Miss Rules
 
-**Dados / serialização**
-- Enums são salvos como INTEIRO em `.tres` e saves. Novos valores em `DamageType.Type`, `EffectCatalog.Kind`, `CreatureType.Type`, `AttributeType`, `CostType`, `PassiveTraitData.Kind` etc. SEMPRE no fim — nunca reordenar/inserir no meio.
-- Criatura de `.tres` usada como inimigo/spawn: sempre `.duplicate(true)` (senão todos compartilham o mesmo HP). EXCEÇÃO intencional: no combate solo o time do jogador é `GameState.player.inventory.tamed_creatures` SEM cópia — dano/XP persistem de propósito.
-- Comparar itens carregados de save por `resource_path`, não por referência (ver `player.gd:_has_torch`). `InventoryData` empilha por referência.
-- Pool selvagem existe em DUAS listas paralelas em `main.gd` (`wild_creature_pool` e `WILD_CREATURE_PATHS`) — editar as duas no mesmo índice. Constantes de grid duplicadas em `IsoGrid` e nos `@export` de `main.gd`.
+**Dados e save**
+- [ATUAL] O save é `.tres` com `ResourceSaver`. [ALVO] JSON versionado (`save_version`, migrações
+  `migrate_vN_to_vN+1`, `to_dict`/`from_dict`). O conteúdo entra no save **só por id**, nunca embutido.
+- Criatura de `.tres` usada como inimigo ou spawn: sempre `duplicate(true)` ([ALVO] pelo
+  `CreatureFactory`). Exceção intencional: no solo, o time do jogador é o próprio `tamed_creatures`.
+- Item vindo do save é comparado por `resource_path` ([ALVO] por id), nunca por referência.
+- [ATUAL] O pool selvagem vive em duas listas paralelas em `main.gd` (`wild_creature_pool` e
+  `WILD_CREATURE_PATHS`): editar as duas no mesmo índice. As constantes de grid estão duplicadas em
+  `IsoGrid` e em `main.gd`.
+- [ALVO] Nunca `load("res://...tres")` espalhado: usar `ContentDB.<tipo>(id)`.
+- [ALVO] Números de balanceamento ficam no `BalanceConfig` (curva de XP, limiares de amizade, bônus de
+  raça, carta dos pais, janela de reação, penalidade de desconexão). Nada de número mágico.
 
 **Combate**
-- Todo dano passa por `_deal_damage(target, amount)` (respeita Ressurreição/Sobrevida/Portal do Fim). Nunca `vida.modify(-x)` direto para dano.
-- Toda ação de turno termina em `_end_action()` (ticks de buffs/guardas/negativos + próximo turno). Ações bônus (bolsa: item/troca) NÃO chamam `_end_action` — decrementam `player_bonus_actions_remaining`.
-- Efeito negativo: no máximo 1 por alvo (`active_negative_effect`), um novo substitui. Guardas empilham em `active_guards`.
-- Efeito que altera campo do `CreatureData` (max_dodges, movement, máximo de Stat) PRECISA de reversão em `_revert_expired_guard`/`_revert_expired_negative_effect`. Risco conhecido: se o combate acabar antes de expirar, a alteração fica permanente — não crie novos efeitos assim; prefira estado em `CombatUnit`.
-- Naturais: 1 = falha crítica (alvo ganha ataque garantido, custo gasto); 20 = crítico com dano ×2 e SEM gastar custo. Manter essa regra em ataques novos.
-- Distância de grid é Chebyshev (`_grid_distance`, 8 direções). Bloqueio de célula: `_is_movement_blocked` (inclui buracos fora de `valid_cells`); `_is_valid_cell` só checa a caixa da arena.
-- Dois sistemas de efeito coexistem: `EffectData` (7 tipos, itens e habilidades sem `has_catalog_reference`) e `EffectCatalog` (64). Não remover o antigo — `.tres` existentes dependem dele.
+- Todo dano passa por `_deal_damage` / `CombatRules` (respeita Ressurreição, Sobrevida e Portal do Fim).
+  Nunca `vida.modify(-x)` direto.
+- Ação de turno termina em `_end_action()`. Ações bônus (bolsa: item ou troca) não encerram o turno.
+- Naturais: 1 = falha crítica (o alvo ganha um ataque garantido e o custo é gasto); 20 = crítico ×2 **sem**
+  gastar o custo.
+- Efeito negativo: no máximo 1 por alvo (o novo substitui o anterior). Guardas empilham.
+- Distância de Chebyshev. Bloqueio de célula por `_is_movement_blocked` (inclui buracos fora de
+  `valid_cells`); `_is_valid_cell` só checa a caixa da arena.
+- Dois sistemas de efeito coexistem (`EffectData` com 7, `EffectCatalog` com 64): não remover o antigo.
+- Efeito novo **não** altera campo do `CreatureData`; usar estado em `CombatUnit`.
+- Feature de combate ainda não sincronizada na rede fica desabilitada fora do modo solo, em vez de
+  dessincronizar.
+- [ATUAL] `Dice.roll` usa o `randi()` global. [ALVO] Dados só via `Dice` com o RNG do combate (seed no
+  host). Proibido `randi()`/`randf()` fora do `Dice`.
 
-**Multiplayer**
-- Toda lógica de combate/overworld deve considerar 3 modos: solo (`multiplayer_peer == null`), host, cliente. Cliente NUNCA rola dado nem muda estado: envia `rpc_request_action`; host valida e executa pelas mesmas funções do solo.
-- RPC só com tipos primitivos (int/String/Array/Dictionary) — nunca Resource ou CombatUnit. Para criaturas, mandar o caminho do `.tres`.
-- Nós com RPC precisam de nome determinístico igual nos dois peers (`Player<id>`, `WildMonster<id>`, `Combat`) — RPC roteia por NodePath.
-- Do lado do cliente, `multiplayer.get_peers()` inclui o host (peer 1) — deduplicar.
-- Features ainda não sincronizadas (terreno, arena procedural, bolsa, efeitos ativos): manter desabilitadas fora de `network_mode == "local"` em vez de dessincronizar.
+**Texto e localização**
+- [ATUAL] Textos sem acento direto no código. [ALVO] Todo texto para o jogador passa por `tr("CHAVE")`,
+  com acentos, em PT-BR, EN e IT. Os nomes italianos de lugar não se traduzem. Nenhuma string literal em UI
+  nova.
 
-**Regras do sistema "Son of History"**
-- Valores e mecânicas de `DamageType`, `EffectCatalog`, `EffectLevelScaling` e de cada Guarda vêm de fonte externa (Notion do autor) e algumas são interpretações marcadas no código como provisórias. Não "corrigir" regra estranha (ex.: Fraqueza arcana = Resiste) sem confirmar com o usuário.
-- `CreatureType` é só classificação/flavor — NÃO entra no cálculo de dano.
+**Erros e log**
+- Erro esperado: a função retorna `Error` ou `{ok, value, error}`. Erro de programação: `assert` +
+  `push_error`. O jogo nunca fecha por erro recuperável.
+- [ALVO] `Log.<nível>("categoria", msg)`. Categorias fixas: combat, net, save, story, calendar, content,
+  ui, audio.
+- [ALVO] Ferramentas de debug (F1 console, F3 overlay, combate de debug) só com `OS.is_debug_build()`.
+
+**Regras do Son of History**
+- Valores de `DamageType`, `EffectCatalog`, `EffectLevelScaling` e das Guardas vêm do autor; algumas são
+  interpretações provisórias. Não "corrigir" regra estranha sem confirmar com o usuário.
+- `CreatureType` → [ATUAL] só classificação. [ALVO] a matriz 11×11 entra no dano (×1,5 / ×0,5 / 0
+  imune), conforme o GDD v1.1, no épico E1.
 
 ---
 
@@ -154,4 +221,4 @@ _This file contains critical rules and patterns that AI agents must follow when 
 - Review quarterly for outdated rules
 - Remove rules that become obvious over time
 
-Last Updated: 2026-11-28
+Last Updated: 2026-11-29
