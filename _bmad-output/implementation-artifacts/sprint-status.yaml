@@ -1,0 +1,142 @@
+# generated: 2026-11-29
+# last_updated: 2026-11-29
+# project: School Tamers
+# project_key: NOKEY
+# tracking_system: file-system
+# story_location: _bmad-output/implementation-artifacts
+
+# STATUS DEFINITIONS:
+# ==================
+# Epic Status:
+#   - backlog: Epic not yet started
+#   - in-progress: Epic actively being worked on
+#   - done: All stories in epic completed
+#
+# Epic Status Transitions:
+#   - backlog â†’ in-progress: Automatically when first story is created (via create-story)
+#   - in-progress â†’ done: Manually when all stories reach 'done' status
+#
+# Story Status:
+#   - backlog: Story only exists in epic file
+#   - ready-for-dev: Story file created in stories folder
+#   - in-progress: Developer actively working on implementation
+#   - review: Ready for code review (via Dev's code-review workflow)
+#   - done: Story completed
+#
+# Retrospective Status:
+#   - optional: Can be completed but not required
+#   - done: Retrospective has been completed
+#
+# WORKFLOW NOTES:
+# ===============
+# - Epic transitions to 'in-progress' automatically when first story is created
+# - Stories can be worked in parallel if team capacity allows
+# - Developer typically creates next story after previous one is 'done' to incorporate learnings
+# - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
+
+generated: 2026-11-29
+last_updated: 2026-11-29
+project: School Tamers
+project_key: NOKEY
+tracking_system: file-system
+story_location: _bmad-output/implementation-artifacts
+
+development_status:
+  epic-1: backlog
+  1-1-projeto-na-4-7-2-com-testes-e-ferramentas-base: backlog
+  1-2-dados-com-seed-e-regras-de-acerto-testaveis: backlog
+  1-3-dano-completo-com-fraqueza-2-e-matriz-de-tipos: backlog
+  1-4-estado-e-controlador-de-combate-por-comandos: backlog
+  1-5-acoes-movimento-e-camera-no-controlador: backlog
+  1-6-rolagens-visiveis-com-a-conta: backlog
+  1-7-arena-procedural-e-terreno-no-novo-modulo: backlog
+  1-8-os-64-efeitos-do-soh-no-estado-de-combate: backlog
+  1-9-ia-que-usa-tecnicas-magias-e-terreno: backlog
+  1-10-fim-de-luta-troca-obrigatoria-fuga-e-portal-do-fim: backlog
+  1-11-encontros-selvagens-pelo-contentdb: backlog
+  epic-1-retrospective: optional
+  epic-2: backlog
+  2-1-criar-o-aluno: backlog
+  2-2-atributos-e-recursos-do-aluno: backlog
+  2-3-o-aluno-fora-da-grade: backlog
+  2-4-intervir-a-qualquer-momento: backlog
+  2-5-janela-de-reacao-e-as-4-skills-iniciais: backlog
+  2-6-repertorio-de-10-skills-e-4-ativas: backlog
+  2-7-sinergia-especie-classe: backlog
+  epic-2-retrospective: optional
+  epic-3: backlog
+  3-1-escolher-o-ovo-inicial: backlog
+  3-2-chocagem-por-dias-clima-e-incubadora: backlog
+  3-3-adornos-de-ovo: backlog
+  3-4-time-de-3-e-estabulo: backlog
+  3-5-xp-niveis-e-evolucao: backlog
+  epic-3-retrospective: optional
+  epic-4: backlog
+  4-1-save-em-json-versionado: backlog
+  4-2-calendario-com-dias-periodos-e-semanas: backlog
+  4-3-hub-da-escola-saida-e-volta: backlog
+  4-4-agendador-de-beats-da-historia: backlog
+  4-5-aulas-sorteadas-e-progressao-do-aluno: backlog
+  4-6-advertencias-cota-e-confisco: backlog
+  4-7-a-moldura-do-caderno-do-aluno: backlog
+  4-8-calendario-e-mochila-no-caderno: backlog
+  4-9-moedas-mesada-e-loja-da-escola: backlog
+  4-10-a-carta-dos-pais: backlog
+  4-11-textos-por-chave-e-voz-do-caderno: backlog
+  epic-4-retrospective: optional
+  epic-5: backlog
+  5-1-o-mapa-do-litoral-e-a-vila-allegria: backlog
+  5-2-encontros-escondidos-por-periodo: backlog
+  5-3-ninhos-e-drop-de-ovo: backlog
+  5-4-ser-auxiliado: backlog
+  5-5-comercio-local: backlog
+  5-6-equipamento-do-aluno-e-da-criatura: backlog
+  5-7-a-regiao-que-fecha: backlog
+  epic-5-retrospective: optional
+  epic-6: backlog
+  6-1-dialogos-com-escolhas-e-variantes: backlog
+  6-2-pontos-de-amizade-com-atitudes: backlog
+  6-3-niveis-e-missoes-de-grau: backlog
+  6-4-missoes-de-npc: backlog
+  6-5-npcs-principais-da-escola: backlog
+  6-6-professores-principais-e-o-xama: backlog
+  6-7-os-colegas: backlog
+  epic-6-retrospective: optional
+  epic-7: backlog
+  7-1-a-arena-de-provacao-e-a-criatura-alfa: backlog
+  7-2-maestria-e-pontos-de-provacao: backlog
+  7-3-tentativa-obrigatoria-e-repeticao-semanal: backlog
+  7-4-o-pergaminho-de-conhecimento: backlog
+  epic-7-retrospective: optional
+  epic-8: backlog
+  8-1-conexao-pelo-steam: backlog
+  8-2-procura-de-partida-por-liga: backlog
+  8-3-arena-procedural-e-comandos-basicos-em-rede: backlog
+  8-4-efeitos-guardas-e-bolsa-em-rede: backlog
+  8-5-troca-obrigatoria-reacoes-e-pausa-em-rede: backlog
+  8-6-ligas-e-pontuacao: backlog
+  8-7-desconexao: backlog
+  epic-8-retrospective: optional
+  epic-9: backlog
+  9-1-renderer-e-tema-de-ui: backlog
+  9-2-pipeline-de-pixel-art: backlog
+  9-3-tilesets-da-escola-e-do-litoral: backlog
+  9-4-criaturas-e-alunos-em-pixel-art: backlog
+  9-5-hud-de-combate-final: backlog
+  9-6-itens-como-objetos: backlog
+  9-7-audio-por-periodo: backlog
+  9-8-controles-glifos-e-vibracao: backlog
+  9-9-acessibilidade: backlog
+  epic-9-retrospective: optional
+  epic-10: backlog
+  10-1-semana-1-embarque-ovo-e-primeira-aula: backlog
+  10-2-semana-2-a-vila-o-segundo-ovo-e-a-noite-com-sadal: backlog
+  10-3-semana-3-a-provacao-na-historia: backlog
+  10-4-semana-4-os-sumicos-e-as-pistas: backlog
+  10-5-o-confronto-final-da-v1-0: backlog
+  10-6-os-10-documentos-de-lore: backlog
+  10-7-traducoes-em-ingles-e-italiano: backlog
+  10-8-desempenho-e-carregamento: backlog
+  10-9-o-mes-inteiro-sem-quebrar: backlog
+  10-10-export-e-steam: backlog
+  epic-10-retrospective: optional
