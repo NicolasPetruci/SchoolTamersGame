@@ -981,7 +981,7 @@ func _generate_terrain(excluded_positions: Array) -> void:
 		placed += 1
 
 func _get_height(pos: Vector2i) -> int:
-	return terrain_heights.get(pos, 0)
+	return state.height_at(pos)
 
 ## Uma pedra/plato bloqueia? So arvores (em pe, caida, ou o tronco extra que
 ## uma arvore caida ocupa) bloqueiam movimento; pedras sao caminhaveis (e' o
@@ -1004,10 +1004,10 @@ func _get_height_to_hit_modifier(attacker: CombatUnit, target: CombatUnit) -> in
 ## Mesma regra acima, mas recebendo posicoes diretamente — usado tambem pra
 ## ataques contra arvores, que nao sao CombatUnit.
 func _height_to_hit_modifier_for_positions(attacker_pos: Vector2i, target_pos: Vector2i) -> int:
-	return CombatRules.height_to_hit_modifier(_get_height(attacker_pos), _get_height(target_pos), _grid_distance(attacker_pos, target_pos) == 1)
+	return state.height_to_hit_modifier_for_positions(attacker_pos, target_pos)
 
 func _has_height_advantage(attacker: CombatUnit, target: CombatUnit) -> bool:
-	return _grid_distance(attacker.grid_pos, target.grid_pos) == 1 and _get_height(attacker.grid_pos) > _get_height(target.grid_pos)
+	return state.has_height_advantage(attacker, target)
 
 
 func _is_valid_cell(pos: Vector2i) -> bool:
@@ -1164,6 +1164,8 @@ func _on_turn_ready(unit: CombatUnit, first: bool) -> void:
 	if not first:
 		if _is_ai_controlled(unit):
 			_run_ai_turn()
+		elif _is_local_player_turn() and pending_mode == "":
+			_show_action_menu()
 		return
 
 	pending_mode = ""
@@ -1200,6 +1202,8 @@ func _on_turn_ending(_unit: CombatUnit) -> void:
 ## Liga a cena ao controlador (uma vez por luta) e registra os handlers de
 ## transição: as ações que ainda não saíram do combat.gd (Stories 1.5-1.10).
 func _connect_controller() -> void:
+	if events.message_logged.is_connected(_log):
+		return
 	events.message_logged.connect(_log)
 	events.state_changed.connect(_refresh_grid_ui)
 	controller.turn_ready.connect(_on_turn_ready)
@@ -1215,7 +1219,7 @@ func _connect_controller() -> void:
 	controller.register_handler(&"pass", func(_cmd: Dictionary) -> void: _end_action())
 	controller.register_handler(&"move", _handle_move)
 	controller.register_handler(&"undo_move", func(_cmd: Dictionary) -> void: _undo_movement())
-	controller.register_handler(&"attack_tree", func(cmd: Dictionary) -> void: _attack_tree(current_unit, cmd.cell))
+	controller.register_handler(&"attack_tree", func(cmd: Dictionary) -> void: _attack_tree(current_unit, cmd.get("cell", INVALID_CELL)))
 	controller.register_handler(&"use_item", func(cmd: Dictionary) -> void: _use_item_stack(cmd.item))
 	controller.register_handler(&"swap", func(cmd: Dictionary) -> void: _swap_active_creature(cmd.creature))
 
@@ -1232,7 +1236,8 @@ func _request(type: StringName, extra: Dictionary = {}) -> void:
 			action["attack_index"] = extra.attack_index
 		_send_remote_action(action)
 		return
-	controller.submit(CombatController.command(type, state.index_of(current_unit), extra))
+	if not controller.submit(CombatController.command(type, state.index_of(current_unit), extra)) and _is_local_player_turn():
+		_show_action_menu()
 
 func _handle_technique(cmd: Dictionary) -> void:
 	var idx: int = cmd.get("attack_index", -1)
@@ -1322,8 +1327,9 @@ func rpc_request_action(action: Dictionary) -> void:
 	if action.has("attack_index"):
 		extra["attack_index"] = int(action["attack_index"])
 	var type := StringName(String(action.get("type", "")))
-	## Bolsa e troca nao sao sincronizadas em rede (ver _open_combat_bag).
-	if type in [&"use_item", &"swap"]:
+	## Bolsa e troca nao sao sincronizadas em rede (ver _open_combat_bag), e o
+	## MVP em rede nao tem terreno (sem arvore).
+	if type in [&"use_item", &"swap", &"attack_tree"]:
 		return
 	controller.submit(CombatController.command(type, state.index_of(current_unit), extra))
 
@@ -1376,11 +1382,11 @@ func _broadcast_state_to_client() -> void:
 ## locais (mesma ordem/indice que o host, ja que ambos chamaram start_combat
 ## com os mesmos times) e redesenha — nunca recalcula nada por conta propria.
 @rpc("authority", "call_remote", "reliable")
-func rpc_apply_state(state: Dictionary) -> void:
+func rpc_apply_state(snapshot: Dictionary) -> void:
 	if network_mode != "client":
 		return
 
-	var unit_states: Array = state.get("units", [])
+	var unit_states: Array = snapshot.get("units", [])
 	for i in mini(unit_states.size(), units.size()):
 		var s: Dictionary = unit_states[i]
 		var u := units[i]
@@ -1391,11 +1397,11 @@ func rpc_apply_state(state: Dictionary) -> void:
 		if s.has("name"):
 			u.creature.creature_name = str(s["name"])
 
-	var idx: int = state.get("current_unit_index", -1)
+	var idx: int = snapshot.get("current_unit_index", -1)
 	current_unit = units[idx] if idx >= 0 and idx < units.size() else null
-	movement_used_this_turn = int(state.get("movement_used", 0))
+	movement_used_this_turn = int(snapshot.get("movement_used", 0))
 
-	var log_array: Array = state.get("log", [])
+	var log_array: Array = snapshot.get("log", [])
 	log_lines.clear()
 	for line in log_array:
 		log_lines.append(str(line))
@@ -1404,8 +1410,8 @@ func rpc_apply_state(state: Dictionary) -> void:
 
 	_refresh_grid_ui()
 
-	if state.get("game_over", false):
-		var winner_peer_id: int = state.get("winner_peer_id", -1)
+	if snapshot.get("game_over", false):
+		var winner_peer_id: int = snapshot.get("winner_peer_id", -1)
 		for child in action_panel.get_children():
 			child.queue_free()
 		var won: bool = winner_peer_id == multiplayer.get_unique_id()
@@ -2102,7 +2108,7 @@ func _on_cell_pressed(pos: Vector2i) -> void:
 
 		"target_attack":
 			var target := _unit_at(pos)
-			if target != null and target.is_alive():
+			if target != null and target.is_alive() and target != current_unit:
 				var max_range := pending_attack.range_squares if pending_attack != null else 1
 				if _grid_distance(current_unit.grid_pos, pos) > max_range:
 					_log("Alvo fora de alcance.")
@@ -2182,7 +2188,7 @@ const SILENCE_NEGATIVE_KINDS: Array = [EffectCatalog.Kind.MUDEZ, EffectCatalog.K
 func _apply_reflect_damage(amount: int, attacker: CombatUnit, target: CombatUnit) -> void:
 	if amount <= 0 or not attacker.is_alive():
 		return
-	controller.deal_damage(attacker, amount)
+	controller.deal_damage(attacker, amount, target)
 	_log("%s reflete %d de dano de volta em %s!" % [target.creature.creature_name, amount, attacker.creature.creature_name])
 
 
@@ -2197,6 +2203,8 @@ func _use_attack(attack: AttackData, target: CombatUnit) -> void:
 	if CombatRules.is_fumble(natural):
 		_spend_resource(current_unit, attack.cost_type, attack.cost_amount)
 		_log("%s tira 1 usando %s — falha critica!" % [current_unit.creature.creature_name, attack.attack_name])
+		events.technique_used.emit({"attacker": current_unit, "attack": attack, "targets": [target]})
+		events.attack_missed.emit({"attacker": current_unit, "target": target, "natural": natural, "kind": &"technique"})
 		controller.guaranteed_counter_attack(target, current_unit)
 		_end_action()
 		return
@@ -2205,9 +2213,11 @@ func _use_attack(attack: AttackData, target: CombatUnit) -> void:
 		var base_dmg := CombatRules.technique_damage(Dice.roll(attack.damage_dice), current_unit.get_attribute(attack.attribute_used))
 		var result := controller.resolve_damage(current_unit, target, attack, base_dmg, true)
 		var dmg: int = result["damage"]
-		controller.deal_damage(target, dmg)
+		events.technique_used.emit({"attacker": current_unit, "attack": attack, "targets": [target]})
+		controller.deal_damage(target, dmg, current_unit)
 		var suffix := CombatController.format_notes(result["notes"]) + controller.terrain_note(current_unit, target, dmg > 0)
 		_log("%s tira 20 — acerto critico gratuito e garantido com %s em %s (%d de dano)%s!" % [current_unit.creature.creature_name, attack.attack_name, target.creature.creature_name, dmg, suffix])
+		events.hit_landed.emit({"attacker": current_unit, "target": target, "damage": dmg, "critical": true, "kind": &"technique"})
 		_apply_reflect_damage(int(result["reflect"]), current_unit, target)
 		if dmg > 0:
 			_apply_attack_bonus_effect(current_unit, target, attack)
@@ -2216,13 +2226,15 @@ func _use_attack(attack: AttackData, target: CombatUnit) -> void:
 		return
 
 	_spend_resource(current_unit, attack.cost_type, attack.cost_amount)
+	events.technique_used.emit({"attacker": current_unit, "attack": attack, "targets": [target]})
 
 	if controller.resolve_attack_hit(natural, current_unit, target, attack.attribute_used):
 		var base_dmg := CombatRules.technique_damage(Dice.roll(attack.damage_dice), current_unit.get_attribute(attack.attribute_used))
 		var result := controller.resolve_damage(current_unit, target, attack, base_dmg, false)
 		var dmg: int = result["damage"]
 		var suffix := CombatController.format_notes(result["notes"]) + controller.terrain_note(current_unit, target, dmg > 0)
-		controller.deal_damage(target, dmg)
+		controller.deal_damage(target, dmg, current_unit)
+		events.hit_landed.emit({"attacker": current_unit, "target": target, "damage": dmg, "critical": false, "kind": &"technique"})
 		if dmg == 0:
 			_log("%s usa %s, mas %s e imune a esse tipo!%s" % [current_unit.creature.creature_name, attack.attack_name, target.creature.creature_name, suffix])
 		else:
@@ -2231,6 +2243,7 @@ func _use_attack(attack: AttackData, target: CombatUnit) -> void:
 		_apply_reflect_damage(int(result["reflect"]), current_unit, target)
 	else:
 		_log("%s usa %s mas erra%s." % [current_unit.creature.creature_name, attack.attack_name, controller.terrain_note(current_unit, target, false)])
+		events.attack_missed.emit({"attacker": current_unit, "target": target, "natural": natural, "kind": &"technique"})
 	_refresh_grid_ui()
 	_end_action()
 
@@ -2354,6 +2367,7 @@ func _use_area_attack(attack: AttackData) -> void:
 	if CombatRules.is_fumble(natural):
 		_spend_resource(current_unit, attack.cost_type, attack.cost_amount)
 		_log("%s tira 1 conjurando %s — o feitico fraqueja e nao causa dano!" % [current_unit.creature.creature_name, attack.attack_name])
+		events.technique_used.emit({"attacker": current_unit, "attack": attack, "targets": targets})
 		_refresh_grid_ui()
 		_end_action()
 		return
@@ -2367,16 +2381,19 @@ func _use_area_attack(attack: AttackData) -> void:
 		current_unit.creature.creature_name, attack.attack_name, targets.size(), attack.range_squares,
 		" (critico gratuito!)" if critical else "",
 	])
+	events.technique_used.emit({"attacker": current_unit, "attack": attack, "targets": targets})
 
 	for target in targets:
 		if not critical and not controller.resolve_attack_hit(natural, current_unit, target, attack.attribute_used):
 			_log("  %s desvia de %s." % [target.creature.creature_name, attack.attack_name])
+			events.attack_missed.emit({"attacker": current_unit, "target": target, "natural": natural, "kind": &"area"})
 			continue
 
 		var result := controller.resolve_damage(current_unit, target, attack, base_dmg, critical)
 		var dmg: int = result["damage"]
 		var suffix := CombatController.format_notes(result["notes"])
-		controller.deal_damage(target, dmg)
+		controller.deal_damage(target, dmg, current_unit)
+		events.hit_landed.emit({"attacker": current_unit, "target": target, "damage": dmg, "critical": critical, "kind": &"area"})
 		if dmg == 0:
 			_log("  %s e imune a esse tipo!%s" % [target.creature.creature_name, suffix])
 		else:
@@ -3037,7 +3054,14 @@ func _run_ai_turn() -> void:
 				controller.submit(CombatController.command(&"move", actor, {"cell": path[steps - 1], "ai_reason": &"chase"}))
 				return
 
-	if _grid_distance(current_unit.grid_pos, target.grid_pos) <= 1:
+	if _ai_stage >= 3:
+		## A última etapa já enviou o comando final e o turno não acabou (o
+		## comando foi recusado, ex.: o alvo não está mais na célula): passa a
+		## vez em vez de reenviar o mesmo comando para sempre.
+		controller.submit(CombatController.command(&"pass", actor))
+		return
+	_ai_stage = 3
+	if target.is_alive() and _grid_distance(current_unit.grid_pos, target.grid_pos) <= 1:
 		controller.submit(CombatController.command(&"basic_attack", actor, {"cell": target.grid_pos}))
 	else:
 		controller.submit(CombatController.command(&"pass", actor))
@@ -3209,13 +3233,10 @@ func _find_attackable_tree_towards(unit: CombatUnit, target: CombatUnit) -> Vect
 	return fallback
 
 func _grid_distance(a: Vector2i, b: Vector2i) -> int:
-	return maxi(absi(a.x - b.x), absi(a.y - b.y))
+	return CombatState.grid_distance(a, b)
 
 func _unit_at(pos: Vector2i) -> CombatUnit:
-	for u in units:
-		if u.is_alive() and u.grid_pos == pos:
-			return u
-	return null
+	return state.unit_at(pos)
 
 func _get_resource_stat(unit: CombatUnit, cost_type: AttackData.CostType) -> Stat:
 	match cost_type:

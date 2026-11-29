@@ -113,31 +113,56 @@ func test_command_that_does_not_end_turn_returns_to_same_unit() -> void:
 
 # --- ataque básico ---
 
-func test_basic_attack_follows_the_rules_for_the_seeded_roll() -> void:
+## Acha um seed cujo primeiro d20 cai no ramo pedido (1, 20 ou normal).
+func _seed_for(want: StringName) -> int:
+	for s in range(1, 2000):
+		Dice.set_seed(s)
+		var n := Dice.roll(20)
+		if (want == &"fumble" and CombatRules.is_fumble(n)) or (want == &"critical" and CombatRules.is_critical(n)) \
+				or (want == &"normal" and not CombatRules.is_fumble(n) and not CombatRules.is_critical(n)):
+			return s
+	return -1
+
+
+func _attack_with_seed(want: StringName) -> Dictionary:
 	var hits: Array = []
 	var misses: Array = []
 	events.hit_landed.connect(func(ctx: Dictionary) -> void: hits.append(ctx))
 	events.attack_missed.connect(func(ctx: Dictionary) -> void: misses.append(ctx))
-	Dice.set_seed(77)
-	var natural := Dice.roll(20)
-	Dice.set_seed(77)
+	player.creature.attributes.combate = 3
 	controller.start_next_turn()
+	Dice.set_seed(_seed_for(want))
 	assert_bool(controller.submit(_cmd(&"basic_attack", player, {"cell": enemy.grid_pos}))).is_true()
+	return {"hits": hits, "misses": misses}
 
-	# Sem esquivas (0) e Combate 0: acerta com 1 de dano; 20 = 2; 1 = contra-ataque.
-	if CombatRules.is_fumble(natural):
-		assert_int(misses.size()).is_equal(1)
-		assert_object(hits[0].target).is_same(player)
-		assert_str(String(hits[0].kind)).is_equal("counter")
-	else:
-		var expected := 2 if CombatRules.is_critical(natural) else 1
-		assert_int(hits.size()).is_equal(1)
-		assert_object(hits[0].attacker).is_same(player)
-		assert_object(hits[0].target).is_same(enemy)
-		assert_int(hits[0].damage).is_equal(expected)
-		assert_int(enemy.creature.vida.current_value).is_equal(10 - expected)
-	# O ataque básico encerra o turno.
+
+func test_basic_attack_normal_hit_uses_combat_rules_damage() -> void:
+	var r := _attack_with_seed(&"normal")
+	var expected := CombatRules.basic_damage(3)
+	assert_int(r.hits.size()).is_equal(1)
+	assert_object(r.hits[0].target).is_same(enemy)
+	assert_bool(r.hits[0].critical).is_false()
+	assert_int(r.hits[0].damage).is_equal(expected)
+	assert_int(enemy.creature.vida.current_value).is_equal(10 - expected)
 	assert_object(state.current_unit).is_same(enemy)
+
+
+func test_basic_attack_critical_doubles() -> void:
+	var r := _attack_with_seed(&"critical")
+	var expected: int = CombatRules.resolve_damage({"base": CombatRules.basic_damage(3), "critical": true}).damage
+	assert_int(r.hits[0].damage).is_equal(expected)
+	assert_bool(r.hits[0].critical).is_true()
+	assert_int(enemy.creature.vida.current_value).is_equal(10 - expected)
+
+
+func test_basic_attack_fumble_gives_counter() -> void:
+	enemy.creature.attributes.combate = 2
+	var r := _attack_with_seed(&"fumble")
+	assert_int(r.misses.size()).is_equal(1)
+	assert_object(r.hits[0].attacker).is_same(enemy)
+	assert_object(r.hits[0].target).is_same(player)
+	assert_str(String(r.hits[0].kind)).is_equal("counter")
+	assert_int(player.creature.vida.current_value).is_equal(10 - CombatRules.basic_damage(2))
 
 
 func test_basic_attack_miss_emits_attack_missed() -> void:
@@ -176,6 +201,14 @@ func test_unit_fell_when_life_reaches_zero() -> void:
 	assert_bool(enemy.is_alive()).is_false()
 
 
+func test_unit_fell_reports_source() -> void:
+	var by: Array = []
+	events.unit_fell.connect(func(ctx: Dictionary) -> void: by.append(ctx.by))
+	enemy.creature.vida = Stat.new(1)
+	controller.deal_damage(enemy, 5, player)
+	assert_array(by).is_equal([player])
+
+
 func test_unit_fell_not_emitted_when_survives() -> void:
 	var fell: Array = []
 	events.unit_fell.connect(func(ctx: Dictionary) -> void: fell.append(ctx.unit))
@@ -200,7 +233,16 @@ func test_command_sent_from_next_turn_waits_for_current_one() -> void:
 			controller.submit(_cmd(&"probe", enemy)))
 	controller.start_next_turn()
 	controller.submit(_cmd(&"finish", player))
-	assert_array(order).is_equal(["finish:inicio", "enemy:pede", "finish:fim", "probe"])
+	assert_array(order).is_equal(["finish:inicio", "finish:fim", "enemy:pede", "probe"])
+
+
+func test_command_resolved_comes_before_next_turn() -> void:
+	var order: Array = []
+	events.command_resolved.connect(func(cmd: Dictionary) -> void: order.append("resolved:%s" % cmd.type))
+	events.turn_started.connect(func(ctx: Dictionary) -> void: order.append("turn:%s" % ctx.unit.creature.creature_name))
+	controller.start_next_turn()
+	controller.submit(_cmd(&"pass", player))
+	assert_array(order).is_equal(["turn:time0", "resolved:pass", "turn:time1"])
 
 
 # --- turno e rodada ---
@@ -229,6 +271,28 @@ func test_gate_pause_and_finish() -> void:
 	controller.start_next_turn()
 	assert_int(controller.phase()).is_equal(P.FINISHED)
 	assert_bool(controller.submit(_cmd(&"pass", player))).is_false()
+
+
+func test_gate_pause_then_resume() -> void:
+	## Dicionário: a lambda do GDScript copia variáveis locais simples.
+	var gate := {"paused": true}
+	controller.turn_gate = func() -> StringName: return CombatController.GATE_PAUSE if gate.paused else CombatController.GATE_CONTINUE
+	controller.start_next_turn()
+	assert_int(controller.phase()).is_equal(P.TURN_END)
+	gate.paused = false
+	controller.start_next_turn()
+	assert_object(state.current_unit).is_same(player)
+	assert_int(controller.phase()).is_equal(P.AWAITING_COMMAND)
+
+
+func test_poison_death_skips_to_next_unit() -> void:
+	player.creature.vida = Stat.new(2)
+	player.poison_turns = 2
+	player.poison_damage = 5
+	controller.start_next_turn()
+	assert_bool(player.is_alive()).is_false()
+	assert_object(state.current_unit).is_same(enemy)
+	assert_bool(lines.has("time0 sucumbiu ao veneno.")).is_true()
 
 
 func test_stunned_unit_loses_turn() -> void:

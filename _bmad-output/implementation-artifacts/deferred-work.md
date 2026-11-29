@@ -36,3 +36,8 @@ Achados reais que já existiam antes da mudança que os revelou. Cada item cita 
 - Nota do Rei do Fim mostra "+N%" mesmo quando a fúria já está no teto (`rage_cap_percent`). Já era assim antes.
 - Prévia de dano do tooltip (`combat.gd:_attack_tooltip`) ignora a matriz de tipos (agora pode errar muito: ×0,25, ×2,25, 0) e soma atributo negativo sem `max(attr, 0)`. Resolver junto com a conta na tela (Story 1.6), usando `CombatRules.resolve_damage`.
 - Dados de exemplo caem nos extremos da matriz: selvagens fazem ×0,25 na Fagulha (Dracônicos/Celestiais) e a Fera Vermelha (Bestas) não fere o Lobo Sombrio (Bestas/Espirituais). Revisar o balanceamento com o conteúdo real (Story 1.11 / bestiário).
+
+## Deferred from: code review of 1-4-estado-e-controlador-de-combate-por-comandos (2026-11-29)
+
+- O movimento da IA (`move` com `ai_reason`) pula a validação de célula ocupada/bloqueada e do orçamento de movimento, como no protótipo. Validar quando o movimento for para o controlador (Story 1.5). O host não repassa `ai_reason` vindo do cliente.
+- Host e cliente em versões diferentes: o formato do pedido mudou (`type`/`cell`); uma ação desconhecida é ignorada só com aviso no log. Entra na checagem de versão do lobby (Epic 8).

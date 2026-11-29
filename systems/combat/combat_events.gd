@@ -8,13 +8,15 @@ extends RefCounted
 
 ## Começo do turno de uma unidade: {unit, round}.
 signal turn_started(ctx: Dictionary)
-## Golpe que errou: {attacker, target, natural, kind}.
+## Golpe que errou: {attacker, target, natural, kind} (kind: basic, technique, area).
 signal attack_missed(ctx: Dictionary)
-## Golpe que acertou: {attacker, target, damage, critical, kind}.
+## Golpe que acertou: {attacker, target, damage, critical, kind} (kind: basic,
+## counter, technique, area).
 signal hit_landed(ctx: Dictionary)
 ## Técnica, Magia ou área usada: {attacker, attack, targets}.
 signal technique_used(ctx: Dictionary)
-## Unidade cuja vida chegou a 0: {unit}.
+## Unidade cuja vida chegou a 0: {unit, by} (by = quem causou; null para veneno,
+## árvore e efeitos).
 signal unit_fell(ctx: Dictionary)
 
 ## Linha de log pedida pelo controlador (o texto é o mesmo do protótipo; a

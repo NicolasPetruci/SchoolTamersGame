@@ -4,7 +4,7 @@ baseline_commit: bac485b9da0db4aa4b9eed97efe8cfe9978cdf67
 
 # Story 1.4: Estado e controlador de combate por comandos
 
-Status: review
+Status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -70,6 +70,24 @@ so that ele fique estável e pronto para o aluno e para a rede.
   - [x] `smoke_seed.gd` duas vezes: hash **igual a `862de3af90f42fcbcaab8ce288d92e2c`** (14 turnos). Se mudar, a ordem de rolagens ou de log mudou: corrigir antes de seguir.
   - [x] `smoke_attack.gd` (debug e `-- bump`) e `smoke_bump.gd`: terminam sem erro, mesmas notas de dano.
   - [x] Pedir ao usuário: combate de debug (tecla C) usando mover, desfazer, ataque, Técnica, área, bolsa, defender e fugir; e, se possível, uma partida host/cliente na mesma máquina.
+
+### Review Findings
+
+- [x] [Review][Patch] IA pode travar o jogo num laço: se o `basic_attack` final é recusado (alvo não está na célula, ex.: duas unidades na mesma célula depois de um empurrão), o turno não acaba e a IA reenvia o mesmo comando para sempre; a IA precisa passar o turno quando a última etapa volta [scenes/combat/combat.gd:_run_ai_turn]
+- [x] [Review][Patch] `technique_used` nunca é emitido, e Técnica/área não emitem `hit_landed`/`attack_missed` (AC5) [scenes/combat/combat.gd:_use_attack, _use_area_attack]
+- [x] [Review][Patch] `unit_fell` sem a chave `by` (T5): `deal_damage` não recebe a fonte [systems/combat/combat_controller.gd:deal_damage]
+- [x] [Review][Patch] `command_resolved` sai depois que o próximo turno já começou (o handler chama `end_turn` no meio): adiar o fim de turno pedido durante a resolução para depois do `command_resolved` [systems/combat/combat_controller.gd:_execute]
+- [x] [Review][Patch] Ataque básico na própria célula: o clique é aceito, o controlador recusa e o jogador fica sem retorno; e um comando recusado no turno do jogador não refaz o menu [scenes/combat/combat.gd:_on_cell_pressed, _on_turn_ready]
+- [x] [Review][Patch] Cliente mostra "Bolsa (0/N)": `CombatState.player_bonus_actions_remaining` nasce 0 [systems/combat/combat_state.gd]
+- [x] [Review][Patch] Rede: handler `attack_tree` lê `cmd.cell` sem padrão e o host aceita `attack_tree` do cliente (MP não tem terreno) [scenes/combat/combat.gd:_connect_controller, rpc_request_action]
+- [x] [Review][Patch] Parâmetro `state` do `rpc_apply_state` sombreia o novo membro `state` [scenes/combat/combat.gd:rpc_apply_state]
+- [x] [Review][Patch] Comando enfileirado que fica inválido é descartado sem log [systems/combat/combat_controller.gd:submit]
+- [x] [Review][Patch] `_connect_controller` sem proteção contra segunda chamada (sinais duplicados se a cena for reaproveitada) [scenes/combat/combat.gd:_connect_controller]
+- [x] [Review][Patch] Leituras duplicadas na view (`_unit_at`, `_grid_distance`, `_get_height`, altura) além das do `CombatState`: delegar ao estado [scenes/combat/combat.gd]
+- [x] [Review][Patch] Testes: ataque básico com seed cobre só um ramo; faltam os 3 ramos (1, 20, normal) com dano conferido pelo `CombatRules`, `unit_fell.by`, morte por veneno seguindo para o próximo, pausa/retomada do portão e a nova ordem do `command_resolved` [tests/systems/combat/test_combat_controller.gd]
+- [x] [Review][Patch] Registrar no Dev Agent Record os desvios que faltaram: transição `TURN_START → TURN_END` (turno perdido) e `CombatState` criado uma vez por cena (o `main.gd` cria uma cena por luta) [story]
+- [x] [Review][Defer] Movimento da IA (`ai_reason`) pula a validação de célula/orçamento, como no protótipo [scenes/combat/combat.gd:_handle_move] — deferred, movimento vai para o controlador na Story 1.5
+- [x] [Review][Defer] Host e cliente em versões diferentes: ações desconhecidas são ignoradas só com aviso no log [scenes/combat/combat.gd:rpc_request_action] — deferred, checagem de versão no lobby (Epic 8)
 
 ## Dev Notes
 
@@ -166,7 +184,7 @@ Claude Opus 5.5 (claude-opus-5-5)
 - **`CombatState`**: estado de regra (unidades, ordem, índice, rodada, movimento, ações bônus, grade, terreno, modo de rede) e leituras puras (altura, distância, unidade na célula, vantagem de altura, modificador de acerto). No `combat.gd` as variáveis viraram propriedades que leem/escrevem no `state`, então o resto do arquivo não mudou.
 - **`CombatController`**: `Phase` + `ALLOWED` + `can_transition` + `_set_phase` com `assert`; `submit` com fila (comando enviado de dentro de outro espera o atual); `command()`; `register_handler`; `start_next_turn` (portão `turn_gate` para troca obrigatória/fim de luta, rodada nova com esquivas renovadas, regeneração, veneno, atordoamento, em laço em vez de recursão) e `end_turn` (tiques e sinais `guard_expired`/`negative_effect_expired`). Ataque básico, acerto, contra-ataque garantido, Garras do Fim, contexto/notas de dano e `deal_damage` (Ressurreição, Sobrevida, Portal do Fim, `unit_fell`) moram aqui, com os mesmos textos.
 - **`combat.gd`**: jogador local manda comandos por `_request` (no cliente, vai ao host); `rpc_request_action` converte o pedido em comando e chama `submit` depois de checar dono/vez. Handlers de transição registrados: Técnica, área, habilidade, defender, fugir, passar, mover (jogador e IA), desfazer, árvore, item e troca. A IA virou etapas (`_ai_stage`): cada etapa envia um comando e o controlador pede a próxima depois de um comando que não encerra o turno — mesmo plano e ordem do protótipo.
-- **Desvios do texto da história:** (1) os handlers de transição não recebem `ends_turn`: quem encerra o turno é o próprio handler chamando `end_turn()` (algumas ações não encerram em certos casos, como recurso insuficiente); (2) a IA em etapas não estava descrita, mas foi o jeito de ter "IA envia comandos" + fila sem mudar o plano dela; (3) o protocolo de rede mudou de `{"kind", "pos"}` para `{"type", "cell", "attack_index"}` (host e cliente rodam a mesma versão).
+- **Desvios do texto da história:** (1) os handlers de transição não recebem `ends_turn`: quem encerra o turno é o próprio handler chamando `end_turn()` (algumas ações não encerram em certos casos, como recurso insuficiente); (2) a IA em etapas não estava descrita, mas foi o jeito de ter "IA envia comandos" + fila sem mudar o plano dela; (4) transição extra `TURN_START → TURN_END` para o turno perdido (atordoado ou caído por veneno); (5) `CombatState`/controlador são criados uma vez por cena, não por `start_combat` — o `main.gd` cria uma cena nova por luta, e `_connect_controller` ignora uma segunda chamada; (3) o protocolo de rede mudou de `{"kind", "pos"}` para `{"type", "cell", "attack_index"}` (host e cliente rodam a mesma versão).
 - **Testes:** `test_combat_controller.gd` (17): transições válidas e inválidas, primeiro turno, `submit` recusando antes do turno/ator errado/tipo desconhecido, passar turno, comando que não encerra o turno, ataque básico com seed conferido com `CombatRules`, erro com `attack_missed` e esquiva gasta, alvo inválido sem encerrar o turno, `unit_fell`, fila sem recursão, rodada nova com esquivas e `turn_started`, portão de pausa/fim, atordoado perde o turno. `test_combat_damage_context.gd` passou a usar o controlador. Suíte: 109 casos, 0 falhas.
 - **Não testado automaticamente:** host/cliente em rede. **Pendente do usuário:** combate de debug (mover, desfazer, ataque, Técnica, área, bolsa, defender, fugir) e, se possível, uma partida host/cliente na mesma máquina.
 
@@ -180,7 +198,9 @@ Claude Opus 5.5 (claude-opus-5-5)
 - `tests/systems/combat/test_combat_controller.gd` (novo)
 - `tests/scenes/combat/test_combat_damage_context.gd` (modificado)
 - `_bmad-output/implementation-artifacts/sprint-status.yaml` (modificado)
+- `_bmad-output/implementation-artifacts/deferred-work.md` (modificado, revisão)
 
 ## Change Log
 
 - 2026-11-29: Implementação da Story 1.4. Combate por comandos com `CombatState`, `CombatController` (fases, fila, fluxo de turno, ataque básico e dano) e `CombatEvents`; `combat.gd` virou view + handlers de transição; IA e rede passam pelo `submit`. Mesmo hash da fumaça de antes. 17 testes novos.
+- 2026-11-29: Ajustes da revisão de código. IA passa a vez se a última etapa voltar (evita laço infinito); Técnica/área emitem `technique_used`, `hit_landed` e `attack_missed`; `unit_fell` com `by`; fim de turno pedido no handler roda depois do `command_resolved`; comando recusado refaz o menu do jogador e o ataque na própria célula não vale como alvo; ações bônus nascem com o valor do BalanceConfig; host recusa `attack_tree` em rede; `rpc_apply_state(snapshot)`; aviso para comando descartado na fila; `_connect_controller` uma vez só; leituras da view delegadas ao `CombatState`. Testes dos 3 ramos do ataque básico, `unit_fell.by`, ordem do `command_resolved`, pausa/retomada e veneno. 115 testes passam; hash da fumaça igual. 2 itens adiados.

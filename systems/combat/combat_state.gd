@@ -20,7 +20,7 @@ var movement_used_this_turn: int = 0
 ## Posição de current_unit no início do turno ("Desfazer Movimentação").
 var turn_start_pos: Vector2i = Vector2i.ZERO
 ## Ações bônus da bolsa nesta luta (BalanceConfig.bonus_actions_per_combat).
-var player_bonus_actions_remaining: int = 0
+var player_bonus_actions_remaining: int = BalanceConfig.current().bonus_actions_per_combat
 
 var grid_size: Vector2i = Vector2i(8, 6)
 ## Células que existem na arena (os cantos e buracos cortados não estão aqui).

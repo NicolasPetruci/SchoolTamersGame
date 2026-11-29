@@ -52,8 +52,10 @@ var _phase: Phase = Phase.TURN_END
 var _handlers: Dictionary = {}
 var _queue: Array[Dictionary] = []
 var _draining := false
-## Muda a cada turno novo: diz se o comando que acabou encerrou o turno.
-var _turn_serial := 0
+## end_turn() pedido de dentro de um handler: o fim de turno roda depois do
+## command_resolved, para os ouvintes verem o comando terminar antes do
+## próximo turno começar.
+var _end_requested := false
 
 
 func _init(p_state: CombatState, p_events: CombatEvents) -> void:
@@ -106,8 +108,11 @@ func submit(cmd: Dictionary) -> bool:
 	_draining = true
 	while not _queue.is_empty():
 		var next: Dictionary = _queue.pop_front()
-		if _rejection_reason(next) == "":
-			_execute(next)
+		var stale := _rejection_reason(next)
+		if stale != "":
+			Log.warn("combat", "Comando %s descartado na fila: %s" % [next.get("type", "?"), stale])
+			continue
+		_execute(next)
 	_draining = false
 	return true
 
@@ -123,23 +128,34 @@ func _rejection_reason(cmd: Dictionary) -> String:
 
 
 func _execute(cmd: Dictionary) -> void:
-	var serial := _turn_serial
 	var unit := state.current_unit
+	_end_requested = false
 	_set_phase(Phase.RESOLVING)
 	_handlers[cmd.type].call(cmd)
-	## O handler encerra o turno chamando end_turn(); se não encerrou, a
-	## mesma unidade continua escolhendo.
-	if _phase == Phase.RESOLVING:
-		_set_phase(Phase.AWAITING_COMMAND)
 	events.command_resolved.emit(cmd)
-	if _phase == Phase.AWAITING_COMMAND and serial == _turn_serial and state.current_unit == unit:
+	## O handler pede o fim do turno com end_turn(); se não pediu, a mesma
+	## unidade continua escolhendo.
+	if _end_requested:
+		_end_requested = false
+		_finish_turn()
+	else:
+		_set_phase(Phase.AWAITING_COMMAND)
 		turn_ready.emit(unit, false)
 
 
 # --- Turno ---
 
 ## Encerra o turno da unidade atual (chamado pelos handlers ao fim da ação).
+## Dentro de uma resolução, só marca: o fim de turno roda quando o handler
+## terminar (depois do command_resolved).
 func end_turn() -> void:
+	if _phase == Phase.RESOLVING:
+		_end_requested = true
+		return
+	_finish_turn()
+
+
+func _finish_turn() -> void:
 	_set_phase(Phase.TURN_END)
 	var unit := state.current_unit
 	turn_ending.emit(unit)
@@ -180,7 +196,6 @@ func start_next_turn() -> void:
 			return
 
 		_set_phase(Phase.TURN_START)
-		_turn_serial += 1
 
 		if wrapped:
 			start_new_round()
@@ -252,7 +267,7 @@ func basic_attack(attacker: CombatUnit, target: CombatUnit) -> void:
 	if CombatRules.is_critical(natural):
 		var result := resolve_damage(attacker, target, null, CombatRules.basic_damage(attr_value), true)
 		var dmg: int = result["damage"]
-		deal_damage(target, dmg)
+		deal_damage(target, dmg, attacker)
 		_say("%s tira 20 — acerto critico garantido no ataque basico em %s (%d de dano)%s%s!" % [attacker.creature.creature_name, target.creature.creature_name, dmg, format_notes(result["notes"]), terrain_note(attacker, target, dmg > 0)])
 		events.hit_landed.emit({"attacker": attacker, "target": target, "damage": dmg, "critical": true, "kind": &"basic"})
 		_on_basic_attack_hit(attacker, target)
@@ -263,7 +278,7 @@ func basic_attack(attacker: CombatUnit, target: CombatUnit) -> void:
 	if resolve_attack_hit(natural, attacker, target, CombatAttributes.AttributeType.COMBATE):
 		var result := resolve_damage(attacker, target, null, CombatRules.basic_damage(attr_value), false)
 		var dmg: int = result["damage"]
-		deal_damage(target, dmg)
+		deal_damage(target, dmg, attacker)
 		_say("%s acerta um ataque basico em %s (%d de dano)%s%s." % [attacker.creature.creature_name, target.creature.creature_name, dmg, format_notes(result["notes"]), terrain_note(attacker, target, dmg > 0)])
 		events.hit_landed.emit({"attacker": attacker, "target": target, "damage": dmg, "critical": false, "kind": &"basic"})
 		_on_basic_attack_hit(attacker, target)
@@ -280,7 +295,7 @@ func guaranteed_counter_attack(beneficiary: CombatUnit, victim: CombatUnit) -> v
 		return
 	var result := resolve_damage(beneficiary, victim, null, CombatRules.basic_damage(basic_attack_attribute_value(beneficiary)), false)
 	var dmg: int = result["damage"]
-	deal_damage(victim, dmg)
+	deal_damage(victim, dmg, beneficiary)
 	var height_suffix := " [dano dobrado por altura]" if state.has_height_advantage(beneficiary, victim) and dmg > 0 else ""
 	_say("%s aproveita a falha critica e acerta um ataque garantido em %s (%d de dano)%s%s." % [beneficiary.creature.creature_name, victim.creature.creature_name, dmg, format_notes(result["notes"]), height_suffix])
 	events.hit_landed.emit({"attacker": beneficiary, "target": victim, "damage": dmg, "critical": false, "kind": &"counter"})
@@ -361,7 +376,7 @@ static func format_notes(notes: PackedStringArray) -> String:
 ## Ponto central de dano de combate. Toda fonte de dano (ataques,
 ## contra-ataques, veneno, reflexo, árvore, efeitos) passa por aqui, para
 ## respeitar Ressurreição, Sobrevida e Portal do Fim.
-func deal_damage(target: CombatUnit, amount: int) -> void:
+func deal_damage(target: CombatUnit, amount: int, source: CombatUnit = null) -> void:
 	if amount <= 0 or not target.is_alive():
 		return
 
@@ -401,7 +416,7 @@ func deal_damage(target: CombatUnit, amount: int) -> void:
 
 	target.creature.vida.modify(-amount)
 	if not target.creature.is_alive():
-		events.unit_fell.emit({"unit": target})
+		events.unit_fell.emit({"unit": target, "by": source})
 
 
 ## Dano de um golpe que acertou: monta a entrada do CombatRules.resolve_damage
