@@ -6,7 +6,7 @@ extends RefCounted
 ## Dictionary em submit(). O controlador valida a vez, resolve e avança o
 ## turno pela máquina de fases. As ações da criatura (ataque básico, Técnica,
 ## área, habilidade, defender, bolsa, mover e desfazer) e o dano moram aqui.
-## Ainda são handlers de transição da cena: fugir (Story 1.10) e árvore (1.7);
+## Ainda é handler de transição da cena: fugir (Story 1.10);
 ## a aplicação dos efeitos entra pelos ganchos apply_effect/apply_catalog_effect
 ## até a Story 1.8.
 ##
@@ -81,6 +81,7 @@ func _init(p_state: CombatState, p_events: CombatEvents) -> void:
 	register_handler(&"undo_move", _handle_undo_move)
 	register_handler(&"use_item", _handle_use_item)
 	register_handler(&"swap", _handle_swap)
+	register_handler(&"attack_tree", _handle_attack_tree)
 
 
 # --- Fases ---
@@ -594,6 +595,83 @@ func _handle_undo_move(_cmd: Dictionary) -> void:
 	state.movement_used_this_turn = 0
 	_say("%s desfaz a movimentacao e volta pra posicao inicial do turno." % unit.creature.creature_name)
 	_changed()
+
+
+# --- Árvore (Story 1.7, FR9) ---
+
+## Só o ataque básico atinge a árvore: acerto garantido (sem d20), 1 HP por
+## golpe, qualquer que seja o atributo. Recusa célula sem árvore em pé ou
+## longe (o protótipo encerrava o turno à toa nesse caso).
+func _handle_attack_tree(cmd: Dictionary) -> void:
+	var unit := state.current_unit
+	var tree_pos: Vector2i = cmd.get("cell", Vector2i(-1, -1))
+	if not state.is_standing_tree(tree_pos) or CombatState.grid_distance(unit.grid_pos, tree_pos) > 1:
+		Log.warn("combat", "Ataque a arvore recusado em %s" % [tree_pos])
+		return
+	state.trees[tree_pos].hp -= 1
+	_say("%s acerta a arvore (%d/%d de vida restante)." % [unit.creature.creature_name, state.trees[tree_pos].hp, state.trees[tree_pos].max_hp])
+	if state.trees[tree_pos].hp <= 0:
+		fell_tree(unit, tree_pos)
+	_changed()
+	end_turn()
+
+
+## A árvore cai no sentido oposto a quem deu o golpe final e ocupa também a
+## célula da queda (tronco), se ela estiver livre de obstáculo. Quem estiver
+## lá leva o dano da queda e é empurrado (obrigatório se o tronco bloquear).
+func fell_tree(attacker: CombatUnit, tree_pos: Vector2i) -> void:
+	state.trees[tree_pos].hp = 0
+	state.trees[tree_pos].fallen = true
+
+	var fall_dir := CombatArena.fall_direction(attacker.grid_pos, tree_pos)
+	_say("A arvore desaba, caindo para o %s!" % CombatArena.direction_name(fall_dir))
+
+	var landing_pos := tree_pos + fall_dir
+	var trunk_blocks_landing := state.is_valid_cell(landing_pos) and not state.terrain_obstacles.has(landing_pos)
+	if trunk_blocks_landing:
+		state.terrain_obstacles[landing_pos] = "arvore_caida"
+		_say("O tronco se estende e bloqueia a celula vizinha tambem.")
+
+	var victim := state.unit_at(landing_pos)
+	if victim == null:
+		return
+
+	var fall_damage := Dice.roll(BalanceConfig.current().tree_fall_damage_dice)
+	deal_damage(victim, fall_damage, attacker)
+	_say("%s e' esmagado pela queda da arvore (%d de dano)!" % [victim.creature.creature_name, fall_damage])
+	events.hit_landed.emit({"attacker": attacker, "target": victim, "damage": fall_damage, "critical": false, "kind": &"tree_fall"})
+
+	if not victim.is_alive():
+		return
+
+	if trunk_blocks_landing:
+		_knock_unit_out_of(victim, landing_pos, fall_dir)
+	else:
+		var knockback_pos := landing_pos + fall_dir
+		if state.is_valid_cell(knockback_pos) and state.unit_at(knockback_pos) == null and not state.is_movement_blocked(knockback_pos):
+			victim.grid_pos = knockback_pos
+			_say("%s e' arremessado para tras pela queda!" % victim.creature.creature_name)
+
+
+## Empurra a unidade para fora da célula que virou tronco: reto na direção da
+## queda, depois para os lados e, por último, qualquer vizinha livre.
+func _knock_unit_out_of(unit: CombatUnit, from_pos: Vector2i, fall_dir: Vector2i) -> void:
+	var side_a := Vector2i(-fall_dir.y, fall_dir.x)
+	var side_b := Vector2i(fall_dir.y, -fall_dir.x)
+	var candidates: Array[Vector2i] = [from_pos + fall_dir, from_pos + side_a, from_pos + side_b]
+	for dx in [-1, 0, 1]:
+		for dy in [-1, 0, 1]:
+			if dx == 0 and dy == 0:
+				continue
+			var extra := from_pos + Vector2i(dx, dy)
+			if not candidates.has(extra):
+				candidates.append(extra)
+	for candidate in candidates:
+		if state.is_valid_cell(candidate) and state.unit_at(candidate) == null and not state.is_movement_blocked(candidate):
+			unit.grid_pos = candidate
+			_say("%s e' arremessado para fora do caminho da arvore!" % unit.creature.creature_name)
+			return
+	_say("%s fica sem espaco pra ser empurrado — preso junto ao tronco!" % unit.creature.creature_name)
 
 
 # --- Bolsa (ações bônus; não encerram o turno) ---

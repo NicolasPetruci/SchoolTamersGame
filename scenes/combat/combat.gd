@@ -41,22 +41,22 @@ var controller := CombatController.new(state, events)
 	get: return state.grid_size
 	set(value): state.grid_size = value
 
-## --- Arena procedural (so' combate local — ver _generate_arena_shape) ---
+## --- Arena procedural (so' combate local — ver CombatArena.generate_shape) ---
 ## Os numeros da arena vivem no BalanceConfig: arena_min/max_width,
 ## arena_min/max_height, arena_max_corner_cut e arena_hole_ratio.
 ## Profundidade maxima do corte em cada canto (em celulas). So' corta canto,
 ## nunca o meio da arena — garante que ela fica sempre conectada de ponta a
 ## ponta, sem precisar verificar alcançabilidade depois de gerar.
 ## (BalanceConfig.arena_max_corner_cut)
-## Fracao de celulas (do que sobrou depois dos cantos) que _carve_arena_holes
+## Fracao de celulas (do que sobrou depois dos cantos) que CombatArena.carve_holes
 ## tenta transformar em buraco (celula intransponivel, fora de valid_cells) —
 ## da' bifurcacoes/corredores em vez de sempre um octogono cheio. So' aceita
-## a remocao se a arena continuar 100% conectada (ver _is_arena_connected);
+## a remocao se a arena continuar 100% conectada (ver CombatArena.is_arena_connected);
 ## senao desiste daquela celula e tenta a proxima candidata.
 ## (BalanceConfig.arena_hole_ratio)
 ## Celulas que realmente fazem parte da arena deste combate (grid_size e' so'
 ## a caixa delimitadora — pode ter cantos cortados fora dela). Preenchido por
-## _generate_arena_shape()/_use_default_rectangular_arena() no inicio de
+## CombatArena.generate_shape(state)/CombatArena.default_rectangle(state) no inicio de
 ## start_combat(), antes de _build_ui() montar a grade visual.
 var valid_cells: Dictionary:
 	get: return state.valid_cells
@@ -109,15 +109,10 @@ var _drag_mode: String = ""  ## "" (ainda indefinido) | "unit" | "camera"
 
 ## --- Visao/tocha (item chave "Tocha", ver player.gd) ---
 ## Fora do raio de visao limpa de toda unidade viva do time do jogador, a
-## celula escurece em faixas (ver _vision_darkness_factor) — isso NAO esconde
+## celula escurece em faixas (ver CombatArena.vision_factor) — isso NAO esconde
 ## nada de verdade da logica do jogo (a IA/alcance nao respeitam isso), so'
 ## fica visualmente dificil de enxergar, dando o motivo pra precisar de luz
 ## no mapa escurecido (ver addons/lit e o _build_ui abaixo).
-const VISION_DIM_BAND := 2
-const VISION_DARK_BAND := 1
-const VISION_FACTOR_DIM := 0.68
-const VISION_FACTOR_DARK := 0.42
-const VISION_FACTOR_HIDDEN := 0.22
 
 var units: Array[CombatUnit]:
 	get: return state.units
@@ -278,7 +273,7 @@ var _dice_popup: DicePopup
 
 func _ready() -> void:
 	## A UI so' e' construida dentro de start_combat(), depois que o formato
-	## da arena (variavel agora — ver _generate_arena_shape) e' decidido.
+	## da arena (variavel agora — ver CombatArena.generate_shape) e' decidido.
 	## _ready() roda antes de quem monta a luta ter chance de setar
 	## network_mode/etc, entao construir aqui usaria sempre o grid_size
 	## padrao do @export, errado pra combates locais com arena procedural.
@@ -287,118 +282,11 @@ func _ready() -> void:
 func _get_owner_peer_id(unit: CombatUnit) -> int:
 	return unit_owner_peer.get(unit, 1)
 
-## Gera uma arena de tamanho variavel (largura/altura sorteadas) com os 4
-## cantos cortados em profundidades independentes e aleatorias — um losango/
-## octogono irregular em vez de sempre o mesmo retangulo 8x6. Cortar so'
-## canto (nunca o meio) garante que a arena fica sempre conectada de ponta a
-## ponta, entao nao precisa verificar alcançabilidade depois.
-func _generate_arena_shape() -> void:
-	var balance := BalanceConfig.current()
-	grid_size = Vector2i(Dice.range_i(balance.arena_min_width, balance.arena_max_width), Dice.range_i(balance.arena_min_height, balance.arena_max_height))
-	valid_cells.clear()
 
-	var cut_tl := Dice.range_i(0, balance.arena_max_corner_cut)
-	var cut_tr := Dice.range_i(0, balance.arena_max_corner_cut)
-	var cut_bl := Dice.range_i(0, balance.arena_max_corner_cut)
-	var cut_br := Dice.range_i(0, balance.arena_max_corner_cut)
 
-	for y in grid_size.y:
-		for x in grid_size.x:
-			if _is_corner_cut(x, y, cut_tl, cut_tr, cut_bl, cut_br):
-				continue
-			valid_cells[Vector2i(x, y)] = true
 
-	_carve_arena_holes()
 
-## Tenta remover uma fracao (BalanceConfig.arena_hole_ratio) das celulas pro MEIO da arena
-## tambem, nao so' os cantos — cada remocao so' fica valendo se a arena
-## inteira continuar conectada (BFS a partir de qualquer celula tem que
-## alcançar todas as outras); senao desfaz e segue pra proxima candidata.
-## E' o que da' os "buracos"/bifurcacoes pedidos sem arriscar isolar um
-## pedaco do tabuleiro.
-func _carve_arena_holes() -> void:
-	var target := int(valid_cells.size() * BalanceConfig.current().arena_hole_ratio)
-	if target <= 0:
-		return
-	var candidates: Array = valid_cells.keys()
-	## Dice.shuffle e não Array.shuffle(): o shuffle do Array usa o RNG global
-	## e os buracos mudariam com o mesmo seed.
-	Dice.shuffle(candidates)
-	var carved := 0
-	for pos in candidates:
-		if carved >= target:
-			break
-		valid_cells.erase(pos)
-		if _is_arena_connected():
-			carved += 1
-		else:
-			valid_cells[pos] = true
 
-## Flood-fill simples sobre valid_cells (4-direcoes) — true se toda celula
-## valida e' alcançavel a partir de qualquer outra.
-func _is_arena_connected() -> bool:
-	if valid_cells.is_empty():
-		return true
-	var keys: Array = valid_cells.keys()
-	var start: Vector2i = keys[0]
-	var seen := {start: true}
-	var queue: Array[Vector2i] = [start]
-	var dirs: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
-	while not queue.is_empty():
-		var cur: Vector2i = queue.pop_back()
-		for d in dirs:
-			var n: Vector2i = cur + d
-			if valid_cells.has(n) and not seen.has(n):
-				seen[n] = true
-				queue.append(n)
-	return seen.size() == valid_cells.size()
-
-func _is_corner_cut(x: int, y: int, cut_tl: int, cut_tr: int, cut_bl: int, cut_br: int) -> bool:
-	if cut_tl > 0 and x + y < cut_tl:
-		return true
-	if cut_tr > 0 and (grid_size.x - 1 - x) + y < cut_tr:
-		return true
-	if cut_bl > 0 and x + (grid_size.y - 1 - y) < cut_bl:
-		return true
-	if cut_br > 0 and (grid_size.x - 1 - x) + (grid_size.y - 1 - y) < cut_br:
-		return true
-	return false
-
-## Multiplayer usa sempre o retangulo padrao (sem cantos cortados) — nao
-## sincronizamos o formato da arena entre host/cliente, mesma simplificacao
-## ja documentada pro terreno (pedra/arvore) em partidas em rede.
-func _use_default_rectangular_arena() -> void:
-	grid_size = Vector2i(8, 6)
-	valid_cells.clear()
-	for y in grid_size.y:
-		for x in grid_size.x:
-			valid_cells[Vector2i(x, y)] = true
-
-## Acha ate' `count` celulas validas comecando na coluna indicada, de cima
-## pra baixo — substitui os antigos "cantos fixos" de spawn, ja' que a arena
-## agora varia de tamanho/formato. Se os cortes de canto deixarem poucas
-## celulas validas naquela coluna (raro, mas possivel com o corte maximo),
-## expande a busca pras colunas vizinhas rumo ao centro da arena, em vez de
-## empilhar duas unidades na mesma celula.
-func _find_spawn_positions(column: int, count: int) -> Array[Vector2i]:
-	var direction := 1 if column == 0 else -1
-	var positions: Array[Vector2i] = []
-	var search_column := column
-	var columns_tried := 0
-
-	while positions.size() < count and columns_tried < grid_size.x:
-		for row in grid_size.y:
-			var pos := Vector2i(search_column, row)
-			if valid_cells.has(pos) and not positions.has(pos):
-				positions.append(pos)
-				if positions.size() >= count:
-					break
-		search_column += direction
-		columns_tried += 1
-
-	while positions.size() < count:
-		positions.append(positions[-1] if not positions.is_empty() else Vector2i(column, 0))
-	return positions
 
 func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[CreatureData]) -> void:
 	_connect_controller()
@@ -417,14 +305,14 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 	trees.clear()
 
 	if network_mode == "local":
-		_generate_arena_shape()
+		CombatArena.generate_shape(state)
 	else:
-		_use_default_rectangular_arena()
+		CombatArena.default_rectangle(state)
 
 	_build_ui()
 
-	var player_spawns := _find_spawn_positions(0, player_creatures.size())
-	var enemy_spawns := _find_spawn_positions(grid_size.x - 1, enemy_creatures.size())
+	var player_spawns := CombatArena.spawn_positions(state, 0, player_creatures.size())
+	var enemy_spawns := CombatArena.spawn_positions(state, grid_size.x - 1, enemy_creatures.size())
 
 	## Camera comeca focada na primeira unidade do jogador, com o zoom
 	## inicial ja' ajustado pro tamanho da arena (ver _apply_fit_zoom) — uma
@@ -492,7 +380,7 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 	## MVP multiplayer: sem pedra/arvore, pra nao precisar sincronizar HP/
 	## estado de arvore entre os dois lados — simplificacao documentada.
 	if network_mode == "local":
-		_generate_terrain(player_spawns + enemy_spawns)
+		CombatArena.generate_terrain(state, player_spawns + enemy_spawns)
 	_roll_initiative()
 	turn_index = -1
 	round_number = 1
@@ -967,32 +855,6 @@ func _roll_initiative() -> void:
 		parts.append("%s(%d)" % [u.creature.creature_name, u.initiative])
 	_log(order_text + ", ".join(parts))
 
-## Espalha pedras (elevam +1 de altura, nao bloqueiam) e arvores (bloqueiam a
-## celula, altura normal) pela grade, evitando as celulas de spawn das unidades.
-func _generate_terrain(excluded_positions: Array) -> void:
-	var excluded := {}
-	for pos in excluded_positions:
-		excluded[pos] = true
-
-	var balance := BalanceConfig.current()
-	var obstacle_count := Dice.range_i(balance.min_obstacles, balance.max_obstacles)
-	var attempts := 0
-	var placed := 0
-	while placed < obstacle_count and attempts < obstacle_count * 20:
-		attempts += 1
-		var pos := Vector2i(Dice.range_i(0, grid_size.x - 1), Dice.range_i(0, grid_size.y - 1))
-		if not valid_cells.has(pos) or excluded.has(pos) or terrain_obstacles.has(pos):
-			continue
-
-		if Dice.chance(0.5):
-			terrain_obstacles[pos] = "pedra"
-			terrain_heights[pos] = balance.rock_height
-		else:
-			terrain_obstacles[pos] = "arvore"
-			var hp := Dice.range_i(balance.tree_min_hp, balance.tree_max_hp)
-			trees[pos] = {"hp": hp, "max_hp": hp, "fallen": false}
-
-		placed += 1
 
 func _get_height(pos: Vector2i) -> int:
 	return state.height_at(pos)
@@ -1022,10 +884,10 @@ func _has_height_advantage(attacker: CombatUnit, target: CombatUnit) -> bool:
 
 
 func _is_valid_cell(pos: Vector2i) -> bool:
-	return pos.x >= 0 and pos.x < grid_size.x and pos.y >= 0 and pos.y < grid_size.y
+	return state.is_valid_cell(pos)
 
 func _is_standing_tree(pos: Vector2i) -> bool:
-	return trees.has(pos) and not trees[pos].fallen
+	return state.is_standing_tree(pos)
 
 ## Barra de vida em texto (usada no tooltip ao passar o mouse sobre a arvore).
 func _tree_health_bar_text(hp: int, max_hp: int) -> String:
@@ -1061,100 +923,9 @@ func _cell_description(pos: Vector2i) -> String:
 		_:
 			return ""
 
-func _direction_name(dir: Vector2i) -> String:
-	if dir.y == 0:
-		return "leste" if dir.x > 0 else "oeste"
-	if dir.x == 0:
-		return "sul" if dir.y > 0 else "norte"
-	if dir.x > 0:
-		return "sudeste" if dir.y > 0 else "nordeste"
-	return "sudoeste" if dir.y > 0 else "noroeste"
 
-## Ataque basico direcionado a celula de uma arvore em pe (nao existe pra
-## ataques customizados/habilidade, so o ataque basico "derruba" arvore).
-## Acerto garantido, sempre — arvore e' um alvo parado, sem chance nenhuma
-## de esquivar. Cada uso tira exatamente 1 HP da arvore, independente do
-## atributo/dano do atacante.
-func _attack_tree(attacker: CombatUnit, tree_pos: Vector2i) -> void:
-	if not _is_standing_tree(tree_pos):
-		_end_action()
-		return
 
-	trees[tree_pos].hp -= 1
-	_log("%s acerta a arvore (%d/%d de vida restante)." % [attacker.creature.creature_name, trees[tree_pos].hp, trees[tree_pos].max_hp])
 
-	if trees[tree_pos].hp <= 0:
-		_fell_tree(attacker, tree_pos)
-
-	_refresh_grid_ui()
-	_end_action()
-
-## A arvore cai no sentido OPOSTO a quem desferiu o golpe fatal e passa a
-## ocupar 2 celulas (a original + a celula na direcao da queda — ela tem uns
-## 2 metros deitada). Se alguem estiver na celula de pouso, toma dano de
-## queda; se essa celula virou bloqueada pelo tronco, o empurrao e'
-## obrigatorio (ver _knock_unit_out_of). Se a celula de pouso ja tinha outro
-## obstaculo (ou fica fora da grade), o tronco nao se estende ate la e o
-## empurrao continua sendo so um "bonus" condicional, como antes.
-func _fell_tree(attacker: CombatUnit, tree_pos: Vector2i) -> void:
-	trees[tree_pos].hp = 0
-	trees[tree_pos].fallen = true
-
-	var fall_dir := Vector2i(
-		clampi(tree_pos.x - attacker.grid_pos.x, -1, 1),
-		clampi(tree_pos.y - attacker.grid_pos.y, -1, 1),
-	)
-	_log("A arvore desaba, caindo para o %s!" % _direction_name(fall_dir))
-
-	var landing_pos := tree_pos + fall_dir
-	var trunk_blocks_landing := _is_valid_cell(landing_pos) and not terrain_obstacles.has(landing_pos)
-	if trunk_blocks_landing:
-		terrain_obstacles[landing_pos] = "arvore_caida"
-		_log("O tronco se estende e bloqueia a celula vizinha tambem.")
-
-	var victim := _unit_at(landing_pos)
-	if victim == null:
-		return
-
-	var fall_damage := Dice.roll(BalanceConfig.current().tree_fall_damage_dice)
-	controller.deal_damage(victim, fall_damage)
-	_log("%s e' esmagado pela queda da arvore (%d de dano)!" % [victim.creature.creature_name, fall_damage])
-
-	if not victim.is_alive():
-		return
-
-	if trunk_blocks_landing:
-		_knock_unit_out_of(victim, landing_pos, fall_dir)
-	else:
-		var knockback_pos := landing_pos + fall_dir
-		if _is_valid_cell(knockback_pos) and _unit_at(knockback_pos) == null and not _is_movement_blocked(knockback_pos):
-			victim.grid_pos = knockback_pos
-			_log("%s e' arremessado para tras pela queda!" % victim.creature.creature_name)
-
-## Empurra obrigatoriamente uma unidade pra fora de from_pos, que acabou de
-## virar tronco de arvore caida (bloqueada). Tenta primeiro seguir reto na
-## direcao da queda, depois pros lados (perpendicular a queda) e, por ultimo,
-## qualquer celula livre ao redor — pra garantir que ela sempre saia dali.
-func _knock_unit_out_of(unit: CombatUnit, from_pos: Vector2i, fall_dir: Vector2i) -> void:
-	var side_a := Vector2i(-fall_dir.y, fall_dir.x)
-	var side_b := Vector2i(fall_dir.y, -fall_dir.x)
-	var candidates: Array[Vector2i] = [from_pos + fall_dir, from_pos + side_a, from_pos + side_b]
-
-	for dx in [-1, 0, 1]:
-		for dy in [-1, 0, 1]:
-			if dx == 0 and dy == 0:
-				continue
-			var extra := from_pos + Vector2i(dx, dy)
-			if not candidates.has(extra):
-				candidates.append(extra)
-
-	for candidate in candidates:
-		if _is_valid_cell(candidate) and _unit_at(candidate) == null and not _is_movement_blocked(candidate):
-			unit.grid_pos = candidate
-			_log("%s e' arremessado para fora do caminho da arvore!" % unit.creature.creature_name)
-			return
-
-	_log("%s fica sem espaco pra ser empurrado — preso junto ao tronco!" % unit.creature.creature_name)
 
 
 ## Portão do começo de turno (CombatController.turn_gate): troca obrigatória
@@ -1236,10 +1007,9 @@ func _connect_controller() -> void:
 	controller.apply_effect = _apply_effect
 	controller.apply_catalog_effect = _apply_catalog_effect
 	events.item_consumed.connect(_on_item_consumed)
-	## Handlers de transição que sobraram: fugir (Story 1.10) e árvore (1.7).
+	## Handler de transição que sobrou: fugir (Story 1.10).
 	controller.register_handler(&"flee", func(_cmd: Dictionary) -> void: _try_flee())
 	controller.register_handler(&"pass", func(_cmd: Dictionary) -> void: _end_action())
-	controller.register_handler(&"attack_tree", func(cmd: Dictionary) -> void: _attack_tree(current_unit, cmd.get("cell", INVALID_CELL)))
 
 ## Pilha de item vazia sai do inventário (o controlador só desconta).
 func _on_item_consumed(stack: ItemStackData) -> void:
@@ -1636,9 +1406,9 @@ func _refresh_grid_ui() -> void:
 					marker.visible = false
 
 		## Visao/tocha: escurece em faixas quanto mais longe de toda unidade
-		## viva do jogador (ver VISION_* e _vision_darkness_factor). So'
+		## viva do jogador (ver CombatArena.VISION_* e vision_factor). So'
 		## visual — nao esconde nada da logica do jogo.
-		var vision_factor := _vision_darkness_factor(pos)
+		var vision_factor := CombatArena.vision_factor(state, pos)
 		if vision_factor < 1.0:
 			polygon.color = polygon.color.darkened(1.0 - vision_factor)
 			if marker.visible:
@@ -1678,25 +1448,6 @@ func _refresh_hp_bar() -> void:
 	hp_bar.value = vida.current_value
 	hp_bar_label.text = "%s — Vida: %d/%d" % [_hud_tracked_unit.creature.creature_name, vida.current_value, vida.max_value]
 
-## Menor fator de escurecimento (1.0 = visao limpa) entre todas as unidades
-## vivas do time do jogador — quanto mais perto de QUALQUER uma delas, melhor
-## a visao daquela celula (ver VISION_DIM_BAND/VISION_DARK_BAND e
-## CombatUnit.vision_range).
-func _vision_darkness_factor(pos: Vector2i) -> float:
-	var best := VISION_FACTOR_HIDDEN
-	for u in units:
-		if u.team != TEAM_PLAYER or not u.is_alive():
-			continue
-		var dist := _grid_distance(u.grid_pos, pos)
-		var factor := 1.0
-		if dist > u.vision_range + VISION_DIM_BAND + VISION_DARK_BAND:
-			factor = VISION_FACTOR_HIDDEN
-		elif dist > u.vision_range + VISION_DIM_BAND:
-			factor = VISION_FACTOR_DARK
-		elif dist > u.vision_range:
-			factor = VISION_FACTOR_DIM
-		best = maxf(best, factor)
-	return best
 
 
 ## Painel do topo-esquerda, logo abaixo de turn_label: agora so' mostra
@@ -2908,7 +2659,7 @@ func _find_height_advantage_move(unit: CombatUnit, target: CombatUnit) -> Array[
 
 ## Escolhe uma arvore em pe colada a IA pra atacar quando o caminho normal
 ## esta bloqueado ou e' longo demais. Prioriza uma cuja queda (sentido oposto
-## a IA, a mesma regra de _fell_tree) vai acertar exatamente a celula do
+## a IA, a mesma regra de CombatController.fell_tree) vai acertar exatamente a celula do
 ## alvo; na falta de uma "perfeita", qualquer arvore adjacente serve pra
 ## tentar abrir caminho.
 func _find_attackable_tree_towards(unit: CombatUnit, target: CombatUnit) -> Vector2i:

@@ -11,7 +11,7 @@ signal turn_started(ctx: Dictionary)
 ## Golpe que errou: {attacker, target, natural, kind} (kind: basic, technique, area).
 signal attack_missed(ctx: Dictionary)
 ## Golpe que acertou: {attacker, target, damage, critical, kind} (kind: basic,
-## counter, technique, area).
+## counter, technique, area, tree_fall).
 signal hit_landed(ctx: Dictionary)
 ## Técnica, Magia ou área usada: {attacker, attack, targets}.
 signal technique_used(ctx: Dictionary)

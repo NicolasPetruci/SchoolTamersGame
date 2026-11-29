@@ -107,3 +107,12 @@ func player_unit() -> CombatUnit:
 		if u.team == TEAM_PLAYER:
 			return u
 	return null
+
+
+## Dentro do retângulo da grade (a célula pode ser buraco: ver valid_cells).
+func is_valid_cell(pos: Vector2i) -> bool:
+	return pos.x >= 0 and pos.x < grid_size.x and pos.y >= 0 and pos.y < grid_size.y
+
+
+func is_standing_tree(pos: Vector2i) -> bool:
+	return trees.has(pos) and not trees[pos].fallen
