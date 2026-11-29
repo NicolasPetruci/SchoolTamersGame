@@ -103,9 +103,9 @@ func rpc_receive_position(new_position: Vector2) -> void:
 	position = new_position
 
 func _pick_new_direction() -> void:
-	var angle := randf() * TAU
+	var angle := Dice.world.randf() * TAU
 	_direction = Vector2(cos(angle), sin(angle) * 0.5).normalized()
-	_wander_timer = randf_range(1.0, 3.0)
+	_wander_timer = Dice.world.randf_range(1.0, 3.0)
 
 ## Iterar TODOS os nos do grupo "player" (nao so' o primeiro) — em multiplayer
 ## pode haver mais de um avatar, e qualquer um esbarrando dispara a luta.

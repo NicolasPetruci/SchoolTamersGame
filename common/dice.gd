@@ -1,5 +1,72 @@
 class_name Dice
 extends RefCounted
+## Fonte única de aleatoriedade do jogo (arquitetura: "Dice com RNG por
+## combate (seed no host); proibido randi() fora dele").
+##
+## Um RandomNumberGenerator próprio em vez do RNG global: com o mesmo seed a
+## sequência de números é sempre a mesma, então um combate pode ser
+## reproduzido a partir do seed que aparece no log.
+##
+## Nomes como set_seed/roll_float evitam sombrear as funções globais seed()
+## e randf() do GDScript.
 
+## RNG do combate: reiniciado com seed em begin_combat.
+static var _rng := RandomNumberGenerator.new()
+## RNG do overworld (vagar dos monstros, cenário, encontros). Separado porque
+## os monstros continuam vagando durante a luta, em tempos que dependem do
+## frame: se usassem o RNG do combate, o mesmo seed não reproduziria a luta.
+## Nasce com seed aleatório; o overworld não precisa ser reproduzível.
+static var world := RandomNumberGenerator.new()
+## Seed do último combate iniciado (para o overlay de debug e para repetir um caso).
+static var last_combat_seed: int = 0
+
+
+## Rola um dado de `sides` lados: devolve 1..sides.
 static func roll(sides: int) -> int:
-	return randi() % sides + 1
+	if sides <= 0:
+		## Dado inválido (ex.: dano 0 num recurso mal preenchido): não derruba
+		## o jogo, mas avisa.
+		push_error("Dice.roll: dado de %d lados e' invalido" % sides)
+		return 1
+	return _rng.randi_range(1, sides)
+
+
+## Número em [0, 1).
+static func roll_float() -> float:
+	return _rng.randf()
+
+
+## Inteiro em [min_value, max_value], incluindo as duas pontas.
+static func range_i(min_value: int, max_value: int) -> int:
+	return _rng.randi_range(min_value, max_value)
+
+
+## Decimal em [min_value, max_value].
+static func range_f(min_value: float, max_value: float) -> float:
+	return _rng.randf_range(min_value, max_value)
+
+
+## Verdadeiro com probabilidade p (0.0 = nunca, 1.0 = sempre).
+static func chance(p: float) -> bool:
+	return _rng.randf() < p
+
+
+## Elemento aleatório do array (null se vazio).
+static func pick(options: Array) -> Variant:
+	if options.is_empty():
+		return null
+	return options[_rng.randi_range(0, options.size() - 1)]
+
+
+static func set_seed(value: int) -> void:
+	_rng.seed = value
+
+
+## Começa um combate: fixa o seed (sorteia um se vier -1) e guarda em
+## last_combat_seed. Quem chama registra o seed no log.
+static func begin_combat(combat_seed: int = -1) -> int:
+	if combat_seed == -1:
+		combat_seed = _rng.randi()
+	set_seed(combat_seed)
+	last_combat_seed = combat_seed
+	return combat_seed

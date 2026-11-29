@@ -320,8 +320,8 @@ func rpc_spawn_wild_monster(id: int, creature_path: String, spawn_position: Vect
 ## metade, 3 = terco, ... 6 = sexto — mais alvos, mas cada um cai mais rapido).
 func _build_wild_encounter(base_creature: CreatureData) -> Array[CreatureData]:
 	var count := 1
-	if randf() < BalanceConfig.current().litter_chance:
-		count = Dice.roll(6)
+	if Dice.world.randf() < BalanceConfig.current().litter_chance:
+		count = Dice.world.randi_range(1, 6)
 
 	var team: Array[CreatureData] = []
 	for i in count:
@@ -514,7 +514,7 @@ func _pick_wild_creature_index_preferring_new_type() -> int:
 			unused_indices.append(i)
 
 	var options := unused_indices if not unused_indices.is_empty() else range(wild_creature_pool.size())
-	return options[randi() % options.size()]
+	return options[Dice.world.randi_range(0, options.size() - 1)]
 
 ## Sorteia uma celula da grade longe o bastante do jogador pra' servir de
 ## "casa" de uma criatura selvagem nova. Depois de algumas tentativas sem
@@ -522,7 +522,7 @@ func _pick_wild_creature_index_preferring_new_type() -> int:
 ## valida, nunca null).
 func _find_wild_spawn_position() -> Vector2:
 	for attempt in 20:
-		var cell := Vector2i(randi() % grid_size, randi() % grid_size)
+		var cell := Vector2i(Dice.world.randi_range(0, grid_size - 1), Dice.world.randi_range(0, grid_size - 1))
 		var candidate_pos := _grid_to_iso(cell.x, cell.y)
 		if candidate_pos.distance_to(player.position) >= MIN_SPAWN_DISTANCE_FROM_PLAYER:
 			return candidate_pos
@@ -544,18 +544,18 @@ func _spawn_scenery() -> void:
 	occupied[Vector2i(grid_size - 3, 3)] = true
 	occupied[Vector2i(grid_size - 4, 3)] = true
 
-	var prop_count := randi_range(SCENERY_MIN_PROPS, SCENERY_MAX_PROPS)
+	var prop_count := Dice.world.randi_range(SCENERY_MIN_PROPS, SCENERY_MAX_PROPS)
 	var attempts := 0
 	var placed := 0
 	var placed_props := []
 	while placed < prop_count and attempts < prop_count * 20:
 		attempts += 1
-		var cell := Vector2i(randi() % grid_size, randi() % grid_size)
+		var cell := Vector2i(Dice.world.randi_range(0, grid_size - 1), Dice.world.randi_range(0, grid_size - 1))
 		if occupied.has(cell):
 			continue
 		occupied[cell] = true
 
-		var kind: int = SceneryProp.Kind.PEDRA if randf() < 0.5 else SceneryProp.Kind.ARVORE
+		var kind: int = SceneryProp.Kind.PEDRA if Dice.world.randf() < 0.5 else SceneryProp.Kind.ARVORE
 		_place_scenery_prop(kind, cell)
 		placed_props.append({"kind": kind, "cell": [cell.x, cell.y]})
 		placed += 1
@@ -605,7 +605,7 @@ func _build_ground() -> void:
 	## tipo xadrez — manchas organicas de grama mais clara/escura, parecido
 	## com variacao natural de terreno em vez de um padrao mecanico repetido.
 	var noise := FastNoiseLite.new()
-	noise.seed = randi()
+	noise.seed = Dice.world.randi()
 	noise.frequency = 0.18
 
 	for row in range(grid_size):

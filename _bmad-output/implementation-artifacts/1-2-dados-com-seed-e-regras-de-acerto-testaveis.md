@@ -1,6 +1,10 @@
+---
+baseline_commit: 218409f02556d357769a5aa5f2e92aab31f42df8
+---
+
 # Story 1.2: Dados com seed e regras de acerto testáveis
 
-Status: ready-for-dev
+Status: review
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -22,39 +26,39 @@ so that eu possa confiar no dado.
 
 ## Tasks / Subtasks
 
-- [ ] **T1. `Dice` com RNG próprio** (AC: 1, 2)
-  - [ ] Reescrever `common/dice.gd` (continua `class_name Dice`, `extends RefCounted`, só métodos estáticos) com uma `static var _rng := RandomNumberGenerator.new()`.
-  - [ ] API: `roll(sides) -> int` (mantém a assinatura atual: `1..sides`), `randf() -> float`, `range_i(min, max) -> int`, `chance(p: float) -> bool`, `pick(array)`, `seed(value: int)`, `begin_combat(seed: int = -1) -> int` e `static var last_combat_seed: int`.
-  - [ ] `roll(sides)` com `sides <= 0`: `push_error` e devolve 1 (hoje `randi() % 0` quebraria).
-  - [ ] `begin_combat(-1)`: gera um seed novo a partir do próprio `_rng` (ou `Time.get_ticks_usec()` se for a primeira vez), chama `seed()` e guarda em `last_combat_seed`.
-- [ ] **T2. Trocar todo `randi`/`randf` de jogo pelo `Dice`** (AC: 1)
-  - [ ] `scenes/combat/combat.gd`: `randi_range` (arena, linhas ~241-247 e ~909, ~923), `randi() % grid_size.*` (~914), `randf() < 0.5` (~918).
-  - [ ] `scenes/main/main.gd`: `randf() < litter_chance` (~323), `options[randi() % size]` (~517), `randi() % grid_size` (~525, ~553), `randi_range` (~547), `randf() < 0.5` (~558), `noise.seed = randi()` (~608).
-  - [ ] `scenes/wild_monster/wild_monster.gd`: `randf() * TAU` (~106).
-  - [ ] Conferir com uma busca no projeto (`randi\(|randf\(|randi_range|randf_range`) que só `common/dice.gd` usa as funções globais. Ignorar `addons/`.
-  - [ ] **Manter a mesma quantidade e ordem de rolagens** em cada função (regra do AC6): só trocar a fonte do número.
-- [ ] **T3. `CombatRules` puro** (AC: 3, 4, 5)
-  - [ ] Criar `systems/combat/combat_rules.gd` (`class_name CombatRules`, `extends RefCounted`, só `static func`, sem nós, sem log).
-  - [ ] `static func height_to_hit_modifier(attacker_height: int, target_height: int, adjacent: bool) -> int` → ±5 ou 0 (mesma regra de `_height_to_hit_modifier_for_positions`).
-  - [ ] `static func is_critical(natural: int) -> bool` e `static func is_fumble(natural: int) -> bool`.
-  - [ ] `static func initiative(natural: int, sentidos: int) -> int`.
-  - [ ] `static func resolve_hit(natural: int, attack_bonus: int, dodges_remaining: int, dodge_class: int, defending: bool, defense_natural: int, resistencia: int) -> Dictionary` devolvendo `{hit: bool, dodge_used: bool, reason: StringName}`, com `reason` em `&"no_dodges"`, `&"defense_fumble"`, `&"perfect_block"`, `&"opposed"` ou `&"dodge_class"`.
+- [x] **T1. `Dice` com RNG próprio** (AC: 1, 2)
+  - [x] Reescrever `common/dice.gd` (continua `class_name Dice`, `extends RefCounted`, só métodos estáticos) com uma `static var _rng := RandomNumberGenerator.new()`.
+  - [x] API: `roll(sides) -> int` (mantém a assinatura atual: `1..sides`), `randf() -> float`, `range_i(min, max) -> int`, `chance(p: float) -> bool`, `pick(array)`, `seed(value: int)`, `begin_combat(seed: int = -1) -> int` e `static var last_combat_seed: int`.
+  - [x] `roll(sides)` com `sides <= 0`: `push_error` e devolve 1 (hoje `randi() % 0` quebraria).
+  - [x] `begin_combat(-1)`: gera um seed novo a partir do próprio `_rng` (ou `Time.get_ticks_usec()` se for a primeira vez), chama `seed()` e guarda em `last_combat_seed`.
+- [x] **T2. Trocar todo `randi`/`randf` de jogo pelo `Dice`** (AC: 1)
+  - [x] `scenes/combat/combat.gd`: `randi_range` (arena, linhas ~241-247 e ~909, ~923), `randi() % grid_size.*` (~914), `randf() < 0.5` (~918).
+  - [x] `scenes/main/main.gd`: `randf() < litter_chance` (~323), `options[randi() % size]` (~517), `randi() % grid_size` (~525, ~553), `randi_range` (~547), `randf() < 0.5` (~558), `noise.seed = randi()` (~608).
+  - [x] `scenes/wild_monster/wild_monster.gd`: `randf() * TAU` (~106).
+  - [x] Conferir com uma busca no projeto (`randi\(|randf\(|randi_range|randf_range`) que só `common/dice.gd` usa as funções globais. Ignorar `addons/`.
+  - [x] **Manter a mesma quantidade e ordem de rolagens** em cada função (regra do AC6): só trocar a fonte do número.
+- [x] **T3. `CombatRules` puro** (AC: 3, 4, 5)
+  - [x] Criar `systems/combat/combat_rules.gd` (`class_name CombatRules`, `extends RefCounted`, só `static func`, sem nós, sem log).
+  - [x] `static func height_to_hit_modifier(attacker_height: int, target_height: int, adjacent: bool) -> int` → ±5 ou 0 (mesma regra de `_height_to_hit_modifier_for_positions`).
+  - [x] `static func is_critical(natural: int) -> bool` e `static func is_fumble(natural: int) -> bool`.
+  - [x] `static func initiative(natural: int, sentidos: int) -> int`.
+  - [x] `static func resolve_hit(natural: int, attack_bonus: int, dodges_remaining: int, dodge_class: int, defending: bool, defense_natural: int, resistencia: int) -> Dictionary` devolvendo `{hit: bool, dodge_used: bool, reason: StringName}`, com `reason` em `&"no_dodges"`, `&"defense_fumble"`, `&"perfect_block"`, `&"opposed"` ou `&"dodge_class"`.
     - `attack_bonus` = atributo + altura + Abençoar (o chamador soma).
     - O `defense_natural` só é usado quando `defending` é verdadeiro. O **chamador** rola o dado de defesa **somente** quando o alvo tem esquiva e está defendendo, exatamente como hoje (para não mudar a sequência de rolagens).
-- [ ] **T4. `combat.gd` usa o `CombatRules`** (AC: 3, 4, 5, 6)
-  - [ ] `_resolve_attack_hit` (~2145): manter o atalho de Cegueira/Ilusório/Flutuar e os `_log`; trocar a lógica de esquiva, defesa e CE pela chamada ao `CombatRules.resolve_hit`, aplicando `dodges_remaining -= 1` quando `dodge_used`.
-  - [ ] `_height_to_hit_modifier_for_positions` (~951) delega para `CombatRules.height_to_hit_modifier`.
-  - [ ] `_roll_initiative` (~889) usa `CombatRules.initiative(Dice.roll(20), sentidos)`.
-  - [ ] Onde hoje se compara `natural == 1` / `natural == 20` (ataque básico ~2255, `_use_attack` ~2458, área ~2614, fuga ~3229, defesa), usar `CombatRules.is_fumble` / `is_critical`.
-  - [ ] `start_combat` chama `Dice.begin_combat()` **antes** de qualquer rolagem (antes da arena e da iniciativa) e registra o seed com `Log.info("combat", "Combate iniciado (seed %d)" % seed)`.
-  - [ ] **Não** mover dano, efeitos, IA nem ações: isso é das Stories 1.3 a 1.9.
-- [ ] **T5. Testes** (AC: 7)
-  - [ ] `tests/common/test_dice.gd`: mesmo seed → mesma sequência (50 rolagens); `roll` sempre em `1..sides`; `roll(0)` não quebra; `begin_combat(123)` guarda o seed; `begin_combat()` gera seeds diferentes em chamadas seguidas; `chance(0.0)` sempre falso e `chance(1.0)` sempre verdadeiro.
-  - [ ] `tests/systems/combat/test_combat_rules.gd`: cada `reason` do `resolve_hit` (sem esquiva acerta; 1 natural do defensor acerta; 20 natural do defensor bloqueia; teste oposto com empate acertando, `>=` como hoje; CE com empate acertando); altura ±5/0 e não-adjacente 0; `is_critical`/`is_fumble`; iniciativa.
-  - [ ] Rodar a suíte inteira e confirmar saída 0.
-- [ ] **T6. Regressão** (AC: 6)
-  - [ ] Teste de fumaça por script: combate de debug e encontro por esbarrão no solo, como na Story 1.1.
-  - [ ] Pedir ao usuário um teste manual curto (tecla C e um combate), como na Story 1.1.
+- [x] **T4. `combat.gd` usa o `CombatRules`** (AC: 3, 4, 5, 6)
+  - [x] `_resolve_attack_hit` (~2145): manter o atalho de Cegueira/Ilusório/Flutuar e os `_log`; trocar a lógica de esquiva, defesa e CE pela chamada ao `CombatRules.resolve_hit`, aplicando `dodges_remaining -= 1` quando `dodge_used`.
+  - [x] `_height_to_hit_modifier_for_positions` (~951) delega para `CombatRules.height_to_hit_modifier`.
+  - [x] `_roll_initiative` (~889) usa `CombatRules.initiative(Dice.roll(20), sentidos)`.
+  - [x] Onde hoje se compara `natural == 1` / `natural == 20` (ataque básico ~2255, `_use_attack` ~2458, área ~2614, fuga ~3229, defesa), usar `CombatRules.is_fumble` / `is_critical`.
+  - [x] `start_combat` chama `Dice.begin_combat()` **antes** de qualquer rolagem (antes da arena e da iniciativa) e registra o seed com `Log.info("combat", "Combate iniciado (seed %d)" % seed)`.
+  - [x] **Não** mover dano, efeitos, IA nem ações: isso é das Stories 1.3 a 1.9.
+- [x] **T5. Testes** (AC: 7)
+  - [x] `tests/common/test_dice.gd`: mesmo seed → mesma sequência (50 rolagens); `roll` sempre em `1..sides`; `roll(0)` não quebra; `begin_combat(123)` guarda o seed; `begin_combat()` gera seeds diferentes em chamadas seguidas; `chance(0.0)` sempre falso e `chance(1.0)` sempre verdadeiro.
+  - [x] `tests/systems/combat/test_combat_rules.gd`: cada `reason` do `resolve_hit` (sem esquiva acerta; 1 natural do defensor acerta; 20 natural do defensor bloqueia; teste oposto com empate acertando, `>=` como hoje; CE com empate acertando); altura ±5/0 e não-adjacente 0; `is_critical`/`is_fumble`; iniciativa.
+  - [x] Rodar a suíte inteira e confirmar saída 0.
+- [x] **T6. Regressão** (AC: 6)
+  - [x] Teste de fumaça por script: combate de debug e encontro por esbarrão no solo, como na Story 1.1.
+  - [x] Pedir ao usuário um teste manual curto (tecla C e um combate), como na Story 1.1.
 
 ## Dev Notes
 
@@ -143,12 +147,35 @@ Para o AC6, cada função precisa chamar o dado **o mesmo número de vezes e na 
 
 ### Agent Model Used
 
-{{agent_model_name_version}}
+Claude Opus 5.5 (claude-opus-5-5)
 
 ### Debug Log References
 
+- Fumaça com seed fixo (`Dice.set_seed(777)` antes de `_start_debug_combat`, defendendo sempre): na primeira versão o mesmo seed deu lutas diferentes (20 e 22 turnos). Causa: os monstros do overworld continuam vagando durante o combate e puxavam números do mesmo RNG em tempos que dependem do frame. Corrigido com o RNG separado `Dice.world`; depois da correção, duas execuções deram o mesmo hash do log (`a399b38c…`, 20 turnos).
+- Uma escrita em `scenes/main/main.gd` falhou com `OSError 22` (arquivo momentaneamente bloqueado, provavelmente pelo editor aberto). O arquivo ficou intacto e a segunda tentativa passou.
+
 ### Completion Notes List
 
-- Ultimate context engine analysis completed - comprehensive developer guide created
+- **Dice** (`common/dice.gd`): RNG de combate próprio, reiniciado com seed em `begin_combat(seed = -1)`; o seed fica em `Dice.last_combat_seed` e o `start_combat` registra `Log.info("combat", "Combate iniciado (seed N, modo M)")` antes de qualquer rolagem. API: `roll`, `roll_float`, `range_i`, `range_f`, `chance`, `pick`, `set_seed`, `begin_combat`. `roll(sides <= 0)` faz `push_error` e devolve 1.
+- **Desvio de nome:** `seed()` virou `set_seed()` e `randf()` virou `roll_float()`, para não sombrear as funções globais `seed()`/`randf()` do GDScript.
+- **Desvio de projeto (achado na fumaça):** as Dev Notes diziam que o overworld usaria o mesmo RNG. Isso quebrava o AC1/AC2 na prática, então o overworld (`main.gd`, `wild_monster.gd`) usa `Dice.world`, um `RandomNumberGenerator` separado, ainda dentro do `Dice`. Nenhum código fora de `common/dice.gd` chama `randi`/`randf`/`randi_range`/`randf_range` globais (busca feita, `addons/` ignorado). Também troquei o `randf_range` do `wild_monster.gd` (linha 108), que não estava na lista da história.
+- **CombatRules** (`systems/combat/combat_rules.gd`): `is_critical`, `is_fumble`, `height_to_hit_modifier`, `initiative`, `sort_by_initiative` e `resolve_hit` → `{hit, dodge_used, reason}`. Puro, sem nó, sem log, sem dado.
+- **combat.gd:** `_resolve_attack_hit` delega ao `CombatRules.resolve_hit` mantendo o atalho de Cegueira/Ilusório/Flutuar, os mesmos logs e o d20 de defesa rolado só quando o alvo tem esquiva e defende (mesma sequência de antes). `_height_to_hit_modifier_for_positions` e `_roll_initiative` delegam. As comparações `== 1`/`== 20` do ataque básico, `_use_attack`, ataque em área e fuga usam `is_fumble`/`is_critical`. Nenhuma regra mudou; dano, efeitos e IA ficaram intocados.
+- **Testes:** 11 em `tests/common/test_dice.gd` (inclui um que prova que `Dice.world` não mexe na sequência do combate) e 19 em `tests/systems/combat/test_combat_rules.gd`. Suíte inteira: 44 casos, 0 falhas, saída 0.
+- **Fumaça (headless, solo):** combate de debug com seed fixo duas vezes, mesmo hash; encontro por esbarrão jogou até o fim, com a linha do seed no log.
+- **Pendente do usuário:** teste manual curto (tecla C e um combate), como na Story 1.1.
 
 ### File List
+
+- `common/dice.gd` (modificado)
+- `systems/combat/combat_rules.gd` (novo)
+- `scenes/combat/combat.gd` (modificado)
+- `scenes/main/main.gd` (modificado)
+- `scenes/wild_monster/wild_monster.gd` (modificado)
+- `tests/common/test_dice.gd` (novo)
+- `tests/systems/combat/test_combat_rules.gd` (novo)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (modificado)
+
+## Change Log
+
+- 2026-11-29: Implementação da Story 1.2. Dice com seed por combate e RNG separado para o overworld; CombatRules puro para acerto, esquiva, defesa, críticos e iniciativa, usado pelo combat.gd sem mudar regras; 30 testes novos.

@@ -238,13 +238,13 @@ func _get_owner_peer_id(unit: CombatUnit) -> int:
 ## ponta, entao nao precisa verificar alcançabilidade depois.
 func _generate_arena_shape() -> void:
 	var balance := BalanceConfig.current()
-	grid_size = Vector2i(randi_range(balance.arena_min_width, balance.arena_max_width), randi_range(balance.arena_min_height, balance.arena_max_height))
+	grid_size = Vector2i(Dice.range_i(balance.arena_min_width, balance.arena_max_width), Dice.range_i(balance.arena_min_height, balance.arena_max_height))
 	valid_cells.clear()
 
-	var cut_tl := randi_range(0, balance.arena_max_corner_cut)
-	var cut_tr := randi_range(0, balance.arena_max_corner_cut)
-	var cut_bl := randi_range(0, balance.arena_max_corner_cut)
-	var cut_br := randi_range(0, balance.arena_max_corner_cut)
+	var cut_tl := Dice.range_i(0, balance.arena_max_corner_cut)
+	var cut_tr := Dice.range_i(0, balance.arena_max_corner_cut)
+	var cut_bl := Dice.range_i(0, balance.arena_max_corner_cut)
+	var cut_br := Dice.range_i(0, balance.arena_max_corner_cut)
 
 	for y in grid_size.y:
 		for x in grid_size.x:
@@ -343,6 +343,10 @@ func _find_spawn_positions(column: int, count: int) -> Array[Vector2i]:
 	return positions
 
 func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[CreatureData]) -> void:
+	## Seed antes de qualquer rolagem (arena, terreno, iniciativa): com o seed
+	## do log dá para repetir a mesma luta. No cliente não importa (ele não rola).
+	var combat_seed := Dice.begin_combat()
+	Log.info("combat", "Combate iniciado (seed %d, modo %s)" % [combat_seed, network_mode])
 	units.clear()
 	log_lines.clear()
 	terrain_heights.clear()
@@ -888,9 +892,8 @@ func _log(text: String) -> void:
 
 func _roll_initiative() -> void:
 	for u in units:
-		u.initiative = Dice.roll(20) + u.get_attribute(CombatAttributes.AttributeType.SENTIDOS)
-	turn_order = units.duplicate()
-	turn_order.sort_custom(func(a, b): return a.initiative > b.initiative)
+		u.initiative = CombatRules.initiative(Dice.roll(20), u.get_attribute(CombatAttributes.AttributeType.SENTIDOS))
+	turn_order.assign(CombatRules.sort_by_initiative(units, func(unit): return unit.initiative))
 
 	var order_text := "Ordem de turno: "
 	var parts: Array[String] = []
@@ -906,21 +909,21 @@ func _generate_terrain(excluded_positions: Array) -> void:
 		excluded[pos] = true
 
 	var balance := BalanceConfig.current()
-	var obstacle_count := randi_range(balance.min_obstacles, balance.max_obstacles)
+	var obstacle_count := Dice.range_i(balance.min_obstacles, balance.max_obstacles)
 	var attempts := 0
 	var placed := 0
 	while placed < obstacle_count and attempts < obstacle_count * 20:
 		attempts += 1
-		var pos := Vector2i(randi() % grid_size.x, randi() % grid_size.y)
+		var pos := Vector2i(Dice.range_i(0, grid_size.x - 1), Dice.range_i(0, grid_size.y - 1))
 		if not valid_cells.has(pos) or excluded.has(pos) or terrain_obstacles.has(pos):
 			continue
 
-		if randf() < 0.5:
+		if Dice.chance(0.5):
 			terrain_obstacles[pos] = "pedra"
 			terrain_heights[pos] = balance.rock_height
 		else:
 			terrain_obstacles[pos] = "arvore"
-			var hp := randi_range(balance.tree_min_hp, balance.tree_max_hp)
+			var hp := Dice.range_i(balance.tree_min_hp, balance.tree_max_hp)
 			trees[pos] = {"hp": hp, "max_hp": hp, "fallen": false}
 
 		placed += 1
@@ -949,14 +952,7 @@ func _get_height_to_hit_modifier(attacker: CombatUnit, target: CombatUnit) -> in
 ## Mesma regra acima, mas recebendo posicoes diretamente — usado tambem pra
 ## ataques contra arvores, que nao sao CombatUnit.
 func _height_to_hit_modifier_for_positions(attacker_pos: Vector2i, target_pos: Vector2i) -> int:
-	if _grid_distance(attacker_pos, target_pos) != 1:
-		return 0
-	var diff := _get_height(target_pos) - _get_height(attacker_pos)
-	if diff > 0:
-		return -5
-	elif diff < 0:
-		return 5
-	return 0
+	return CombatRules.height_to_hit_modifier(_get_height(attacker_pos), _get_height(target_pos), _grid_distance(attacker_pos, target_pos) == 1)
 
 func _has_height_advantage(attacker: CombatUnit, target: CombatUnit) -> bool:
 	return _grid_distance(attacker.grid_pos, target.grid_pos) == 1 and _get_height(attacker.grid_pos) > _get_height(target.grid_pos)
@@ -2148,26 +2144,26 @@ func _resolve_attack_hit(natural: int, attacker: CombatUnit, target: CombatUnit,
 		return true
 
 	var blessing := attacker.guard_magnitude_sum(EffectCatalog.Kind.ABENCOAR)
-	var atk_roll := natural + attacker.get_attribute(attack_attribute) + _get_height_to_hit_modifier(attacker, target) + blessing
+	var attack_bonus := attacker.get_attribute(attack_attribute) + _get_height_to_hit_modifier(attacker, target) + blessing
 
-	if target.dodges_remaining <= 0:
-		_log("%s ja esgotou as esquivas da rodada e e atingido em cheio." % target.creature.creature_name)
-		return true
+	## O d20 de defesa só é rolado quando a regra o usa (alvo com esquiva e
+	## defendendo), para não mudar a sequência de rolagens do seed.
+	var def_natural := 0
+	if target.dodges_remaining > 0 and target.is_defending:
+		def_natural = Dice.roll(20)
 
-	target.dodges_remaining -= 1
+	var result := CombatRules.resolve_hit(natural, attack_bonus, target.dodges_remaining, target.creature.dodge_class, target.is_defending, def_natural, target.get_attribute(CombatAttributes.AttributeType.RESISTENCIA))
+	if result.dodge_used:
+		target.dodges_remaining -= 1
 
-	if target.is_defending:
-		var def_natural := Dice.roll(20)
-		if def_natural == 1:
+	match result.reason:
+		&"no_dodges":
+			_log("%s ja esgotou as esquivas da rodada e e atingido em cheio." % target.creature.creature_name)
+		&"defense_fumble":
 			_log("%s tira 1 na defesa — falha critica, o ataque acerta em cheio!" % target.creature.creature_name)
-			return true
-		if def_natural == 20:
+		&"perfect_block":
 			_log("%s tira 20 na defesa — bloqueio perfeito!" % target.creature.creature_name)
-			return false
-		var def_roll := def_natural + target.get_attribute(CombatAttributes.AttributeType.RESISTENCIA)
-		return atk_roll >= def_roll
-	else:
-		return atk_roll >= target.creature.dodge_class
+	return result.hit
 
 ## Ponto central de aplicacao de dano de combate. Toda fonte de dano (ataques,
 ## contra-ataques, veneno) passa por aqui, pra respeitar passivas de evolucao
@@ -2255,13 +2251,13 @@ func _use_basic_attack(target: CombatUnit) -> void:
 	var natural := Dice.roll(20)
 	var attr_value := _get_basic_attack_attribute_value(current_unit)
 
-	if natural == 1:
+	if CombatRules.is_fumble(natural):
 		_log("%s tira 1 no ataque basico — falha critica!" % current_unit.creature.creature_name)
 		_guaranteed_counter_attack(target, current_unit)
 		_end_action()
 		return
 
-	if natural == 20:
+	if CombatRules.is_critical(natural):
 		var dmg := _apply_rage_bonus(_apply_height_bonus((attr_value if attr_value > 0 else 1) * 2, current_unit, target), current_unit)
 		_deal_damage(target, dmg)
 		_log("%s tira 20 — acerto critico garantido no ataque basico em %s (%d de dano)%s!" % [current_unit.creature.creature_name, target.creature.creature_name, dmg, _terrain_note(current_unit, target, true)])
@@ -2457,14 +2453,14 @@ func _use_attack(attack: AttackData, target: CombatUnit) -> void:
 
 	var natural := Dice.roll(20)
 
-	if natural == 1:
+	if CombatRules.is_fumble(natural):
 		_spend_resource(current_unit, attack.cost_type, attack.cost_amount)
 		_log("%s tira 1 usando %s — falha critica!" % [current_unit.creature.creature_name, attack.attack_name])
 		_guaranteed_counter_attack(target, current_unit)
 		_end_action()
 		return
 
-	if natural == 20:
+	if CombatRules.is_critical(natural):
 		var base_dmg := Dice.roll(attack.damage_dice) + maxi(current_unit.get_attribute(attack.attribute_used), 0)
 		var result := _apply_attack_type_modifiers(base_dmg, current_unit, target, attack)
 		var dmg: int = _apply_rage_bonus(_apply_height_bonus(int(result["damage"]) * 2, current_unit, target), current_unit)
@@ -2613,14 +2609,14 @@ func _use_area_attack(attack: AttackData) -> void:
 	## garantido); qualquer outro valor gasta o custo normalmente.
 	var natural := Dice.roll(20)
 
-	if natural == 1:
+	if CombatRules.is_fumble(natural):
 		_spend_resource(current_unit, attack.cost_type, attack.cost_amount)
 		_log("%s tira 1 conjurando %s — o feitico fraqueja e nao causa dano!" % [current_unit.creature.creature_name, attack.attack_name])
 		_refresh_grid_ui()
 		_end_action()
 		return
 
-	var critical := natural == 20
+	var critical := CombatRules.is_critical(natural)
 	if not critical:
 		_spend_resource(current_unit, attack.cost_type, attack.cost_amount)
 
@@ -3227,10 +3223,10 @@ func _try_flee() -> void:
 		_send_remote_action({"kind": "flee"})
 		return
 	var roll := Dice.roll(20)
-	if roll == 1:
+	if CombatRules.is_fumble(roll):
 		_log("%s tira 1 tentando fugir — falha critica!" % current_unit.creature.creature_name)
 		_guaranteed_counter_attack(_closest_enemy_of(current_unit), current_unit)
-	elif roll == 20:
+	elif CombatRules.is_critical(roll):
 		current_unit.has_fled = true
 		if current_unit.team == TEAM_PLAYER:
 			_player_chose_flee = true
