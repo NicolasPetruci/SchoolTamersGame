@@ -1,6 +1,10 @@
+---
+baseline_commit: b4043c387967340dc96dfffa07d8acee13d607b7
+---
+
 # Story 1.1: Projeto na 4.7.2 com testes e ferramentas base
 
-Status: ready-for-dev
+Status: review
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -22,35 +26,35 @@ so that as próximas histórias tenham testes e números centralizados.
 
 ## Tasks / Subtasks
 
-- [ ] **T1. Atualizar para a 4.7.2** (AC: 1)
-  - [ ] Confirmar a versão do executável (`<godot> --version` deve começar com `4.7.2.stable`). Se a 4.7.2 não estiver instalada, **parar e avisar o usuário** (não baixar nada sem permissão).
-  - [ ] Abrir o projeto uma vez na 4.7.2 (pode ser `--headless --editor --quit` para reimportar) e conferir que não há erros novos no Output.
-  - [ ] Rodar o jogo, entrar no overworld, apertar **C** e jogar o combate de debug até o fim, como teste de fumaça.
-- [ ] **T2. Instalar o gdUnit4 6.x** (AC: 2, 3)
-  - [ ] Instalar a versão 6.x mais recente compatível em `addons/gdUnit4/` (AssetLib ou release do GitHub `godot-gdunit-labs/gdUnit4`). Se a instalação pedir download, pedir permissão ao usuário antes.
-  - [ ] Habilitar o plugin em `[editor_plugins]` do `project.godot` **mantendo** o `res://addons/lit/plugin.cfg` já listado.
-  - [ ] Criar a pasta `tests/` e rodar `addons/gdUnit4/runtest.cmd -help` para confirmar as opções da versão instalada.
-  - [ ] Se o gdUnit4 6.x não funcionar na 4.7.2, registrar o erro e avisar o usuário: é o critério de queda para reavaliar a decisão D8 (alternativa: GUT).
-- [ ] **T3. Autoload `Log`** (AC: 4, 5, 7)
-  - [ ] Criar `common/log.gd` (`extends Node`, **sem** `class_name Log`, porque o nome do autoload já é global) e registrar em `[autoload]` como `Log="*res://common/log.gd"`, depois de `GameState`/`SaveManager`/`NetworkManager` e antes ou depois do `LitManager` (a ordem não importa para ele).
-  - [ ] API: `error(cat, msg)`, `warn(cat, msg)`, `info(cat, msg)`, `debug(cat, msg)`.
-  - [ ] Separar a formatação numa função estática pura (ex.: `static func format_line(level: String, category: String, message: String, time_ms: int) -> String`) para ser testável.
-  - [ ] Arquivo: `user://logs/latest.log`, aberto em `_ready()`. Na inicialização, girar: `latest.log` → `log_1.log` → … até `log_4.log` (5 arquivos no total), apagando o mais antigo.
-  - [ ] `error` também chama `push_error`; `warn` também chama `push_warning`.
-  - [ ] Fazer `flush()` após cada linha de ERROR e WARN.
-- [ ] **T4. `BalanceConfig`** (AC: 6, 7)
-  - [ ] Criar a classe `resources/balance/balance_config.gd` (`class_name BalanceConfig`, `extends Resource`) com um `@export` por número da lista "Números que migram", com o valor atual como padrão.
-  - [ ] Criar a instância `data/balance/balance.tres` (pasta `data/` é nova; ver Project Structure Notes).
-  - [ ] Acesso: `static func current() -> BalanceConfig` com carregamento preguiçoso e cache em variável estática; nenhum autoload novo.
-  - [ ] Trocar cada constante da lista pelo valor lido de `BalanceConfig.current()` no ponto de uso, mantendo um comentário `##` explicando que o número vive no `BalanceConfig`.
-- [ ] **T5. Testes** (AC: 2, 7)
-  - [ ] `tests/common/test_log.gd`: formato de linha, nível e categoria; categoria inválida.
-  - [ ] `tests/resources/test_balance_config.gd`: cada valor padrão igual ao antigo.
-  - [ ] Rodar `runtest.cmd -a res://tests` e confirmar saída 0.
-- [ ] **T6. Regressão manual** (AC: 1, 6)
-  - [ ] Combate de debug (tecla C) e um encontro por esbarrão no overworld, no modo solo.
-  - [ ] Abrir o menu multiplayer e conferir que ainda abre (não testar partida: a rede não muda nesta história).
-  - [ ] Salvar e carregar um slot.
+- [x] **T1. Atualizar para a 4.7.2** (AC: 1)
+  - [x] Confirmar a versão do executável (`<godot> --version` deve começar com `4.7.2.stable`). Se a 4.7.2 não estiver instalada, **parar e avisar o usuário** (não baixar nada sem permissão).
+  - [x] Abrir o projeto uma vez na 4.7.2 (pode ser `--headless --editor --quit` para reimportar) e conferir que não há erros novos no Output.
+  - [x] Rodar o jogo, entrar no overworld, apertar **C** e jogar o combate de debug até o fim, como teste de fumaça.
+- [x] **T2. Instalar o gdUnit4 6.x** (AC: 2, 3)
+  - [x] Instalar a versão 6.x mais recente compatível em `addons/gdUnit4/` (AssetLib ou release do GitHub `godot-gdunit-labs/gdUnit4`). Se a instalação pedir download, pedir permissão ao usuário antes.
+  - [x] Habilitar o plugin em `[editor_plugins]` do `project.godot` **mantendo** o `res://addons/lit/plugin.cfg` já listado.
+  - [x] Criar a pasta `tests/` e rodar `addons/gdUnit4/runtest.cmd -help` para confirmar as opções da versão instalada.
+  - [x] Se o gdUnit4 6.x não funcionar na 4.7.2, registrar o erro e avisar o usuário: é o critério de queda para reavaliar a decisão D8 (alternativa: GUT).
+- [x] **T3. Autoload `Log`** (AC: 4, 5, 7)
+  - [x] Criar `common/log.gd` (`extends Node`, **sem** `class_name Log`, porque o nome do autoload já é global) e registrar em `[autoload]` como `Log="*res://common/log.gd"`, depois de `GameState`/`SaveManager`/`NetworkManager` e antes ou depois do `LitManager` (a ordem não importa para ele).
+  - [x] API: `error(cat, msg)`, `warn(cat, msg)`, `info(cat, msg)`, `debug(cat, msg)`.
+  - [x] Separar a formatação numa função estática pura (ex.: `static func format_line(level: String, category: String, message: String, time_ms: int) -> String`) para ser testável.
+  - [x] Arquivo: `user://logs/latest.log`, aberto em `_ready()`. Na inicialização, girar: `latest.log` → `log_1.log` → … até `log_4.log` (5 arquivos no total), apagando o mais antigo.
+  - [x] `error` também chama `push_error`; `warn` também chama `push_warning`.
+  - [x] Fazer `flush()` após cada linha de ERROR e WARN.
+- [x] **T4. `BalanceConfig`** (AC: 6, 7)
+  - [x] Criar a classe `resources/balance/balance_config.gd` (`class_name BalanceConfig`, `extends Resource`) com um `@export` por número da lista "Números que migram", com o valor atual como padrão.
+  - [x] Criar a instância `data/balance/balance.tres` (pasta `data/` é nova; ver Project Structure Notes).
+  - [x] Acesso: `static func current() -> BalanceConfig` com carregamento preguiçoso e cache em variável estática; nenhum autoload novo.
+  - [x] Trocar cada constante da lista pelo valor lido de `BalanceConfig.current()` no ponto de uso, mantendo um comentário `##` explicando que o número vive no `BalanceConfig`.
+- [x] **T5. Testes** (AC: 2, 7)
+  - [x] `tests/common/test_log.gd`: formato de linha, nível e categoria; categoria inválida.
+  - [x] `tests/resources/test_balance_config.gd`: cada valor padrão igual ao antigo.
+  - [x] Rodar `runtest.cmd -a res://tests` e confirmar saída 0.
+- [x] **T6. Regressão manual** (AC: 1, 6)
+  - [x] Combate de debug (tecla C) e um encontro por esbarrão no overworld, no modo solo.
+  - [x] Abrir o menu multiplayer e conferir que ainda abre (não testar partida: a rede não muda nesta história).
+  - [x] Salvar e carregar um slot.
 
 ## Dev Notes
 
@@ -162,12 +166,42 @@ Ainda não existe `export_presets.cfg` (regra do projeto: não criar preset sem 
 
 ### Agent Model Used
 
-{{agent_model_name_version}}
+Claude Opus 5.5 (claude-opus-5-5), via gds-dev-story
 
 ### Debug Log References
+
+- Godot: `4.7.2.stable.official.ed1daf0bf` (`D:\Softwares\Godot_v4.7.2-stable_win64.exe\`). A 4.7.2 não estava instalada no início; o usuário a instalou durante a história.
+- Reimportação headless (`--headless --editor --quit`) sem erros; overworld carregado por 240 quadros sem erro de script.
+- Suíte gdUnit4: `addons/gdUnit4/runtest.cmd --godot_binary <console.exe> --headless --ignoreHeadlessMode -c -a res://tests` → 8 testes, 0 falhas, saída 0.
+- Testes de fumaça por script (fora do repo, no scratchpad), na 4.7.2: combate de debug jogado até o fim (arena procedural, 3 ações bônus); encontro por esbarrão no modo solo jogado até o fim; 200 sorteios de encontro com ~21–25% de ninhada (esperado 30% × 5/6 = 25%); menu multiplayer instanciado; save/load no slot 2 vazio (apagado depois; o `slot_0` do usuário não foi tocado); `Log.info`/`Log.warn` gravando em `latest.log` no formato definido.
 
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created
+- **gdUnit4 v6.2.3** (não a v6.2.0 citada antes): a 6.2.3 traz a correção GD-1348 para o editor do Godot 4.7. Download do zip oficial do GitHub autorizado pelo usuário, incluindo a troca de versão.
+- **CLI sem janela:** o gdUnit4 recusa o modo headless por padrão; os testes desta história não usam UI, então rodam com `--ignoreHeadlessMode`.
+- **Relatórios do gdUnit4** são gerados em `reports/` na raiz; a pasta foi adicionada ao `.gitignore`. Atenção: ao abrir o editor com essa pasta presente, o Godot importa os `.png` dela. Para evitar, passar `-rd` com uma pasta fora do projeto, ou apagar `reports/` depois de rodar.
+- **Log:** `common/log.gd` como autoload `Log` (sem `class_name`). Formato, categorias e rotação (latest + log_1..log_4) cobertos por testes. O Godot também grava os próprios logs (`godot*.log`) em `user://logs`; os nomes não colidem.
+- **BalanceConfig:** `resources/balance/balance_config.gd` + `data/balance/balance.tres`, acesso por `BalanceConfig.current()` (cache estático, sem autoload). As 18 constantes da tabela foram trocadas com os mesmos valores. `_apply_effect` usa o sentinela `-1` para a duração padrão.
+- **Aviso existente, não introduzido:** `LitCanvasModulate: multiple instances found` aparece ao abrir o combate (o combate cria o próprio `LitCanvasModulate` por cima do overworld, como descrito em `docs/architecture.md` §8). Não foi alterado.
+- **Não feito pelo agente:** o teste jogando com teclado e mouse na janela do jogo (o controle de tela não conseguiu acessar a janela do Godot). Foi substituído pelos testes de fumaça por script acima. Recomendado: o usuário abrir o jogo, apertar C e jogar um combate.
+- **Lembrete para a Story 10.10 (export):** o preset Windows deve excluir `addons/gdUnit4/*`, `tests/*`, `reports/*` e os plugins do GoPeak.
 
 ### File List
+
+- `.gitignore` (modificado: ignora `/reports/`)
+- `project.godot` (modificado: autoload `Log`, plugin do gdUnit4)
+- `common/log.gd` (novo) + `common/log.gd.uid`
+- `resources/balance/balance_config.gd` (novo) + `resources/balance/balance_config.gd.uid`
+- `data/balance/balance.tres` (novo)
+- `scenes/combat/combat.gd` (modificado: constantes de regra → `BalanceConfig`)
+- `scenes/main/main.gd` (modificado: `LITTER_CHANCE` → `BalanceConfig`)
+- `resources/ability/ability.gd` (modificado: só comentário)
+- `tests/common/test_log.gd` (novo) + `.uid`
+- `tests/resources/test_balance_config.gd` (novo) + `.uid`
+- `addons/gdUnit4/**` (novo, terceiro: gdUnit4 v6.2.3, MIT)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (status da história)
+
+### Change Log
+
+- 2026-11-29: Projeto validado na Godot 4.7.2; gdUnit4 v6.2.3 instalado; autoload `Log`; `BalanceConfig` com 18 números de regra; 8 testes gdUnit4. Status → review.

@@ -21,6 +21,7 @@ GameState="*res://common/game_state.gd"
 SaveManager="*res://common/save_manager.gd"
 NetworkManager="*res://common/network_manager.gd"
 LitManager="*uid://brf2hvdtyyw3q"
+Log="*res://common/log.gd"
 
 [display]
 
@@ -29,7 +30,7 @@ window/stretch/aspect="expand"
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/lit/plugin.cfg")
+enabled=PackedStringArray("res://addons/lit/plugin.cfg", "res://addons/gdUnit4/plugin.cfg")
 
 [input]
 

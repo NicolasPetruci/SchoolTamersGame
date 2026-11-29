@@ -51,7 +51,7 @@ const MIN_SPAWN_DISTANCE_FROM_PLAYER := 96.0
 ## MESMA especie (1d6) em vez de 1 so' — ver _build_wild_encounter. So' se
 ## aplica ao encontro (bump em combate), nao ao monstro vagando pelo mapa,
 ## que continua sendo sempre 1 CharacterBody2D ate' esbarrar no jogador.
-const LITTER_CHANCE := 0.3
+## A chance de ninhada vive no BalanceConfig (litter_chance).
 
 ## Ambiente de luz (addon Lit, ver addons/lit) — um so por overworld, guardado
 ## aqui pra' poder ser "reaplicado" depois que um combate acaba (o combate tem
@@ -315,12 +315,12 @@ func rpc_spawn_wild_monster(id: int, creature_path: String, spawn_position: Vect
 ## jogadores contra o monstro, que fica sem dono = IA — ver combat.gd) e
 ## avisa o cliente via RPC pra montar a mesma luta do lado dele.
 ## Monta o time inimigo de um encontro selvagem solo: normalmente 1 copia de
-## base_creature, mas com LITTER_CHANCE de chance vem em grupo de 1d6 —
+## base_creature, mas com BalanceConfig.litter_chance de chance vem em grupo de 1d6 —
 ## quanto maior o grupo, menor a vida de CADA membro (1 = vida normal, 2 =
 ## metade, 3 = terco, ... 6 = sexto — mais alvos, mas cada um cai mais rapido).
 func _build_wild_encounter(base_creature: CreatureData) -> Array[CreatureData]:
 	var count := 1
-	if randf() < LITTER_CHANCE:
+	if randf() < BalanceConfig.current().litter_chance:
 		count = Dice.roll(6)
 
 	var team: Array[CreatureData] = []

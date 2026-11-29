@@ -13,7 +13,7 @@ var outcome: Outcome = Outcome.DERROTA
 
 const TEAM_PLAYER := 0
 const TEAM_ENEMY := 1
-const EFFECT_DURATION_TURNS := 3
+## A duração padrão de efeitos vive no BalanceConfig (effect_duration_turns).
 const MAX_LOG_LINES := 8
 
 ## Tamanho do losango de cada celula na grade isometrica (mesma proporcao
@@ -32,20 +32,18 @@ enum CellHighlight { NONE, MOVE_RANGE, ATTACK_RANGE, ATTACK_TARGET }
 @export var grid_size: Vector2i = Vector2i(8, 6)
 
 ## --- Arena procedural (so' combate local — ver _generate_arena_shape) ---
-const ARENA_MIN_WIDTH := 7
-const ARENA_MAX_WIDTH := 20
-const ARENA_MIN_HEIGHT := 5
-const ARENA_MAX_HEIGHT := 20
+## Os numeros da arena vivem no BalanceConfig: arena_min/max_width,
+## arena_min/max_height, arena_max_corner_cut e arena_hole_ratio.
 ## Profundidade maxima do corte em cada canto (em celulas). So' corta canto,
 ## nunca o meio da arena — garante que ela fica sempre conectada de ponta a
 ## ponta, sem precisar verificar alcançabilidade depois de gerar.
-const ARENA_MAX_CORNER_CUT := 4
+## (BalanceConfig.arena_max_corner_cut)
 ## Fracao de celulas (do que sobrou depois dos cantos) que _carve_arena_holes
 ## tenta transformar em buraco (celula intransponivel, fora de valid_cells) —
 ## da' bifurcacoes/corredores em vez de sempre um octogono cheio. So' aceita
 ## a remocao se a arena continuar 100% conectada (ver _is_arena_connected);
 ## senao desiste daquela celula e tenta a proxima candidata.
-const ARENA_HOLE_RATIO := 0.14
+## (BalanceConfig.arena_hole_ratio)
 ## Celulas que realmente fazem parte da arena deste combate (grid_size e' so'
 ## a caixa delimitadora — pode ter cantos cortados fora dela). Preenchido por
 ## _generate_arena_shape()/_use_default_rectangular_arena() no inicio de
@@ -69,7 +67,7 @@ const ACTION_MENU_WIDTH := 640.0
 const ATTACK_SLOT_COUNT := 4
 
 ## --- Camera do tabuleiro (ver _apply_camera_offset/_pan_camera/_zoom_camera) ---
-## O tabuleiro pode chegar a 20x20 (ver ARENA_MAX_WIDTH/HEIGHT) — maior que
+## O tabuleiro pode chegar a 20x20 (ver BalanceConfig.arena_max_width/height) — maior que
 ## isso em pixels nao caberia na tela. A "camera" e' um deslocamento (+ escala,
 ## pro zoom) de grid_container dentro de uma janela (grid_viewport,
 ## clip_contents ligado, dimensionada em _build_ui a partir do tamanho real
@@ -132,12 +130,8 @@ var pending_mode: String = ""
 var pending_attack: AttackData
 var pending_ability: AbilityData
 
-const ROCK_HEIGHT := 1
-const MIN_OBSTACLES := 4
-const MAX_OBSTACLES := 7
-const TREE_MIN_HP := 1
-const TREE_MAX_HP := 5
-const TREE_FALL_DAMAGE_DICE := 6
+## Os numeros de terreno (altura da pedra, quantidade de obstaculos, vida e
+## dano de queda da arvore) vivem no BalanceConfig.
 
 ## Sentinela de "celula invalida/nao encontrada" (coordenadas de grade sao sempre >= 0).
 const INVALID_CELL := Vector2i(-1, -1)
@@ -196,8 +190,8 @@ var _hud_tracked_unit: CombatUnit
 var inspect_label: Label
 var log_lines: Array[String] = []
 
-const MAX_PLAYER_BONUS_ACTIONS := 3
-var player_bonus_actions_remaining := MAX_PLAYER_BONUS_ACTIONS
+## Acoes bonus da bolsa por combate: BalanceConfig.bonus_actions_per_combat.
+var player_bonus_actions_remaining := BalanceConfig.current().bonus_actions_per_combat
 
 ## true quando o jogador fugiu pelo botao Fugir — a luta acaba como FUGA sem
 ## abrir a troca obrigatoria (fugir e' sair da luta, nao so' tirar a criatura).
@@ -243,13 +237,14 @@ func _get_owner_peer_id(unit: CombatUnit) -> int:
 ## canto (nunca o meio) garante que a arena fica sempre conectada de ponta a
 ## ponta, entao nao precisa verificar alcançabilidade depois.
 func _generate_arena_shape() -> void:
-	grid_size = Vector2i(randi_range(ARENA_MIN_WIDTH, ARENA_MAX_WIDTH), randi_range(ARENA_MIN_HEIGHT, ARENA_MAX_HEIGHT))
+	var balance := BalanceConfig.current()
+	grid_size = Vector2i(randi_range(balance.arena_min_width, balance.arena_max_width), randi_range(balance.arena_min_height, balance.arena_max_height))
 	valid_cells.clear()
 
-	var cut_tl := randi_range(0, ARENA_MAX_CORNER_CUT)
-	var cut_tr := randi_range(0, ARENA_MAX_CORNER_CUT)
-	var cut_bl := randi_range(0, ARENA_MAX_CORNER_CUT)
-	var cut_br := randi_range(0, ARENA_MAX_CORNER_CUT)
+	var cut_tl := randi_range(0, balance.arena_max_corner_cut)
+	var cut_tr := randi_range(0, balance.arena_max_corner_cut)
+	var cut_bl := randi_range(0, balance.arena_max_corner_cut)
+	var cut_br := randi_range(0, balance.arena_max_corner_cut)
 
 	for y in grid_size.y:
 		for x in grid_size.x:
@@ -259,14 +254,14 @@ func _generate_arena_shape() -> void:
 
 	_carve_arena_holes()
 
-## Tenta remover uma fracao (ARENA_HOLE_RATIO) das celulas pro MEIO da arena
+## Tenta remover uma fracao (BalanceConfig.arena_hole_ratio) das celulas pro MEIO da arena
 ## tambem, nao so' os cantos — cada remocao so' fica valendo se a arena
 ## inteira continuar conectada (BFS a partir de qualquer celula tem que
 ## alcançar todas as outras); senao desfaz e segue pra proxima candidata.
 ## E' o que da' os "buracos"/bifurcacoes pedidos sem arriscar isolar um
 ## pedaco do tabuleiro.
 func _carve_arena_holes() -> void:
-	var target := int(valid_cells.size() * ARENA_HOLE_RATIO)
+	var target := int(valid_cells.size() * BalanceConfig.current().arena_hole_ratio)
 	if target <= 0:
 		return
 	var candidates: Array = valid_cells.keys()
@@ -434,7 +429,7 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 	_roll_initiative()
 	turn_index = -1
 	round_number = 1
-	player_bonus_actions_remaining = MAX_PLAYER_BONUS_ACTIONS
+	player_bonus_actions_remaining = BalanceConfig.current().bonus_actions_per_combat
 	_player_chose_flee = false
 	_awaiting_forced_swap = false
 	for u in units:
@@ -632,7 +627,7 @@ func _build_ui() -> void:
 ## Desloca grid_container dentro de grid_viewport (janela fixa, clip_contents
 ## ligado) pra manter _camera_focus_pos centralizado — a "camera" do
 ## tabuleiro quando ele e' maior que a janela visivel (ate' 20x20, ver
-## ARENA_MAX_WIDTH/HEIGHT). Chamada no fim de start_combat(), quando ja'
+## BalanceConfig.arena_max_width/height). Chamada no fim de start_combat(), quando ja'
 ## sabemos onde a unidade do jogador nasceu.
 ## Fundo preto meio-transparente atras de um Label (turno/inspecao/log) —
 ## agora que o tabuleiro ocupa quase a tela toda, esses textos flutuam por
@@ -910,7 +905,8 @@ func _generate_terrain(excluded_positions: Array) -> void:
 	for pos in excluded_positions:
 		excluded[pos] = true
 
-	var obstacle_count := randi_range(MIN_OBSTACLES, MAX_OBSTACLES)
+	var balance := BalanceConfig.current()
+	var obstacle_count := randi_range(balance.min_obstacles, balance.max_obstacles)
 	var attempts := 0
 	var placed := 0
 	while placed < obstacle_count and attempts < obstacle_count * 20:
@@ -921,10 +917,10 @@ func _generate_terrain(excluded_positions: Array) -> void:
 
 		if randf() < 0.5:
 			terrain_obstacles[pos] = "pedra"
-			terrain_heights[pos] = ROCK_HEIGHT
+			terrain_heights[pos] = balance.rock_height
 		else:
 			terrain_obstacles[pos] = "arvore"
-			var hp := randi_range(TREE_MIN_HP, TREE_MAX_HP)
+			var hp := randi_range(balance.tree_min_hp, balance.tree_max_hp)
 			trees[pos] = {"hp": hp, "max_hp": hp, "fallen": false}
 
 		placed += 1
@@ -1080,7 +1076,7 @@ func _fell_tree(attacker: CombatUnit, tree_pos: Vector2i) -> void:
 	if victim == null:
 		return
 
-	var fall_damage := Dice.roll(TREE_FALL_DAMAGE_DICE)
+	var fall_damage := Dice.roll(BalanceConfig.current().tree_fall_damage_dice)
 	_deal_damage(victim, fall_damage)
 	_log("%s e' esmagado pela queda da arvore (%d de dano)!" % [victim.creature.creature_name, fall_damage])
 
@@ -1441,9 +1437,7 @@ func _check_victory() -> bool:
 
 	return false
 
-const XP_PERCENT_OF_ENEMY_LEVEL_REQUIREMENT := 0.1
-
-## Um inimigo de nivel N vale 10% do XP que o nivel N exige (ex: nivel 1 =
+## Um inimigo de nivel N vale BalanceConfig.xp_percent_of_enemy_level (10%) do XP que o nivel N exige (ex: nivel 1 =
 ## 10% de 100 = 10 XP), somado entre todos os inimigos da luta. Em modo local,
 ## esse total e' DIVIDIDO entre toda criatura NOSSA que participou em algum
 ## momento (a que comecou + qualquer uma trocada pra' dentro pela bolsa — ver
@@ -1454,7 +1448,7 @@ func _apply_victory_xp() -> void:
 	var total_xp := 0
 	for u in units:
 		if u.team == TEAM_ENEMY:
-			total_xp += int(round(CreatureData.xp_required_for_level(u.creature.level) * XP_PERCENT_OF_ENEMY_LEVEL_REQUIREMENT))
+			total_xp += int(round(CreatureData.xp_required_for_level(u.creature.level) * BalanceConfig.current().xp_percent_of_enemy_level))
 
 	if total_xp <= 0:
 		return
@@ -1760,9 +1754,9 @@ func _show_main_action_menu() -> void:
 	main_action_menu.add_child(defend_btn)
 
 	var bag_btn := Button.new()
-	bag_btn.text = "Bolsa (%d/%d)" % [player_bonus_actions_remaining, MAX_PLAYER_BONUS_ACTIONS]
+	bag_btn.text = "Bolsa (%d/%d)" % [player_bonus_actions_remaining, BalanceConfig.current().bonus_actions_per_combat]
 	## Acoes de jogador (usar item) nao sao sincronizadas em multiplayer — ver
-	## nota original em MAX_PLAYER_BONUS_ACTIONS/player_bonus_actions_remaining.
+	## limite em BalanceConfig.bonus_actions_per_combat.
 	bag_btn.disabled = network_mode != "local" or player_bonus_actions_remaining <= 0
 	bag_btn.pressed.connect(_open_combat_bag)
 	main_action_menu.add_child(bag_btn)
@@ -2323,8 +2317,8 @@ func _count_matching_defenses(unit: CombatUnit, kind: DefenseData.Kind) -> int:
 	return count
 
 ## Fraqueza Fisica/Magica/Arcana (Efeito Especial): +50% de dano recebido
-## daquela categoria enquanto durar.
-const VULNERABILITY_MULTIPLIER := 1.5
+## daquela categoria enquanto durar (multiplicador em
+## BalanceConfig.category_weakness_multiplier).
 
 func _get_vulnerability_multiplier(target: CombatUnit, category: DamageType.Category) -> float:
 	if target.active_negative_effect == null:
@@ -2335,7 +2329,7 @@ func _get_vulnerability_multiplier(target: CombatUnit, category: DamageType.Cate
 		or (kind == EffectCatalog.Kind.FRAQUEZA_MAGICA and category == DamageType.Category.MAGICO)
 		or (kind == EffectCatalog.Kind.FRAQUEZA_ARCANA and category == DamageType.Category.ARCANO)
 	)
-	return VULNERABILITY_MULTIPLIER if matches else 1.0
+	return BalanceConfig.current().category_weakness_multiplier if matches else 1.0
 
 ## Combina as arcane_affinities do alvo (se tiver mais de uma) — usa a
 ## primeira relacao que nao seja Igualdade, pra nao empilhar varias
@@ -2510,7 +2504,7 @@ func _apply_attack_bonus_effect(attacker: CombatUnit, target: CombatUnit, attack
 	if not attack.has_bonus_effect:
 		return
 	var magnitude := attack.bonus_effect_magnitude
-	var duration_turns := EFFECT_DURATION_TURNS
+	var duration_turns := BalanceConfig.current().effect_duration_turns
 	if attack.bonus_effect_use_level_scaling:
 		magnitude = EffectLevelScaling.scale_magnitude(attack.bonus_effect_magnitude, attacker.creature.level)
 		duration_turns = EffectLevelScaling.scale_duration_turns(attacker.creature.level)
@@ -2667,10 +2661,13 @@ func _use_defend() -> void:
 ## Aplica um efeito da lista compartilhada (Guarda/Efeito Negativo/Controle)
 ## com um valor final ja resolvido (chamador rola o dado se for o caso).
 ## Usado tanto pela habilidade especial da criatura quanto por itens.
-## duration_turns e' opcional (padrao EFFECT_DURATION_TURNS) — quem chama
+## duration_turns e' opcional (-1 = BalanceConfig.effect_duration_turns; o
+## padrao de parametro precisa ser constante em GDScript) — quem chama
 ## pode passar um valor vindo de EffectLevelScaling pra escalar por nivel
 ## (ver AbilityData.use_level_scaling / _use_special_ability abaixo).
-func _apply_effect(user_name: String, source_label: String, effect_type: EffectData.EffectType, magnitude: int, target: CombatUnit, duration_turns: int = EFFECT_DURATION_TURNS) -> void:
+func _apply_effect(user_name: String, source_label: String, effect_type: EffectData.EffectType, magnitude: int, target: CombatUnit, duration_turns: int = -1) -> void:
+	if duration_turns < 0:
+		duration_turns = BalanceConfig.current().effect_duration_turns
 	match effect_type:
 		EffectData.EffectType.CURA:
 			target.creature.vida.modify(magnitude)
@@ -3214,7 +3211,7 @@ func _revert_expired_negative_effect(unit: CombatUnit, negative: Dictionary) -> 
 ## _apply_effect) — o antigo continua sendo o padrao pra nao quebrar .tres existentes.
 func _use_special_ability(ability: AbilityData, target: CombatUnit) -> void:
 	var magnitude := ability.magnitude
-	var duration_turns := EFFECT_DURATION_TURNS
+	var duration_turns := BalanceConfig.current().effect_duration_turns
 	if ability.use_level_scaling:
 		magnitude = EffectLevelScaling.scale_magnitude(ability.magnitude, current_unit.creature.level)
 		duration_turns = EffectLevelScaling.scale_duration_turns(current_unit.creature.level)
@@ -3238,7 +3235,7 @@ func _try_flee() -> void:
 		if current_unit.team == TEAM_PLAYER:
 			_player_chose_flee = true
 		_log("%s tira 20 e foge do combate com sucesso garantido!" % current_unit.creature.creature_name)
-	elif roll > 10:
+	elif roll > BalanceConfig.current().flee_threshold:
 		current_unit.has_fled = true
 		if current_unit.team == TEAM_PLAYER:
 			_player_chose_flee = true

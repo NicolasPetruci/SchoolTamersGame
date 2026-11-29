@@ -27,7 +27,7 @@ extends Resource
 
 ## Se true, magnitude e duracao (em turnos) do efeito sao calculadas por
 ## EffectLevelScaling a partir do nivel de quem usa, em vez do "magnitude"
-## fixo acima e da constante global EFFECT_DURATION_TURNS de combat.gd.
+## fixo acima e da duração padrão BalanceConfig.effect_duration_turns.
 @export var use_level_scaling: bool = false
 
 ## --- Referencia Son of History (EffectCatalog) — opcional, so documentacao ---

@@ -43,7 +43,7 @@ story_location: _bmad-output/implementation-artifacts
 
 development_status:
   epic-1: in-progress
-  1-1-projeto-na-4-7-2-com-testes-e-ferramentas-base: ready-for-dev
+  1-1-projeto-na-4-7-2-com-testes-e-ferramentas-base: review
   1-2-dados-com-seed-e-regras-de-acerto-testaveis: backlog
   1-3-dano-completo-com-fraqueza-2-e-matriz-de-tipos: backlog
   1-4-estado-e-controlador-de-combate-por-comandos: backlog
