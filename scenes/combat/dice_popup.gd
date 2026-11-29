@@ -10,7 +10,7 @@ extends CanvasLayer
 const LAYER := 23
 ## Cores da DESIGN.md: fundo night-900, texto text-light, crit-success, crit-fail.
 const COLOR_BG := Color("#141a2e")
-const COLOR_TEXT := Color("#f4efe3")
+const COLOR_TEXT := Color("#f2ecdd")
 const COLOR_NATURAL_20 := Color("#ffe066")
 const COLOR_NATURAL_1 := Color("#8b5cf6")
 ## Quanto tempo o popup fica na tela antes de sumir.
@@ -28,6 +28,8 @@ var _log_panel: PanelContainer
 var _log_label: Label
 var _toggle: Button
 var _tween: Tween
+## A luta acabou (release): some de vez quando o popup terminar de mostrar.
+var _released := false
 
 
 func _init() -> void:
@@ -44,18 +46,23 @@ func _build() -> void:
 	_popup = PanelContainer.new()
 	_popup.add_theme_stylebox_override("panel", _panel_style())
 	_popup.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_popup.position = Vector2(-260, 80)
+	_popup.offset_left = -260
+	_popup.offset_right = 260
+	_popup.offset_top = 80
 	_popup.custom_minimum_size = Vector2(520, 0)
 	_popup.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_popup.visible = false
 	root.add_child(_popup)
 
 	var row := HBoxContainer.new()
+	## Nada do popup recebe clique: a grade embaixo continua jogável.
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 16)
 	_popup.add_child(row)
 	_die_attacker = _die_label()
 	row.add_child(_die_attacker)
 	_math = Label.new()
+	_math.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_math.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_math.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_math.add_theme_color_override("font_color", COLOR_TEXT)
@@ -66,14 +73,16 @@ func _build() -> void:
 	_toggle = Button.new()
 	_toggle.text = tr("ROLL_LOG.TOGGLE")
 	_toggle.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_toggle.position = Vector2(12, -44)
+	_toggle.offset_left = 12
+	_toggle.offset_top = -44
 	_toggle.pressed.connect(toggle_log)
 	root.add_child(_toggle)
 
 	_log_panel = PanelContainer.new()
 	_log_panel.add_theme_stylebox_override("panel", _panel_style())
 	_log_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_log_panel.position = Vector2(12, -420)
+	_log_panel.offset_left = 12
+	_log_panel.offset_top = -420
 	_log_panel.custom_minimum_size = Vector2(520, 360)
 	_log_panel.visible = false
 	root.add_child(_log_panel)
@@ -88,7 +97,7 @@ func _build() -> void:
 	box.add_child(scroll)
 	_log_label = Label.new()
 	_log_label.autowrap_mode = TextServer.AUTOWRAP_WORD
-	_log_label.custom_minimum_size = Vector2(500, 0)
+	_log_label.custom_minimum_size = Vector2(480, 0)
 	_log_label.add_theme_color_override("font_color", COLOR_TEXT)
 	scroll.add_child(_log_label)
 
@@ -115,7 +124,23 @@ func show_roll(roll: Dictionary) -> void:
 	_tween = create_tween()
 	_tween.tween_interval(SHOW_SECONDS)
 	_tween.tween_property(_popup, "modulate:a", 0.0, FADE_SECONDS)
-	_tween.tween_callback(func() -> void: _popup.visible = false)
+	_tween.tween_callback(_on_faded)
+
+
+func _on_faded() -> void:
+	_popup.visible = false
+	if _released:
+		queue_free()
+
+
+## A luta acabou: o log some e o popup termina de mostrar a última rolagem
+## antes de sair da árvore.
+func release() -> void:
+	_released = true
+	_log_panel.visible = false
+	_toggle.visible = false
+	if not _popup.visible:
+		queue_free()
 
 
 func toggle_log() -> void:
@@ -138,6 +163,11 @@ func _set_die(label: Label, natural: int) -> void:
 
 func _die_label() -> Label:
 	var label := Label.new()
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	## Número do d20 em fonte mono (DESIGN.md: "Dado: 24px, mono").
+	var mono := SystemFont.new()
+	mono.font_names = PackedStringArray(["Consolas", "Cascadia Mono", "Courier New", "DejaVu Sans Mono", "monospace"])
+	label.add_theme_font_override("font", mono)
 	label.add_theme_font_size_override("font_size", DIE_FONT_SIZE)
 	label.custom_minimum_size = Vector2(44, 0)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

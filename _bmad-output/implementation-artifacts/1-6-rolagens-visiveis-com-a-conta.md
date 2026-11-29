@@ -4,7 +4,7 @@ baseline_commit: c432fef1e3f949b0bf655710ed3c4dc6748d6f3d
 
 # Story 1.6: Rolagens visíveis com a conta
 
-Status: review
+Status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -63,6 +63,18 @@ so that eu sinta a mesa de RPG.
 - [x] **T6. Regressão** (AC: 5)
   - [x] As três fumaças: hash igual (`862de3af…`), e as outras terminam sem erro.
   - [x] Pedir ao usuário: tecla C, ver o popup no ataque, na Técnica, defendendo (teste oposto), na fuga e no começo da luta (iniciativa), e abrir o log de rolagens.
+
+### Review Findings
+
+- [x] [Review][Patch] O popup visível bloqueia cliques na grade por ~1,8 s depois de cada rolagem (o `HBoxContainer` interno fica com o filtro de mouse padrão) [scenes/combat/dice_popup.gd:_build]
+- [x] [Review][Patch] A rolagem que encerra a luta não aparece: o combate é liberado no mesmo quadro e o popup some junto; o popup precisa sobreviver ao fim da luta até terminar de mostrar [scenes/combat/combat.gd:_connect_controller, scenes/combat/dice_popup.gd]
+- [x] [Review][Patch] Área com 1 ou 20 natural grava N linhas iguais no log (o texto não tem alvo): um registro só para o d20 do feitiço [systems/combat/combat_controller.gd:use_area_attack]
+- [x] [Review][Patch] 20 ou 1 natural na iniciativa só muda a cor; precisa de texto próprio (AC2, acessibilidade) [scenes/combat/roll_text.gd, data/localization/ui.csv]
+- [x] [Review][Patch] Uma fonte só da verdade: o `attack_bonus` do acerto passa a ser a soma dos termos do registro; a fuga decide pelo mesmo resultado que registra; o ramo `_` do registro do acerto vira explícito (oposto, 1 e 20 da defesa) [systems/combat/combat_controller.gd:resolve_attack_hit, scenes/combat/combat.gd:_try_flee]
+- [x] [Review][Patch] Visual da DESIGN.md: número do d20 em fonte mono (24 px) e `text-light` = `#f2ecdd`; rótulo do log 20 px mais estreito que o painel (barra horizontal) e posições por offset [scenes/combat/dice_popup.gd]
+- [x] [Review][Patch] Testes: erro garantido contra CE; 1/20 da Técnica; área com 1 natural (um registro); textos de sem esquiva, Cegueira, 1/20 da defesa, oposto com erro e fuga com 1; "nenhum dado a mais" comparado com uma referência que não passa pela emissão; restaurar o idioma depois do teste de texto [tests/]
+- [x] [Review][Defer] Log de rolagens fechado por padrão, sem atalho (Select / L) e cobrindo parte da HUD quando aberto [scenes/combat/dice_popup.gd] — deferred, visual final e controles do combate no Epic 9
+- [x] [Review][Defer] Textos montados com `tr()` na criação não mudam se o idioma mudar com o jogo aberto [scenes/combat/dice_popup.gd] — deferred, troca de idioma na Story 4.11
 
 ## Dev Notes
 
@@ -160,7 +172,9 @@ Claude Opus 5.5 (claude-opus-5-5)
 - `tests/systems/combat/test_combat_rolls.gd` (novo)
 - `tests/scenes/combat/test_roll_text.gd` (novo)
 - `_bmad-output/implementation-artifacts/sprint-status.yaml` (modificado)
+- `_bmad-output/implementation-artifacts/deferred-work.md` (modificado, revisão)
 
 ## Change Log
 
 - 2026-11-29: Implementação da Story 1.6. Registro `roll_made` no controlador e na cena (acerto, teste oposto, iniciativa, fuga), popup do dado e log das últimas 20 rolagens com texto por chave em `ui.csv`. Mesmo hash da fumaça. 16 testes novos.
+- 2026-11-29: Ajustes da revisão de código. Popup sem bloquear cliques na grade; popup na raiz da árvore, para a rolagem decisiva continuar na tela depois do fim da luta (sai sozinho depois de sumir); área com 1/20 natural vira um registro só; 20/1 natural da iniciativa com texto próprio; bônus do acerto calculado pela soma dos termos mostrados e fuga decidida pelo mesmo resultado registrado; número do d20 em fonte mono e text-light #f2ecdd; posições por offset; testes de erro contra CE, 1/20 da Técnica, área com 1 natural, textos de sem esquiva/Cegueira/1 e 20 da defesa/oposto com erro/fuga com 1/iniciativa 20 e 1, "nenhum dado a mais" com referência independente; idioma restaurado depois do teste. 167 testes passam; hash da fumaça igual. 2 itens adiados.

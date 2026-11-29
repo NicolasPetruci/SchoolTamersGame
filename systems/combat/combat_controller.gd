@@ -456,8 +456,8 @@ func use_area_attack(attacker: CombatUnit, attack: AttackData) -> void:
 	var natural := Dice.roll(20)
 
 	if CombatRules.is_fumble(natural):
-		for target in targets:
-			_emit_natural_roll(attacker, target, natural)
+		## Um d20 para o feitiço inteiro: um registro só (sem alvo).
+		_emit_natural_roll(attacker, null, natural)
 		spend_resource(attacker, attack.cost_type, attack.cost_amount)
 		_say("%s tira 1 conjurando %s — o feitico fraqueja e nao causa dano!" % [attacker.creature.creature_name, attack.attack_name])
 		events.technique_used.emit({"attacker": attacker, "attack": attack, "targets": targets})
@@ -476,9 +476,9 @@ func use_area_attack(attacker: CombatUnit, attack: AttackData) -> void:
 	])
 	events.technique_used.emit({"attacker": attacker, "attack": attack, "targets": targets})
 
+	if critical:
+		_emit_natural_roll(attacker, null, natural)
 	for target in targets:
-		if critical:
-			_emit_natural_roll(attacker, target, natural)
 		if not critical and not resolve_attack_hit(natural, attacker, target, attack.attribute_used):
 			_say("  %s desvia de %s." % [target.creature.creature_name, attack.attack_name])
 			events.attack_missed.emit({"attacker": attacker, "target": target, "natural": natural, "kind": &"area"})
@@ -730,8 +730,11 @@ func resolve_attack_hit(natural: int, attacker: CombatUnit, target: CombatUnit, 
 		_say("%s esta %s e e' atingido em cheio!" % [target.creature.creature_name, EffectCatalog.name_of(target.active_negative_effect["kind"]).to_lower()])
 		return true
 
-	var blessing := attacker.guard_magnitude_sum(EffectCatalog.Kind.ABENCOAR)
-	var attack_bonus := attacker.get_attribute(attack_attribute) + state.height_to_hit_modifier(attacker, target) + blessing
+	## O bônus do acerto é a soma dos termos mostrados: uma fonte só para a
+	## regra e para a conta na tela.
+	var attack_bonus := 0
+	for term in terms:
+		attack_bonus += int(term.value)
 
 	## O d20 de defesa só é rolado quando a regra o usa (alvo com esquiva e
 	## defendendo), para não mudar a sequência de rolagens do seed.
@@ -749,10 +752,12 @@ func resolve_attack_hit(natural: int, attacker: CombatUnit, target: CombatUnit, 
 			_emit_roll(&"hit", attacker, target, natural, terms, {}, &"no_dodges")
 		&"dodge_class":
 			_emit_roll(&"hit", attacker, target, natural, terms, {"label": &"dodge_class", "value": target.creature.dodge_class}, &"hit" if result.hit else &"miss")
-		_:
+		&"opposed", &"defense_fumble", &"perfect_block":
 			var defense := {"label": &"defense", "actor": target, "natural": def_natural, "terms": [{"label": &"RESISTENCIA", "value": resistencia}], "total": def_natural + resistencia}
 			var outcome: StringName = result.reason if result.reason != &"opposed" else (&"hit" if result.hit else &"miss")
 			_emit_roll(&"opposed", attacker, target, natural, terms, defense, outcome)
+		_:
+			Log.warn("combat", "Rolagem de acerto sem registro: motivo %s" % result.reason)
 
 	match result.reason:
 		&"no_dodges":

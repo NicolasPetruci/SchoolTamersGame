@@ -138,17 +138,59 @@ func test_area_emits_one_record_per_target_with_same_d20() -> void:
 
 
 func test_records_do_not_roll_extra_dice() -> void:
-	# Mesmo seed com e sem ouvinte: o dano final é igual (nenhum Dice a mais).
+	# Sem esquiva, o ataque básico só rola o d20 do atacante. Depois dele, a
+	# próxima rolagem tem que ser a mesma de uma sequência que só rolou esse d20.
 	enemy.dodges_remaining = 0
 	var s := _seed_for(&"normal")
 	Dice.set_seed(s)
 	controller.submit(CombatController.command(&"basic_attack", state.index_of(player), {"cell": enemy.grid_pos}))
-	var with_listener := enemy.creature.vida.current_value
-	var after := Dice.roll(1000)
-	before_test()
-	enemy.dodges_remaining = 0
-	events.roll_made.disconnect(events.roll_made.get_connections()[0].callable)
+	var after_attack := Dice.roll(1000)
 	Dice.set_seed(s)
-	controller.submit(CombatController.command(&"basic_attack", state.index_of(player), {"cell": enemy.grid_pos}))
-	assert_int(enemy.creature.vida.current_value).is_equal(with_listener)
-	assert_int(Dice.roll(1000)).is_equal(after)
+	Dice.roll(20)
+	assert_int(after_attack).is_equal(Dice.roll(1000))
+
+
+func test_miss_against_dodge_class() -> void:
+	enemy.dodges_remaining = 1
+	enemy.creature.dodge_class = 999
+	_basic_attack(&"normal")
+	assert_str(String(rolls[0].outcome)).is_equal("miss")
+	assert_int(rolls[0].against.value).is_equal(999)
+
+
+func _technique(want: StringName) -> void:
+	var a := AttackData.new()
+	a.attack_name = "Golpe"
+	a.cost_type = AttackData.CostType.VIGOR
+	a.cost_amount = 1
+	player.creature.attacks.assign([a])
+	Dice.set_seed(_seed_for(want))
+	controller.submit(CombatController.command(&"technique", state.index_of(player), {"cell": enemy.grid_pos, "attack_index": 0}))
+
+
+func test_technique_natural_20_is_flagged() -> void:
+	_technique(&"critical")
+	assert_str(String(rolls[0].outcome)).is_equal("critical")
+	assert_object(rolls[0].target).is_same(enemy)
+
+
+func test_technique_natural_1_is_flagged() -> void:
+	_technique(&"fumble")
+	assert_str(String(rolls[0].outcome)).is_equal("fumble")
+
+
+func test_area_natural_1_is_one_record_for_the_spell() -> void:
+	var second := _unit(CombatState.TEAM_ENEMY, Vector2i(0, 1))
+	state.units.append(second)
+	var area := AttackData.new()
+	area.attack_name = "Onda"
+	area.is_area_effect = true
+	area.range_squares = 1
+	area.cost_type = AttackData.CostType.VIGOR
+	area.cost_amount = 1
+	player.creature.attacks.assign([area])
+	Dice.set_seed(_seed_for(&"fumble"))
+	controller.submit(CombatController.command(&"area_attack", state.index_of(player), {"attack_index": 0}))
+	assert_int(rolls.size()).is_equal(1)
+	assert_str(String(rolls[0].outcome)).is_equal("fumble")
+	assert_object(rolls[0].target).is_null()

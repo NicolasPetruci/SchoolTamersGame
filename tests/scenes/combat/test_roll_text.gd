@@ -3,8 +3,16 @@ extends GdUnitTestSuite
 ## tradução (pt_BR de data/localization/ui.csv).
 
 
+var _previous_locale := ""
+
+
 func before_test() -> void:
+	_previous_locale = TranslationServer.get_locale()
 	TranslationServer.set_locale("pt_BR")
+
+
+func after_test() -> void:
+	TranslationServer.set_locale(_previous_locale)
 
 
 func _unit(name: String) -> CombatUnit:
@@ -65,3 +73,36 @@ func test_natural_colors() -> void:
 	assert_object(DicePopup.natural_color(20)).is_equal(DicePopup.COLOR_NATURAL_20)
 	assert_object(DicePopup.natural_color(1)).is_equal(DicePopup.COLOR_NATURAL_1)
 	assert_object(DicePopup.natural_color(10)).is_equal(DicePopup.COLOR_TEXT)
+
+
+func _hit(outcome: StringName, kind: StringName = &"hit") -> Dictionary:
+	return {"kind": kind, "actor": _unit("Lia"), "target": _unit("Lobo"), "natural": 9,
+		"terms": [{"label": &"COMBATE", "value": 3}], "total": 12, "against": {"label": &"dodge_class", "value": 10}, "outcome": outcome}
+
+
+func test_no_dodges_and_auto_hit() -> void:
+	assert_str(RollText.format(_hit(&"no_dodges"))).is_equal("Lia: d20 (9) + Combate 3 = 12: Lobo está sem esquivas, acerto!")
+	assert_str(RollText.format(_hit(&"auto_hit"))).is_equal("Lia: d20 (9) + Combate 3 = 12: Lobo não consegue se defender, acerto!")
+
+
+func _opposed(outcome: StringName, def_natural: int) -> Dictionary:
+	return {"kind": &"opposed", "actor": _unit("Lobo"), "natural": 10, "terms": [{"label": &"COMBATE", "value": 2}], "total": 12, "outcome": outcome,
+		"against": {"label": &"defense", "actor": _unit("Slime"), "natural": def_natural, "terms": [{"label": &"RESISTENCIA", "value": 3}], "total": def_natural + 3}}
+
+
+func test_opposed_miss_and_defense_naturals() -> void:
+	assert_str(RollText.format(_opposed(&"miss", 15))).ends_with(": errou.")
+	assert_str(RollText.format(_opposed(&"defense_fumble", 1))).ends_with(": 1 natural na defesa, acerto!")
+	assert_str(RollText.format(_opposed(&"perfect_block", 20))).ends_with(": 20 natural na defesa, bloqueio perfeito!")
+
+
+func test_flee_fumble() -> void:
+	assert_str(RollText.format({"kind": &"flee", "actor": _unit("Slime"), "natural": 1, "outcome": &"fumble"})).is_equal("Slime: d20 (1): falha crítica!")
+
+
+func test_initiative_naturals_have_own_text() -> void:
+	var r := {"kind": &"initiative", "actor": _unit("Slime"), "natural": 20, "terms": [{"label": &"SENTIDOS", "value": 1}], "total": 21, "outcome": &"initiative"}
+	assert_str(RollText.format(r)).is_equal("Slime: d20 (20) + Sentidos 1 = 21 (iniciativa, 20 natural!)")
+	r.natural = 1
+	r.total = 2
+	assert_str(RollText.format(r)).is_equal("Slime: d20 (1) + Sentidos 1 = 2 (iniciativa, 1 natural)")

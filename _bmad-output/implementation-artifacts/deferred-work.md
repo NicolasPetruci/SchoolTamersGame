@@ -45,3 +45,8 @@ Achados reais que já existiam antes da mudança que os revelou. Cada item cita 
 ## Deferred from: code review of 1-5-acoes-movimento-e-camera-no-controlador (2026-11-29)
 
 - O comando `move` com `ai_reason` pula o orçamento de movimento e o controlador não confere se o ator é controlado pela IA. A rede não repassa `ai_reason`, então só código local pode usar. A célula já é validada para todos. Resolver junto com a regra de movimento da IA (Story 1.9).
+
+## Deferred from: code review of 1-6-rolagens-visiveis-com-a-conta (2026-11-29)
+
+- O log de rolagens começa fechado e não tem atalho (o EXPERIENCE.md pede Select / L e "aberto por padrão" no perfil Mesa); aberto, cobre parte da HUD do canto esquerdo. Resolver com o visual e os controles finais do combate (Epic 9).
+- Os textos do popup montados com `tr()` na criação (botão e título do log) não mudam se o idioma mudar com o jogo aberto. Resolver com a troca de idioma (Story 4.11).

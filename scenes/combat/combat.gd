@@ -1219,9 +1219,13 @@ func _connect_controller() -> void:
 		return
 	events.message_logged.connect(_log)
 	## Popup do dado e log de rolagens (Story 1.6, camada 23).
+	## Fica na raiz da árvore (não dentro do combate): a cena do combate é
+	## liberada no mesmo quadro em que a luta acaba, e a rolagem decisiva
+	## precisa continuar na tela até o popup sumir.
 	_dice_popup = DicePopup.new()
-	add_child(_dice_popup)
+	get_tree().root.add_child(_dice_popup)
 	events.roll_made.connect(_dice_popup.show_roll)
+	tree_exiting.connect(_dice_popup.release)
 	events.state_changed.connect(_refresh_grid_ui)
 	controller.turn_ready.connect(_on_turn_ready)
 	controller.turn_ending.connect(_on_turn_ending)
@@ -2665,18 +2669,19 @@ func _revert_expired_negative_effect(unit: CombatUnit, negative: Dictionary) -> 
 
 func _try_flee() -> void:
 	var roll := Dice.roll(20)
-	var threshold := BalanceConfig.current().flee_threshold
+	var threshold: int = BalanceConfig.current().flee_threshold
+	## Um resultado só decide a fuga e vai para o registro da rolagem.
 	var flee_outcome: StringName = &"fumble" if CombatRules.is_fumble(roll) else (&"critical" if CombatRules.is_critical(roll) else (&"fled" if roll > threshold else &"flee_failed"))
 	events.roll_made.emit({"kind": &"flee", "actor": current_unit, "target": null, "natural": roll, "terms": [], "total": roll, "against": {"label": &"flee_threshold", "value": threshold}, "outcome": flee_outcome})
-	if CombatRules.is_fumble(roll):
+	if flee_outcome == &"fumble":
 		_log("%s tira 1 tentando fugir — falha critica!" % current_unit.creature.creature_name)
 		controller.guaranteed_counter_attack(_closest_enemy_of(current_unit), current_unit)
-	elif CombatRules.is_critical(roll):
+	elif flee_outcome == &"critical":
 		current_unit.has_fled = true
 		if current_unit.team == TEAM_PLAYER:
 			_player_chose_flee = true
 		_log("%s tira 20 e foge do combate com sucesso garantido!" % current_unit.creature.creature_name)
-	elif roll > BalanceConfig.current().flee_threshold:
+	elif flee_outcome == &"fled":
 		current_unit.has_fled = true
 		if current_unit.team == TEAM_PLAYER:
 			_player_chose_flee = true

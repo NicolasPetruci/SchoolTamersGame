@@ -18,7 +18,12 @@ static func format(roll: Dictionary) -> String:
 	var total: int = roll.get("total", natural)
 	match roll.get("kind", &""):
 		&"initiative":
-			return _t("ROLL.INITIATIVE").format({"actor": actor, "expr": expr, "total": total})
+			var key := "ROLL.INITIATIVE"
+			if CombatRules.is_critical(natural):
+				key = "ROLL.INITIATIVE_20"
+			elif CombatRules.is_fumble(natural):
+				key = "ROLL.INITIATIVE_1"
+			return _t(key).format({"actor": actor, "expr": expr, "total": total})
 		&"flee":
 			match outcome:
 				&"fumble":

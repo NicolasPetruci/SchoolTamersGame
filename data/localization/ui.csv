@@ -6,6 +6,8 @@ ROLL.AUTO_HIT,"{actor}: {expr} = {total}: {target} não consegue se defender, ac
 ROLL.CRITICAL,"{actor}: d20 (20): crítico! Dano em dobro.",,
 ROLL.FUMBLE,"{actor}: d20 (1): falha crítica!",,
 ROLL.INITIATIVE,"{actor}: {expr} = {total} (iniciativa)",,
+ROLL.INITIATIVE_20,"{actor}: {expr} = {total} (iniciativa, 20 natural!)",,
+ROLL.INITIATIVE_1,"{actor}: {expr} = {total} (iniciativa, 1 natural)",,
 ROLL.FLEE,"{actor}: d20 ({natural}) vs {threshold}: {result}",,
 ROLL.FLEE_CRITICAL,"{actor}: d20 (20): fuga garantida!",,
 ROLL.RESULT_HIT,acerto!,,
