@@ -236,7 +236,7 @@ func _build_creatures_tab(inventory: InventoryData) -> void:
 
 		## So' quem esta no banco (nao a que esta lutando agora) E viva ganha
 		## o botao de troca — criatura caida nao pode entrar em campo (o
-		## combate tambem rejeita, ver combat.gd:_replace_player_creature).
+		## combate tambem rejeita, ver CombatController.replace_player_creature).
 		if combat_mode and bench_creatures.has(creature) and creature.is_alive():
 			var swap_btn := Button.new()
 			swap_btn.text = "Trocar por %s" % creature.creature_name

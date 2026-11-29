@@ -41,3 +41,7 @@ Achados reais que já existiam antes da mudança que os revelou. Cada item cita 
 
 - O movimento da IA (`move` com `ai_reason`) pula a validação de célula ocupada/bloqueada e do orçamento de movimento, como no protótipo. Validar quando o movimento for para o controlador (Story 1.5). O host não repassa `ai_reason` vindo do cliente.
 - Host e cliente em versões diferentes: o formato do pedido mudou (`type`/`cell`); uma ação desconhecida é ignorada só com aviso no log. Entra na checagem de versão do lobby (Epic 8).
+
+## Deferred from: code review of 1-5-acoes-movimento-e-camera-no-controlador (2026-11-29)
+
+- O comando `move` com `ai_reason` pula o orçamento de movimento e o controlador não confere se o ator é controlado pela IA. A rede não repassa `ai_reason`, então só código local pode usar. A célula já é validada para todos. Resolver junto com a regra de movimento da IA (Story 1.9).

@@ -4,9 +4,11 @@ extends RefCounted
 ##
 ## Toda ação (jogador local, IA, cliente remoto via host) chega como comando
 ## Dictionary em submit(). O controlador valida a vez, resolve e avança o
-## turno pela máquina de fases. A regra do ataque básico e o dano (deal_damage)
-## já moram aqui; as outras ações ainda são handlers de transição registrados
-## pela cena (combat.gd) até as Stories 1.5, 1.7, 1.8 e 1.10.
+## turno pela máquina de fases. As ações da criatura (ataque básico, Técnica,
+## área, habilidade, defender, bolsa, mover e desfazer) e o dano moram aqui.
+## Ainda são handlers de transição da cena: fugir (Story 1.10) e árvore (1.7);
+## a aplicação dos efeitos entra pelos ganchos apply_effect/apply_catalog_effect
+## até a Story 1.8.
 ##
 ## Não conhece a UI: pede log por CombatEvents.message_logged e avisa a cena
 ## por sinais (turn_ready, turn_ending, *_expired).
@@ -343,8 +345,10 @@ func _handle_technique(cmd: Dictionary) -> void:
 	var unit := state.current_unit
 	var idx: int = cmd.get("attack_index", -1)
 	var target := state.unit_at(cmd.get("cell", Vector2i(-1, -1)))
-	if target == null or not target.is_alive() or idx < 0 or idx >= unit.creature.attacks.size() or is_silenced(unit):
-		Log.warn("combat", "Tecnica recusada (alvo, ataque ou silencio)")
+	if _refuse_if_silenced(unit):
+		return
+	if target == null or not target.is_alive() or idx < 0 or idx >= unit.creature.attacks.size():
+		Log.warn("combat", "Tecnica recusada (alvo ou ataque)")
 		return
 	var attack := unit.creature.attacks[idx]
 	if attack.is_area_effect or CombatState.grid_distance(unit.grid_pos, target.grid_pos) > attack.range_squares:
@@ -357,6 +361,7 @@ func use_attack(attacker: CombatUnit, attack: AttackData, target: CombatUnit) ->
 	if not has_enough_resource(attacker, attack.cost_type, attack.cost_amount):
 		## Não encerra o turno: o jogador escolhe outra ação.
 		_say("Recursos insuficientes para %s." % attack.attack_name)
+		_changed()
 		return
 
 	var natural := Dice.roll(20)
@@ -414,8 +419,10 @@ func use_attack(attacker: CombatUnit, attack: AttackData, target: CombatUnit) ->
 func _handle_area_attack(cmd: Dictionary) -> void:
 	var unit := state.current_unit
 	var idx: int = cmd.get("attack_index", -1)
-	if idx < 0 or idx >= unit.creature.attacks.size() or is_silenced(unit):
-		Log.warn("combat", "Area recusada (ataque ou silencio)")
+	if _refuse_if_silenced(unit):
+		return
+	if idx < 0 or idx >= unit.creature.attacks.size():
+		Log.warn("combat", "Area recusada (ataque)")
 		return
 	var attack := unit.creature.attacks[idx]
 	if not attack.is_area_effect:
@@ -430,6 +437,7 @@ func _handle_area_attack(cmd: Dictionary) -> void:
 func use_area_attack(attacker: CombatUnit, attack: AttackData) -> void:
 	if not has_enough_resource(attacker, attack.cost_type, attack.cost_amount):
 		_say("Recursos insuficientes para %s." % attack.attack_name)
+		_changed()
 		return
 
 	var targets := state.area_targets(attacker, attack.range_squares)
@@ -512,8 +520,10 @@ func _handle_ability(cmd: Dictionary) -> void:
 	var unit := state.current_unit
 	var ability := unit.creature.special_ability
 	var target := state.unit_at(cmd.get("cell", Vector2i(-1, -1)))
-	if ability == null or target == null or is_silenced(unit) or CombatState.grid_distance(unit.grid_pos, target.grid_pos) > ability.range_squares:
-		Log.warn("combat", "Habilidade recusada (sem habilidade, alvo, alcance ou silencio)")
+	if _refuse_if_silenced(unit):
+		return
+	if ability == null or target == null or CombatState.grid_distance(unit.grid_pos, target.grid_pos) > ability.range_squares:
+		Log.warn("combat", "Habilidade recusada (sem habilidade, alvo ou alcance)")
 		return
 	var magnitude := ability.magnitude
 	var duration_turns := BalanceConfig.current().effect_duration_turns
@@ -631,6 +641,17 @@ func replace_player_creature(new_creature: CreatureData) -> CombatUnit:
 
 
 # --- Recursos ---
+
+## Silenciado (Mudez/Inutilização): recusa a Técnica, a área ou a habilidade
+## com uma linha de log, para o jogador (e o cliente, pelo estado do host)
+## saber por que nada aconteceu. Devolve true se recusou.
+func _refuse_if_silenced(unit: CombatUnit) -> bool:
+	if not is_silenced(unit):
+		return false
+	_say("%s esta silenciado e so' pode usar ataque basico, defender ou fugir." % unit.creature.creature_name)
+	_changed()
+	return true
+
 
 static func is_silenced(unit: CombatUnit) -> bool:
 	return unit.active_negative_effect != null and SILENCE_NEGATIVE_KINDS.has(unit.active_negative_effect["kind"])

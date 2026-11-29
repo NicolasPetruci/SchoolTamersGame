@@ -1169,7 +1169,9 @@ func _on_turn_ready(unit: CombatUnit, first: bool) -> void:
 	if not first:
 		if _is_ai_controlled(unit):
 			_run_ai_turn()
-		elif _is_local_player_turn() and pending_mode == "":
+		elif _is_local_player_turn():
+			## Mesmo com uma mira aberta: depois de trocar, usar item ou
+			## desfazer, o menu e a mira voltam ao normal (como no protótipo).
 			_show_action_menu()
 		return
 
@@ -1245,9 +1247,6 @@ func _request(type: StringName, extra: Dictionary = {}) -> void:
 		return
 	if not controller.submit(CombatController.command(type, state.index_of(current_unit), extra)) and _is_local_player_turn():
 		_show_action_menu()
-
-
-
 
 
 ## So' usado em modo host/client: mostra que e' a vez do OUTRO jogador,
@@ -1881,8 +1880,6 @@ func _on_combat_swap_requested(creature: CreatureData, bag: CanvasLayer) -> void
 	_request(&"swap", {"creature": creature})
 
 
-
-
 func _needs_forced_swap() -> bool:
 	if network_mode != "local" or _player_chose_flee:
 		return false
@@ -2046,29 +2043,9 @@ func _show_cell_inspection(pos: Vector2i) -> void:
 ## qualquer ataque acerta em cheio (mesmo mecanismo pros 3, so muda o nome/motivo).
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 ## Fraqueza Fisica/Magica/Arcana (Efeito Especial): +50% de dano recebido
 ## daquela categoria enquanto durar (multiplicador em
 ## BalanceConfig.category_weakness_multiplier).
-
-
-
-
-
 
 
 ## Ataque de area nao dispara direto ao clicar — primeiro entra em modo de
@@ -2128,7 +2105,6 @@ func _cancel_area_attack() -> void:
 	pending_attack = null
 	_refresh_grid_ui()
 	_show_action_menu()
-
 
 
 ## Aplica um efeito da lista compartilhada (Guarda/Efeito Negativo/Controle)
@@ -2941,8 +2917,3 @@ func _grid_distance(a: Vector2i, b: Vector2i) -> int:
 
 func _unit_at(pos: Vector2i) -> CombatUnit:
 	return state.unit_at(pos)
-
-
-
-
-

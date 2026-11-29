@@ -3,7 +3,6 @@ extends GdUnitTestSuite
 ## defender, bolsa (item e troca), mover e desfazer. Sem cena.
 
 const P := CombatController.Phase
-const CombatScript := preload("res://scenes/combat/combat.gd")
 
 var state: CombatState
 var events: CombatEvents
@@ -179,6 +178,23 @@ func test_area_without_targets_spends_and_ends_turn() -> void:
 	assert_object(state.current_unit).is_same(enemy)
 
 
+func test_area_fumble_spends_cost_and_ends_turn() -> void:
+	player.creature.attacks.assign([_attack(2, true, 2)])
+	Dice.set_seed(_seed_for(&"fumble"))
+	controller.submit(_cmd(&"area_attack", {"attack_index": 0}))
+	assert_int(player.creature.vigor.current_value).is_equal(8)
+	assert_int(enemy.creature.vida.current_value).is_equal(30)
+	assert_object(state.current_unit).is_same(enemy)
+
+
+func test_silenced_unit_cannot_use_area() -> void:
+	player.creature.attacks.assign([_attack(2, true, 2)])
+	player.active_negative_effect = {"kind": EffectCatalog.Kind.MUDEZ, "turns_left": 2, "magnitude": 0}
+	controller.submit(_cmd(&"area_attack", {"attack_index": 0}))
+	assert_int(player.creature.vigor.current_value).is_equal(10)
+	assert_object(state.current_unit).is_same(player)
+
+
 func test_area_command_refuses_single_target_attack() -> void:
 	player.creature.attacks.assign([_attack(2, false)])
 	controller.submit(_cmd(&"area_attack", {"attack_index": 0}))
@@ -196,7 +212,24 @@ func test_ability_uses_hook_and_ends_turn() -> void:
 	controller.submit(_cmd(&"ability", {"cell": enemy.grid_pos}))
 	assert_int(effect_calls.size()).is_equal(1)
 	assert_str(effect_calls[0].source).is_equal("Grito")
+	assert_int(effect_calls[0].magnitude).is_equal(3)
+	assert_object(effect_calls[0].target).is_same(enemy)
 	assert_object(state.current_unit).is_same(enemy)
+
+
+func test_ability_refused_out_of_range_or_silenced() -> void:
+	var ability := AbilityData.new()
+	ability.ability_name = "Grito"
+	ability.range_squares = 1
+	player.creature.special_ability = ability
+	enemy.grid_pos = Vector2i(3, 0)
+	controller.submit(_cmd(&"ability", {"cell": enemy.grid_pos}))
+	enemy.grid_pos = Vector2i(1, 0)
+	player.active_negative_effect = {"kind": EffectCatalog.Kind.INUTILIZACAO, "turns_left": 2, "magnitude": 0}
+	controller.submit(_cmd(&"ability", {"cell": enemy.grid_pos}))
+	assert_array(effect_calls).is_empty()
+	assert_object(state.current_unit).is_same(player)
+	assert_bool(lines.has("time0 esta silenciado e so' pode usar ataque basico, defender ou fugir.")).is_true()
 
 
 func test_defend_lasts_until_next_turn() -> void:
@@ -268,6 +301,16 @@ func test_swap_uses_bonus_action_and_keeps_turn() -> void:
 	assert_bool(lines.has("Voce troca para Reserva!")).is_true()
 
 
+func test_swap_refused_without_bonus_actions() -> void:
+	state.player_bonus_actions_remaining = 0
+	var bench := CreatureData.new()
+	bench.vida = Stat.new(10)
+	state.player_bench.assign([bench])
+	controller.submit(_cmd(&"swap", {"creature": bench}))
+	assert_object(player.creature).is_not_same(bench)
+	assert_array(state.player_bench).is_equal([bench])
+
+
 func test_swap_refused_for_fallen_creature() -> void:
 	state.player_bonus_actions_remaining = 3
 	var fallen := CreatureData.new()
@@ -319,11 +362,3 @@ func test_undo_returns_to_turn_start_and_restores_movement() -> void:
 	assert_int(state.movement_used_this_turn).is_equal(0)
 	controller.submit(_cmd(&"move", {"cell": Vector2i(0, 3)}))
 	assert_object(player.grid_pos).is_equal(Vector2i(0, 3))
-
-
-# --- Câmera ---
-
-func test_zoom_is_clamped() -> void:
-	assert_float(CombatScript.clamp_zoom(0.1)).is_equal(0.6)
-	assert_float(CombatScript.clamp_zoom(5.0)).is_equal(3.0)
-	assert_float(CombatScript.clamp_zoom(1.5)).is_equal(1.5)

@@ -4,7 +4,7 @@ baseline_commit: cebbd23e128bc12b8d17017a881a2bd0dec1f78c
 
 # Story 1.5: Ações, movimento e câmera no controlador
 
-Status: review
+Status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -58,6 +58,16 @@ so that eu jogue o combate completo como antes.
 - [x] **T7. Regressão** (AC: 5)
   - [x] As três fumaças como na 1.4 (`smoke_seed.gd` duas vezes com o mesmo hash). As fumaças já usam `_request`.
   - [x] Pedir ao usuário: tecla C e um combate usando todas as ações (mover em partes, desfazer, Técnica, área com pré-visualização e cancelar, habilidade, defender, item e troca até acabar as ações bônus, fugir) e conferir zoom e pan.
+
+### Review Findings
+
+- [x] [Review][Patch] Modo de mira aberto sobrevive a troca, item e desfazer: com `pending_mode` em "target_attack"/"target_ability", o `turn_ready(unit, false)` não refaz o menu (rótulo da Bolsa velho, botão Desfazer sem efeito, mira com o ataque da criatura que saiu). O protótipo sempre refazia o menu nessas ações [scenes/combat/combat.gd:_on_turn_ready]
+- [x] [Review][Patch] Silêncio recusado sem retorno: o jogador (e o cliente em rede) não vê nada; registrar no log e avisar a cena (`_changed`) para o host transmitir [systems/combat/combat_controller.gd:_handle_technique, _handle_area_attack, _handle_ability]
+- [x] [Review][Patch] "Recursos insuficientes" não avisa a cena (`_changed`): no host, o cliente não recebe a linha de log [systems/combat/combat_controller.gd:use_attack, use_area_attack]
+- [x] [Review][Patch] Testes que faltam (AC6/T6): troca sem ação bônus; 1 natural na área gasta o custo; silêncio na área e na habilidade; gancho da habilidade com magnitude e alvo [tests/systems/combat/test_combat_actions.gd]
+- [x] [Review][Patch] Teste do zoom carrega o script da cena dentro de `tests/systems/`: mover para `tests/scenes/combat/` [tests/systems/combat/test_combat_actions.gd]
+- [x] [Review][Patch] Comentários velhos: cabeçalhos do `CombatController` e do `CombatState` (Stories 1.5-1.10), `resources/attack/attack.gd:25` (`_use_area_attack`) e `scenes/bag_ui/bag_ui.gd:239` (`_replace_player_creature`); linhas em branco sobrando no `combat.gd` [systems/combat/, resources/attack/attack.gd, scenes/bag_ui/bag_ui.gd, scenes/combat/combat.gd]
+- [x] [Review][Defer] Comando com `ai_reason` pula o orçamento de movimento e o controlador não confere se o ator é da IA (a rede não repassa a chave) [systems/combat/combat_controller.gd:_handle_move] — deferred, regra de movimento da IA na Story 1.9
 
 ## Dev Notes
 
@@ -156,8 +166,13 @@ Claude Opus 5.5 (claude-opus-5-5)
 - `systems/combat/combat_events.gd` (modificado)
 - `scenes/combat/combat.gd` (modificado)
 - `tests/systems/combat/test_combat_actions.gd` (novo)
+- `tests/scenes/combat/test_combat_camera.gd` (novo, revisão)
+- `resources/attack/attack.gd` (comentário, revisão)
+- `scenes/bag_ui/bag_ui.gd` (comentário, revisão)
+- `_bmad-output/implementation-artifacts/deferred-work.md` (modificado, revisão)
 - `_bmad-output/implementation-artifacts/sprint-status.yaml` (modificado)
 
 ## Change Log
 
 - 2026-11-29: Implementação da Story 1.5. Ações da criatura (Técnica, área, habilidade, defender, bolsa) e movimento viram handlers do `CombatController`; uma regra de célula para jogador, rede e IA; ganchos de efeito até a 1.8; câmera inalterada com `clamp_zoom`. Mesmo hash da fumaça. 24 testes novos.
+- 2026-11-29: Ajustes da revisão de código. Menu e mira sempre refeitos depois de ação que não encerra o turno (troca, item, desfazer, mover); silêncio recusado com linha de log e aviso à cena; "Recursos insuficientes" avisa a cena (o host transmite ao cliente); testes de troca sem ação bônus, 1 natural na área, silêncio na área e na habilidade, gancho da habilidade com magnitude e alvo; teste do zoom em `tests/scenes/`; comentários atualizados. 143 testes passam; hash da fumaça igual. 1 item adiado.
