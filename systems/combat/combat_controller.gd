@@ -7,8 +7,7 @@ extends RefCounted
 ## turno pela máquina de fases. As ações da criatura (ataque básico, Técnica,
 ## área, habilidade, defender, bolsa, mover e desfazer) e o dano moram aqui.
 ## Ainda é handler de transição da cena: fugir (Story 1.10);
-## a aplicação dos efeitos entra pelos ganchos apply_effect/apply_catalog_effect
-## até a Story 1.8.
+## os efeitos moram no CombatEffects (Story 1.8).
 ##
 ## Não conhece a UI: pede log por CombatEvents.message_logged e avisa a cena
 ## por sinais (turn_ready, turn_ending, *_expired).
@@ -43,21 +42,14 @@ signal phase_changed(phase: Phase)
 signal turn_ready(unit: CombatUnit, first: bool)
 ## O turno de `unit` vai acabar (antes dos tiques de fim de turno).
 signal turn_ending(unit: CombatUnit)
-## Guarda ou efeito negativo expirou no fim do turno (a cena reverte; Story 1.8).
-signal guard_expired(unit: CombatUnit, guard: Dictionary)
-signal negative_effect_expired(unit: CombatUnit, effect: Dictionary)
 
 var state: CombatState
 var events: CombatEvents
 ## Chamado no começo de cada turno, antes de avançar a vez. Devolve
 ## GATE_CONTINUE, GATE_PAUSE (troca obrigatória aberta) ou GATE_FINISHED.
 var turn_gate: Callable = func() -> StringName: return GATE_CONTINUE
-## Aplicação de efeitos, ainda na cena até a Story 1.8. Mesmas assinaturas de
-## combat.gd: _apply_effect(user_name, source_label, effect_type, magnitude,
-## target, duration_turns) e _apply_catalog_effect(caster, target, kind,
-## magnitude, duration_turns).
-var apply_effect: Callable = func(_u: String, _s: String, _e: int, _m: int, _t: CombatUnit, _d: int) -> void: pass
-var apply_catalog_effect: Callable = func(_c: CombatUnit, _t: CombatUnit, _k: int, _m: int, _d: int) -> void: pass
+## Os 64 efeitos do SoH (Story 1.8).
+var effects: CombatEffects
 
 var _phase: Phase = Phase.TURN_END
 var _handlers: Dictionary = {}
@@ -72,6 +64,7 @@ var _end_requested := false
 func _init(p_state: CombatState, p_events: CombatEvents) -> void:
 	state = p_state
 	events = p_events
+	effects = CombatEffects.new(self)
 	register_handler(&"basic_attack", _handle_basic_attack)
 	register_handler(&"technique", _handle_technique)
 	register_handler(&"area_attack", _handle_area_attack)
@@ -182,10 +175,10 @@ func _finish_turn() -> void:
 	if unit != null:
 		unit.tick_end_of_turn()
 		for expired_guard in unit.tick_guards_end_of_turn():
-			guard_expired.emit(unit, expired_guard)
+			effects.revert_expired_guard(unit, expired_guard)
 		var expired_negative = unit.tick_negative_effect_end_of_turn()
 		if expired_negative != null:
-			negative_effect_expired.emit(unit, expired_negative)
+			effects.revert_expired_negative_effect(unit, expired_negative)
 	start_next_turn()
 
 
@@ -289,9 +282,9 @@ func basic_attack(attacker: CombatUnit, target: CombatUnit) -> void:
 		_emit_natural_roll(attacker, target, natural)
 		var result := resolve_damage(attacker, target, null, CombatRules.basic_damage(attr_value), true)
 		var dmg: int = result["damage"]
-		deal_damage(target, dmg, attacker)
+		var applied := deal_damage(target, dmg, attacker)
 		_say("%s tira 20 — acerto critico garantido no ataque basico em %s (%d de dano)%s%s!" % [attacker.creature.creature_name, target.creature.creature_name, dmg, format_notes(result["notes"]), terrain_note(attacker, target, dmg > 0)])
-		events.hit_landed.emit({"attacker": attacker, "target": target, "damage": dmg, "critical": true, "kind": &"basic"})
+		events.hit_landed.emit({"attacker": attacker, "target": target, "damage": applied, "critical": true, "kind": &"basic"})
 		_on_basic_attack_hit(attacker, target)
 		_changed()
 		end_turn()
@@ -300,9 +293,9 @@ func basic_attack(attacker: CombatUnit, target: CombatUnit) -> void:
 	if resolve_attack_hit(natural, attacker, target, CombatAttributes.AttributeType.COMBATE):
 		var result := resolve_damage(attacker, target, null, CombatRules.basic_damage(attr_value), false)
 		var dmg: int = result["damage"]
-		deal_damage(target, dmg, attacker)
+		var applied := deal_damage(target, dmg, attacker)
 		_say("%s acerta um ataque basico em %s (%d de dano)%s%s." % [attacker.creature.creature_name, target.creature.creature_name, dmg, format_notes(result["notes"]), terrain_note(attacker, target, dmg > 0)])
-		events.hit_landed.emit({"attacker": attacker, "target": target, "damage": dmg, "critical": false, "kind": &"basic"})
+		events.hit_landed.emit({"attacker": attacker, "target": target, "damage": applied, "critical": false, "kind": &"basic"})
 		_on_basic_attack_hit(attacker, target)
 	else:
 		_say("%s erra o ataque em %s%s." % [attacker.creature.creature_name, target.creature.creature_name, terrain_note(attacker, target, false)])
@@ -317,10 +310,10 @@ func guaranteed_counter_attack(beneficiary: CombatUnit, victim: CombatUnit) -> v
 		return
 	var result := resolve_damage(beneficiary, victim, null, CombatRules.basic_damage(basic_attack_attribute_value(beneficiary)), false)
 	var dmg: int = result["damage"]
-	deal_damage(victim, dmg, beneficiary)
+	var applied := deal_damage(victim, dmg, beneficiary)
 	var height_suffix := " [dano dobrado por altura]" if state.has_height_advantage(beneficiary, victim) and dmg > 0 else ""
 	_say("%s aproveita a falha critica e acerta um ataque garantido em %s (%d de dano)%s%s." % [beneficiary.creature.creature_name, victim.creature.creature_name, dmg, format_notes(result["notes"]), height_suffix])
-	events.hit_landed.emit({"attacker": beneficiary, "target": victim, "damage": dmg, "critical": false, "kind": &"counter"})
+	events.hit_landed.emit({"attacker": beneficiary, "target": victim, "damage": applied, "critical": false, "kind": &"counter"})
 	_changed()
 
 
@@ -385,10 +378,10 @@ func use_attack(attacker: CombatUnit, attack: AttackData, target: CombatUnit) ->
 		var result := resolve_damage(attacker, target, attack, base_dmg, true)
 		var dmg: int = result["damage"]
 		events.technique_used.emit({"attacker": attacker, "attack": attack, "targets": [target]})
-		deal_damage(target, dmg, attacker)
+		var applied := deal_damage(target, dmg, attacker)
 		var suffix := format_notes(result["notes"]) + terrain_note(attacker, target, dmg > 0)
 		_say("%s tira 20 — acerto critico gratuito e garantido com %s em %s (%d de dano)%s!" % [attacker.creature.creature_name, attack.attack_name, target.creature.creature_name, dmg, suffix])
-		events.hit_landed.emit({"attacker": attacker, "target": target, "damage": dmg, "critical": true, "kind": &"technique"})
+		events.hit_landed.emit({"attacker": attacker, "target": target, "damage": applied, "critical": true, "kind": &"technique"})
 		apply_reflect_damage(int(result["reflect"]), attacker, target)
 		if dmg > 0:
 			apply_attack_bonus_effect(attacker, target, attack)
@@ -404,8 +397,8 @@ func use_attack(attacker: CombatUnit, attack: AttackData, target: CombatUnit) ->
 		var result := resolve_damage(attacker, target, attack, base_dmg, false)
 		var dmg: int = result["damage"]
 		var suffix := format_notes(result["notes"]) + terrain_note(attacker, target, dmg > 0)
-		deal_damage(target, dmg, attacker)
-		events.hit_landed.emit({"attacker": attacker, "target": target, "damage": dmg, "critical": false, "kind": &"technique"})
+		var applied := deal_damage(target, dmg, attacker)
+		events.hit_landed.emit({"attacker": attacker, "target": target, "damage": applied, "critical": false, "kind": &"technique"})
 		if dmg == 0:
 			_say("%s usa %s, mas %s e imune a esse tipo!%s" % [attacker.creature.creature_name, attack.attack_name, target.creature.creature_name, suffix])
 		else:
@@ -488,8 +481,8 @@ func use_area_attack(attacker: CombatUnit, attack: AttackData) -> void:
 		var result := resolve_damage(attacker, target, attack, base_dmg, critical)
 		var dmg: int = result["damage"]
 		var suffix := format_notes(result["notes"])
-		deal_damage(target, dmg, attacker)
-		events.hit_landed.emit({"attacker": attacker, "target": target, "damage": dmg, "critical": critical, "kind": &"area"})
+		var applied := deal_damage(target, dmg, attacker)
+		events.hit_landed.emit({"attacker": attacker, "target": target, "damage": applied, "critical": critical, "kind": &"area"})
 		if dmg == 0:
 			_say("  %s e imune a esse tipo!%s" % [target.creature.creature_name, suffix])
 		else:
@@ -520,7 +513,7 @@ func apply_attack_bonus_effect(attacker: CombatUnit, target: CombatUnit, attack:
 	if attack.bonus_effect_use_level_scaling:
 		magnitude = EffectLevelScaling.scale_magnitude(attack.bonus_effect_magnitude, attacker.creature.level)
 		duration_turns = EffectLevelScaling.scale_duration_turns(attacker.creature.level)
-	apply_catalog_effect.call(attacker, target, attack.bonus_effect, magnitude, duration_turns)
+	effects.apply_catalog_effect(attacker, target, attack.bonus_effect, magnitude, duration_turns)
 
 
 # --- Habilidade especial e Defender ---
@@ -540,9 +533,9 @@ func _handle_ability(cmd: Dictionary) -> void:
 		magnitude = EffectLevelScaling.scale_magnitude(ability.magnitude, unit.creature.level)
 		duration_turns = EffectLevelScaling.scale_duration_turns(unit.creature.level)
 	if ability.has_catalog_reference:
-		apply_catalog_effect.call(unit, target, ability.catalog_effect, magnitude, duration_turns)
+		effects.apply_catalog_effect(unit, target, ability.catalog_effect, magnitude, duration_turns)
 	else:
-		apply_effect.call(unit.creature.creature_name, ability.ability_name, ability.effect, magnitude, target, duration_turns)
+		effects.apply_effect(unit.creature.creature_name, ability.ability_name, ability.effect, magnitude, target, duration_turns)
 	end_turn()
 
 
@@ -639,9 +632,9 @@ func fell_tree(attacker: CombatUnit, tree_pos: Vector2i) -> void:
 		return
 
 	var fall_damage := Dice.roll(BalanceConfig.current().tree_fall_damage_dice)
-	deal_damage(victim, fall_damage, attacker)
+	var applied := deal_damage(victim, fall_damage, attacker)
 	_say("%s e' esmagado pela queda da arvore (%d de dano)!" % [victim.creature.creature_name, fall_damage])
-	events.hit_landed.emit({"attacker": attacker, "target": victim, "damage": fall_damage, "critical": false, "kind": &"tree_fall"})
+	events.hit_landed.emit({"attacker": attacker, "target": victim, "damage": applied, "critical": false, "kind": &"tree_fall"})
 
 	if not victim.is_alive():
 		return
@@ -691,7 +684,7 @@ func _handle_use_item(cmd: Dictionary) -> void:
 	var magnitude := healing_item.effect.magnitude
 	if healing_item.effect.uses_dice:
 		magnitude = Dice.roll(healing_item.effect.magnitude)
-	apply_effect.call(unit.creature.creature_name, healing_item.item_name, healing_item.effect.effect_type, magnitude, unit, -1)
+	effects.apply_effect(unit.creature.creature_name, healing_item.item_name, healing_item.effect.effect_type, magnitude, unit, -1)
 	stack.quantity -= 1
 	events.item_consumed.emit(stack)
 	state.player_bonus_actions_remaining -= 1
@@ -873,10 +866,13 @@ static func format_notes(notes: PackedStringArray) -> String:
 ## Ponto central de dano de combate. Toda fonte de dano (ataques,
 ## contra-ataques, veneno, reflexo, árvore, efeitos) passa por aqui, para
 ## respeitar Ressurreição, Sobrevida e Portal do Fim.
-func deal_damage(target: CombatUnit, amount: int, source: CombatUnit = null) -> void:
+## Devolve a vida que o alvo de fato perdeu (0 se uma Guarda ou o Portal do
+## Fim impediu o golpe, ou se o alvo já estava fora).
+func deal_damage(target: CombatUnit, amount: int, source: CombatUnit = null) -> int:
 	if amount <= 0 or not target.is_alive():
-		return
+		return 0
 
+	var before := target.creature.vida.current_value
 	var would_die := target.creature.vida.current_value - amount <= 0
 
 	## Guardas de "nao morrer" tem prioridade sobre a passiva Portal do Fim
@@ -888,14 +884,14 @@ func deal_damage(target: CombatUnit, amount: int, source: CombatUnit = null) -> 
 		target.creature.vida.current_value = maxi(1, int(round(target.creature.vida.max_value * 0.5)))
 		_say("%s cairia, mas Ressurreicao o traz de volta com metade da vida!" % target.creature.creature_name)
 		_changed()
-		return
+		return maxi(0, before - target.creature.vida.current_value)
 
 	if would_die and target.has_guard(EffectCatalog.Kind.SOBREVIDA):
 		target.remove_one_guard(EffectCatalog.Kind.SOBREVIDA)
 		target.creature.vida.current_value = 1
 		_say("%s sobrevive com 1 de vida gracas a Sobrevida!" % target.creature.creature_name)
 		_changed()
-		return
+		return maxi(0, before - target.creature.vida.current_value)
 
 	if would_die and passive_kind(target.creature) == PassiveTraitData.Kind.PORTAL_DO_FIM:
 		var roll := Dice.roll(20)
@@ -907,13 +903,14 @@ func deal_damage(target: CombatUnit, amount: int, source: CombatUnit = null) -> 
 			target.has_fled = true
 			_say("%s ativa Portal do Fim e escapa da batalha com vida! (rolou %d)" % [target.creature.creature_name, roll])
 			_changed()
-			return
+			return 0
 		else:
 			_say("%s tenta escapar pelo Portal do Fim mas falha! (rolou %d)" % [target.creature.creature_name, roll])
 
 	target.creature.vida.modify(-amount)
 	if not target.creature.is_alive():
 		events.unit_fell.emit({"unit": target, "by": source})
+	return before - target.creature.vida.current_value
 
 
 ## Dano de um golpe que acertou: monta a entrada do CombatRules.resolve_damage

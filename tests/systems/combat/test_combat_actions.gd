@@ -10,8 +10,6 @@ var controller: CombatController
 var player: CombatUnit
 var enemy: CombatUnit
 var lines: Array = []
-## Chamadas dos ganchos de efeito (Array: as lambdas copiam locais simples).
-var effect_calls: Array = []
 
 
 func _unit(team: int, pos: Vector2i, hp: int = 30) -> CombatUnit:
@@ -52,12 +50,7 @@ func before_test() -> void:
 		for y in 5:
 			state.valid_cells[Vector2i(x, y)] = true
 	lines = []
-	effect_calls = []
 	events.message_logged.connect(func(text: String) -> void: lines.append(text))
-	controller.apply_effect = func(user: String, source: String, effect_type: int, magnitude: int, target: CombatUnit, duration: int) -> void:
-		effect_calls.append({"kind": "effect", "user": user, "source": source, "magnitude": magnitude, "target": target})
-	controller.apply_catalog_effect = func(caster: CombatUnit, target: CombatUnit, kind: int, magnitude: int, duration: int) -> void:
-		effect_calls.append({"kind": "catalog", "caster": caster, "target": target, "effect": kind, "magnitude": magnitude})
 	controller.start_next_turn()
 
 
@@ -140,7 +133,7 @@ func test_silenced_unit_cannot_use_technique() -> void:
 	assert_bool(CombatController.is_silenced(player)).is_true()
 
 
-func test_technique_bonus_effect_goes_through_hook() -> void:
+func test_technique_bonus_effect_is_applied_to_target() -> void:
 	var a := _attack(1)
 	a.has_bonus_effect = true
 	a.bonus_effect = EffectCatalog.Kind.ENVENENADO
@@ -149,9 +142,9 @@ func test_technique_bonus_effect_goes_through_hook() -> void:
 	player.creature.attacks.assign([a])
 	Dice.set_seed(_seed_for(&"critical"))
 	controller.submit(_cmd(&"technique", {"cell": enemy.grid_pos, "attack_index": 0}))
-	assert_int(effect_calls.size()).is_equal(1)
-	assert_object(effect_calls[0].target).is_same(enemy)
-	assert_int(effect_calls[0].magnitude).is_equal(2)
+	assert_object(enemy.active_negative_effect).is_not_null()
+	assert_int(enemy.active_negative_effect.kind).is_equal(EffectCatalog.Kind.ENVENENADO)
+	assert_int(enemy.active_negative_effect.magnitude).is_equal(2)
 
 
 # --- Área ---
@@ -203,17 +196,16 @@ func test_area_command_refuses_single_target_attack() -> void:
 
 # --- Habilidade e Defender ---
 
-func test_ability_uses_hook_and_ends_turn() -> void:
+func test_ability_applies_effect_and_ends_turn() -> void:
 	var ability := AbilityData.new()
 	ability.ability_name = "Grito"
 	ability.magnitude = 3
 	ability.range_squares = 2
 	player.creature.special_ability = ability
 	controller.submit(_cmd(&"ability", {"cell": enemy.grid_pos}))
-	assert_int(effect_calls.size()).is_equal(1)
-	assert_str(effect_calls[0].source).is_equal("Grito")
-	assert_int(effect_calls[0].magnitude).is_equal(3)
-	assert_object(effect_calls[0].target).is_same(enemy)
+	# Habilidade sem catálogo usa o EffectData antigo (padrão: +Combate).
+	assert_int(enemy.get_attribute(CombatAttributes.AttributeType.COMBATE)).is_equal(3)
+	assert_bool(lines.any(func(l: String) -> bool: return l.contains("Grito"))).is_true()
 	assert_object(state.current_unit).is_same(enemy)
 
 
@@ -227,7 +219,7 @@ func test_ability_refused_out_of_range_or_silenced() -> void:
 	enemy.grid_pos = Vector2i(1, 0)
 	player.active_negative_effect = {"kind": EffectCatalog.Kind.INUTILIZACAO, "turns_left": 2, "magnitude": 0}
 	controller.submit(_cmd(&"ability", {"cell": enemy.grid_pos}))
-	assert_array(effect_calls).is_empty()
+	assert_int(enemy.get_attribute(CombatAttributes.AttributeType.COMBATE)).is_equal(0)
 	assert_object(state.current_unit).is_same(player)
 	assert_bool(lines.has("time0 esta silenciado e so' pode usar ataque basico, defender ou fugir.")).is_true()
 
@@ -260,11 +252,12 @@ func test_item_uses_bonus_action_and_keeps_turn() -> void:
 	var consumed: Array = []
 	events.item_consumed.connect(func(s: ItemStackData) -> void: consumed.append(s))
 	var stack := _potion(2)
+	player.creature.vida = Stat.new(30, 20)
 	controller.submit(_cmd(&"use_item", {"item": stack}))
 	assert_int(stack.quantity).is_equal(1)
 	assert_int(state.player_bonus_actions_remaining).is_equal(2)
 	assert_array(consumed).is_equal([stack])
-	assert_int(effect_calls[0].magnitude).is_equal(5)
+	assert_int(player.creature.vida.current_value).is_equal(25)
 	assert_object(state.current_unit).is_same(player)
 	assert_int(controller.phase()).is_equal(P.AWAITING_COMMAND)
 
@@ -272,9 +265,10 @@ func test_item_uses_bonus_action_and_keeps_turn() -> void:
 func test_item_refused_without_bonus_actions() -> void:
 	state.player_bonus_actions_remaining = 0
 	var stack := _potion(1)
+	player.creature.vida = Stat.new(30, 20)
 	controller.submit(_cmd(&"use_item", {"item": stack}))
 	assert_int(stack.quantity).is_equal(1)
-	assert_array(effect_calls).is_empty()
+	assert_int(player.creature.vida.current_value).is_equal(20)
 
 
 func test_item_refused_in_network_mode() -> void:
