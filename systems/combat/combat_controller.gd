@@ -24,6 +24,9 @@ const ALLOWED := {
 	Phase.FINISHED: [],
 }
 
+## Mudez/Inutilização: silenciado, só ataque básico, defender e fugir.
+const SILENCE_NEGATIVE_KINDS: Array = [EffectCatalog.Kind.MUDEZ, EffectCatalog.Kind.INUTILIZACAO]
+
 ## Efeitos negativos que fazem qualquer ataque acertar em cheio.
 const AUTO_HIT_NEGATIVE_KINDS: Array = [EffectCatalog.Kind.CEGUEIRA, EffectCatalog.Kind.ILUSORIO, EffectCatalog.Kind.FLUTUAR]
 
@@ -47,6 +50,12 @@ var events: CombatEvents
 ## Chamado no começo de cada turno, antes de avançar a vez. Devolve
 ## GATE_CONTINUE, GATE_PAUSE (troca obrigatória aberta) ou GATE_FINISHED.
 var turn_gate: Callable = func() -> StringName: return GATE_CONTINUE
+## Aplicação de efeitos, ainda na cena até a Story 1.8. Mesmas assinaturas de
+## combat.gd: _apply_effect(user_name, source_label, effect_type, magnitude,
+## target, duration_turns) e _apply_catalog_effect(caster, target, kind,
+## magnitude, duration_turns).
+var apply_effect: Callable = func(_u: String, _s: String, _e: int, _m: int, _t: CombatUnit, _d: int) -> void: pass
+var apply_catalog_effect: Callable = func(_c: CombatUnit, _t: CombatUnit, _k: int, _m: int, _d: int) -> void: pass
 
 var _phase: Phase = Phase.TURN_END
 var _handlers: Dictionary = {}
@@ -62,6 +71,14 @@ func _init(p_state: CombatState, p_events: CombatEvents) -> void:
 	state = p_state
 	events = p_events
 	register_handler(&"basic_attack", _handle_basic_attack)
+	register_handler(&"technique", _handle_technique)
+	register_handler(&"area_attack", _handle_area_attack)
+	register_handler(&"ability", _handle_ability)
+	register_handler(&"defend", _handle_defend)
+	register_handler(&"move", _handle_move)
+	register_handler(&"undo_move", _handle_undo_move)
+	register_handler(&"use_item", _handle_use_item)
+	register_handler(&"swap", _handle_swap)
 
 
 # --- Fases ---
@@ -318,6 +335,359 @@ static func basic_attack_attribute_value(unit: CombatUnit) -> int:
 		var magia := unit.get_attribute(CombatAttributes.AttributeType.MAGIA)
 		return maxi(combate, maxi(fortuna, magia))
 	return unit.get_attribute(CombatAttributes.AttributeType.COMBATE)
+
+
+# --- Técnica / Magia ---
+
+func _handle_technique(cmd: Dictionary) -> void:
+	var unit := state.current_unit
+	var idx: int = cmd.get("attack_index", -1)
+	var target := state.unit_at(cmd.get("cell", Vector2i(-1, -1)))
+	if target == null or not target.is_alive() or idx < 0 or idx >= unit.creature.attacks.size() or is_silenced(unit):
+		Log.warn("combat", "Tecnica recusada (alvo, ataque ou silencio)")
+		return
+	var attack := unit.creature.attacks[idx]
+	if attack.is_area_effect or CombatState.grid_distance(unit.grid_pos, target.grid_pos) > attack.range_squares:
+		Log.warn("combat", "Tecnica recusada (alcance ou ataque em area)")
+		return
+	use_attack(unit, attack, target)
+
+
+func use_attack(attacker: CombatUnit, attack: AttackData, target: CombatUnit) -> void:
+	if not has_enough_resource(attacker, attack.cost_type, attack.cost_amount):
+		## Não encerra o turno: o jogador escolhe outra ação.
+		_say("Recursos insuficientes para %s." % attack.attack_name)
+		return
+
+	var natural := Dice.roll(20)
+
+	if CombatRules.is_fumble(natural):
+		spend_resource(attacker, attack.cost_type, attack.cost_amount)
+		_say("%s tira 1 usando %s — falha critica!" % [attacker.creature.creature_name, attack.attack_name])
+		events.technique_used.emit({"attacker": attacker, "attack": attack, "targets": [target]})
+		events.attack_missed.emit({"attacker": attacker, "target": target, "natural": natural, "kind": &"technique"})
+		guaranteed_counter_attack(target, attacker)
+		end_turn()
+		return
+
+	if CombatRules.is_critical(natural):
+		var base_dmg := CombatRules.technique_damage(Dice.roll(attack.damage_dice), attacker.get_attribute(attack.attribute_used))
+		var result := resolve_damage(attacker, target, attack, base_dmg, true)
+		var dmg: int = result["damage"]
+		events.technique_used.emit({"attacker": attacker, "attack": attack, "targets": [target]})
+		deal_damage(target, dmg, attacker)
+		var suffix := format_notes(result["notes"]) + terrain_note(attacker, target, dmg > 0)
+		_say("%s tira 20 — acerto critico gratuito e garantido com %s em %s (%d de dano)%s!" % [attacker.creature.creature_name, attack.attack_name, target.creature.creature_name, dmg, suffix])
+		events.hit_landed.emit({"attacker": attacker, "target": target, "damage": dmg, "critical": true, "kind": &"technique"})
+		apply_reflect_damage(int(result["reflect"]), attacker, target)
+		if dmg > 0:
+			apply_attack_bonus_effect(attacker, target, attack)
+		_changed()
+		end_turn()
+		return
+
+	spend_resource(attacker, attack.cost_type, attack.cost_amount)
+	events.technique_used.emit({"attacker": attacker, "attack": attack, "targets": [target]})
+
+	if resolve_attack_hit(natural, attacker, target, attack.attribute_used):
+		var base_dmg := CombatRules.technique_damage(Dice.roll(attack.damage_dice), attacker.get_attribute(attack.attribute_used))
+		var result := resolve_damage(attacker, target, attack, base_dmg, false)
+		var dmg: int = result["damage"]
+		var suffix := format_notes(result["notes"]) + terrain_note(attacker, target, dmg > 0)
+		deal_damage(target, dmg, attacker)
+		events.hit_landed.emit({"attacker": attacker, "target": target, "damage": dmg, "critical": false, "kind": &"technique"})
+		if dmg == 0:
+			_say("%s usa %s, mas %s e imune a esse tipo!%s" % [attacker.creature.creature_name, attack.attack_name, target.creature.creature_name, suffix])
+		else:
+			_say("%s usa %s em %s (%d de dano)%s." % [attacker.creature.creature_name, attack.attack_name, target.creature.creature_name, dmg, suffix])
+			apply_attack_bonus_effect(attacker, target, attack)
+		apply_reflect_damage(int(result["reflect"]), attacker, target)
+	else:
+		_say("%s usa %s mas erra%s." % [attacker.creature.creature_name, attack.attack_name, terrain_note(attacker, target, false)])
+		events.attack_missed.emit({"attacker": attacker, "target": target, "natural": natural, "kind": &"technique"})
+	_changed()
+	end_turn()
+
+
+# --- Área ---
+
+func _handle_area_attack(cmd: Dictionary) -> void:
+	var unit := state.current_unit
+	var idx: int = cmd.get("attack_index", -1)
+	if idx < 0 or idx >= unit.creature.attacks.size() or is_silenced(unit):
+		Log.warn("combat", "Area recusada (ataque ou silencio)")
+		return
+	var attack := unit.creature.attacks[idx]
+	if not attack.is_area_effect:
+		Log.warn("combat", "Area recusada: %s nao e' de area" % attack.attack_name)
+		return
+	use_area_attack(unit, attack)
+
+
+## Um único d20 para o feitiço inteiro: 1 natural falha em todos (gasta o
+## custo); 20 natural acerta todos em dobro sem esquiva e sem gastar; fora
+## isso, o mesmo d20 vai contra a esquiva de cada alvo. Um dado de dano só.
+func use_area_attack(attacker: CombatUnit, attack: AttackData) -> void:
+	if not has_enough_resource(attacker, attack.cost_type, attack.cost_amount):
+		_say("Recursos insuficientes para %s." % attack.attack_name)
+		return
+
+	var targets := state.area_targets(attacker, attack.range_squares)
+
+	if targets.is_empty():
+		spend_resource(attacker, attack.cost_type, attack.cost_amount)
+		_say("%s usa %s, mas ninguem esta dentro do alcance de %d quadrados." % [attacker.creature.creature_name, attack.attack_name, attack.range_squares])
+		_changed()
+		end_turn()
+		return
+
+	var natural := Dice.roll(20)
+
+	if CombatRules.is_fumble(natural):
+		spend_resource(attacker, attack.cost_type, attack.cost_amount)
+		_say("%s tira 1 conjurando %s — o feitico fraqueja e nao causa dano!" % [attacker.creature.creature_name, attack.attack_name])
+		events.technique_used.emit({"attacker": attacker, "attack": attack, "targets": targets})
+		_changed()
+		end_turn()
+		return
+
+	var critical := CombatRules.is_critical(natural)
+	if not critical:
+		spend_resource(attacker, attack.cost_type, attack.cost_amount)
+
+	var base_dmg := CombatRules.technique_damage(Dice.roll(attack.damage_dice), attacker.get_attribute(attack.attribute_used))
+	_say("%s conjura %s, atingindo %d alvo(s) num raio de %d quadrados%s!" % [
+		attacker.creature.creature_name, attack.attack_name, targets.size(), attack.range_squares,
+		" (critico gratuito!)" if critical else "",
+	])
+	events.technique_used.emit({"attacker": attacker, "attack": attack, "targets": targets})
+
+	for target in targets:
+		if not critical and not resolve_attack_hit(natural, attacker, target, attack.attribute_used):
+			_say("  %s desvia de %s." % [target.creature.creature_name, attack.attack_name])
+			events.attack_missed.emit({"attacker": attacker, "target": target, "natural": natural, "kind": &"area"})
+			continue
+
+		var result := resolve_damage(attacker, target, attack, base_dmg, critical)
+		var dmg: int = result["damage"]
+		var suffix := format_notes(result["notes"])
+		deal_damage(target, dmg, attacker)
+		events.hit_landed.emit({"attacker": attacker, "target": target, "damage": dmg, "critical": critical, "kind": &"area"})
+		if dmg == 0:
+			_say("  %s e imune a esse tipo!%s" % [target.creature.creature_name, suffix])
+		else:
+			_say("  %d de dano em %s%s." % [dmg, target.creature.creature_name, suffix])
+			apply_attack_bonus_effect(attacker, target, attack)
+		apply_reflect_damage(int(result["reflect"]), attacker, target)
+
+	_changed()
+	end_turn()
+
+
+## Reflexo de dano arcano (só Resiste): o atacante recebe de volta uma parte
+## do próprio ataque, pelo deal_damage (respeita Portal do Fim etc.).
+func apply_reflect_damage(amount: int, attacker: CombatUnit, target: CombatUnit) -> void:
+	if amount <= 0 or not attacker.is_alive():
+		return
+	deal_damage(attacker, amount, target)
+	_say("%s reflete %d de dano de volta em %s!" % [target.creature.creature_name, amount, attacker.creature.creature_name])
+
+
+## Efeito bônus do ataque (has_bonus_effect) depois de um acerto com dano;
+## escala por nível se marcado. Aplicação pelo gancho (Story 1.8).
+func apply_attack_bonus_effect(attacker: CombatUnit, target: CombatUnit, attack: AttackData) -> void:
+	if not attack.has_bonus_effect:
+		return
+	var magnitude := attack.bonus_effect_magnitude
+	var duration_turns := BalanceConfig.current().effect_duration_turns
+	if attack.bonus_effect_use_level_scaling:
+		magnitude = EffectLevelScaling.scale_magnitude(attack.bonus_effect_magnitude, attacker.creature.level)
+		duration_turns = EffectLevelScaling.scale_duration_turns(attacker.creature.level)
+	apply_catalog_effect.call(attacker, target, attack.bonus_effect, magnitude, duration_turns)
+
+
+# --- Habilidade especial e Defender ---
+
+func _handle_ability(cmd: Dictionary) -> void:
+	var unit := state.current_unit
+	var ability := unit.creature.special_ability
+	var target := state.unit_at(cmd.get("cell", Vector2i(-1, -1)))
+	if ability == null or target == null or is_silenced(unit) or CombatState.grid_distance(unit.grid_pos, target.grid_pos) > ability.range_squares:
+		Log.warn("combat", "Habilidade recusada (sem habilidade, alvo, alcance ou silencio)")
+		return
+	var magnitude := ability.magnitude
+	var duration_turns := BalanceConfig.current().effect_duration_turns
+	if ability.use_level_scaling:
+		magnitude = EffectLevelScaling.scale_magnitude(ability.magnitude, unit.creature.level)
+		duration_turns = EffectLevelScaling.scale_duration_turns(unit.creature.level)
+	if ability.has_catalog_reference:
+		apply_catalog_effect.call(unit, target, ability.catalog_effect, magnitude, duration_turns)
+	else:
+		apply_effect.call(unit.creature.creature_name, ability.ability_name, ability.effect, magnitude, target, duration_turns)
+	end_turn()
+
+
+func _handle_defend(_cmd: Dictionary) -> void:
+	var unit := state.current_unit
+	unit.is_defending = true
+	_say("%s entra em posicao de defesa (usara Resistencia contra ataques ate agir de novo)." % unit.creature.creature_name)
+	end_turn()
+
+
+# --- Movimento ---
+
+## Uma regra para jogador, rede e IA: célula da arena, livre e não bloqueada.
+## Jogador e rede andam dentro do que sobrou no turno (Chebyshev). A IA traz
+## `ai_reason` (texto da etapa) e não gasta esse orçamento, como no protótipo
+## (a regra de movimento da IA é da Story 1.9).
+func _handle_move(cmd: Dictionary) -> void:
+	var unit := state.current_unit
+	var pos: Vector2i = cmd.get("cell", Vector2i(-1, -1))
+	if state.is_movement_blocked(pos) or state.unit_at(pos) != null:
+		Log.warn("combat", "Movimento recusado: celula %s bloqueada ou ocupada" % [pos])
+		return
+	match cmd.get("ai_reason", &""):
+		&"height":
+			unit.grid_pos = pos
+			_say("%s busca uma posicao elevada pra atacar com vantagem." % unit.creature.creature_name)
+			_changed()
+			return
+		&"chase":
+			unit.grid_pos = pos
+			_say("%s se aproxima." % unit.creature.creature_name)
+			_changed()
+			return
+	var remaining := unit.effective_movement() - state.movement_used_this_turn
+	var dist := CombatState.grid_distance(unit.grid_pos, pos)
+	if remaining <= 0 or dist > remaining:
+		Log.warn("combat", "Movimento recusado: %d de distancia, %d restante" % [dist, remaining])
+		return
+	unit.grid_pos = pos
+	state.movement_used_this_turn += dist
+	_say("%s se move." % unit.creature.creature_name)
+	_changed()
+
+
+func _handle_undo_move(_cmd: Dictionary) -> void:
+	var unit := state.current_unit
+	if state.movement_used_this_turn <= 0:
+		return
+	unit.grid_pos = state.turn_start_pos
+	state.movement_used_this_turn = 0
+	_say("%s desfaz a movimentacao e volta pra posicao inicial do turno." % unit.creature.creature_name)
+	_changed()
+
+
+# --- Bolsa (ações bônus; não encerram o turno) ---
+
+func _handle_use_item(cmd: Dictionary) -> void:
+	var unit := state.current_unit
+	var stack: ItemStackData = cmd.get("item")
+	if state.network_mode != "local" or state.player_bonus_actions_remaining <= 0 or stack == null or stack.quantity <= 0:
+		Log.warn("combat", "Item recusado (rede, sem acao bonus ou pilha vazia)")
+		return
+	var healing_item := stack.item as HealingItemData
+	if healing_item == null:
+		Log.warn("combat", "Item recusado: nao e' item de cura")
+		return
+	var magnitude := healing_item.effect.magnitude
+	if healing_item.effect.uses_dice:
+		magnitude = Dice.roll(healing_item.effect.magnitude)
+	apply_effect.call(unit.creature.creature_name, healing_item.item_name, healing_item.effect.effect_type, magnitude, unit, -1)
+	stack.quantity -= 1
+	events.item_consumed.emit(stack)
+	state.player_bonus_actions_remaining -= 1
+	_changed()
+
+
+func _handle_swap(cmd: Dictionary) -> void:
+	var creature: CreatureData = cmd.get("creature")
+	if state.network_mode != "local" or state.player_bonus_actions_remaining <= 0 or creature == null:
+		Log.warn("combat", "Troca recusada (rede ou sem acao bonus)")
+		return
+	if replace_player_creature(creature) == null:
+		Log.warn("combat", "Troca recusada: criatura fora do banco ou caida")
+		return
+	state.player_bonus_actions_remaining -= 1
+	_say("Voce troca para %s!" % creature.creature_name)
+	_changed()
+
+
+## Núcleo da troca voluntária e da obrigatória: o banco recebe a que estava em
+## campo e o estado de batalha é zerado (mesma célula e mesma iniciativa).
+## Recusa criatura fora do banco ou sem vida (devolve null).
+func replace_player_creature(new_creature: CreatureData) -> CombatUnit:
+	if not state.player_bench.has(new_creature) or not new_creature.is_alive():
+		return null
+	var player_unit := state.player_unit()
+	if player_unit == null:
+		return null
+	state.player_bench.erase(new_creature)
+	state.player_bench.append(player_unit.creature)
+	player_unit.creature = new_creature
+	player_unit.reset_battle_state()
+	state.player_creatures_used[new_creature] = true
+	return player_unit
+
+
+# --- Recursos ---
+
+static func is_silenced(unit: CombatUnit) -> bool:
+	return unit.active_negative_effect != null and SILENCE_NEGATIVE_KINDS.has(unit.active_negative_effect["kind"])
+
+
+static func resource_stat(unit: CombatUnit, cost_type: AttackData.CostType) -> Stat:
+	match cost_type:
+		AttackData.CostType.VIGOR: return unit.creature.vigor
+		AttackData.CostType.MANA: return unit.creature.energia.mana
+		AttackData.CostType.KI: return unit.creature.energia.ki
+		AttackData.CostType.USOS: return unit.creature.energia.usos
+		AttackData.CostType.RUNAS: return unit.creature.energia.runas
+		AttackData.CostType.BRUXARIAS: return unit.creature.energia.bruxarias
+		AttackData.CostType.FEITICARIAS: return unit.creature.energia.feiticarias
+		_: return null
+
+
+## Guarda cuja reserva temporária cobre esse custo (Sobremana → Mana,
+## Sobrevigor → Vigor), ou -1 se nenhuma.
+static func reserve_guard_for(cost_type: AttackData.CostType) -> int:
+	match cost_type:
+		AttackData.CostType.MANA: return EffectCatalog.Kind.SOBREMANA
+		AttackData.CostType.VIGOR: return EffectCatalog.Kind.SOBREVIGOR
+		_: return -1
+
+
+static func has_enough_resource(unit: CombatUnit, cost_type: AttackData.CostType, amount: int) -> bool:
+	var stat := resource_stat(unit, cost_type)
+	if stat == null:
+		return true
+	var reserve_kind := reserve_guard_for(cost_type)
+	var reserve := unit.reserve_total(reserve_kind) if reserve_kind >= 0 else 0
+	return stat.current_value + reserve >= amount
+
+
+## A reserva temporária (Sobremana/Sobrevigor) é gasta primeiro; só o que
+## sobrar sai do recurso base da criatura.
+static func spend_resource(unit: CombatUnit, cost_type: AttackData.CostType, amount: int) -> void:
+	var stat := resource_stat(unit, cost_type)
+	if stat == null:
+		return
+	var reserve_kind := reserve_guard_for(cost_type)
+	var rest := unit.consume_reserve(reserve_kind, amount) if reserve_kind >= 0 else amount
+	stat.modify(-rest)
+
+
+static func cost_type_name(cost_type: AttackData.CostType) -> String:
+	match cost_type:
+		AttackData.CostType.NENHUM: return "Gratis"
+		AttackData.CostType.VIGOR: return "Vigor"
+		AttackData.CostType.MANA: return "Mana"
+		AttackData.CostType.KI: return "Ki"
+		AttackData.CostType.USOS: return "Usos"
+		AttackData.CostType.RUNAS: return "Runas"
+		AttackData.CostType.BRUXARIAS: return "Bruxarias"
+		AttackData.CostType.FEITICARIAS: return "Feiticarias"
+		_: return ""
 
 
 # --- Acerto ---

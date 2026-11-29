@@ -47,7 +47,7 @@ development_status:
   1-2-dados-com-seed-e-regras-de-acerto-testaveis: done
   1-3-dano-completo-com-fraqueza-2-e-matriz-de-tipos: done
   1-4-estado-e-controlador-de-combate-por-comandos: done
-  1-5-acoes-movimento-e-camera-no-controlador: ready-for-dev
+  1-5-acoes-movimento-e-camera-no-controlador: review
   1-6-rolagens-visiveis-com-a-conta: backlog
   1-7-arena-procedural-e-terreno-no-novo-modulo: backlog
   1-8-os-64-efeitos-do-soh-no-estado-de-combate: backlog

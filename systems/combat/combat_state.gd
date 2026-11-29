@@ -22,6 +22,13 @@ var turn_start_pos: Vector2i = Vector2i.ZERO
 ## Ações bônus da bolsa nesta luta (BalanceConfig.bonus_actions_per_combat).
 var player_bonus_actions_remaining: int = BalanceConfig.current().bonus_actions_per_combat
 
+## Criaturas do jogador fora de campo (só solo): a troca pela bolsa põe a
+## ativa aqui e tira uma daqui.
+var player_bench: Array[CreatureData] = []
+## Toda criatura do jogador que esteve em campo nesta luta (divide o XP).
+## Chave = CreatureData, valor true.
+var player_creatures_used: Dictionary = {}
+
 var grid_size: Vector2i = Vector2i(8, 6)
 ## Células que existem na arena (os cantos e buracos cortados não estão aqui).
 var valid_cells: Dictionary = {}
@@ -70,3 +77,32 @@ func height_to_hit_modifier(attacker: CombatUnit, target: CombatUnit) -> int:
 ## Índice da unidade em `units` (é o `actor` dos comandos; -1 se não está).
 func index_of(unit: CombatUnit) -> int:
 	return units.find(unit)
+
+
+## Célula onde não dá para pisar: fora da arena, árvore em pé ou caída.
+## Pedra é caminhável (é ela que dá altura).
+func is_movement_blocked(pos: Vector2i) -> bool:
+	if not valid_cells.has(pos):
+		return true
+	var obstacle: String = terrain_obstacles.get(pos, "")
+	return obstacle == "arvore" or obstacle == "arvore_caida"
+
+
+## Quem um ataque em área do atacante atingiria agora: inimigos vivos
+## dentro do raio. A mesma lista serve para a pré-visualização e para resolver.
+func area_targets(attacker: CombatUnit, range_squares: int) -> Array[CombatUnit]:
+	var targets: Array[CombatUnit] = []
+	for u in units:
+		if u == attacker or not u.is_alive() or u.team == attacker.team:
+			continue
+		if grid_distance(attacker.grid_pos, u.grid_pos) <= range_squares:
+			targets.append(u)
+	return targets
+
+
+## Unidade do time do jogador (no solo há uma só em campo).
+func player_unit() -> CombatUnit:
+	for u in units:
+		if u.team == TEAM_PLAYER:
+			return u
+	return null
