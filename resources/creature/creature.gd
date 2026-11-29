@@ -23,10 +23,10 @@ const ATTRIBUTE_BONUS_LEVELS := [5, 10, 15, 20, 25, 30]
 
 const MAX_TYPES := 2
 
-## Ate 2 tipos de especie (ver CreatureType). Isto e' so classificacao/flavor
-## da criatura (Bestas, Humanoides, etc) — desde a taxonomia "Danos &
-## Efeitos" (DamageType/EffectCatalog), NAO tem mais efeito no calculo de
-## dano do combate. Ver arcane_affinities abaixo pro que hoje afeta dano.
+## Ate 2 tipos de especie (ver CreatureType: Bestas, Humanoides, etc). Entram
+## no dano pela matriz 11x11 (×1,5 / ×0,5 / 0 se imune; GDD v1.1, Story 1.3)
+## em todo golpe de criatura. O tipo de DANO do ataque e as afinidades
+## arcanas (abaixo) sao outra coisa (DamageType).
 @export var types: Array[CreatureType.Type] = []
 
 const MAX_ARCANE_AFFINITIES := 2

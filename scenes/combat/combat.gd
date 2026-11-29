@@ -966,14 +966,6 @@ func _height_to_hit_modifier_for_positions(attacker_pos: Vector2i, target_pos: V
 func _has_height_advantage(attacker: CombatUnit, target: CombatUnit) -> bool:
 	return _grid_distance(attacker.grid_pos, target.grid_pos) == 1 and _get_height(attacker.grid_pos) > _get_height(target.grid_pos)
 
-## Dano dobrado pra quem ataca de cima pra baixo, estando colado ao alvo.
-func _apply_height_bonus(damage: int, attacker: CombatUnit, target: CombatUnit) -> int:
-	if damage <= 0:
-		return damage
-	if _has_height_advantage(attacker, target):
-		return damage * 2
-	return damage
-
 ## Sufixo de log explicando o efeito da altura numa acao (vazio se nao ha diferenca).
 func _terrain_note(attacker: CombatUnit, target: CombatUnit, include_damage: bool) -> String:
 	var parts: Array[String] = []
@@ -2223,13 +2215,6 @@ func _get_passive_kind(creature: CreatureData) -> int:
 		return -1
 	return creature.passive_trait.kind
 
-## Rei do Fim: dano de saida aumentado pelo acumulo de furia daquela unidade.
-## Nao afeta dano ja zerado (imunidade continua zerando).
-func _apply_rage_bonus(damage: int, unit: CombatUnit) -> int:
-	if damage <= 0 or unit.rage_bonus_percent <= 0.0:
-		return damage
-	return maxi(1, int(round(damage * (1.0 + unit.rage_bonus_percent))))
-
 ## Garras do Fim: recupera 25% (configuravel) do maximo de cada energia.
 func _refund_all_energy(creature: CreatureData, percent: float) -> void:
 	for stat in [creature.energia.mana, creature.energia.ki, creature.energia.usos, creature.energia.runas, creature.energia.bruxarias, creature.energia.feiticarias]:
@@ -2249,11 +2234,11 @@ func _get_basic_attack_attribute_value(unit: CombatUnit) -> int:
 func _guaranteed_counter_attack(beneficiary: CombatUnit, victim: CombatUnit) -> void:
 	if beneficiary == null or not beneficiary.is_alive() or not victim.is_alive():
 		return
-	var attr_value := _get_basic_attack_attribute_value(beneficiary)
-	var dmg := _apply_rage_bonus(_apply_height_bonus(attr_value if attr_value > 0 else 1, beneficiary, victim), beneficiary)
+	var result := _resolve_damage(beneficiary, victim, null, CombatRules.basic_damage(_get_basic_attack_attribute_value(beneficiary)), false)
+	var dmg: int = result["damage"]
 	_deal_damage(victim, dmg)
-	var height_suffix := " [dano dobrado por altura]" if _has_height_advantage(beneficiary, victim) else ""
-	_log("%s aproveita a falha critica e acerta um ataque garantido em %s (%d de dano)%s." % [beneficiary.creature.creature_name, victim.creature.creature_name, dmg, height_suffix])
+	var height_suffix := " [dano dobrado por altura]" if _has_height_advantage(beneficiary, victim) and dmg > 0 else ""
+	_log("%s aproveita a falha critica e acerta um ataque garantido em %s (%d de dano)%s%s." % [beneficiary.creature.creature_name, victim.creature.creature_name, dmg, _format_notes(result["notes"]), height_suffix])
 	_refresh_grid_ui()
 
 func _use_basic_attack(target: CombatUnit) -> void:
@@ -2267,18 +2252,20 @@ func _use_basic_attack(target: CombatUnit) -> void:
 		return
 
 	if CombatRules.is_critical(natural):
-		var dmg := _apply_rage_bonus(_apply_height_bonus((attr_value if attr_value > 0 else 1) * 2, current_unit, target), current_unit)
+		var result := _resolve_damage(current_unit, target, null, CombatRules.basic_damage(attr_value), true)
+		var dmg: int = result["damage"]
 		_deal_damage(target, dmg)
-		_log("%s tira 20 — acerto critico garantido no ataque basico em %s (%d de dano)%s!" % [current_unit.creature.creature_name, target.creature.creature_name, dmg, _terrain_note(current_unit, target, true)])
+		_log("%s tira 20 — acerto critico garantido no ataque basico em %s (%d de dano)%s%s!" % [current_unit.creature.creature_name, target.creature.creature_name, dmg, _format_notes(result["notes"]), _terrain_note(current_unit, target, true)])
 		_on_basic_attack_hit(current_unit, target)
 		_refresh_grid_ui()
 		_end_action()
 		return
 
 	if _resolve_attack_hit(natural, current_unit, target, CombatAttributes.AttributeType.COMBATE):
-		var dmg := _apply_rage_bonus(_apply_height_bonus(attr_value if attr_value > 0 else 1, current_unit, target), current_unit)
+		var result := _resolve_damage(current_unit, target, null, CombatRules.basic_damage(attr_value), false)
+		var dmg: int = result["damage"]
 		_deal_damage(target, dmg)
-		_log("%s acerta um ataque basico em %s (%d de dano)%s." % [current_unit.creature.creature_name, target.creature.creature_name, dmg, _terrain_note(current_unit, target, true)])
+		_log("%s acerta um ataque basico em %s (%d de dano)%s%s." % [current_unit.creature.creature_name, target.creature.creature_name, dmg, _format_notes(result["notes"]), _terrain_note(current_unit, target, true)])
 		_on_basic_attack_hit(current_unit, target)
 	else:
 		_log("%s erra o ataque em %s%s." % [current_unit.creature.creature_name, target.creature.creature_name, _terrain_note(current_unit, target, false)])
@@ -2291,23 +2278,107 @@ func _on_basic_attack_hit(attacker: CombatUnit, target: CombatUnit) -> void:
 		_refund_all_energy(attacker.creature, attacker.creature.passive_trait.energy_refund_percent)
 		_log("%s abate %s e recupera energia (Garras do Fim)." % [attacker.creature.creature_name, target.creature.creature_name])
 
-## Ataque basico nunca usa tipo (sempre neutro). Um ataque com "has_damage_type"
-## segue a categoria do DamageType (ver resources/damage_type/damage_type.gd):
-## - Arcano: matriz pedra-papel-tesoura contra as arcane_affinities do alvo
-##   (_apply_arcane_modifiers) — Resiste/Fraqueza refletem dano de volta.
-## - Fisico/Magico: sem matriz de tipo, so as Defesas equipadas pelo alvo
-##   (_apply_common_defense_modifiers) — Fisica/Magica reduzem pela metade,
-##   Especifica anula por completo.
-## Retorna {"damage": int, "reflect": int, "notes": PackedStringArray}.
-## "reflect" e' quanto dano volta pro atacante (so acontece no caso Arcano).
-func _apply_attack_type_modifiers(base_damage: int, attacker: CombatUnit, target: CombatUnit, attack: AttackData) -> Dictionary:
-	if not attack.has_damage_type:
-		return {"damage": maxi(1, base_damage), "reflect": 0, "notes": PackedStringArray()}
+## Dano de um golpe que acertou: monta a entrada do CombatRules.resolve_damage
+## (regra pura, ordem do FR5) a partir do estado da luta, aplica o efeito
+## colateral do Rei do Fim (fúria no alvo) e devolve o resultado com as notas
+## de log. `attack` null = golpe sem tipo de dano (básico, contra-ataque).
+## Retorna as chaves do resolve_damage mais "notes".
+func _resolve_damage(attacker: CombatUnit, target: CombatUnit, attack: AttackData, base: int, critical: bool) -> Dictionary:
+	var result := CombatRules.resolve_damage(_damage_context(attacker, target, attack, base, critical))
+	if result.rage_triggered:
+		var trait_data := target.creature.passive_trait
+		target.rage_bonus_percent = minf(target.rage_bonus_percent + trait_data.rage_increment_percent, trait_data.rage_cap_percent)
+	result["notes"] = _format_damage_steps(result.steps, attacker, target, attack)
+	return result
 
+func _damage_context(attacker: CombatUnit, target: CombatUnit, attack: AttackData, base: int, critical: bool) -> Dictionary:
+	var ctx := {
+		"base": base,
+		"attacker_types": attacker.creature.types,
+		"defender_types": target.creature.types,
+		"critical": critical,
+		"height_advantage": _has_height_advantage(attacker, target),
+		"rage_bonus_percent": attacker.rage_bonus_percent,
+	}
+	if attack == null or not attack.has_damage_type:
+		return ctx
 	var category := DamageType.category_of(attack.damage_type)
-	if category == DamageType.Category.ARCANO:
-		return _apply_arcane_modifiers(base_damage, attacker, target, attack)
-	return _apply_common_defense_modifiers(base_damage, attacker, target, attack, category)
+	ctx["has_damage_type"] = true
+	ctx["damage_type"] = attack.damage_type
+	ctx["attacker_affinities"] = attacker.creature.arcane_affinities
+	ctx["defender_affinities"] = target.creature.arcane_affinities
+	ctx["reforco_percent"] = attacker.guard_magnitude_sum(_reforco_kind(category))
+	ctx["defense_halvings"] = _count_matching_defenses(target, _defense_kind(category))
+	ctx["specific_blocks"] = _has_specific_defense(target, attack.damage_type)
+	ctx["vulnerability"] = _get_vulnerability_multiplier(target, category)
+	ctx["defender_is_rei_do_fim"] = _get_passive_kind(target.creature) == PassiveTraitData.Kind.REI_DO_FIM
+	return ctx
+
+func _reforco_kind(category: DamageType.Category) -> EffectCatalog.Kind:
+	match category:
+		DamageType.Category.FISICO: return EffectCatalog.Kind.REFORCO_FISICO
+		DamageType.Category.MAGICO: return EffectCatalog.Kind.REFORCO_MAGICO
+		_: return EffectCatalog.Kind.REFORCO_ARCANO
+
+func _defense_kind(category: DamageType.Category) -> DefenseData.Kind:
+	match category:
+		DamageType.Category.FISICO: return DefenseData.Kind.FISICA
+		DamageType.Category.MAGICO: return DefenseData.Kind.MAGICA
+		_: return DefenseData.Kind.ARCANA
+
+## Defesa Específica (permanente ou temporária) que cobre o tipo exato do ataque.
+func _has_specific_defense(unit: CombatUnit, damage_type: DamageType.Type) -> bool:
+	for defense in unit.creature.defenses + unit.temp_defenses:
+		if defense.kind == DefenseData.Kind.ESPECIFICA and defense.blocked_damage_types.has(damage_type):
+			return true
+	return false
+
+## Traduz a conta do resolve_damage em notas de log (mesmos textos de antes
+## onde a regra não mudou). Crítico e altura já aparecem na mensagem da ação.
+func _format_damage_steps(steps: Array, attacker: CombatUnit, target: CombatUnit, attack: AttackData) -> PackedStringArray:
+	var notes := PackedStringArray()
+	var target_name := target.creature.creature_name
+	var type_label := DamageType.type_name(attack.damage_type) if attack != null else ""
+	var category := DamageType.category_of(attack.damage_type) if attack != null else DamageType.Category.FISICO
+	for s in steps:
+		var percent := int(round((float(s.mult) - 1.0) * 100.0))
+		match s.step:
+			&"same_type":
+				notes.append("mesmo tipo arcano (+25%)")
+			&"reforco":
+				if category == DamageType.Category.ARCANO:
+					notes.append("Reforco Arcano (+%d%%)" % percent)
+				else:
+					notes.append("%s (+%d%%)" % [EffectCatalog.name_of(_reforco_kind(category)), percent])
+			&"rei_do_fim":
+				var trait_data := target.creature.passive_trait
+				notes.append("%s vira Anula por Rei do Fim e fica com +%d%% de dano (total %d%%)" % [target_name, int(trait_data.rage_increment_percent * 100), int(target.rage_bonus_percent * 100)])
+			&"anula":
+				notes.append("%s anula %s" % [target_name, type_label])
+			&"resiste":
+				notes.append("%s resiste a %s (dano pela metade, reflete o dobro)" % [target_name, type_label])
+			&"fraqueza":
+				notes.append("%s tem fraqueza a %s (dano em dobro)" % [target_name, type_label])
+			&"specific":
+				notes.append("%s tem Defesa Especifica contra %s — dano anulado" % [target_name, type_label])
+			&"defense":
+				var category_label := DamageType.category_name(category)
+				notes.append("%s reduz dano %s pela metade (%dx, Defesa %s)" % [target_name, category_label, s.count, category_label])
+			&"vulnerability":
+				var weakness_label := "Fraqueza Arcana" if category == DamageType.Category.ARCANO else "Fraqueza %s" % DamageType.category_name(category)
+				notes.append("%s esta com %s (+%d%% de dano)" % [target_name, weakness_label, percent])
+			&"type_matrix":
+				var kind_label := "vantagem" if float(s.mult) > 1.0 else "desvantagem"
+				notes.append("%s de tipo de criatura (x%s)" % [kind_label, String.num(float(s.mult), 2)])
+			&"immune":
+				notes.append("%s e imune a %s" % [target_name, _creature_types_label(attacker.creature)])
+	return notes
+
+func _creature_types_label(creature: CreatureData) -> String:
+	var names: Array[String] = []
+	for creature_type in creature.types:
+		names.append(CreatureType.type_name(creature_type))
+	return "/".join(names)
 
 ## Conta quantas Defesas de um certo tipo o alvo tem, somando as permanentes
 ## (creature.defenses) com as temporarias concedidas por Guardas (temp_defenses).
@@ -2335,110 +2406,6 @@ func _get_vulnerability_multiplier(target: CombatUnit, category: DamageType.Cate
 		or (kind == EffectCatalog.Kind.FRAQUEZA_ARCANA and category == DamageType.Category.ARCANO)
 	)
 	return BalanceConfig.current().category_weakness_multiplier if matches else 1.0
-
-## Combina as arcane_affinities do alvo (se tiver mais de uma) — usa a
-## primeira relacao que nao seja Igualdade, pra nao empilhar varias
-## reducoes/reflexos ao mesmo tempo.
-func _get_defender_arcane_relation(target: CombatUnit, attack_type: DamageType.Type) -> DamageType.ArcaneRelation:
-	for defender_type in target.creature.arcane_affinities:
-		var relation := DamageType.get_arcane_relation(defender_type, attack_type)
-		if relation != DamageType.ArcaneRelation.IGUALDADE:
-			return relation
-	return DamageType.ArcaneRelation.IGUALDADE
-
-## NOTA: a fonte descreve "Resiste" e "Fraqueza" com o MESMO efeito mecanico
-## (reduz o dano do defensor pela metade E reflete o dobro no atacante) — o
-## que e' estranho pra uma "fraqueza" (normalmente deveria ser pior pro
-## defensor, nao melhor). Implementado literalmente como veio da fonte,
-## sem tentar consertar — ver resumo da conversa pra essa decisao.
-func _apply_arcane_modifiers(base_damage: int, attacker: CombatUnit, target: CombatUnit, attack: AttackData) -> Dictionary:
-	var notes := PackedStringArray()
-	var multiplier := 1.0
-
-	if attacker.creature.arcane_affinities.has(attack.damage_type):
-		multiplier *= 1.25
-		notes.append("mesmo tipo arcano (+25%)")
-
-	var reforco_arcano := attacker.guard_magnitude_sum(EffectCatalog.Kind.REFORCO_ARCANO)
-	if reforco_arcano > 0:
-		multiplier *= 1.0 + (reforco_arcano / 100.0)
-		notes.append("Reforco Arcano (+%d%%)" % reforco_arcano)
-
-	var relation := _get_defender_arcane_relation(target, attack.damage_type)
-
-	var rei_do_fim := _get_passive_kind(target.creature) == PassiveTraitData.Kind.REI_DO_FIM
-	if rei_do_fim and relation == DamageType.ArcaneRelation.FRAQUEZA:
-		relation = DamageType.ArcaneRelation.ANULA
-		var trait_data := target.creature.passive_trait
-		target.rage_bonus_percent = minf(target.rage_bonus_percent + trait_data.rage_increment_percent, trait_data.rage_cap_percent)
-		notes.append("%s vira Anula por Rei do Fim e fica com +%d%% de dano (total %d%%)" % [
-			target.creature.creature_name,
-			int(trait_data.rage_increment_percent * 100),
-			int(target.rage_bonus_percent * 100),
-		])
-
-	var reflect := 0
-	match relation:
-		DamageType.ArcaneRelation.ANULA:
-			notes.append("%s anula %s" % [target.creature.creature_name, DamageType.type_name(attack.damage_type)])
-			return {"damage": 0, "reflect": 0, "notes": notes}
-		DamageType.ArcaneRelation.RESISTE:
-			reflect = maxi(1, int(round(base_damage * multiplier))) * 2
-			multiplier *= 0.5
-			notes.append("%s resiste a %s (dano pela metade, reflete o dobro)" % [target.creature.creature_name, DamageType.type_name(attack.damage_type)])
-		DamageType.ArcaneRelation.FRAQUEZA:
-			reflect = maxi(1, int(round(base_damage * multiplier))) * 2
-			multiplier *= 0.5
-			notes.append("%s tem fraqueza a %s (dano pela metade, reflete o dobro)" % [target.creature.creature_name, DamageType.type_name(attack.damage_type)])
-		DamageType.ArcaneRelation.IGUALDADE:
-			pass
-
-	var arcane_halvings := _count_matching_defenses(target, DefenseData.Kind.ARCANA)
-	for i in arcane_halvings:
-		multiplier *= 0.5
-	if arcane_halvings > 0:
-		notes.append("%s reduz dano Arcano pela metade (%dx, Defesa Arcana)" % [target.creature.creature_name, arcane_halvings])
-
-	var vulnerability := _get_vulnerability_multiplier(target, DamageType.Category.ARCANO)
-	if vulnerability > 1.0:
-		multiplier *= vulnerability
-		notes.append("%s esta com Fraqueza Arcana (+50%% de dano)" % target.creature.creature_name)
-
-	return {"damage": maxi(1, int(round(base_damage * multiplier))), "reflect": reflect, "notes": notes}
-
-## Fisico ignora armadura magica, Magico ignora armadura fisica (regra da
-## fonte) — na pratica isso ja' cai de graca aqui, ja que so' olhamos pra
-## Defesa da MESMA categoria do ataque. Defesa Especifica anula por completo
-## se o damage_type exato estiver na lista dela. Reforco Fisico/Magico
-## (Guarda ativa no ATACANTE) entra como bonus percentual antes da reducao.
-func _apply_common_defense_modifiers(base_damage: int, attacker: CombatUnit, target: CombatUnit, attack: AttackData, category: DamageType.Category) -> Dictionary:
-	var notes := PackedStringArray()
-
-	for defense in target.creature.defenses + target.temp_defenses:
-		if defense.kind == DefenseData.Kind.ESPECIFICA and defense.blocked_damage_types.has(attack.damage_type):
-			notes.append("%s tem Defesa Especifica contra %s — dano anulado" % [target.creature.creature_name, DamageType.type_name(attack.damage_type)])
-			return {"damage": 0, "reflect": 0, "notes": notes}
-
-	var multiplier := 1.0
-	var reforco_kind := EffectCatalog.Kind.REFORCO_FISICO if category == DamageType.Category.FISICO else EffectCatalog.Kind.REFORCO_MAGICO
-	var reforco := attacker.guard_magnitude_sum(reforco_kind)
-	if reforco > 0:
-		multiplier *= 1.0 + (reforco / 100.0)
-		notes.append("%s (+%d%%)" % [EffectCatalog.name_of(reforco_kind), reforco])
-
-	var matching_kind: DefenseData.Kind = DefenseData.Kind.FISICA if category == DamageType.Category.FISICO else DefenseData.Kind.MAGICA
-	var halvings := _count_matching_defenses(target, matching_kind)
-	for i in halvings:
-		multiplier *= 0.5
-	if halvings > 0:
-		notes.append("%s reduz dano %s pela metade (%dx, Defesa %s)" % [target.creature.creature_name, DamageType.category_name(category), halvings, DamageType.category_name(category)])
-
-	var vulnerability := _get_vulnerability_multiplier(target, category)
-	if vulnerability > 1.0:
-		multiplier *= vulnerability
-		notes.append("%s esta com Fraqueza %s (+50%% de dano)" % [target.creature.creature_name, DamageType.category_name(category)])
-
-	return {"damage": maxi(1, int(round(base_damage * multiplier))), "reflect": 0, "notes": notes}
 
 ## Reflexo de dano arcano (Resiste/Fraqueza): o atacante recebe de volta uma
 ## parte do proprio ataque. Passa por _deal_damage() como qualquer outro
@@ -2470,9 +2437,9 @@ func _use_attack(attack: AttackData, target: CombatUnit) -> void:
 		return
 
 	if CombatRules.is_critical(natural):
-		var base_dmg := Dice.roll(attack.damage_dice) + maxi(current_unit.get_attribute(attack.attribute_used), 0)
-		var result := _apply_attack_type_modifiers(base_dmg, current_unit, target, attack)
-		var dmg: int = _apply_rage_bonus(_apply_height_bonus(int(result["damage"]) * 2, current_unit, target), current_unit)
+		var base_dmg := CombatRules.technique_damage(Dice.roll(attack.damage_dice), current_unit.get_attribute(attack.attribute_used))
+		var result := _resolve_damage(current_unit, target, attack, base_dmg, true)
+		var dmg: int = result["damage"]
 		_deal_damage(target, dmg)
 		var suffix := _format_notes(result["notes"]) + _terrain_note(current_unit, target, true)
 		_log("%s tira 20 — acerto critico gratuito e garantido com %s em %s (%d de dano)%s!" % [current_unit.creature.creature_name, attack.attack_name, target.creature.creature_name, dmg, suffix])
@@ -2486,9 +2453,9 @@ func _use_attack(attack: AttackData, target: CombatUnit) -> void:
 	_spend_resource(current_unit, attack.cost_type, attack.cost_amount)
 
 	if _resolve_attack_hit(natural, current_unit, target, attack.attribute_used):
-		var base_dmg := Dice.roll(attack.damage_dice) + maxi(current_unit.get_attribute(attack.attribute_used), 0)
-		var result := _apply_attack_type_modifiers(base_dmg, current_unit, target, attack)
-		var dmg: int = _apply_rage_bonus(_apply_height_bonus(int(result["damage"]), current_unit, target), current_unit)
+		var base_dmg := CombatRules.technique_damage(Dice.roll(attack.damage_dice), current_unit.get_attribute(attack.attribute_used))
+		var result := _resolve_damage(current_unit, target, attack, base_dmg, false)
+		var dmg: int = result["damage"]
 		var suffix := _format_notes(result["notes"]) + _terrain_note(current_unit, target, true)
 		_deal_damage(target, dmg)
 		if dmg == 0:
@@ -2629,7 +2596,7 @@ func _use_area_attack(attack: AttackData) -> void:
 	if not critical:
 		_spend_resource(current_unit, attack.cost_type, attack.cost_amount)
 
-	var base_dmg := Dice.roll(attack.damage_dice) + maxi(current_unit.get_attribute(attack.attribute_used), 0)
+	var base_dmg := CombatRules.technique_damage(Dice.roll(attack.damage_dice), current_unit.get_attribute(attack.attribute_used))
 	_log("%s conjura %s, atingindo %d alvo(s) num raio de %d quadrados%s!" % [
 		current_unit.creature.creature_name, attack.attack_name, targets.size(), attack.range_squares,
 		" (critico gratuito!)" if critical else "",
@@ -2640,9 +2607,8 @@ func _use_area_attack(attack: AttackData) -> void:
 			_log("  %s desvia de %s." % [target.creature.creature_name, attack.attack_name])
 			continue
 
-		var result := _apply_attack_type_modifiers(base_dmg, current_unit, target, attack)
-		var dmg: int = int(result["damage"]) * (2 if critical else 1)
-		dmg = _apply_rage_bonus(_apply_height_bonus(dmg, current_unit, target), current_unit)
+		var result := _resolve_damage(current_unit, target, attack, base_dmg, critical)
+		var dmg: int = result["damage"]
 		var suffix := _format_notes(result["notes"])
 		_deal_damage(target, dmg)
 		if dmg == 0:

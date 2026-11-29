@@ -202,8 +202,9 @@ Em qualquer conflito, `game-architecture.md` prevalece.
 **Regras do Son of History**
 - Valores de `DamageType`, `EffectCatalog`, `EffectLevelScaling` e das Guardas vêm do autor; algumas são
   interpretações provisórias. Não "corrigir" regra estranha sem confirmar com o usuário.
-- `CreatureType` → [ATUAL] só classificação. [ALVO] a matriz 11×11 entra no dano (×1,5 / ×0,5 / 0
-  imune), conforme o GDD v1.1, no épico E1.
+- `CreatureType` → [ATUAL] a matriz 11×11 entra no dano (×1,5 / ×0,5 / 0 imune) em todo golpe de criatura,
+  pelo melhor tipo do atacante (`CreatureType.attack_multiplier`, `CombatRules.resolve_damage`). Fraqueza
+  arcana = ×2 sem reflexo.
 
 ---
 

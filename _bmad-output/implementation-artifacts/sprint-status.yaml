@@ -45,7 +45,7 @@ development_status:
   epic-1: in-progress
   1-1-projeto-na-4-7-2-com-testes-e-ferramentas-base: done
   1-2-dados-com-seed-e-regras-de-acerto-testaveis: done
-  1-3-dano-completo-com-fraqueza-2-e-matriz-de-tipos: ready-for-dev
+  1-3-dano-completo-com-fraqueza-2-e-matriz-de-tipos: review
   1-4-estado-e-controlador-de-combate-por-comandos: backlog
   1-5-acoes-movimento-e-camera-no-controlador: backlog
   1-6-rolagens-visiveis-com-a-conta: backlog
