@@ -49,7 +49,7 @@ development_status:
   1-4-estado-e-controlador-de-combate-por-comandos: done
   1-5-acoes-movimento-e-camera-no-controlador: done
   1-6-rolagens-visiveis-com-a-conta: done
-  1-7-arena-procedural-e-terreno-no-novo-modulo: review
+  1-7-arena-procedural-e-terreno-no-novo-modulo: done
   1-8-os-64-efeitos-do-soh-no-estado-de-combate: backlog
   1-9-ia-que-usa-tecnicas-magias-e-terreno: backlog
   1-10-fim-de-luta-troca-obrigatoria-fuga-e-portal-do-fim: backlog

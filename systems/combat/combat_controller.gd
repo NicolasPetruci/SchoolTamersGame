@@ -627,7 +627,9 @@ func fell_tree(attacker: CombatUnit, tree_pos: Vector2i) -> void:
 	_say("A arvore desaba, caindo para o %s!" % CombatArena.direction_name(fall_dir))
 
 	var landing_pos := tree_pos + fall_dir
-	var trunk_blocks_landing := state.is_valid_cell(landing_pos) and not state.terrain_obstacles.has(landing_pos)
+	## O tronco só se estende para uma célula da arena (não para buraco ou canto
+	## cortado) que ainda não tenha obstáculo.
+	var trunk_blocks_landing := state.valid_cells.has(landing_pos) and not state.terrain_obstacles.has(landing_pos)
 	if trunk_blocks_landing:
 		state.terrain_obstacles[landing_pos] = "arvore_caida"
 		_say("O tronco se estende e bloqueia a celula vizinha tambem.")

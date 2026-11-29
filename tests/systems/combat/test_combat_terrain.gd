@@ -117,3 +117,34 @@ func test_attack_tree_refused_without_standing_tree_or_far() -> void:
 	controller.submit(CombatController.command(&"attack_tree", state.index_of(player), {"cell": Vector2i(3, 2)}))
 	assert_object(state.current_unit).is_same(player)
 	assert_int(state.trees[Vector2i(3, 2)].hp).is_equal(1)
+
+
+func test_optional_knockback_when_landing_has_obstacle() -> void:
+	# Pouso com pedra: não vira tronco; quem está lá leva o dano e só é
+	# empurrado se a célula seguinte estiver livre.
+	state.terrain_obstacles[Vector2i(2, 1)] = "pedra"
+	state.terrain_heights[Vector2i(2, 1)] = 1
+	var victim := _unit(CombatState.TEAM_ENEMY, Vector2i(2, 1))
+	state.units.append(victim)
+	state.trees[Vector2i(1, 1)].hp = 1
+	_hit_tree()
+	assert_str(state.terrain_obstacles[Vector2i(2, 1)]).is_equal("pedra")
+	assert_object(victim.grid_pos).is_equal(Vector2i(3, 1))
+	assert_bool(lines.any(func(l: String) -> bool: return l.ends_with("arremessado para tras pela queda!"))).is_true()
+
+
+func test_trunk_does_not_extend_into_a_hole() -> void:
+	state.valid_cells.erase(Vector2i(2, 1))
+	state.trees[Vector2i(1, 1)].hp = 1
+	_hit_tree()
+	assert_bool(state.terrain_obstacles.has(Vector2i(2, 1))).is_false()
+	assert_bool(lines.has("O tronco se estende e bloqueia a celula vizinha tambem.")).is_false()
+
+
+func test_move_refused_into_trunk_or_hole() -> void:
+	state.terrain_obstacles[Vector2i(0, 2)] = "arvore_caida"
+	state.valid_cells.erase(Vector2i(0, 0))
+	controller.submit(CombatController.command(&"move", state.index_of(player), {"cell": Vector2i(0, 2)}))
+	controller.submit(CombatController.command(&"move", state.index_of(player), {"cell": Vector2i(0, 0)}))
+	assert_object(player.grid_pos).is_equal(Vector2i(0, 1))
+	assert_int(state.movement_used_this_turn).is_equal(0)

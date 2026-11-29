@@ -1,9 +1,9 @@
 class_name CombatState
 extends RefCounted
 ## Estado de regra de uma luta: unidades, ordem de turno, rodada, grade e
-## terreno. Só dado e leituras puras; quem muda é o CombatController (e os
-## handlers de transição que sobraram no combat.gd: fugir e árvore, até as
-## Stories 1.10 e 1.7).
+## terreno. Só dado e leituras puras; quem muda é o CombatController, o
+## CombatArena (geração) e o único handler de transição que sobrou no
+## combat.gd: fugir (Story 1.10).
 ##
 ## O que é só de tela (modo de mira, câmera, células da UI, linhas de log)
 ## fica na cena.

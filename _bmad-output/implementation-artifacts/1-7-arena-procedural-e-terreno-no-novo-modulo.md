@@ -4,7 +4,7 @@ baseline_commit: 09b55c2b88c3edf67c2636965dbcd49ccce6768f
 
 # Story 1.7: Arena procedural e terreno no novo módulo
 
-Status: review
+Status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -60,6 +60,14 @@ so that o posicionamento importe.
 - [x] **T5. Regressão** (AC: 4)
   - [x] As três fumaças (hash igual, arena 20×10 no `smoke_seed.gd`).
   - [x] Pedir ao usuário: tecla C algumas vezes (arenas diferentes), cortar uma árvore até cair em cima de alguém, subir numa pedra, conferir a escuridão nas bordas.
+
+### Review Findings
+
+- [x] [Review][Patch] O tronco da árvore caída pode "cair" num buraco ou canto cortado: `is_valid_cell` só olha o retângulo, então o tronco é gravado numa célula que não existe e o log diz que bloqueou a vizinha (já era assim no protótipo); usar `valid_cells` [systems/combat/combat_controller.gd:fell_tree]
+- [x] [Review][Patch] Registrar nos desvios: o dano da queda agora tem fonte (`unit_fell.by` = quem derrubou, inclusive fogo amigo) e emite `hit_landed` com `kind: &"tree_fall"`; e o teste de seed da cena foi apagado (migrado para o módulo) [story]
+- [x] [Review][Patch] Testes que faltam: empurrão opcional (pouso já ocupado por obstáculo, sem tronco); movimento recusado pelo controlador por tronco e por buraco; buracos com limite de baixo (alguma arena com buraco quando a fração permite); profundidade máxima de canto > 0 no BalanceConfig [tests/systems/combat/]
+- [x] [Review][Patch] Comentários velhos: `combat_unit.gd:11-12` (`VISION_*` e `_vision_darkness_factor` na cena), cabeçalho do `CombatState` ("fugir e árvore"), `combat.gd` ("Stories 1.7 e 1.10"), bloco "Visao/tocha" sem constantes, comentário da arena dizendo que não precisa checar alcance; linhas em branco sobrando [systems/combat/, scenes/combat/combat.gd]
+- [x] [Review][Defer] `hit_landed` informa o dano rolado mesmo quando Sobrevida, Ressurreição ou Portal do Fim impedem o dano (igual nos outros golpes) [systems/combat/combat_controller.gd] — deferred, revisar com os efeitos (Story 1.8)
 
 ## Dev Notes
 
@@ -135,7 +143,7 @@ Claude Opus 5.5 (claude-opus-5-5)
 - **`CombatState`**: `is_valid_cell` e `is_standing_tree`.
 - **`CombatController`**: handler `attack_tree` (adjacente, árvore em pé, 1 HP sem d20, `end_turn`) e `fell_tree`/`_knock_unit_out_of` com os mesmos textos; o dano da queda passa por `deal_damage` com a fonte e emite `hit_landed` com `kind: &"tree_fall"`.
 - **`combat.gd`**: apagadas as 12 funções de arena, terreno, árvore, direção e visão e as constantes `VISION_*`; `start_combat` chama o `CombatArena` na mesma ordem; `_is_valid_cell` e `_is_standing_tree` delegam ao estado; a grade usa `CombatArena.vision_factor`. O handler de transição `attack_tree` saiu: sobrou só **fugir** (Story 1.10).
-- **Desvios:** `is_arena_connected` no lugar de `is_connected` (colisão com `Object`); atacar célula sem árvore em pé (ou longe) agora é recusado sem encerrar o turno (o protótipo encerrava à toa) — a UI e a IA só mandam árvore em pé adjacente, então o jogo não muda.
+- **Desvios:** o dano da queda agora tem fonte (`deal_damage(..., attacker)`, então `unit_fell.by` = quem derrubou a árvore, inclusive quando cai num aliado) e emite `hit_landed` com `kind: &"tree_fall"`; o teste de seed da cena (`tests/scenes/combat/test_combat_seed.gd`) foi apagado e migrado para `test_combat_arena.gd` (chama o `CombatArena` direto; a ordem do `start_combat` fica coberta pelo hash da fumaça); `is_arena_connected` no lugar de `is_connected` (colisão com `Object`); atacar célula sem árvore em pé (ou longe) agora é recusado sem encerrar o turno (o protótipo encerrava à toa) — a UI e a IA só mandam árvore em pé adjacente, então o jogo não muda.
 - **Testes:** `test_combat_arena.gd` (11: mesmo seed / seeds diferentes — o teste da Story 1.2 migrado de `tests/scenes/combat/test_combat_seed.gd`, que foi apagado —, 100 arenas conectadas e dentro dos limites, corte de canto até a profundidade máxima, buracos até a fração, ilhas detectadas, retângulo da rede, spawns, terreno fora dos spawns com HP/altura nos limites, buraco e tronco bloqueando, faixas da tocha) e `test_combat_terrain.gd` (5: golpe sem dado, queda com tronco e direção, dano 1d6 e empurrão, preso sem espaço, recusas). Suíte: 181 casos, 0 falhas.
 - **Pendente do usuário:** tecla C algumas vezes (arenas diferentes), derrubar uma árvore em cima de alguém, subir numa pedra, olhar a escuridão nas bordas.
 
@@ -150,7 +158,10 @@ Claude Opus 5.5 (claude-opus-5-5)
 - `tests/systems/combat/test_combat_terrain.gd` (novo)
 - `tests/scenes/combat/test_combat_seed.gd` (apagado; migrado para `test_combat_arena.gd`)
 - `_bmad-output/implementation-artifacts/sprint-status.yaml` (modificado)
+- `systems/combat/combat_unit.gd` (comentário, revisão)
+- `_bmad-output/implementation-artifacts/deferred-work.md` (modificado, revisão)
 
 ## Change Log
 
 - 2026-11-29: Implementação da Story 1.7. Arena, terreno, queda de árvore e visão em `CombatArena`; ataque à árvore como handler do `CombatController`; mesma ordem de rolagens (mesmo hash). 16 testes novos (o de seed da 1.2 migrado).
+- 2026-11-29: Ajustes da revisão de código. Tronco da árvore só se estende para célula da arena (não mais para buraco/canto cortado, como no protótipo); desvios registrados (fonte do dano da queda, teste de seed migrado); testes de empurrão opcional, tronco sem buraco, movimento recusado por tronco/buraco, buracos perto da fração pedida e profundidade de canto 4; comentários atualizados. 184 testes passam; hash da fumaça igual. 1 item adiado.

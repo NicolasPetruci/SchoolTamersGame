@@ -62,6 +62,7 @@ func test_corner_cut_goes_at_most_max_depth() -> void:
 	# Cada canto, sozinho e na profundidade máxima, corta só as células a menos
 	# de "depth" passos (distância de Manhattan) dele.
 	var depth := BalanceConfig.current().arena_max_corner_cut
+	assert_int(depth).is_equal(4)  # FR1: cantos de 0 a 4
 	var size := Vector2i(20, 20)
 	for corner in 4:
 		var cuts := [0, 0, 0, 0]
@@ -75,6 +76,8 @@ func test_corner_cut_goes_at_most_max_depth() -> void:
 
 func test_holes_never_exceed_the_ratio() -> void:
 	var balance := BalanceConfig.current()
+	var total_target := 0
+	var total_holes := 0
 	for s in range(1, 101):
 		Dice.begin_combat(s)
 		var state := CombatState.new()
@@ -91,6 +94,10 @@ func test_holes_never_exceed_the_ratio() -> void:
 					before += 1
 		var holes := before - state.valid_cells.size()
 		assert_int(holes).is_between(0, int(before * balance.arena_hole_ratio))
+		total_target += int(before * balance.arena_hole_ratio)
+		total_holes += holes
+	# Limite de baixo: no conjunto, a geração chega perto da fração pedida (~14%).
+	assert_float(float(total_holes) / total_target).is_greater(0.8)
 
 
 func test_disconnected_cells_are_detected() -> void:

@@ -44,10 +44,8 @@ var controller := CombatController.new(state, events)
 ## --- Arena procedural (so' combate local — ver CombatArena.generate_shape) ---
 ## Os numeros da arena vivem no BalanceConfig: arena_min/max_width,
 ## arena_min/max_height, arena_max_corner_cut e arena_hole_ratio.
-## Profundidade maxima do corte em cada canto (em celulas). So' corta canto,
-## nunca o meio da arena — garante que ela fica sempre conectada de ponta a
-## ponta, sem precisar verificar alcançabilidade depois de gerar.
-## (BalanceConfig.arena_max_corner_cut)
+## Profundidade maxima do corte em cada canto, em celulas
+## (BalanceConfig.arena_max_corner_cut).
 ## Fracao de celulas (do que sobrou depois dos cantos) que CombatArena.carve_holes
 ## tenta transformar em buraco (celula intransponivel, fora de valid_cells) —
 ## da' bifurcacoes/corredores em vez de sempre um octogono cheio. So' aceita
@@ -106,13 +104,6 @@ var _camera_focus_pos: Vector2i = Vector2i.ZERO
 var _press_pos: Vector2i = INVALID_CELL
 var _press_viewport_pos: Vector2 = Vector2.ZERO
 var _drag_mode: String = ""  ## "" (ainda indefinido) | "unit" | "camera"
-
-## --- Visao/tocha (item chave "Tocha", ver player.gd) ---
-## Fora do raio de visao limpa de toda unidade viva do time do jogador, a
-## celula escurece em faixas (ver CombatArena.vision_factor) — isso NAO esconde
-## nada de verdade da logica do jogo (a IA/alcance nao respeitam isso), so'
-## fica visualmente dificil de enxergar, dando o motivo pra precisar de luz
-## no mapa escurecido (ver addons/lit e o _build_ui abaixo).
 
 var units: Array[CombatUnit]:
 	get: return state.units
@@ -281,11 +272,6 @@ func _ready() -> void:
 
 func _get_owner_peer_id(unit: CombatUnit) -> int:
 	return unit_owner_peer.get(unit, 1)
-
-
-
-
-
 
 
 func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[CreatureData]) -> void:
@@ -924,10 +910,6 @@ func _cell_description(pos: Vector2i) -> String:
 			return ""
 
 
-
-
-
-
 ## Portão do começo de turno (CombatController.turn_gate): troca obrigatória
 ## (só solo, checada antes de avançar a vez) e fim de luta.
 func _turn_gate() -> StringName:
@@ -984,7 +966,7 @@ func _on_turn_ending(_unit: CombatUnit) -> void:
 		child.queue_free()
 
 ## Liga a cena ao controlador (uma vez por luta) e registra os handlers de
-## transição: as ações que ainda não saíram do combat.gd (Stories 1.7 e 1.10).
+## transição: a ação que ainda não saiu do combat.gd (fugir, Story 1.10).
 func _connect_controller() -> void:
 	if events.message_logged.is_connected(_log):
 		return
@@ -1405,7 +1387,8 @@ func _refresh_grid_ui() -> void:
 					polygon.color = _apply_highlight_tint(neutral, highlight)
 					marker.visible = false
 
-		## Visao/tocha: escurece em faixas quanto mais longe de toda unidade
+		## Visao/tocha (CombatArena.vision_factor; so' visual — a IA e o alcance
+		## nao respeitam a escuridao ate a Story 1.9): escurece em faixas quanto mais longe de toda unidade
 		## viva do jogador (ver CombatArena.VISION_* e vision_factor). So'
 		## visual — nao esconde nada da logica do jogo.
 		var vision_factor := CombatArena.vision_factor(state, pos)
@@ -1447,7 +1430,6 @@ func _refresh_hp_bar() -> void:
 	hp_bar.max_value = maxi(vida.max_value, 1)
 	hp_bar.value = vida.current_value
 	hp_bar_label.text = "%s — Vida: %d/%d" % [_hud_tracked_unit.creature.creature_name, vida.current_value, vida.max_value]
-
 
 
 ## Painel do topo-esquerda, logo abaixo de turn_label: agora so' mostra

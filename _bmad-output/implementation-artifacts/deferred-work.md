@@ -50,3 +50,7 @@ Achados reais que já existiam antes da mudança que os revelou. Cada item cita 
 
 - O log de rolagens começa fechado e não tem atalho (o EXPERIENCE.md pede Select / L e "aberto por padrão" no perfil Mesa); aberto, cobre parte da HUD do canto esquerdo. Resolver com o visual e os controles finais do combate (Epic 9).
 - Os textos do popup montados com `tr()` na criação (botão e título do log) não mudam se o idioma mudar com o jogo aberto. Resolver com a troca de idioma (Story 4.11).
+
+## Deferred from: code review of 1-7-arena-procedural-e-terreno-no-novo-modulo (2026-11-29)
+
+- `hit_landed` informa o dano rolado mesmo quando uma Guarda (Sobrevida, Ressurreição) ou o Portal do Fim impede o dano — vale para todos os golpes, não só a queda de árvore. Revisar junto com os efeitos (Story 1.8), quando o `deal_damage` puder dizer quanto dano entrou.
