@@ -2666,7 +2666,7 @@ func _use_defend() -> void:
 ## pode passar um valor vindo de EffectLevelScaling pra escalar por nivel
 ## (ver AbilityData.use_level_scaling / _use_special_ability abaixo).
 func _apply_effect(user_name: String, source_label: String, effect_type: EffectData.EffectType, magnitude: int, target: CombatUnit, duration_turns: int = -1) -> void:
-	if duration_turns < 0:
+	if duration_turns == -1:
 		duration_turns = BalanceConfig.current().effect_duration_turns
 	match effect_type:
 		EffectData.EffectType.CURA:

@@ -16,3 +16,9 @@ Achados reais que já existiam antes da mudança que os revelou. Cada item cita 
 - **XP dividida inclui criaturas que caíram.** `_apply_victory_xp` reparte entre todas de `_player_creatures_used`. Com a troca obrigatória, vencer depois de perder uma criatura ficou possível: a caída leva parte da XP (e pode subir de nível com vida 0). Decidir a regra com o usuário.
 - **Criatura que saiu pelo Portal do Fim pode voltar por troca voluntária.** Ela vai viva para o banco; a regra "saída de campo" não diz se é definitiva.
 - **Cliente coop nunca remove a cópia do monstro** (sem RPC de despawn) e não vê a transparência da recarga.
+
+## Deferred from: code review of 1-1-projeto-na-4-7-2-com-testes-e-ferramentas-base (2026-11-29)
+
+- **Cache estático compartilhado do `BalanceConfig`:** alterar `BalanceConfig.current()` em teste ou ferramenta de debug vaza para todo o jogo e deixa os testes dependentes de ordem. Motivo: não há mutação hoje; tratar quando surgir o primeiro teste que ajusta balanceamento (adicionar um gancho de reset/override).
+- **Sem validação dos valores do `BalanceConfig`:** mín > máx (obstáculos, HP de árvore, tamanho de arena), dado 0 em `tree_fall_damage_dice`, corte de canto grande demais. Motivo: o validador de conteúdo chega com o `ContentDB` (Story 1.11).
+- **Host e cliente com `balance.tres` diferentes no PvP:** os valores deixaram de ser constantes compiladas. Motivo: checagem de versão do jogo no lobby do PvP (Epic 8).

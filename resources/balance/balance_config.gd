@@ -2,7 +2,9 @@ class_name BalanceConfig
 extends Resource
 ## Números de regra de jogo num lugar só (arquitetura: Cross-cutting Concerns >
 ## Configuration). Os sistemas leem daqui em vez de constantes espalhadas.
-## A instância usada pelo jogo é res://data/balance/balance.tres.
+## A instância usada pelo jogo é res://data/balance/balance.tres, que é a fonte
+## da verdade: os valores estão escritos nela. Os padrões abaixo só valem se o
+## .tres não carregar (fallback com aviso); mantê-los iguais ao .tres.
 ## Valores iniciais = constantes antigas do protótipo (Story 1.1 não muda regra).
 
 const DEFAULT_PATH := "res://data/balance/balance.tres"

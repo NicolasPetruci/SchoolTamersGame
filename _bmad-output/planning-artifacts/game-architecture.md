@@ -357,7 +357,7 @@ func load_slot(slot: int) -> Dictionary:
 ### Logging
 
 **Format:** `[HH:MM:SS.mmm][NÍVEL][categoria] mensagem` em texto puro.
-**Destination:** console e `user://logs/latest.log`, guardando os 5 últimos arquivos.
+**Destination:** console e `user://logs/game/latest.log` (subpasta própria, porque o Godot grava os logs dele em `user://logs`), guardando os 5 últimos arquivos. Se outra instância do jogo estiver com o `latest.log` aberto, a nova usa `latest_<pid>.log`.
 
 **Log Levels:**
 - **ERROR / WARN:** sempre, inclusive em release.
@@ -770,7 +770,7 @@ O valor de `CanvasLayer.layer` é global. Todo overlay novo usa esta tabela:
 - **Escopo:** só funções puras e serviços sem nó (regras de combate, XP, amizade, calendário, migração
   de save). A UI não é testada automaticamente.
 - **Determinismo:** `Dice.seed(n)` no início de cada teste com dado.
-- **Execução:** pela CLI do gdUnit4 antes de cada commit de regra, e no CI quando ele existir.
+- **Execução:** pela CLI do gdUnit4 antes de cada commit de regra, e no CI quando ele existir: `addons\gdUnit4\runtest.cmd --godot_binary <Godot_v4.7.2-stable_win64_console.exe> --headless --ignoreHeadlessMode -c -a res://tests`. O `--ignoreHeadlessMode` é necessário porque os testes rodam sem janela (só testes sem UI). Os relatórios saem em `reports/` (ignorada no git; apagar antes de abrir o editor).
 
 **Example:**
 

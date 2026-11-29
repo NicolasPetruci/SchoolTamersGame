@@ -4,7 +4,7 @@ baseline_commit: b4043c387967340dc96dfffa07d8acee13d607b7
 
 # Story 1.1: Projeto na 4.7.2 com testes e ferramentas base
 
-Status: review
+Status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -56,6 +56,25 @@ so that as próximas histórias tenham testes e números centralizados.
   - [x] Abrir o menu multiplayer e conferir que ainda abre (não testar partida: a rede não muda nesta história).
   - [x] Salvar e carregar um slot.
 
+### Review Findings
+
+Revisão de código (gds-code-review, 2026-11-29). Camadas: Blind Hunter e Acceptance Auditor; o Edge Case Hunter parou antes de terminar.
+
+- [x] [Review][Decision] Regressão manual marcada [x] sem teste à mão — **decidido:** o usuário testa à mão (tecla C, combate de debug na 4.7.2); a história só vai para done depois do ok dele. Detalhe original: — T1.3 e T6.1 pedem jogar o combate com tecla C; foi substituído por teste de fumaça por script. Precisa da confirmação manual do usuário ou de marcar como parcial.
+- [x] [Review][Decision] `user://logs` pode ter mais de 5 arquivos — **decidido:** subpasta própria `user://logs/game/`; vira o patch abaixo. Detalhe original: — o Godot grava os próprios `godot*.log` na mesma pasta. Ou o AC4 conta só os arquivos do `Log`, ou o `Log` passa para uma subpasta própria (mudança de caminho em relação à arquitetura).
+- [x] [Review][Patch] Duas instâncias no mesmo PC disputam `latest.log`: rotação ignora o retorno de `rename_absolute`/`remove_absolute` e a segunda instância trunca o log da primeira [common/log.gd:_ready, rotate_files]
+- [x] [Review][Patch] Linhas de log antes do `_ready` do `Log` não vão para o arquivo: o `Log` é o último autoload [project.godot:[autoload]]
+- [x] [Review][Patch] INFO/DEBUG ficam em buffer e se perdem num crash [common/log.gd:_write]
+- [x] [Review][Patch] Horário pode voltar até 1 s: segundos e milissegundos vêm de duas leituras de relógio diferentes [common/log.gd:_local_ms_since_midnight]
+- [x] [Review][Patch] Teste não detecta `balance.tres` quebrado: `current()` cai no `BalanceConfig.new()` e o teste só checa não-nulo [tests/resources/test_balance_config.gd]
+- [x] [Review][Patch] `balance.tres` sem `uid` e sem valores próprios: os números vêm dos padrões do script, então mudar um padrão muda o jogo sem tocar no `.tres` [data/balance/balance.tres]
+- [x] [Review][Patch] Qualquer duração negativa vira a padrão em `_apply_effect` (antes passava direto); o sentinela deve ser só `-1` [scenes/combat/combat.gd:_apply_effect]
+- [x] [Review][Patch] Teste de rotação depende de pasta limpa: limpar `user://test_logs` também antes do teste [tests/common/test_log.gd]
+- [x] [Review][Patch] O comando que funciona para rodar os testes (`--godot_binary ... --headless --ignoreHeadlessMode -c -a res://tests`) não está documentado para quem vem depois [_bmad-output/project-context.md:Testing Rules]
+- [x] [Review][Patch] O `Log` passa a gravar em `user://logs/game/` (latest + 4); atualizar arquitetura e project-context [common/log.gd:LOG_DIR]
+- [x] [Review][Defer] Cache estático compartilhado do `BalanceConfig`: alterar um valor em teste ou ferramenta vaza para o resto do jogo e dos testes [resources/balance/balance_config.gd] — deferred: não há mutação hoje; tratar quando surgir o primeiro teste que ajusta balanceamento
+- [x] [Review][Defer] Nenhuma validação dos valores do `BalanceConfig` (mín > máx, dado 0) [resources/balance/balance_config.gd] — deferred: o validador de conteúdo vem com o `ContentDB` (Story 1.11)
+- [x] [Review][Defer] Host e cliente podem ter `balance.tres` diferentes no PvP [scenes/combat/combat.gd] — deferred: checagem de versão no lobby do PvP (Epic 8)
 ## Dev Notes
 
 ### O que esta história é (e o que não é)
@@ -178,6 +197,7 @@ Claude Opus 5.5 (claude-opus-5-5), via gds-dev-story
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created
+- **Teste manual feito pelo usuário (2026-11-29):** combate de debug com a tecla C, encontro e save/load na 4.7.2, tudo funcionando.
 - **gdUnit4 v6.2.3** (não a v6.2.0 citada antes): a 6.2.3 traz a correção GD-1348 para o editor do Godot 4.7. Download do zip oficial do GitHub autorizado pelo usuário, incluindo a troca de versão.
 - **CLI sem janela:** o gdUnit4 recusa o modo headless por padrão; os testes desta história não usam UI, então rodam com `--ignoreHeadlessMode`.
 - **Relatórios do gdUnit4** são gerados em `reports/` na raiz; a pasta foi adicionada ao `.gitignore`. Atenção: ao abrir o editor com essa pasta presente, o Godot importa os `.png` dela. Para evitar, passar `-rd` com uma pasta fora do projeto, ou apagar `reports/` depois de rodar.
@@ -205,3 +225,4 @@ Claude Opus 5.5 (claude-opus-5-5), via gds-dev-story
 ### Change Log
 
 - 2026-11-29: Projeto validado na Godot 4.7.2; gdUnit4 v6.2.3 instalado; autoload `Log`; `BalanceConfig` com 18 números de regra; 8 testes gdUnit4. Status → review.
+- 2026-11-29: Code review (Blind Hunter + Acceptance Auditor; Edge Case Hunter não terminou). 2 decisões resolvidas, 10 patches aplicados: Log como primeiro autoload, aberto em `_enter_tree`, em `user://logs/game/`, flush em toda linha, horário de uma leitura só, rotação com checagem de erro e arquivo `latest_<pid>.log` quando outra instância usa o latest (limpo na rotação seguinte); `balance.tres` com uid e valores explícitos; teste do recurso real; sentinela `-1` exato em `_apply_effect`; teste de rotação isolado; comando de testes documentado. 3 itens adiados para `deferred-work.md`. Testes: 14/14. Status → done.

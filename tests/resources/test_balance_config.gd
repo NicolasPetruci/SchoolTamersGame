@@ -1,10 +1,17 @@
 extends GdUnitTestSuite
 ## Garante que o BalanceConfig nasce com os MESMOS valores das constantes que
-## ele substituiu (Story 1.1 não pode mudar comportamento de jogo).
+## ele substituiu (Story 1.1 não pode mudar comportamento de jogo) e que o
+## jogo lê o recurso de verdade, não o fallback.
 
 
-func test_default_resource_loads() -> void:
-	assert_object(BalanceConfig.current()).is_not_null()
+func test_default_resource_exists_and_loads_as_balance_config() -> void:
+	assert_bool(ResourceLoader.exists(BalanceConfig.DEFAULT_PATH)).is_true()
+	var res := load(BalanceConfig.DEFAULT_PATH)
+	assert_bool(res is BalanceConfig).is_true()
+
+
+func test_current_returns_the_resource_not_the_fallback() -> void:
+	assert_str(BalanceConfig.current().resource_path).is_equal(BalanceConfig.DEFAULT_PATH)
 
 
 func test_values_match_previous_constants() -> void:

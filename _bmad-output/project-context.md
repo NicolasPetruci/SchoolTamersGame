@@ -132,7 +132,8 @@ Em qualquer conflito, `game-architecture.md` prevalece.
   migração de save). A UI não é testada automaticamente.
 - Os testes espelham `systems/` (`tests/systems/combat/test_combat_rules.gd`, com `extends GdUnitTestSuite`).
 - Teste com dado chama `Dice.seed(n)` antes.
-- Rodar os testes de regra pela CLI do gdUnit4 antes de commitar uma mudança de regra.
+- Rodar os testes de regra pela CLI do gdUnit4 antes de commitar uma mudança de regra: `addons\gdUnit4\runtest.cmd --godot_binary <Godot_v4.7.2-stable_win64_console.exe> --headless --ignoreHeadlessMode -c -a res://tests` (sem janela, por isso o `--ignoreHeadlessMode`; relatórios em `reports/`, ignorada no git).
+- [ALVO] O `Log` grava em `user://logs/game/latest.log` (os `godot*.log` do engine ficam em `user://logs`).
 - Lógica nova de regra vai em função pura e testável, nunca presa a nó de UI.
 - Ao mudar o combate, testar manualmente os 3 modos: solo, host e cliente (2 instâncias).
 - Ao entregar algo não testado em execução, dizer isso explicitamente.

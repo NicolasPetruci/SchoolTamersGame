@@ -17,11 +17,11 @@ config/icon="res://icon.svg"
 
 [autoload]
 
+Log="*res://common/log.gd"
 GameState="*res://common/game_state.gd"
 SaveManager="*res://common/save_manager.gd"
 NetworkManager="*res://common/network_manager.gd"
 LitManager="*uid://brf2hvdtyyw3q"
-Log="*res://common/log.gd"
 
 [display]
 

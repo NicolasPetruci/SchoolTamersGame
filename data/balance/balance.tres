@@ -1,6 +1,24 @@
-[gd_resource type="Resource" script_class="BalanceConfig" format=3]
+[gd_resource type="Resource" script_class="BalanceConfig" format=3 uid="uid://bbxn2s5qo8cfq"]
 
 [ext_resource type="Script" path="res://resources/balance/balance_config.gd" id="1_balance"]
 
 [resource]
 script = ExtResource("1_balance")
+effect_duration_turns = 3
+bonus_actions_per_combat = 3
+xp_percent_of_enemy_level = 0.1
+category_weakness_multiplier = 1.5
+flee_threshold = 10
+arena_min_width = 7
+arena_max_width = 20
+arena_min_height = 5
+arena_max_height = 20
+arena_max_corner_cut = 4
+arena_hole_ratio = 0.14
+rock_height = 1
+min_obstacles = 4
+max_obstacles = 7
+tree_min_hp = 1
+tree_max_hp = 5
+tree_fall_damage_dice = 6
+litter_chance = 0.3
