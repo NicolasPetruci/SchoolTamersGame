@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>School Tamers — Caderno do Aluno (aba Calendário)</title>
+<style>
+/* Governado por: DESIGN.md (Colors: paper, ink, star-gold; Components: notebook-page, notebook-tab,
+   calendar-strip; Elevation: o Caderno escurece o mundo a 60%) e EXPERIENCE.md (Information Architecture:
+   Caderno do Aluno com 8 abas; Component Patterns: Aba do caderno; State Patterns: Advertências, Beat pendente,
+   Região prestes a fechar; Key Flows: Lia, passo 3). Base 640x360 em escala 2x. Fonte pixel real a definir. */
+:root{--n9:#141a2e;--paper:#efe4c8;--shade:#d9caa3;--ink:#2b2118;--soft:#5a4a3a;--gold:#f2c14e;--txt:#f2ecdd}
+body{margin:0;background:#000;display:flex;justify-content:center;font-family:"Courier New",monospace}
+.screen{position:relative;width:1280px;height:720px;overflow:hidden;background:#0e1325}
+.world{position:absolute;inset:0;background:radial-gradient(circle at 40% 55%,#3a4466 0,#141a2e 45%,#0a0e1c 100%)}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.6)}
+.book{position:absolute;left:110px;top:60px;width:980px;height:600px;display:flex;box-shadow:4px 4px 0 #000}
+.page{flex:1;background:var(--paper);color:var(--ink);padding:34px 38px;position:relative;border:3px solid var(--shade)}
+.page.left{border-right:2px dashed var(--shade)}
+.page h1{margin:0 0 4px;font-size:30px;letter-spacing:1px}
+.sub{color:var(--soft);font-size:18px;margin-bottom:18px}
+table{border-collapse:collapse;width:100%;font-size:17px}
+td,th{border:1px solid var(--shade);padding:6px;text-align:center}
+th{background:var(--shade)}
+.aula{background:#f7d98a}
+.beat{color:#a0262e;font-weight:bold}
+.today{outline:3px solid var(--gold)}
+.note{font-size:18px;margin:10px 0}
+.warn{display:inline-block;padding:2px 8px;background:#e8a33d;color:#000}
+.pgnum{position:absolute;bottom:12px;right:20px;color:var(--soft);font-size:16px}
+.tabs{position:absolute;right:-118px;top:24px;display:flex;flex-direction:column;gap:6px}
+.tab{width:116px;padding:9px 8px;background:var(--shade);color:var(--ink);font-size:16px;border:2px solid #b9a77c;border-left:none}
+.tab.on{background:var(--gold);width:126px;font-weight:bold}
+.strip{position:absolute;right:0;top:0;background:var(--n9);color:var(--txt);padding:10px 22px 10px 46px;font-size:20px;clip-path:polygon(10% 0,100% 0,100% 100%,0 100%)}
+.strip b{color:var(--gold);font-size:26px}
+.hint{position:absolute;bottom:14px;left:0;right:0;text-align:center;color:var(--txt);font-size:17px}
+.glyph{display:inline-block;padding:0 6px;background:#555;border-radius:3px;margin:0 4px}
+</style></head><body>
+<div class="screen">
+  <div class="world"></div><div class="scrim"></div>
+  <div class="strip"><b>12</b> Mar · Qui · Noite ☾ · Cota ●●○○ · 340 moedas</div>
+
+  <div class="book">
+    <div class="page left">
+      <h1>Calendário</h1>
+      <div class="sub">Semana 2 · Região 1: Litoral (Vila Allegria)</div>
+      <table>
+        <tr><th></th><th>Seg</th><th>Ter</th><th>Qua</th><th class="today">Qui</th><th>Sex</th><th>Sáb</th><th>Dom</th></tr>
+        <tr><th>Manhã</th><td class="aula">Ciências<br>Sadal ✓</td><td></td><td class="aula">Magia<br>Vega ✗</td><td class="today"></td><td class="aula">Táticas<br>Dabih</td><td></td><td></td></tr>
+        <tr><th>Tarde</th><td></td><td class="aula">Combate ✓</td><td></td><td class="today"></td><td></td><td></td><td></td></tr>
+        <tr><th>Noite</th><td></td><td></td><td></td><td class="today">Toque de<br>recolher</td><td></td><td class="beat">✉ ?</td><td></td></tr>
+      </table>
+      <div class="note">Cota da semana: <b>2 de 4 aulas</b></div>
+      <div class="note">Advertências: <span class="warn">1 / 10</span> (faltei a Magia Arcana)</div>
+      <div class="pgnum">p. 14</div>
+    </div>
+    <div class="page">
+      <h1>Anotações</h1>
+      <div class="sub">O que não posso esquecer</div>
+      <div class="note">• A Agatha pediu ajuda numa missão na Vila Allegria.</div>
+      <div class="note">• O ovo do Lobo Negro do Mar choca em <b>3 dias</b>.</div>
+      <div class="note">• Provação do Xamã Tobias: <b>semana 3</b>.</div>
+      <div class="note">• Carta dos pais: fim do mês.</div>
+      <div class="note" style="color:#a0262e">• Sábado à noite: algo vai acontecer na escola…</div>
+      <div class="pgnum">p. 15</div>
+      <div class="tabs">
+        <div class="tab on">Calendário</div><div class="tab">Bolsa</div><div class="tab">Criaturas</div><div class="tab">Bestiário</div>
+        <div class="tab">Amizades</div><div class="tab">Missões</div><div class="tab">Biblioteca</div><div class="tab">Opções</div>
+      </div>
+    </div>
+  </div>
+  <div class="hint"><span class="glyph">LB</span><span class="glyph">RB</span> trocar aba · <span class="glyph">A</span> ver dia · <span class="glyph">B</span> fechar caderno</div>
+</div>
+</body></html>
