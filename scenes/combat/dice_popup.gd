@@ -17,6 +17,11 @@ const COLOR_NATURAL_1 := Color("#8b5cf6")
 const SHOW_SECONDS := 1.5
 const FADE_SECONDS := 0.3
 const DIE_FONT_SIZE := 24
+## Botão do log no canto de baixo (distância do pé da tela) e o painel logo
+## acima dele.
+const TOGGLE_TOP := -44
+const LOG_GAP := 8
+const LOG_HEIGHT := 360
 
 var history: Array[String] = []
 
@@ -70,22 +75,27 @@ func _build() -> void:
 	_die_defender = _die_label()
 	row.add_child(_die_defender)
 
-	_toggle = Button.new()
-	_toggle.text = tr("ROLL_LOG.TOGGLE")
-	_toggle.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_toggle.offset_left = 12
-	_toggle.offset_top = -44
-	_toggle.pressed.connect(toggle_log)
-	root.add_child(_toggle)
-
+	## O painel termina ACIMA do botão: antes ia até o pé da tela, cobria o
+	## botão e o clique para fechar caía no painel (o log não minimizava).
 	_log_panel = PanelContainer.new()
 	_log_panel.add_theme_stylebox_override("panel", _panel_style())
 	_log_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_log_panel.offset_left = 12
-	_log_panel.offset_top = -420
-	_log_panel.custom_minimum_size = Vector2(520, 360)
+	_log_panel.offset_top = TOGGLE_TOP - LOG_GAP - LOG_HEIGHT
+	_log_panel.offset_bottom = TOGGLE_TOP - LOG_GAP
+	_log_panel.custom_minimum_size = Vector2(520, LOG_HEIGHT)
 	_log_panel.visible = false
 	root.add_child(_log_panel)
+
+	## Depois do painel: fica por cima, sempre clicável.
+	_toggle = Button.new()
+	_toggle.text = tr("ROLL_LOG.TOGGLE")
+	_toggle.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_toggle.offset_left = 12
+	_toggle.offset_top = TOGGLE_TOP
+	_toggle.offset_bottom = -12
+	_toggle.pressed.connect(toggle_log)
+	root.add_child(_toggle)
 	var box := VBoxContainer.new()
 	_log_panel.add_child(box)
 	var title := Label.new()
