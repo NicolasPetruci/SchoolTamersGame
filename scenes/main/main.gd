@@ -86,7 +86,7 @@ func _ready() -> void:
 	_spawn_healer_npc()
 
 	if not _is_multiplayer_active() or multiplayer.is_server():
-		_spawn_wild_monster(BalanceConfig.current().wild_species_pool[2], _grid_to_iso(2, grid_size - 2))
+		_spawn_wild_monster(BalanceConfig.current().initial_wild_species, _grid_to_iso(2, grid_size - 2))
 		_spawn_scenery()
 		_setup_wild_spawn_timer()
 
@@ -230,15 +230,20 @@ func _faint() -> void:
 func _start_debug_combat() -> void:
 	if in_combat:
 		return
+	var config := BalanceConfig.current()
+	var player_creature := CreatureFactory.from_species(config.debug_player_species)
+	var enemy_creature := CreatureFactory.from_species(config.debug_enemy_species)
+	if player_creature == null or enemy_creature == null:
+		Log.error("content", "Combate de debug sem especie valida (debug_player_species/debug_enemy_species)")
+		return
 	_enter_combat()
 
 	var combat := combat_scene.instantiate()
 	add_child(combat)
 	combat.finished.connect(_on_combat_finished.bind(combat, null))
 
-	var config := BalanceConfig.current()
-	var player_team: Array[CreatureData] = [CreatureFactory.from_species(config.debug_player_species)]
-	var enemy_team: Array[CreatureData] = [CreatureFactory.from_species(config.debug_enemy_species)]
+	var player_team: Array[CreatureData] = [player_creature]
+	var enemy_team: Array[CreatureData] = [enemy_creature]
 	combat.start_combat(player_team, enemy_team)
 
 ## Cria um avatar POR PEER ja conectado (host = sempre peer 1, mais quem
@@ -268,10 +273,15 @@ func _setup_multiplayer_players() -> void:
 		if id == multiplayer.get_unique_id():
 			player = avatar
 
+## Espécie desconhecida (id errado no BalanceConfig): não spawna (o
+## ContentDB já registrou o erro) e devolve null.
 func _spawn_wild_monster(species_id: StringName, spawn_position: Vector2) -> CharacterBody2D:
+	var creature := CreatureFactory.from_species(species_id)
+	if creature == null:
+		return null
 	var monster := wild_monster_scene.instantiate()
 	monster.name = "WildMonster%d" % _wild_monster_next_id
-	monster.creature = CreatureFactory.from_species(species_id)
+	monster.creature = creature
 	monster.position = spawn_position
 	monster.player_bumped.connect(_on_wild_monster_bumped.bind(monster))
 	wild_monsters.append(monster)
@@ -288,9 +298,12 @@ func _spawn_wild_monster(species_id: StringName, spawn_position: Vector2) -> Cha
 ## visualmente e receber a posicao via wild_monster.gd:rpc_receive_position.
 @rpc("authority", "call_remote", "reliable")
 func rpc_spawn_wild_monster(id: int, species_id: String, spawn_position: Vector2) -> void:
+	var creature := CreatureFactory.from_species(StringName(species_id))
+	if creature == null:
+		return
 	var monster := wild_monster_scene.instantiate()
 	monster.name = "WildMonster%d" % id
-	monster.creature = CreatureFactory.from_species(StringName(species_id))
+	monster.creature = creature
 	monster.position = spawn_position
 	add_child(monster)
 
@@ -343,7 +356,9 @@ func _on_wild_monster_bumped(monster: CharacterBody2D) -> void:
 
 		var player_team: Array[CreatureData] = []
 		for id in BalanceConfig.current().coop_player_species:
-			player_team.append(CreatureFactory.from_species(id))
+			var ally := CreatureFactory.from_species(id)
+			if ally != null:
+				player_team.append(ally)
 		var enemy_team: Array[CreatureData] = [monster.creature.duplicate(true)]
 		combat.start_combat(player_team, enemy_team)
 
@@ -352,6 +367,11 @@ func _on_wild_monster_bumped(monster: CharacterBody2D) -> void:
 
 	var player_team: Array[CreatureData] = GameState.player.inventory.tamed_creatures
 	var enemy_team := EncounterBuilder.build(monster.creature.species_id, Dice.world)
+	if enemy_team.is_empty():
+		## Monstro sem espécie conhecida: luta contra ele mesmo, em vez de uma
+		## vitória instantânea sem inimigos.
+		Log.warn("content", "Encontro sem especie conhecida ('%s'); usando o proprio monstro" % monster.creature.species_id)
+		enemy_team.append(monster.creature.duplicate(true))
 	combat.start_combat(player_team, enemy_team)
 
 ## So' o CLIENTE recebe isso. O nome/especie exibido da criatura inimiga
@@ -375,8 +395,13 @@ func rpc_start_coop_combat(host_id: int, client_id: int) -> void:
 	## Placeholder: o estado real chega no primeiro rpc_apply_state do host.
 	var player_team: Array[CreatureData] = []
 	for id in BalanceConfig.current().coop_player_species:
-		player_team.append(CreatureFactory.from_species(id))
-	var enemy_team: Array[CreatureData] = [CreatureFactory.from_species(BalanceConfig.current().debug_player_species)]
+		var ally := CreatureFactory.from_species(id)
+		if ally != null:
+			player_team.append(ally)
+	var enemy_team: Array[CreatureData] = []
+	var placeholder := CreatureFactory.from_species(BalanceConfig.current().coop_client_enemy_placeholder)
+	if placeholder != null:
+		enemy_team.append(placeholder)
 	combat.start_combat(player_team, enemy_team)
 
 func _on_client_combat_finished(_victory: bool, combat: CanvasLayer) -> void:
@@ -467,6 +492,8 @@ func _on_wild_spawn_timer_timeout() -> void:
 		return
 
 	var species_id := _pick_wild_species_preferring_new()
+	if species_id == &"":
+		return
 	var spawn_position := _find_wild_spawn_position()
 	_spawn_wild_monster(species_id, spawn_position)
 
@@ -475,6 +502,8 @@ func _on_wild_spawn_timer_timeout() -> void:
 ## estiverem presentes, sorteia qualquer uma.
 func _pick_wild_species_preferring_new() -> StringName:
 	var pool := BalanceConfig.current().wild_species_pool
+	if pool.is_empty():
+		return &""
 	var present_species := {}
 	for monster in wild_monsters:
 		if is_instance_valid(monster) and monster.creature != null:

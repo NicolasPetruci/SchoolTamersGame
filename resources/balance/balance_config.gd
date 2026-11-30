@@ -40,8 +40,11 @@ const DEFAULT_PATH := "res://data/balance/balance.tres"
 @export var tree_fall_damage_dice: int = 6
 
 @export_group("Encontros")
-## Chance de um encontro selvagem vir em ninhada (1d6 cópias).
+## Chance de um encontro selvagem vir em ninhada.
 @export var litter_chance: float = 0.3
+## Dado do tamanho da ninhada (1dN cópias). 1d4: o teto de 4 sem pesar o 4
+## (revisão da Story 1.11; o 1d6 limitado a 4 dava 4 em metade das ninhadas).
+@export var litter_die: int = 4
 ## Teto de inimigos selvagens na grade (FR15); a ninhada também para aqui.
 @export var max_wild_enemies: int = 4
 ## Chance de o encontro juntar criaturas de OUTRAS espécies do pool (grupo
@@ -51,6 +54,8 @@ const DEFAULT_PATH := "res://data/balance/balance.tres"
 @export var mixed_group_extra_die: int = 2
 ## Espécies (ids do ContentDB) que aparecem como monstro selvagem no mapa.
 @export var wild_species_pool: Array[StringName] = [&"slime", &"lobo_sombrio", &"fera_vermelha"]
+## Monstro que já começa no mapa (solo/host).
+@export var initial_wild_species: StringName = &"fera_vermelha"
 
 @export_group("Debug")
 ## Combate de debug (tecla C): criatura do jogador contra a do inimigo.
@@ -58,6 +63,8 @@ const DEFAULT_PATH := "res://data/balance/balance.tres"
 @export var debug_enemy_species: StringName = &"lobo_sombrio"
 ## Luta coop em rede (MVP): as criaturas fixas dos dois jogadores.
 @export var coop_player_species: Array[StringName] = [&"slime", &"lobo_sombrio"]
+## Inimigo provisório do coop no cliente (o real chega no rpc_apply_state).
+@export var coop_client_enemy_placeholder: StringName = &"slime"
 
 static var _current: BalanceConfig
 

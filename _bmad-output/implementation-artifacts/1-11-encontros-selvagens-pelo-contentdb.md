@@ -4,7 +4,7 @@ baseline_commit: 652c84e2cb427a3c94be04280f49b6bae046ad47
 
 # Story 1.11: Encontros selvagens pelo ContentDB
 
-Status: review
+Status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -51,6 +51,20 @@ so that as lutas variem.
 - [x] **T7. Regressão** (AC: 6)
   - [x] Fumaças (hash `6dbc9312…` igual; os scripts `smoke/` que usam `wild_monsters[0]`/`_on_wild_monster_bumped` seguem funcionando). Atualizar o project-context ("[ATUAL] O pool selvagem vive em duas listas paralelas…" sai) — **só a linha do pool**, sem reescrever o resto.
   - [x] Pedir ao usuário: rodar `tools/validate_content.gd` no editor; no jogo, esbarrar em monstros algumas vezes e ver lutas com 1–4 inimigos (ninhada e misto).
+
+### Review Findings
+
+- [x] [Review][Decision] Teto da ninhada distorce a distribuição — **Decidido: rolar 1d4** (`BalanceConfig.litter_die = 4`). com 1d6 limitado a 4, os resultados 4, 5 e 6 viram 4: metade das ninhadas vem com 4 criaturas (a ¼ da vida). Opções: manter (GDD literal: "1d6 cópias, limitada a 4"), rolar 1d4, ou rolar de novo acima de 4.
+- [x] [Review][Decision] Vida no grupo misto — **Decidido: manter** (a divisão é regra da ninhada; extras com vida cheia, documentado no `EncounterBuilder`). a vida é dividida só entre as cópias da ninhada; os extras de outra espécie entram com vida cheia (ninhada 2 + 2 extras = dois com ½ e dois inteiros). Opções: manter, ou dividir a vida de todos pelo tamanho do grupo inteiro.
+- [x] [Review][Patch] Id de espécie inválido no `BalanceConfig` deixa criatura nula: o spawn cria monstro com `creature = null` (o esbarrão quebra) e debug/coop põem null no time; o `ContentDB` não valida no boot [scenes/main/main.gd, common/content_db.gd]
+- [x] [Review][Patch] Encontro com monstro sem `species_id` (ex.: o padrão do `wild_monster.gd`, um `preload` do modelo) sai com 0 inimigos → vitória instantânea; o padrão do `wild_monster.gd` também expõe o modelo compartilhado [systems/exploration/encounter_builder.gd, scenes/wild_monster/wild_monster.gd:9, scenes/main/main.gd]
+- [x] [Review][Patch] Spawn inicial com índice fixo `wild_species_pool[2]` (pool menor que 3 quebra o boot) e pool vazio quebra o sorteio [scenes/main/main.gd]
+- [x] [Review][Patch] Dado da ninhada (6) fixo no código; o provisório do coop no cliente lê `debug_player_species` [systems/exploration/encounter_builder.gd, scenes/main/main.gd]
+- [x] [Review][Patch] Id duplicado em subpastas: em jogo vence o último sem aviso [common/content_db.gd:load_species]
+- [x] [Review][Patch] Testes fracos: nível da fábrica confere o modelo com valor derivado dele mesmo; determinismo só pelos ids; nada prova que o `randf` do misto não é consumido com o time cheio ou pool de uma espécie [tests/common/test_creature_factory.gd, tests/systems/exploration/test_encounter_builder.gd]
+- [x] [Review][Patch] Dev Agent Record sem os `.uid` novos, `sprint-status.yaml` e o próprio arquivo; `docs/data-models.md` ainda cita `creature/exemplo_*.tres` [_bmad-output/implementation-artifacts/1-11-encontros-selvagens-pelo-contentdb.md, docs/data-models.md]
+- [x] [Review][Defer] O modelo da espécie é a mesma instância que o `preload` do `player.gd` e a `exemplo_bolsa.tres` usam: "somente leitura" só por convenção (hoje o starter é duplicado e a bolsa de exemplo não é carregada) [common/content_db.gd:species] — deferred, pre-existing
+- [x] [Review][Defer] `duplicate(true)` não copia sub-recurso que mora em outro `.tres` (externo); hoje os das espécies são embutidos [common/creature_factory.gd] — deferred, pre-existing
 
 ## Dev Notes
 
@@ -144,6 +158,10 @@ Claude Opus 5.5 (claude-opus-5-5)
 - tests/common/test_creature_factory.gd (NEW)
 - tests/systems/exploration/test_encounter_builder.gd (NEW)
 - tests/fixtures/content/species/bom.tres, Id Ruim.tres, nao_criatura.tres, sub/bom.tres (NEW)
+- common/content_db.gd.uid, common/creature_factory.gd.uid, systems/exploration/encounter_builder.gd.uid, tools/validate_content.gd.uid, tests/common/test_content_db.gd.uid, tests/common/test_creature_factory.gd.uid, tests/systems/exploration/test_encounter_builder.gd.uid (NEW, gerados pelo editor)
+- docs/data-models.md (UPDATE, revisão)
+- _bmad-output/implementation-artifacts/sprint-status.yaml (UPDATE)
+- _bmad-output/implementation-artifacts/1-11-encontros-selvagens-pelo-contentdb.md (UPDATE)
 - project.godot (UPDATE)
 - resources/creature/creature.gd (UPDATE)
 - resources/balance/balance_config.gd (UPDATE)
@@ -157,3 +175,4 @@ Claude Opus 5.5 (claude-opus-5-5)
 ## Change Log
 
 - 2026-11-30: Implementação da Story 1.11. `ContentDB` (espécies por id) e validador, `CreatureFactory`, `EncounterBuilder` (até 4, ninhada 1d6 limitada a 4, misto 1d2 de outras espécies); `main.gd` sem listas paralelas nem `preload` de criatura. 15 testes novos; 274 passam; hash da fumaça igual.
+- 2026-11-30: Ajustes da revisão de código. Ninhada em 1d4 (`litter_die`; decisão do usuário) e extras do misto com vida cheia (mantido). Id inválido não quebra: spawn pula, debug não abre, coop ignora, encontro sem espécie usa o próprio monstro; `ContentDB` valida no boot e avisa id duplicado; `initial_wild_species` e `coop_client_enemy_placeholder` no `BalanceConfig`; `wild_monster.gd` sem o modelo como padrão; testes mais fortes (+5); `docs/data-models.md` com os caminhos novos. 279 testes passam; hash da fumaça igual. 2 itens adiados.

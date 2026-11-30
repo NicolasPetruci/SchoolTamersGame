@@ -19,11 +19,14 @@ func test_copy_is_deep_and_template_untouched() -> void:
 
 func test_level_up_applies_growth() -> void:
 	var template: CreatureData = ContentDB.species(&"slime")
-	var target := template.level + 2
-	var copy := CreatureFactory.from_species(&"slime", target)
-	assert_int(copy.level).is_equal(target)
-	assert_int(copy.vida.max_value).is_equal(template.vida.max_value + 2 * template.growth.vida_per_level)
-	assert_int(template.level).is_equal(target - 2)
+	var level_before := template.level
+	var vida_before := template.vida.max_value
+	var copy := CreatureFactory.from_species(&"slime", level_before + 2)
+	assert_int(copy.level).is_equal(level_before + 2)
+	assert_int(copy.vida.max_value).is_equal(vida_before + 2 * template.growth.vida_per_level)
+	# o modelo não subiu junto
+	assert_int(template.level).is_equal(level_before)
+	assert_int(template.vida.max_value).is_equal(vida_before)
 
 
 func test_lower_or_zero_level_keeps_template_level() -> void:

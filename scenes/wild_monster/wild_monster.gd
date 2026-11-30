@@ -6,7 +6,9 @@ signal player_bumped
 
 const BUMP_DISTANCE := 32.0
 
-@export var creature: CreatureData = preload("res://data/species/fera_vermelha.tres")
+## Posta pelo main.gd (CreatureFactory) antes do add_child; sem padrão para
+## não expor o modelo do ContentDB (Story 1.11).
+@export var creature: CreatureData
 @export var speed: float = 60.0
 @export var wander_radius: float = 220.0
 

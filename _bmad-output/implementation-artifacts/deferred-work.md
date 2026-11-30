@@ -72,3 +72,8 @@ Achados reais que já existiam antes da mudança que os revelou. Cada item cita 
 
 - A criatura que saiu pelo Portal do Fim ainda entra na divisão do XP da vitória (`player_creatures_used`). Resolver junto com o XP dividido entre criaturas que caíram.
 - Coop em rede: se um jogador foge e o outro cai depois, `battle_outcome` devolve fuga para os dois (basta uma unidade do time com `has_fled`). Mesma regra do protótipo; rever com o PvP/rede (Epic 8).
+
+## Deferred from: code review of 1-11-encontros-selvagens-pelo-contentdb (2026-11-30)
+
+- O modelo de espécie do `ContentDB` é a mesma instância em cache que o `preload` do `starter_creature` (`player.gd`) e a `resources/inventory/exemplo_bolsa.tres` usam: o "somente leitura" vale por convenção. Hoje o starter é duplicado e a bolsa de exemplo não é carregada. Resolver quando o save passar a guardar só ids (JSON) e o starter vier da `CreatureFactory`.
+- `duplicate(true)` na `CreatureFactory` não copia sub-recursos que moram em outro `.tres` (externos); hoje os das espécies são embutidos. Se uma espécie passar a apontar para um `GrowthData`/ataque externo e alguém escrever nele, o modelo muda.

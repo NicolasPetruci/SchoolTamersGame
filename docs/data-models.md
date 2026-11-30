@@ -130,10 +130,10 @@ Linha = lista ordenada de estágios. Estágio: `stage_label`, `min_level`, `spec
 
 | Arquivo | Conteúdo |
 |---|---|
-| `creature/exemplo_starter.tres` | **Fagulha**, Dragão do Fim (Filhote), Nv 1, Dracônicos+Celestiais, 20 vida, 30 mana, CE 11, 2 esquivas, ataques *Garra Dracônica* (Cortante, Roubo de Vida) e *Fogo Dracônico* (área raio 5, Ígneo, Queimadura), passiva Portal do Fim, linha evolutiva Dragão do Fim |
-| `creature/exemplo_slime.tres` | **Slime Verde**, Nv 3, Elementais, afinidade Hídrico, 24 vida, 12 mana, *Bola de Lodo*, *Explosão Ácida*, habilidade Regeneração (cura 8) |
-| `creature/exemplo_lobo_sombrio.tres` | **Lobo Sombrio**, Nv 5, Bestas+Espirituais, afinidade Lunar, 34 vida, 6 bruxarias, *Mordida Sombria* (Lunar), *Uivo Amaldiçoado* (alcance 3), habilidade Grito Intimidador (−2 Combate) |
-| `creature/exemplo_fera_vermelha.tres` | **Fera Vermelha**, Nv 2, Bestas, 18 vida, sem ataques especiais (monstro inicial do mapa) |
+| `data/species/dragao_do_fim_filhote.tres` | **Fagulha**, Dragão do Fim (Filhote), Nv 1, Dracônicos+Celestiais, 20 vida, 30 mana, CE 11, 2 esquivas, ataques *Garra Dracônica* (Cortante, Roubo de Vida) e *Fogo Dracônico* (área raio 5, Ígneo, Queimadura), passiva Portal do Fim, linha evolutiva Dragão do Fim |
+| `data/species/slime.tres` | **Slime Verde**, Nv 3, Elementais, afinidade Hídrico, 24 vida, 12 mana, *Bola de Lodo*, *Explosão Ácida*, habilidade Regeneração (cura 8) |
+| `data/species/lobo_sombrio.tres` | **Lobo Sombrio**, Nv 5, Bestas+Espirituais, afinidade Lunar, 34 vida, 6 bruxarias, *Mordida Sombria* (Lunar), *Uivo Amaldiçoado* (alcance 3), habilidade Grito Intimidador (−2 Combate) |
+| `data/species/fera_vermelha.tres` | **Fera Vermelha**, Nv 2, Bestas, 18 vida, sem ataques especiais (monstro inicial do mapa) |
 | `evolution/exemplo_dragao_do_fim.tres` | Filhote (Nv 1, Portal do Fim) → Desenvolvido (Nv 9, +Combate/Magia/Fortuna, Garras do Fim) → Alpha (Nv 16, idem, Rei do Fim) |
 | `passive_trait/*.tres` | Portal do Fim, Garras do Fim, Rei do Fim |
 | `healing_item/exemplo_pocao_pequena.tres` | Poção de Cura — 1d20 de vida, pilha 10 |

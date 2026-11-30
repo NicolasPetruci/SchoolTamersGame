@@ -15,6 +15,10 @@ var _species: Dictionary = {}  ## StringName -> CreatureData
 
 func _ready() -> void:
 	load_species(SPECIES_DIR)
+	## Conteúdo quebrado aparece no log já no boot (o validador completo roda
+	## no editor e no teste).
+	for error in validate():
+		Log.error("content", error)
 
 
 ## (Re)carrega as espécies de `dir` (busca recursiva). Arquivo que não é
@@ -24,7 +28,15 @@ func load_species(dir: String) -> void:
 	for path in _resource_paths(dir):
 		var res := load(path)
 		if res is CreatureData:
-			_species[StringName(_id_of(path))] = res
+			var id := StringName(_id_of(path))
+			if _species.has(id):
+				var message := "Especie '%s' repetida: %s substitui a anterior" % [id, path]
+				## Fora da árvore (validador do editor) não há autoload Log.
+				if is_inside_tree():
+					Log.warn("content", message)
+				else:
+					push_warning(message)
+			_species[id] = res
 
 
 ## Modelo da espécie (não alterar: usar CreatureFactory). Id desconhecido:
