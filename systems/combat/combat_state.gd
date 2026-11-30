@@ -1,9 +1,8 @@
 class_name CombatState
 extends RefCounted
 ## Estado de regra de uma luta: unidades, ordem de turno, rodada, grade e
-## terreno. Só dado e leituras puras; quem muda é o CombatController, o
-## CombatArena (geração) e o único handler de transição que sobrou no
-## combat.gd: fugir (Story 1.10).
+## terreno. Só dado e leituras puras; quem muda é o CombatController e o
+## CombatArena (geração).
 ##
 ## O que é só de tela (modo de mira, câmera, células da UI, linhas de log)
 ## fica na cena.
@@ -29,6 +28,11 @@ var player_bench: Array[CreatureData] = []
 ## Toda criatura do jogador que esteve em campo nesta luta (divide o XP).
 ## Chave = CreatureData, valor true.
 var player_creatures_used: Dictionary = {}
+## O jogador fugiu (Fugir): a luta acaba como fuga, sem troca obrigatória.
+var player_fled: bool = false
+## Criaturas do jogador que saíram pelo Portal do Fim (FR14): ficam fora até o
+## fim da luta, mesmo com vida. Chave = CreatureData, valor true.
+var creatures_out: Dictionary = {}
 
 var grid_size: Vector2i = Vector2i(8, 6)
 ## Células que existem na arena (os cantos e buracos cortados não estão aqui).
@@ -99,6 +103,30 @@ func area_targets(attacker: CombatUnit, range_squares: int) -> Array[CombatUnit]
 		if grid_distance(attacker.grid_pos, u.grid_pos) <= range_squares:
 			targets.append(u)
 	return targets
+
+
+## Resultado da luta agora (FR12): &"victory" (nenhum inimigo vivo: caídos ou
+## em fuga), &"fled" (o jogador fora com has_fled: Fugir ou Portal do Fim sem
+## substituta), &"defeat" (o jogador fora, caído) ou &"ongoing". Vitória vem
+## antes: se a mesma ação derruba os dois lados, o inimigo foi vencido.
+## Quem chama decide antes se ainda há troca obrigatória (needs_forced_swap).
+func battle_outcome() -> StringName:
+	var player_alive := false
+	var enemy_alive := false
+	for u in units:
+		if u.is_alive():
+			if u.team == TEAM_PLAYER:
+				player_alive = true
+			else:
+				enemy_alive = true
+	if not enemy_alive:
+		return &"victory"
+	if not player_alive:
+		for u in units:
+			if u.team == TEAM_PLAYER and u.has_fled:
+				return &"fled"
+		return &"defeat"
+	return &"ongoing"
 
 
 ## Unidade do time do jogador (no solo há uma só em campo).

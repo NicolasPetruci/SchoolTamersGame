@@ -79,6 +79,8 @@ func _init(p_state: CombatState, p_events: CombatEvents) -> void:
 	register_handler(&"use_item", _handle_use_item)
 	register_handler(&"swap", _handle_swap)
 	register_handler(&"attack_tree", _handle_attack_tree)
+	register_handler(&"flee", _handle_flee)
+	register_handler(&"pass", _handle_pass)
 
 
 # --- Fases ---
@@ -705,9 +707,10 @@ func _handle_swap(cmd: Dictionary) -> void:
 
 ## Núcleo da troca voluntária e da obrigatória: o banco recebe a que estava em
 ## campo e o estado de batalha é zerado (mesma célula e mesma iniciativa).
-## Recusa criatura fora do banco ou sem vida (devolve null).
+## Recusa criatura fora do banco, sem vida ou que saiu pelo Portal do Fim
+## (devolve null).
 func replace_player_creature(new_creature: CreatureData) -> CombatUnit:
-	if not state.player_bench.has(new_creature) or not new_creature.is_alive():
+	if not state.player_bench.has(new_creature) or not is_eligible_substitute(new_creature):
 		return null
 	var player_unit := state.player_unit()
 	if player_unit == null:
@@ -718,6 +721,71 @@ func replace_player_creature(new_creature: CreatureData) -> CombatUnit:
 	player_unit.reset_battle_state()
 	state.player_creatures_used[new_creature] = true
 	return player_unit
+
+
+## Pode entrar em campo: viva e não saiu pelo Portal do Fim (FR14).
+func is_eligible_substitute(creature: CreatureData) -> bool:
+	return creature.is_alive() and not state.creatures_out.has(creature)
+
+
+## Primeira criatura do banco que pode entrar, ou null.
+func eligible_bench_creature() -> CreatureData:
+	for creature in state.player_bench:
+		if is_eligible_substitute(creature):
+			return creature
+	return null
+
+
+## Troca obrigatória (FR13, só solo): a criatura em campo está fora (caiu ou
+## saiu pelo Portal), o jogador não fugiu, algum inimigo segue vivo (senão a
+## luta já acabou em vitória) e há substituta elegível no banco.
+func needs_forced_swap() -> bool:
+	if state.network_mode != "local" or state.player_fled:
+		return false
+	var player_unit := state.player_unit()
+	if player_unit == null or player_unit.is_alive():
+		return false
+	var enemy_alive := false
+	for u in state.units:
+		if u.team == CombatState.TEAM_ENEMY and u.is_alive():
+			enemy_alive = true
+	if not enemy_alive:
+		return false
+	return eligible_bench_creature() != null
+
+
+# --- Fugir / passar ---
+
+## Fugir (FR7): 1d20 > BalanceConfig.flee_threshold ou 20 natural foge; 1
+## natural dá ao inimigo mais próximo um ataque garantido; senão falha. A fuga
+## do jogador encerra a luta como fuga (sem troca obrigatória).
+func _handle_flee(_cmd: Dictionary) -> void:
+	var unit := state.current_unit
+	var roll := Dice.roll(20)
+	var threshold: int = BalanceConfig.current().flee_threshold
+	## Um resultado só decide a fuga e vai para o registro da rolagem.
+	var flee_outcome: StringName = &"fumble" if CombatRules.is_fumble(roll) else (&"critical" if CombatRules.is_critical(roll) else (&"fled" if roll > threshold else &"flee_failed"))
+	events.roll_made.emit({"kind": &"flee", "actor": unit, "target": null, "natural": roll, "terms": [], "total": roll, "against": {"label": &"flee_threshold", "value": threshold}, "outcome": flee_outcome})
+	if flee_outcome == &"fumble":
+		_say("%s tira 1 tentando fugir — falha critica!" % unit.creature.creature_name)
+		guaranteed_counter_attack(ai.closest_enemy_of(unit), unit)
+	elif flee_outcome == &"critical":
+		unit.has_fled = true
+		if unit.team == CombatState.TEAM_PLAYER:
+			state.player_fled = true
+		_say("%s tira 20 e foge do combate com sucesso garantido!" % unit.creature.creature_name)
+	elif flee_outcome == &"fled":
+		unit.has_fled = true
+		if unit.team == CombatState.TEAM_PLAYER:
+			state.player_fled = true
+		_say("%s fugiu do combate! (rolou %d)" % [unit.creature.creature_name, roll])
+	else:
+		_say("%s tentou fugir mas falhou. (rolou %d)" % [unit.creature.creature_name, roll])
+	end_turn()
+
+
+func _handle_pass(_cmd: Dictionary) -> void:
+	end_turn()
 
 
 # --- Recursos ---
@@ -901,6 +969,10 @@ func deal_damage(target: CombatUnit, amount: int, source: CombatUnit = null) -> 
 			## na criatura ativa do jogador (solo), escapar = sair de campo. Se
 			## o banco tem criatura viva, abre a troca obrigatoria; senao a
 			## luta acaba como FUGA. A substituta entra sem has_fled.
+			## FR14: a criatura do jogador que sai pelo Portal fica fora até o
+			## fim da luta (não volta por troca, mesmo com vida).
+			if target.team == CombatState.TEAM_PLAYER:
+				state.creatures_out[target.creature] = true
 			target.has_fled = true
 			_say("%s ativa Portal do Fim e escapa da batalha com vida! (rolou %d)" % [target.creature.creature_name, roll])
 			_changed()

@@ -218,9 +218,6 @@ var player_bonus_actions_remaining: int:
 	get: return state.player_bonus_actions_remaining
 	set(value): state.player_bonus_actions_remaining = value
 
-## true quando o jogador fugiu pelo botao Fugir — a luta acaba como FUGA sem
-## abrir a troca obrigatoria (fugir e' sair da luta, nao so' tirar a criatura).
-var _player_chose_flee: bool = false
 ## true enquanto a bolsa de troca obrigatoria esta aberta (ativa caiu com
 ## banco vivo) — o combate fica "pausado": o controlador nao avanca o turno, e
 ## cliques na grade/menu sao ignorados ate a escolha (ver _open_forced_swap_bag).
@@ -362,7 +359,8 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 	turn_index = -1
 	round_number = 1
 	player_bonus_actions_remaining = BalanceConfig.current().bonus_actions_per_combat
-	_player_chose_flee = false
+	state.player_fled = false
+	state.creatures_out.clear()
 	_awaiting_forced_swap = false
 	for u in units:
 		u.dodges_remaining = u.effective_max_dodges()
@@ -906,7 +904,7 @@ func _cell_description(pos: Vector2i) -> String:
 func _turn_gate() -> StringName:
 	if _awaiting_forced_swap:
 		return CombatController.GATE_PAUSE
-	if _needs_forced_swap():
+	if controller.needs_forced_swap():
 		_open_forced_swap_bag()
 		return CombatController.GATE_PAUSE
 	if _check_victory():
@@ -975,8 +973,6 @@ func _connect_controller() -> void:
 	controller.turn_gate = _turn_gate
 	events.item_consumed.connect(_on_item_consumed)
 	## Handler de transição que sobrou: fugir (Story 1.10).
-	controller.register_handler(&"flee", func(_cmd: Dictionary) -> void: _try_flee())
-	controller.register_handler(&"pass", func(_cmd: Dictionary) -> void: _end_action())
 
 ## Pilha de item vazia sai do inventário (o controlador só desconta).
 func _on_item_consumed(stack: ItemStackData) -> void:
@@ -1136,21 +1132,11 @@ func rpc_apply_state(snapshot: Dictionary) -> void:
 		_show_waiting_message()
 
 
+## Fim de luta (FR12): a regra é o CombatState.battle_outcome (vitória antes
+## da derrota); aqui ficam o texto, o XP, o painel e o aviso para o main/rede.
 func _check_victory() -> bool:
-	var player_alive := false
-	var enemy_alive := false
-	for u in units:
-		if u.is_alive():
-			if u.team == TEAM_PLAYER:
-				player_alive = true
-			else:
-				enemy_alive = true
-
-	## Vitoria e' checada ANTES da derrota: se a mesma acao derruba os dois
-	## lados (ex: dano refletido num ataque em area), o inimigo foi vencido —
-	## e _needs_forced_swap ja' pulou a troca contando com isso. Na ordem
-	## inversa o jogador desmaiava com banco vivo e o monstro ficava no mapa.
-	if not enemy_alive:
+	var result := state.battle_outcome()
+	if result == &"victory":
 		## Inimigo fugindo (Portal do Fim do selvagem) tambem cai aqui: conta
 		## como vitoria com XP, como sempre foi.
 		outcome = Outcome.VITORIA
@@ -1163,13 +1149,10 @@ func _check_victory() -> bool:
 		finished.emit(true)
 		return true
 
-	if not player_alive:
-		## Unidade do jogador "nao viva" com has_fled = saiu da luta (Fugir ou
-		## Portal do Fim sem banco vivo) -> FUGA; senao caiu -> DERROTA.
-		var fled := false
-		for u in units:
-			if u.team == TEAM_PLAYER and u.has_fled:
-				fled = true
+	if result == &"fled" or result == &"defeat":
+		## Saiu da luta (Fugir ou Portal do Fim sem substituta) -> FUGA; senão
+		## caiu -> DERROTA.
+		var fled := result == &"fled"
 		outcome = Outcome.FUGA if fled else Outcome.DERROTA
 		_log("Voce saiu da luta." if fled else "Voce perdeu a luta...")
 		for child in action_panel.get_children():
@@ -1612,22 +1595,6 @@ func _on_combat_swap_requested(creature: CreatureData, bag: CanvasLayer) -> void
 	_request(&"swap", {"creature": creature})
 
 
-func _needs_forced_swap() -> bool:
-	if network_mode != "local" or _player_chose_flee:
-		return false
-	var player_unit := state.player_unit()
-	if player_unit == null or player_unit.is_alive():
-		return false
-	## Inimigos todos fora (ex: dano refletido derrubou os dois lados) -> a
-	## luta ja' acabou em vitoria; nao faz sentido pedir substituta.
-	var enemy_alive := false
-	for u in units:
-		if u.team == TEAM_ENEMY and u.is_alive():
-			enemy_alive = true
-	if not enemy_alive:
-		return false
-	return _first_living_creature(player_bench) != null
-
 ## Abre a bolsa em modo troca obrigatoria e "pausa" o combate: nao ha' await,
 ## entao pausar = nao avancar o turno ate _on_forced_swap_chosen chamar
 ## controller.start_next_turn de novo. O menu de acao some pra' nao agir com a caida.
@@ -1838,35 +1805,6 @@ func _cancel_area_attack() -> void:
 	_refresh_grid_ui()
 	_show_action_menu()
 
-
-func _try_flee() -> void:
-	var roll := Dice.roll(20)
-	var threshold: int = BalanceConfig.current().flee_threshold
-	## Um resultado só decide a fuga e vai para o registro da rolagem.
-	var flee_outcome: StringName = &"fumble" if CombatRules.is_fumble(roll) else (&"critical" if CombatRules.is_critical(roll) else (&"fled" if roll > threshold else &"flee_failed"))
-	events.roll_made.emit({"kind": &"flee", "actor": current_unit, "target": null, "natural": roll, "terms": [], "total": roll, "against": {"label": &"flee_threshold", "value": threshold}, "outcome": flee_outcome})
-	if flee_outcome == &"fumble":
-		_log("%s tira 1 tentando fugir — falha critica!" % current_unit.creature.creature_name)
-		controller.guaranteed_counter_attack(controller.ai.closest_enemy_of(current_unit), current_unit)
-	elif flee_outcome == &"critical":
-		current_unit.has_fled = true
-		if current_unit.team == TEAM_PLAYER:
-			_player_chose_flee = true
-		_log("%s tira 20 e foge do combate com sucesso garantido!" % current_unit.creature.creature_name)
-	elif flee_outcome == &"fled":
-		current_unit.has_fled = true
-		if current_unit.team == TEAM_PLAYER:
-			_player_chose_flee = true
-		_log("%s fugiu do combate! (rolou %d)" % [current_unit.creature.creature_name, roll])
-	else:
-		_log("%s tentou fugir mas falhou. (rolou %d)" % [current_unit.creature.creature_name, roll])
-	_end_action()
-
-
-## Fim da ação da unidade atual: o controlador encerra o turno (tiques de fim
-## de turno, Guardas/efeitos expirados) e começa o próximo.
-func _end_action() -> void:
-	controller.end_turn()
 
 ## IA dos inimigos (Story 1.9): a decisão mora no CombatAI; a cena só manda o
 ## comando pelo mesmo submit() do jogador.

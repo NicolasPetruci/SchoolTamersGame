@@ -313,8 +313,6 @@ func test_refused_technique_through_controller_then_passes() -> void:
 	assert_bool(lines.has("Recursos insuficientes para Golpe10.")).is_true()
 	var next := ai.next_command(foe)
 	assert_str(next.type).is_equal("pass")
-	# "pass" é registrado pela cena (Story 1.10 leva para o controlador)
-	controller.register_handler(&"pass", func(_c: Dictionary) -> void: controller.end_turn())
 	controller.submit(next)
 	assert_object(state.current_unit).is_same(hero)
 

@@ -1,6 +1,10 @@
+---
+baseline_commit: 615d5a09cfe4d8fe7492a968123fc0602b1fadd0
+---
+
 # Story 1.10: Fim de luta, troca obrigatória, fuga e Portal do Fim
 
-Status: ready-for-dev
+Status: review
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -22,26 +26,26 @@ so that eu nunca perca por bug.
 
 ## Tasks / Subtasks
 
-- [ ] **T1. Resultado no `CombatState`** (AC: 1)
-  - [ ] `battle_outcome() -> StringName` em `systems/combat/combat_state.gd`, com a regra de `_check_victory` (vitória antes de derrota; jogador "não vivo" com `has_fled` → `&"fled"`; senão `&"defeat"`). Puro: não loga, não emite.
-  - [ ] Na cena, `_check_victory()` usa `battle_outcome()` e mantém o resto (texto "Vitoria!" / "Voce saiu da luta." / "Voce perdeu a luta...", `outcome`, XP, limpeza do painel, `_broadcast_state_to_client`, `finished.emit`).
-- [ ] **T2. Troca obrigatória no controlador** (AC: 2, 4)
-  - [ ] `CombatState`: `player_fled: bool` (hoje `_player_chose_flee` na cena) e `creatures_out: Dictionary` (CreatureData → true).
-  - [ ] `CombatController.needs_forced_swap() -> bool` com a regra de `_needs_forced_swap` (solo, jogador não fugiu, unidade do jogador fora, algum inimigo vivo) e uma reserva elegível (`eligible_bench_creature()`: viva e fora de `creatures_out`).
-  - [ ] `replace_player_creature` recusa criatura em `creatures_out`.
-  - [ ] `deal_damage`, no ramo em que o Portal do Fim escapa: se a unidade é do time do jogador, marcar `state.creatures_out[target.creature] = true` antes do `has_fled` (texto e rolagem iguais).
-  - [ ] Na cena: `_turn_gate` chama `controller.needs_forced_swap()`; `_needs_forced_swap`/`_player_chose_flee` saem; `_open_forced_swap_bag`/`_on_forced_swap_chosen` ficam (UI). `_first_living_creature` (escolha da criatura inicial) fica.
-- [ ] **T3. Fugir e passar no controlador** (AC: 3, 5)
-  - [ ] `_handle_flee` no controlador com o corpo de `_try_flee` (mesmo `roll_made`, mesmos textos); no 1 natural, `guaranteed_counter_attack(ai.closest_enemy_of(unit), unit)`; sucesso do jogador marca `state.player_fled = true`. Termina com `end_turn()`.
-  - [ ] `_handle_pass` → `end_turn()`. Registrar os dois no `_init`; tirar os `register_handler` da cena (`flee`, `pass`) e `_try_flee`.
-  - [ ] `start_combat`/reset da cena: zerar `state.player_fled` e `state.creatures_out` (hoje `_player_chose_flee = false` ~365).
-- [ ] **T4. Testes** (AC: 7)
-  - [ ] `tests/systems/combat/test_combat_end.gd`: estado montado à mão (como `test_combat_actions.gd`); `battle_outcome` (6 casos); `needs_forced_swap` (pedida e os 4 "não"); troca grátis (`player_bonus_actions_remaining` igual, mesma `grid_pos`, mesmo `turn_order`); fuga por seed (`_seed_for` com natural > 10, 20, ≤ 10, 1) pelo `submit(&"flee")`, conferindo `has_fled`, `player_fled`, log e o ataque garantido; Portal do Fim (escape com seed > `escape_dc` → `creatures_out`; `replace_player_creature` recusa; `needs_forced_swap` falso sem outra reserva; `battle_outcome == &"fled"`).
-  - [ ] Ajustar testes que dependem da cena para `flee`/`pass` (o teste de 1.9 que registra `&"pass"` à mão deixa de precisar).
-  - [ ] Suíte inteira verde.
-- [ ] **T5. Regressão** (AC: 6)
-  - [ ] Fumaças (hash `6dbc9312…` igual). Atualizar o item adiado "Criatura que saiu pelo Portal do Fim pode voltar por troca voluntária" no `deferred-work.md` (resolvido).
-  - [ ] Pedir ao usuário: tecla C, (a) deixar a criatura cair com reserva e escolher a substituta, (b) Fugir até conseguir, (c) se der, ver uma vitória e uma derrota.
+- [x] **T1. Resultado no `CombatState`** (AC: 1)
+  - [x] `battle_outcome() -> StringName` em `systems/combat/combat_state.gd`, com a regra de `_check_victory` (vitória antes de derrota; jogador "não vivo" com `has_fled` → `&"fled"`; senão `&"defeat"`). Puro: não loga, não emite.
+  - [x] Na cena, `_check_victory()` usa `battle_outcome()` e mantém o resto (texto "Vitoria!" / "Voce saiu da luta." / "Voce perdeu a luta...", `outcome`, XP, limpeza do painel, `_broadcast_state_to_client`, `finished.emit`).
+- [x] **T2. Troca obrigatória no controlador** (AC: 2, 4)
+  - [x] `CombatState`: `player_fled: bool` (hoje `_player_chose_flee` na cena) e `creatures_out: Dictionary` (CreatureData → true).
+  - [x] `CombatController.needs_forced_swap() -> bool` com a regra de `_needs_forced_swap` (solo, jogador não fugiu, unidade do jogador fora, algum inimigo vivo) e uma reserva elegível (`eligible_bench_creature()`: viva e fora de `creatures_out`).
+  - [x] `replace_player_creature` recusa criatura em `creatures_out`.
+  - [x] `deal_damage`, no ramo em que o Portal do Fim escapa: se a unidade é do time do jogador, marcar `state.creatures_out[target.creature] = true` antes do `has_fled` (texto e rolagem iguais).
+  - [x] Na cena: `_turn_gate` chama `controller.needs_forced_swap()`; `_needs_forced_swap`/`_player_chose_flee` saem; `_open_forced_swap_bag`/`_on_forced_swap_chosen` ficam (UI). `_first_living_creature` (escolha da criatura inicial) fica.
+- [x] **T3. Fugir e passar no controlador** (AC: 3, 5)
+  - [x] `_handle_flee` no controlador com o corpo de `_try_flee` (mesmo `roll_made`, mesmos textos); no 1 natural, `guaranteed_counter_attack(ai.closest_enemy_of(unit), unit)`; sucesso do jogador marca `state.player_fled = true`. Termina com `end_turn()`.
+  - [x] `_handle_pass` → `end_turn()`. Registrar os dois no `_init`; tirar os `register_handler` da cena (`flee`, `pass`) e `_try_flee`.
+  - [x] `start_combat`/reset da cena: zerar `state.player_fled` e `state.creatures_out` (hoje `_player_chose_flee = false` ~365).
+- [x] **T4. Testes** (AC: 7)
+  - [x] `tests/systems/combat/test_combat_end.gd`: estado montado à mão (como `test_combat_actions.gd`); `battle_outcome` (6 casos); `needs_forced_swap` (pedida e os 4 "não"); troca grátis (`player_bonus_actions_remaining` igual, mesma `grid_pos`, mesmo `turn_order`); fuga por seed (`_seed_for` com natural > 10, 20, ≤ 10, 1) pelo `submit(&"flee")`, conferindo `has_fled`, `player_fled`, log e o ataque garantido; Portal do Fim (escape com seed > `escape_dc` → `creatures_out`; `replace_player_creature` recusa; `needs_forced_swap` falso sem outra reserva; `battle_outcome == &"fled"`).
+  - [x] Ajustar testes que dependem da cena para `flee`/`pass` (o teste de 1.9 que registra `&"pass"` à mão deixa de precisar).
+  - [x] Suíte inteira verde.
+- [x] **T5. Regressão** (AC: 6)
+  - [x] Fumaças (hash `6dbc9312…` igual). Atualizar o item adiado "Criatura que saiu pelo Portal do Fim pode voltar por troca voluntária" no `deferred-work.md` (resolvido).
+  - [x] Pedir ao usuário: tecla C, (a) deixar a criatura cair com reserva e escolher a substituta, (b) Fugir até conseguir, (c) se der, ver uma vitória e uma derrota.
 
 ## Dev Notes
 
@@ -116,12 +120,30 @@ so that eu nunca perca por bug.
 
 ### Agent Model Used
 
-{{agent_model_name_version}}
+Claude Opus 5.5 (claude-opus-5-5)
 
 ### Debug Log References
+
+- Sem falhas: a suíte passou na primeira rodada depois da mudança (256 testes).
 
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created
+- T1: `CombatState.battle_outcome()` (puro) com a regra do `_check_victory` (vitória antes da derrota; jogador fora com `has_fled` → `fled`). A cena usa o resultado e mantém textos, `outcome`, XP, painel, rede e `finished`.
+- T2: `CombatState.player_fled` e `creatures_out`; `CombatController.needs_forced_swap()`, `eligible_bench_creature()` e `is_eligible_substitute()`; `replace_player_creature` recusa quem saiu pelo Portal; `deal_damage` marca a criatura do jogador em `creatures_out` no escape (mesmo texto e rolagem). A cena só abre a bolsa (`_turn_gate` → `controller.needs_forced_swap()`); `_needs_forced_swap` e `_player_chose_flee` saíram. `_first_living_creature` (criatura inicial) ficou.
+- T3: `_handle_flee` e `_handle_pass` no controlador (registrados no `_init`), com os textos e o `roll_made` de antes; o 1 natural usa `ai.closest_enemy_of`. A cena não registra mais handler; `_try_flee` e `_end_action` (sem uso) saíram. O reset do `start_combat` zera `player_fled`/`creatures_out`.
+- T4: `test_combat_end.gd` com 22 casos (6 de resultado, 6 de troca obrigatória, 6 de fuga/passar, 4 de Portal do Fim); o teste da 1.9 não registra mais `pass` à mão. 256 testes passam.
+- T5: fumaças — hash `6dbc93124bba5bb80fe9ffd2192308f3` (6 turnos, arena 20×10) duas vezes; `smoke_attack` (normal e `bump`), `smoke_bump`, `smoke_rolls`, `smoke_popup_end` terminam. Item do Portal no `deferred-work.md` marcado como resolvido. Teste manual pedido ao usuário.
 
 ### File List
+
+- tests/systems/combat/test_combat_end.gd (NEW)
+- systems/combat/combat_state.gd (UPDATE)
+- systems/combat/combat_controller.gd (UPDATE)
+- scenes/combat/combat.gd (UPDATE)
+- tests/systems/combat/test_combat_ai.gd (UPDATE)
+- _bmad-output/implementation-artifacts/deferred-work.md (UPDATE)
+
+## Change Log
+
+- 2026-11-29: Implementação da Story 1.10. Resultado da luta no `CombatState`, troca obrigatória, Fugir e passar no `CombatController`; a criatura que sai pelo Portal do Fim fica fora até o fim (FR14). 22 testes novos; 256 passam; hash da fumaça igual.

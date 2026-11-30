@@ -14,7 +14,7 @@ Achados reais que já existiam antes da mudança que os revelou. Cada item cita 
 
 - **Espaço abre a bolsa do overworld durante o combate.** `main.gd:_unhandled_input` (`toggle_bag`) não checa `in_combat`; a bolsa (layer 10) fica atrás do combate (20) e aparece no fim da luta, com botão Salvar — dá pra salvar criaturas com vida 0 no meio da luta.
 - **XP dividida inclui criaturas que caíram.** `_apply_victory_xp` reparte entre todas de `_player_creatures_used`. Com a troca obrigatória, vencer depois de perder uma criatura ficou possível: a caída leva parte da XP (e pode subir de nível com vida 0). Decidir a regra com o usuário.
-- **Criatura que saiu pelo Portal do Fim pode voltar por troca voluntária.** Ela vai viva para o banco; a regra "saída de campo" não diz se é definitiva.
+- **Criatura que saiu pelo Portal do Fim pode voltar por troca voluntária.** Ela vai viva para o banco; a regra "saída de campo" não diz se é definitiva. **Resolvido na Story 1.10:** fica fora até o fim da luta (`CombatState.creatures_out`); nenhuma troca a traz de volta.
 - **Cliente coop nunca remove a cópia do monstro** (sem RPC de despawn) e não vê a transparência da recarga.
 
 ## Deferred from: code review of 1-1-projeto-na-4-7-2-com-testes-e-ferramentas-base (2026-11-29)
