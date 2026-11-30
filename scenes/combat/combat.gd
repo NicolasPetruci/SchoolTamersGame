@@ -250,10 +250,6 @@ var forced_seed: int = -1
 var unit_owner_peer: Dictionary = {}
 var unit_owner_peer_by_index: Dictionary = {}
 
-## IA em etapas: cada etapa envia UM comando; quando um comando que não
-## encerra o turno (mover) termina, o controlador pede de novo (turn_ready com
-## first = false) e a IA segue da etapa seguinte. Mesmo plano do protótipo.
-
 ## Popup do dado e log de rolagens (ver DicePopup).
 var _dice_popup: DicePopup
 

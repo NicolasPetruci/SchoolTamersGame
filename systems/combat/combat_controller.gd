@@ -553,9 +553,8 @@ func _handle_defend(_cmd: Dictionary) -> void:
 # --- Movimento ---
 
 ## Uma regra para jogador, rede e IA: célula da arena, livre e não bloqueada.
-## Jogador e rede andam dentro do que sobrou no turno (Chebyshev). A IA traz
-## `ai_reason` (texto da etapa) e não gasta esse orçamento, como no protótipo
-## (a regra de movimento da IA é da Story 1.9).
+## Todos andam dentro do que sobrou no turno (Chebyshev), a IA também (Story
+## 1.9); o `ai_reason` da IA só escolhe o texto do log.
 func _handle_move(cmd: Dictionary) -> void:
 	var unit := state.current_unit
 	var pos: Vector2i = cmd.get("cell", Vector2i(-1, -1))

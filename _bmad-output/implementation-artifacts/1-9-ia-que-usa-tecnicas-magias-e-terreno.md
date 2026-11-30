@@ -4,7 +4,7 @@ baseline_commit: 92ae1b79dd2f325d761abb0d9b1d082adedaabaf
 
 # Story 1.9: IA que usa Técnicas, Magias e terreno
 
-Status: review
+Status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -57,6 +57,18 @@ so that o combate desafie.
 - [x] **T5. Regressão** (AC: 8)
   - [x] Fumaças (`smoke_seed` duas vezes, `smoke_attack`, `smoke_attack -- bump`, `smoke_bump`, `smoke_rolls`, `smoke_popup_end`) terminam. O hash de `smoke_seed` **pode mudar** (o inimigo de debug agora usa Técnicas): rodar duas vezes, conferir que é igual entre as duas, e registrar o novo hash no Dev Agent Record como oráculo daqui pra frente. Se o inimigo de debug não tiver Técnica, o hash deve ficar `862de3af90f42fcbcaab8ce288d92e2c`.
   - [x] Pedir ao usuário: tecla C, ver o inimigo usar uma Técnica/Magia (log), subir numa pedra quando der, e atacar de longe com Técnica de alcance.
+
+### Review Findings
+
+- [x] [Review][Decision] Técnica no alcance ignorada quando o alvo não está colado — **Decidido: recurso na etapa final.** `best_attack` compara sempre com o básico (desvio da T2, que mandava comparar com 0 longe do alvo). Se a perseguição não chega a colar (orçamento, Lentidão, desvio, sem caminho), a etapa final passa a vez mesmo com uma Técnica no alcance que causaria dano. Implementado: a perseguição continua decidida contra o básico; na etapa final, sem ter colado, `best_attack(unit, target, false)` escolhe a melhor Técnica/Magia no alcance que cause dano.
+- [x] [Review][Patch] Área ignora Provocar: com o provocador fora do raio, a soma nos outros inimigos vence e a IA conjura sem atingir quem a provocou [systems/combat/combat_ai.gd:148]
+- [x] [Review][Patch] `damage_dice <= 0` dá média 1 (`roundi(0.5)`) [systems/combat/combat_ai.gd:120]
+- [x] [Review][Patch] Etapa 1 não confere se o alvo ainda está vivo (persegue a célula de quem caiu) [systems/combat/combat_ai.gd:66]
+- [x] [Review][Patch] Comentário do `_handle_move` ainda diz que a IA não gasta o orçamento; comentário "IA em etapas" órfão na cena [systems/combat/combat_controller.gd:555, scenes/combat/combat.gd:253]
+- [x] [Review][Patch] Testes do AC8/T4 que faltam ou estão fracos: matriz de tipos (vantagem faz Técnica fraca vencer; imune ao tipo arcano → básico), Técnica fora do alcance com o alvo colado, Provocar com o provocador mais longe, comando recusado de verdade pelo controlador (sem recurso → `pass`), invisível pelo `next_command`, árvore por desvio grande [tests/systems/combat/test_combat_ai.gd]
+- [x] [Review][Patch] Dev Agent Record diz "21 testes novos"; são 20 [_bmad-output/implementation-artifacts/1-9-ia-que-usa-tecnicas-magias-e-terreno.md]
+- [x] [Review][Defer] O orçamento de movimento cobra a distância em grade do destino, não o tamanho do caminho andado (desvios saem mais baratos) — vale para o jogador também [systems/combat/combat_controller.gd:_handle_move] — deferred, pre-existing
+- [x] [Review][Defer] A cena descarta o retorno do `submit()` da IA: um comando recusado pelo `_rejection_reason` (fase/ator) não devolve a vez e o turno trava [scenes/combat/combat.gd:_run_ai_turn] — deferred, pre-existing
 
 ## Dev Notes
 
@@ -157,4 +169,5 @@ Claude Opus 5.5 (claude-opus-5-5)
 
 ## Change Log
 
-- 2026-11-29: Implementação da Story 1.9. IA em `CombatAI` (`systems/combat/`), só comandos pelo `submit()`; inimigo usa Técnica/Magia quando o dano esperado vence o básico; movimento da IA no orçamento. 21 testes novos; 224 passam; hash novo da fumaça `6dbc9312…`.
+- 2026-11-29: Implementação da Story 1.9. IA em `CombatAI` (`systems/combat/`), só comandos pelo `submit()`; inimigo usa Técnica/Magia quando o dano esperado vence o básico; movimento da IA no orçamento. 20 testes novos; 224 passam; hash novo da fumaça `6dbc9312…`.
+- 2026-11-29: Ajustes da revisão de código. Sem colar no alvo, a IA usa a melhor Técnica/Magia no alcance em vez de passar (decisão do usuário); área provocada só conta se atingir quem provocou; dado 0 tem média 0; perseguição não segue alvo caído; comentários atualizados. 10 testes novos (matriz arcana, anulação, alcance 0 colado, Provocar mais longe, recusa real pelo controlador, desvio longo → árvore, recurso de longe). 234 testes passam; hash da fumaça igual (`6dbc9312…`). 2 itens adiados.

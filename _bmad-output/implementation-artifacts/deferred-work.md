@@ -62,3 +62,8 @@ Achados reais que já existiam antes da mudança que os revelou. Cada item cita 
 - Mortes por efeito (Execução Verdadeira/Falsa, Justiça, Penetração, Perfuração) chamam `deal_damage` sem `source`: `unit_fell.by` vem nulo (afeta crédito de abate/XP futuros).
 - Fim de um negativo de veneno zera `poison_turns` inteiro, levando junto um Envenenar antigo ou Impureza ativos.
 - Efeito bônus do ataque é aplicado com `dmg > 0` mesmo quando o alvo fugiu pelo Portal do Fim ou caiu (o `deal_damage` já devolve o dano aplicado).
+
+## Deferred from: code review of 1-9-ia-que-usa-tecnicas-magias-e-terreno (2026-11-29)
+
+- O orçamento de movimento (`_handle_move`) cobra a distância em grade até o destino, não o tamanho do caminho: contornar obstáculo sai mais barato. Vale para o jogador e para a IA; revisar com a regra de movimento do SoH.
+- A cena descarta o retorno do `submit()` do comando da IA: se o `_rejection_reason` recusar (fase/ator errados), ninguém chama a IA de novo e o turno trava. Hoje não acontece (a IA só manda comando na própria vez, em `AWAITING_COMMAND`); tratar com a ponte de rede (D2).

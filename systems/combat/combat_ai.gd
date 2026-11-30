@@ -12,7 +12,9 @@ extends RefCounted
 ##   1. perseguir até colar (ou atacar a árvore no caminho), a não ser que uma
 ##      Técnica/Magia que vale mais que o básico já alcance o alvo;
 ##   3. atacar: Técnica/Magia quando o dano esperado vence o do básico,
-##      senão o básico colado; de novo nesta etapa = comando recusado → passa.
+##      senão o básico colado; sem conseguir colar, a melhor Técnica/Magia no
+##      alcance que cause dano (em vez de passar); de novo nesta etapa =
+##      comando recusado → passa.
 
 ## Quantos passos a mais (sobre a distancia direta) a IA aceita andar a mais
 ## pra contornar um obstaculo antes de preferir atacar uma arvore no caminho.
@@ -68,7 +70,7 @@ func next_command(unit: CombatUnit) -> Dictionary:
 	if _stage == 1:
 		_stage = 2
 		var dist := CombatState.grid_distance(unit.grid_pos, target.grid_pos)
-		if dist > 1 and best_attack(unit, target) == BASIC:
+		if dist > 1 and target.is_alive() and best_attack(unit, target) == BASIC:
 			var path := bfs_path_to_adjacent(unit.grid_pos, target.grid_pos)
 			var detour_is_short := not path.is_empty() and path.size() <= dist + AI_DETOUR_ALLOWANCE
 
@@ -95,12 +97,17 @@ func next_command(unit: CombatUnit) -> Dictionary:
 	_stage = 3
 	if not target.is_alive():
 		return CombatController.command(&"pass", actor)
+	var adjacent := CombatState.grid_distance(unit.grid_pos, target.grid_pos) <= 1
 	var choice := best_attack(unit, target)
+	if choice == BASIC and not adjacent:
+		## Não chegou a colar (orçamento, Lentidão, desvio): o básico não sai
+		## daqui, então qualquer Técnica/Magia no alcance que cause dano serve.
+		choice = best_attack(unit, target, false)
 	if choice != BASIC:
 		if unit.creature.attacks[choice].is_area_effect:
 			return CombatController.command(&"area_attack", actor, {"attack_index": choice})
 		return CombatController.command(&"technique", actor, {"attack_index": choice, "cell": target.grid_pos})
-	if CombatState.grid_distance(unit.grid_pos, target.grid_pos) <= 1:
+	if adjacent:
 		return CombatController.command(&"basic_attack", actor, {"cell": target.grid_pos})
 	return CombatController.command(&"pass", actor)
 
@@ -117,7 +124,7 @@ func expected_basic_damage(attacker: CombatUnit, target: CombatUnit) -> int:
 ## Dano esperado de uma Técnica/Magia em `target`: média do dado + atributo,
 ## pela conta de tipos (arcano, Defesas, matriz), altura e fúria.
 func expected_attack_damage(attacker: CombatUnit, attack: AttackData, target: CombatUnit) -> int:
-	var average_die := roundi((attack.damage_dice + 1) / 2.0)
+	var average_die := roundi((attack.damage_dice + 1) / 2.0) if attack.damage_dice > 0 else 0
 	var base := CombatRules.technique_damage(average_die, attacker.get_attribute(attack.attribute_used))
 	return _expected(attacker, target, attack, base)
 
@@ -132,13 +139,16 @@ func _expected(attacker: CombatUnit, target: CombatUnit, attack: AttackData, bas
 ## `target`, ou BASIC. Só conta a que tem recurso e alcança (área: soma nos
 ## inimigos dentro do raio; ninguém no raio não conta) e cujo dano esperado é
 ## MAIOR que o do básico em `target` (empate fica com o básico; entre
-## Técnicas, com a primeira). Silenciado: só o básico.
-func best_attack(attacker: CombatUnit, target: CombatUnit) -> int:
+## Técnicas, com a primeira). Com `against_basic = false`, basta causar dano
+## (o básico não está disponível). Provocada, a área só conta se atingir quem
+## provocou. Silenciado: só o básico.
+func best_attack(attacker: CombatUnit, target: CombatUnit, against_basic: bool = true) -> int:
 	if CombatController.is_silenced(attacker):
 		return BASIC
 	var state := _controller.state
+	var taunter := forced_taunt_target(attacker)
 	var best := BASIC
-	var best_damage := expected_basic_damage(attacker, target)
+	var best_damage := expected_basic_damage(attacker, target) if against_basic else 0
 	var attacks := attacker.creature.attacks
 	for i in attacks.size():
 		var attack := attacks[i]
@@ -147,7 +157,7 @@ func best_attack(attacker: CombatUnit, target: CombatUnit) -> int:
 		var damage := 0
 		if attack.is_area_effect:
 			var targets := state.area_targets(attacker, attack.range_squares)
-			if targets.is_empty():
+			if targets.is_empty() or (taunter != null and not taunter in targets):
 				continue
 			for t in targets:
 				damage += expected_attack_damage(attacker, attack, t)

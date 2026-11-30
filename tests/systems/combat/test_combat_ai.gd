@@ -223,3 +223,107 @@ func test_chase_goes_through_submit_within_budget() -> void:
 	assert_object(foe.grid_pos).is_equal(Vector2i(3, 0))
 	assert_int(state.movement_used_this_turn).is_equal(3)
 	assert_bool(lines.any(func(l: String) -> bool: return l.contains("se aproxima"))).is_true()
+
+
+# --- Revisão da Story 1.9 ---
+
+func test_same_arcane_type_makes_a_tied_technique_win() -> void:
+	foe.creature.attributes.combate = 4  # básico 4
+	var fire := _attack(7)  # média 4, empata
+	fire.has_damage_type = true
+	fire.damage_type = DamageType.Type.IGNEO
+	foe.creature.attacks.assign([fire])
+	assert_int(ai.best_attack(foe, hero)).is_equal(CombatAI.BASIC)
+	foe.creature.arcane_affinities.assign([DamageType.Type.IGNEO])  # +25%: 5
+	assert_int(ai.best_attack(foe, hero)).is_equal(0)
+
+
+func test_target_that_nullifies_the_type_gets_the_basic() -> void:
+	var fire := _attack(10)
+	fire.has_damage_type = true
+	fire.damage_type = DamageType.Type.IGNEO
+	foe.creature.attacks.assign([fire])
+	assert_int(ai.best_attack(foe, hero)).is_equal(0)
+	var nullifier: int = -1
+	for t in DamageType.Type.values():
+		if DamageType.get_arcane_relation(t, DamageType.Type.IGNEO) == DamageType.ArcaneRelation.ANULA:
+			nullifier = t
+	assert_int(nullifier).is_not_equal(-1)
+	hero.creature.arcane_affinities.assign([nullifier])
+	assert_int(ai.expected_attack_damage(foe, fire, hero)).is_equal(0)
+	assert_int(ai.best_attack(foe, hero)).is_equal(CombatAI.BASIC)
+
+
+func test_adjacent_but_out_of_range_uses_basic() -> void:
+	foe.creature.attacks.assign([_attack(10, 0)])
+	assert_str(ai.next_command(foe).type).is_equal("basic_attack")
+
+
+func test_zero_dice_expects_only_the_attribute() -> void:
+	foe.creature.attributes.magia = 3
+	assert_int(ai.expected_attack_damage(foe, _attack(0), hero)).is_equal(3)
+
+
+func test_taunter_further_away_is_chased() -> void:
+	var taunter := _unit(CombatState.TEAM_PLAYER, Vector2i(4, 0), "Rui")
+	state.units.append(taunter)
+	foe.active_negative_effect = {"kind": EffectCatalog.Kind.PROVOCAR, "turns_left": 3, "magnitude": 1, "source": taunter}
+	var cmd := ai.next_command(foe)
+	assert_str(cmd.type).is_equal("move")
+	assert_int(CombatState.grid_distance(cmd.cell, taunter.grid_pos)).is_equal(1)
+
+
+func test_taunted_area_must_hit_the_taunter() -> void:
+	var taunter := _unit(CombatState.TEAM_PLAYER, Vector2i(4, 0), "Rui")
+	state.units.append(taunter)
+	foe.creature.attacks.assign([_attack(10, 2, true)])  # atinge o herói, não o provocador
+	assert_int(ai.best_attack(foe, taunter)).is_equal(0)
+	foe.active_negative_effect = {"kind": EffectCatalog.Kind.PROVOCAR, "turns_left": 3, "magnitude": 1, "source": taunter}
+	assert_int(ai.best_attack(foe, taunter)).is_equal(CombatAI.BASIC)
+
+
+func test_invisible_neighbour_makes_it_chase_the_other() -> void:
+	hero.add_guard(EffectCatalog.Kind.INVISIBILIDADE, 3, 0)
+	var other := _unit(CombatState.TEAM_PLAYER, Vector2i(4, 0), "Rui")
+	state.units.append(other)
+	var cmd := ai.next_command(foe)
+	assert_str(cmd.type).is_equal("move")
+	assert_int(CombatState.grid_distance(cmd.cell, other.grid_pos)).is_equal(1)
+
+
+func test_uses_ranged_technique_when_chase_falls_short() -> void:
+	foe.creature.attributes.combate = 4  # básico 4 vence a Técnica (média 2)
+	foe.creature.movement = 1
+	foe.creature.attacks.assign([_attack(2, 3)])
+	hero.grid_pos = Vector2i(4, 0)  # a 4: fora do alcance 3; depois de 1 passo, dentro
+	var move := ai.next_command(foe)
+	assert_str(move.type).is_equal("move")
+	assert_bool(controller.submit(move)).is_true()
+	var cmd := ai.next_command(foe)
+	assert_str(cmd.type).is_equal("technique")  # não colou: Técnica no alcance em vez de passar
+
+
+func test_refused_technique_through_controller_then_passes() -> void:
+	foe.creature.attacks.assign([_attack(10)])
+	var cmd := ai.next_command(foe)
+	assert_str(cmd.type).is_equal("technique")
+	foe.creature.vigor = Stat.new(10, 0)  # o controlador recusa sem encerrar o turno
+	controller.submit(cmd)
+	assert_object(state.current_unit).is_same(foe)
+	assert_bool(lines.has("Recursos insuficientes para Golpe10.")).is_true()
+	var next := ai.next_command(foe)
+	assert_str(next.type).is_equal("pass")
+	# "pass" é registrado pela cena (Story 1.10 leva para o controlador)
+	controller.register_handler(&"pass", func(_c: Dictionary) -> void: controller.end_turn())
+	controller.submit(next)
+	assert_object(state.current_unit).is_same(hero)
+
+
+func test_long_detour_prefers_the_tree() -> void:
+	hero.grid_pos = Vector2i(4, 0)
+	for y in 5:  # muro de árvores com uma brecha só em y = 5
+		state.terrain_obstacles[Vector2i(1, y)] = "arvore"
+		state.trees[Vector2i(1, y)] = {"hp": 3, "max_hp": 3, "fallen": false}
+	assert_bool(ai.bfs_path_to_adjacent(foe.grid_pos, hero.grid_pos).size() > 4 + CombatAI.AI_DETOUR_ALLOWANCE).is_true()
+	var cmd := ai.next_command(foe)
+	assert_str(cmd.type).is_equal("attack_tree")
