@@ -105,11 +105,12 @@ func area_targets(attacker: CombatUnit, range_squares: int) -> Array[CombatUnit]
 	return targets
 
 
-## Resultado da luta agora (FR12): &"victory" (nenhum inimigo vivo: caídos ou
-## em fuga), &"fled" (o jogador fora com has_fled: Fugir ou Portal do Fim sem
-## substituta), &"defeat" (o jogador fora, caído) ou &"ongoing". Vitória vem
+## Resultado da luta agora (FR12), olhando o time todo do jogador:
+## &"victory" (nenhum inimigo vivo: caídos ou em fuga); &"ongoing" (alguém do
+## jogador em campo, ou uma substituta elegível no banco esperando a troca
+## obrigatória); &"fled" (ninguém para lutar, mas alguém saiu vivo: Fugir ou
+## Portal do Fim, em campo ou no banco); &"defeat" (todas caídas). Vitória vem
 ## antes: se a mesma ação derruba os dois lados, o inimigo foi vencido.
-## Quem chama decide antes se ainda há troca obrigatória (needs_forced_swap).
 func battle_outcome() -> StringName:
 	var player_alive := false
 	var enemy_alive := false
@@ -121,12 +122,29 @@ func battle_outcome() -> StringName:
 				enemy_alive = true
 	if not enemy_alive:
 		return &"victory"
-	if not player_alive:
-		for u in units:
-			if u.team == TEAM_PLAYER and u.has_fled:
-				return &"fled"
-		return &"defeat"
-	return &"ongoing"
+	if player_alive:
+		return &"ongoing"
+	if not player_fled and network_mode == "local" and eligible_bench_creature() != null:
+		return &"ongoing"
+	if player_fled or not creatures_out.is_empty():
+		return &"fled"
+	for u in units:
+		if u.team == TEAM_PLAYER and u.has_fled:
+			return &"fled"
+	return &"defeat"
+
+
+## Pode entrar em campo: viva e não saiu pelo Portal do Fim (FR14).
+func is_eligible_substitute(creature: CreatureData) -> bool:
+	return creature.is_alive() and not creatures_out.has(creature)
+
+
+## Primeira criatura do banco que pode entrar, ou null.
+func eligible_bench_creature() -> CreatureData:
+	for creature in player_bench:
+		if is_eligible_substitute(creature):
+			return creature
+	return null
 
 
 ## Unidade do time do jogador (no solo há uma só em campo).

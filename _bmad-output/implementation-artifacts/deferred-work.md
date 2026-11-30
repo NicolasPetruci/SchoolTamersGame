@@ -67,3 +67,8 @@ Achados reais que já existiam antes da mudança que os revelou. Cada item cita 
 
 - O orçamento de movimento (`_handle_move`) cobra a distância em grade até o destino, não o tamanho do caminho: contornar obstáculo sai mais barato. Vale para o jogador e para a IA; revisar com a regra de movimento do SoH.
 - A cena descarta o retorno do `submit()` do comando da IA: se o `_rejection_reason` recusar (fase/ator errados), ninguém chama a IA de novo e o turno trava. Hoje não acontece (a IA só manda comando na própria vez, em `AWAITING_COMMAND`); tratar com a ponte de rede (D2).
+
+## Deferred from: code review of 1-10-fim-de-luta-troca-obrigatoria-fuga-e-portal-do-fim (2026-11-30)
+
+- A criatura que saiu pelo Portal do Fim ainda entra na divisão do XP da vitória (`player_creatures_used`). Resolver junto com o XP dividido entre criaturas que caíram.
+- Coop em rede: se um jogador foge e o outro cai depois, `battle_outcome` devolve fuga para os dois (basta uma unidade do time com `has_fled`). Mesma regra do protótipo; rever com o PvP/rede (Epic 8).

@@ -97,7 +97,6 @@ func test_natural_20_and_1_are_flagged() -> void:
 	assert_str(String(rolls[0].outcome)).is_equal("critical")
 	assert_int(rolls[0].natural).is_equal(20)
 	# vez do inimigo: passa para voltar ao jogador
-	controller.register_handler(&"pass", func(_c: Dictionary) -> void: controller.end_turn())
 	controller.submit(CombatController.command(&"pass", state.index_of(enemy)))
 	rolls.clear()
 	_basic_attack(&"fumble")

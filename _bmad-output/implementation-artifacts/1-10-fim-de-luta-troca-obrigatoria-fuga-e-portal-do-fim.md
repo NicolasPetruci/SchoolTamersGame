@@ -4,7 +4,7 @@ baseline_commit: 615d5a09cfe4d8fe7492a968123fc0602b1fadd0
 
 # Story 1.10: Fim de luta, troca obrigatória, fuga e Portal do Fim
 
-Status: review
+Status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -46,6 +46,16 @@ so that eu nunca perca por bug.
 - [x] **T5. Regressão** (AC: 6)
   - [x] Fumaças (hash `6dbc9312…` igual). Atualizar o item adiado "Criatura que saiu pelo Portal do Fim pode voltar por troca voluntária" no `deferred-work.md` (resolvido).
   - [x] Pedir ao usuário: tecla C, (a) deixar a criatura cair com reserva e escolher a substituta, (b) Fugir até conseguir, (c) se der, ver uma vitória e uma derrota.
+
+### Review Findings
+
+- [x] [Review][Decision] Fuga ou derrota quando uma criatura saiu viva pelo Portal — **Decidido: olhar o time todo.** hoje depende da ordem: A sai pelo Portal, B entra e cai (só A no banco) → derrota (desmaio, `main.gd:_faint`), embora A tenha saído viva; A cai, B sai pelo Portal → fuga. E `battle_outcome()` devolve `defeat` mesmo com substituta elegível no banco (o `_turn_gate` checa a troca antes, então o jogo final está certo, mas a função não é a regra completa do AC1). Implementado: `battle_outcome` devolve `ongoing` com substituta elegível no banco (solo), `fled` se alguém saiu vivo (Fugir, ou qualquer criatura em `creatures_out`), senão `defeat`. Elegibilidade passou para o `CombatState` (o controlador delega).
+- [x] [Review][Patch] A bolsa oferece "Trocar por X" para a criatura que saiu pelo Portal; o clique não faz nada (troca obrigatória) ou fecha a bolsa sem aviso (voluntária) [scenes/bag_ui/bag_ui.gd:240, systems/combat/combat_controller.gd:_handle_swap]
+- [x] [Review][Patch] Testes antigos ainda registram um `pass` próprio, por cima do handler real do controlador [tests/systems/combat/test_combat_controller.gd:39, test_combat_rolls.gd:100, test_combat_terrain.gd:42]
+- [x] [Review][Patch] Testes do fim de luta fracos: limiar da fuga fixo em 10 (ler `BalanceConfig`); 20 natural e falha sem conferir `player_fled`; registro da fuga sem `outcome`; Portal do inimigo sem conferir `has_fled` (passa se ele morrer); troca voluntária da que saiu sem conferir a recusa; falta banco só com criaturas caídas [tests/systems/combat/test_combat_end.gd]
+- [x] [Review][Patch] Comentários velhos: "Handler de transição que sobrou: fugir" na cena; comentário do Portal no `deal_damage` fala em "banco vivo" [scenes/combat/combat.gd:975, systems/combat/combat_controller.gd]
+- [x] [Review][Defer] A criatura que saiu pelo Portal ainda divide o XP da vitória (`player_creatures_used`) — junto com o item adiado do XP dividido com criaturas caídas [scenes/combat/combat.gd:_apply_victory_xp] — deferred, pre-existing
+- [x] [Review][Defer] Coop em rede: um jogador foge e o outro cai depois → os dois recebem fuga (qualquer unidade do time com `has_fled`) [systems/combat/combat_state.gd:battle_outcome] — deferred, pre-existing
 
 ## Dev Notes
 
@@ -147,3 +157,4 @@ Claude Opus 5.5 (claude-opus-5-5)
 ## Change Log
 
 - 2026-11-29: Implementação da Story 1.10. Resultado da luta no `CombatState`, troca obrigatória, Fugir e passar no `CombatController`; a criatura que sai pelo Portal do Fim fica fora até o fim (FR14). 22 testes novos; 256 passam; hash da fumaça igual.
+- 2026-11-30: Ajustes da revisão de código. Resultado olha o time todo (decisão do usuário): substituta elegível mantém a luta; quem saiu vivo pelo Portal vira fuga, nunca desmaio. A bolsa marca "[fora da luta]" e não oferece troca para quem saiu pelo Portal; a troca voluntária recusada explica no log. Testes antigos usam o `pass` do controlador; testes do fim de luta lendo o limiar do `BalanceConfig` e conferindo `player_fled`, `has_fled` e a recusa; 3 casos novos. 259 testes passam; hash da fumaça igual. 2 itens adiados.

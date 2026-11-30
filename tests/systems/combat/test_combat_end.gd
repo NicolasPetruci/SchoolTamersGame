@@ -48,6 +48,10 @@ func before_test() -> void:
 	controller.start_next_turn()
 
 
+func _threshold() -> int:
+	return BalanceConfig.current().flee_threshold
+
+
 func _cmd(type: StringName, extra: Dictionary = {}) -> Dictionary:
 	return CombatController.command(type, state.index_of(state.current_unit), extra)
 
@@ -89,13 +93,22 @@ func test_outcome_victory_when_enemies_flee() -> void:
 	assert_str(state.battle_outcome()).is_equal("victory")
 
 
-func test_outcome_defeat_when_player_falls() -> void:
+func test_outcome_defeat_when_whole_team_falls() -> void:
 	_knock_out(player)
+	reserve.vida.current_value = 0
+	assert_str(state.battle_outcome()).is_equal("defeat")
+
+
+func test_outcome_ongoing_while_a_substitute_waits() -> void:
+	_knock_out(player)
+	assert_str(state.battle_outcome()).is_equal("ongoing")
+	state.network_mode = "host"  # sem troca obrigatória fora do solo
 	assert_str(state.battle_outcome()).is_equal("defeat")
 
 
 func test_outcome_fled_when_player_left() -> void:
-	player.has_fled = true
+	player.has_fled = true  # Fugir: a unidade sai e o jogador fugiu
+	state.player_fled = true
 	assert_str(state.battle_outcome()).is_equal("fled")
 
 
@@ -153,7 +166,8 @@ func test_forced_swap_is_free_same_cell_same_initiative() -> void:
 # --- Fugir (FR7) ---
 
 func test_flee_succeeds_above_threshold() -> void:
-	_seed_for_natural(func(n: int) -> bool: return n > 10 and n < 20)
+	var limit := _threshold()
+	_seed_for_natural(func(n: int) -> bool: return n > limit and n < 20)
 	controller.submit(_cmd(&"flee"))
 	assert_bool(player.has_fled).is_true()
 	assert_bool(state.player_fled).is_true()
@@ -166,13 +180,17 @@ func test_natural_20_always_flees() -> void:
 	_seed_for_natural(func(n: int) -> bool: return n == 20)
 	controller.submit(_cmd(&"flee"))
 	assert_bool(player.has_fled).is_true()
+	assert_bool(state.player_fled).is_true()
+	assert_str(state.battle_outcome()).is_equal("fled")
 	assert_bool(lines.any(func(l: String) -> bool: return l.contains("tira 20 e foge"))).is_true()
 
 
 func test_flee_fails_at_or_below_threshold() -> void:
-	_seed_for_natural(func(n: int) -> bool: return n > 1 and n <= 10)
+	var limit := _threshold()
+	_seed_for_natural(func(n: int) -> bool: return n > 1 and n <= limit)
 	controller.submit(_cmd(&"flee"))
 	assert_bool(player.has_fled).is_false()
+	assert_bool(state.player_fled).is_false()
 	assert_bool(lines.any(func(l: String) -> bool: return l.contains("tentou fugir mas falhou"))).is_true()
 	assert_object(state.current_unit).is_same(enemy)
 
@@ -192,9 +210,12 @@ func test_natural_1_gives_enemy_a_guaranteed_attack() -> void:
 func test_flee_emits_its_roll() -> void:
 	var rolls: Array = []
 	events.roll_made.connect(func(r: Dictionary) -> void: rolls.append(r))
+	_seed_for_natural(func(n: int) -> bool: return n == 20)
 	controller.submit(_cmd(&"flee"))
 	assert_str(rolls[0].kind).is_equal("flee")
-	assert_int(rolls[0].against.value).is_equal(10)
+	assert_int(rolls[0].natural).is_equal(20)
+	assert_str(rolls[0].outcome).is_equal("critical")
+	assert_int(rolls[0].against.value).is_equal(_threshold())
 
 
 func test_pass_ends_the_turn() -> void:
@@ -226,11 +247,30 @@ func test_portal_creature_never_comes_back() -> void:
 	assert_bool(state.player_bench.has(escaped)).is_true()
 	assert_bool(escaped.is_alive()).is_true()
 	assert_object(controller.replace_player_creature(escaped)).is_null()  # troca obrigatória
+	var bonus := state.player_bonus_actions_remaining
 	controller.submit(_cmd(&"swap", {"creature": escaped}))  # troca voluntária
 	assert_object(player.creature).is_same(reserve)
+	assert_int(state.player_bonus_actions_remaining).is_equal(bonus)
+	assert_bool(lines.any(func(l: String) -> bool: return l.contains("nao volta a esta luta"))).is_true()
 	_knock_out(player)
 	assert_bool(controller.needs_forced_swap()).is_false()  # só sobrou a que saiu
-	assert_str(state.battle_outcome()).is_equal("defeat")
+	# a que saiu está viva fora da luta: fuga, não derrota (decisão da revisão)
+	assert_str(state.battle_outcome()).is_equal("fled")
+
+
+func test_portal_with_only_fallen_reserve_ends_as_flight() -> void:
+	reserve.vida.current_value = 0
+	_escape_through_portal()
+	assert_bool(controller.needs_forced_swap()).is_false()
+	assert_str(state.battle_outcome()).is_equal("fled")
+
+
+func test_substitute_escapes_after_first_fell_is_flight() -> void:
+	_knock_out(player)
+	controller.replace_player_creature(reserve)
+	_escape_through_portal()
+	assert_bool(controller.needs_forced_swap()).is_false()  # a primeira caiu
+	assert_str(state.battle_outcome()).is_equal("fled")
 
 
 func test_portal_without_reserve_ends_as_flight() -> void:
@@ -244,6 +284,7 @@ func test_enemy_portal_escape_is_victory_and_not_out() -> void:
 	_give_portal(enemy)
 	enemy.creature.vida = Stat.new(30, 5)
 	_seed_for_natural(func(n: int) -> bool: return n > 10)
-	controller.deal_damage(enemy, 50)
+	assert_int(controller.deal_damage(enemy, 50)).is_equal(0)
+	assert_bool(enemy.has_fled).is_true()
 	assert_bool(state.creatures_out.is_empty()).is_true()
 	assert_str(state.battle_outcome()).is_equal("victory")

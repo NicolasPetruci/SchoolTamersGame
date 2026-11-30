@@ -36,7 +36,6 @@ func before_test() -> void:
 	state.valid_cells = {Vector2i(0, 0): true, Vector2i(1, 0): true}
 	lines = []
 	events.message_logged.connect(func(text: String) -> void: lines.append(text))
-	controller.register_handler(&"pass", func(_cmd: Dictionary) -> void: controller.end_turn())
 
 
 func _cmd(type: StringName, unit: CombatUnit, extra: Dictionary = {}) -> Dictionary:

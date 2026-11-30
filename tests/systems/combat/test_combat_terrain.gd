@@ -39,7 +39,6 @@ func before_test() -> void:
 	state.trees[Vector2i(1, 1)] = {"hp": 2, "max_hp": 2, "fallen": false}
 	lines = []
 	events.message_logged.connect(func(t: String) -> void: lines.append(t))
-	controller.register_handler(&"pass", func(_c: Dictionary) -> void: controller.end_turn())
 	controller.start_next_turn()
 
 

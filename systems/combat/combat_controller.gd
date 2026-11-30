@@ -697,6 +697,11 @@ func _handle_swap(cmd: Dictionary) -> void:
 	if state.network_mode != "local" or state.player_bonus_actions_remaining <= 0 or creature == null:
 		Log.warn("combat", "Troca recusada (rede ou sem acao bonus)")
 		return
+	if state.creatures_out.has(creature):
+		## Recusa visível: a bolsa já fechou quando o pedido chega.
+		_say("%s saiu pelo Portal do Fim e nao volta a esta luta." % creature.creature_name)
+		_changed()
+		return
 	if replace_player_creature(creature) == null:
 		Log.warn("combat", "Troca recusada: criatura fora do banco ou caida")
 		return
@@ -725,15 +730,12 @@ func replace_player_creature(new_creature: CreatureData) -> CombatUnit:
 
 ## Pode entrar em campo: viva e não saiu pelo Portal do Fim (FR14).
 func is_eligible_substitute(creature: CreatureData) -> bool:
-	return creature.is_alive() and not state.creatures_out.has(creature)
+	return state.is_eligible_substitute(creature)
 
 
 ## Primeira criatura do banco que pode entrar, ou null.
 func eligible_bench_creature() -> CreatureData:
-	for creature in state.player_bench:
-		if is_eligible_substitute(creature):
-			return creature
-	return null
+	return state.eligible_bench_creature()
 
 
 ## Troca obrigatória (FR13, só solo): a criatura em campo está fora (caiu ou
@@ -967,8 +969,9 @@ func deal_damage(target: CombatUnit, amount: int, source: CombatUnit = null) -> 
 		if roll > target.creature.passive_trait.escape_dc:
 			## INTERPRETACAO da regra do Son of History pra' combate com time:
 			## na criatura ativa do jogador (solo), escapar = sair de campo. Se
-			## o banco tem criatura viva, abre a troca obrigatoria; senao a
-			## luta acaba como FUGA. A substituta entra sem has_fled.
+			## o banco tem substituta elegivel (viva e nao saiu pelo Portal),
+			## abre a troca obrigatoria; senao a luta acaba como FUGA. A
+			## substituta entra sem has_fled.
 			## FR14: a criatura do jogador que sai pelo Portal fica fora até o
 			## fim da luta (não volta por troca, mesmo com vida).
 			if target.team == CombatState.TEAM_PLAYER:

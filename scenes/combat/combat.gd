@@ -972,7 +972,6 @@ func _connect_controller() -> void:
 	controller.turn_ending.connect(_on_turn_ending)
 	controller.turn_gate = _turn_gate
 	events.item_consumed.connect(_on_item_consumed)
-	## Handler de transição que sobrou: fugir (Story 1.10).
 
 ## Pilha de item vazia sai do inventário (o controlador só desconta).
 func _on_item_consumed(stack: ItemStackData) -> void:
@@ -1575,6 +1574,7 @@ func _open_combat_bag() -> void:
 	## (bonus de guardas/negativo vivem no CombatUnit, nao no CreatureData).
 	bag.active_combat_unit = current_unit
 	bag.bench_creatures = player_bench
+	bag.creatures_out = state.creatures_out
 	## CanvasLayer empilha por VALOR GLOBAL, nao por hierarquia pai/filho — o
 	## proprio combate esta' no layer 20 (ver combat.tscn) e bag_ui.tscn vem
 	## com layer 10 (pensado pro overworld, layer 1). Sem isso a bolsa abria
@@ -1615,6 +1615,7 @@ func _open_forced_swap_bag() -> void:
 	bag.active_combat_creature = player_unit.creature
 	bag.active_combat_unit = player_unit
 	bag.bench_creatures = player_bench
+	bag.creatures_out = state.creatures_out
 	## Mesmo layer da bolsa de combate normal (acima do combate, layer 20).
 	bag.layer = 25
 	add_child(bag)
