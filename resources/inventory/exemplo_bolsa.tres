@@ -1,8 +1,8 @@
 [gd_resource type="Resource" script_class="InventoryData" load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://resources/inventory/inventory.gd" id="1"]
-[ext_resource type="Resource" path="res://resources/creature/exemplo_slime.tres" id="2"]
-[ext_resource type="Resource" path="res://resources/creature/exemplo_lobo_sombrio.tres" id="3"]
+[ext_resource type="Resource" path="res://data/species/slime.tres" id="2"]
+[ext_resource type="Resource" path="res://data/species/lobo_sombrio.tres" id="3"]
 [ext_resource type="Script" path="res://resources/item_stack/item_stack.gd" id="4"]
 [ext_resource type="Resource" path="res://resources/healing_item/exemplo_pocao_pequena.tres" id="5"]
 [ext_resource type="Resource" path="res://resources/item/exemplo_item_generico.tres" id="6"]

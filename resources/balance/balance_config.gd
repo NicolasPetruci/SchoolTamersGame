@@ -42,6 +42,22 @@ const DEFAULT_PATH := "res://data/balance/balance.tres"
 @export_group("Encontros")
 ## Chance de um encontro selvagem vir em ninhada (1d6 cópias).
 @export var litter_chance: float = 0.3
+## Teto de inimigos selvagens na grade (FR15); a ninhada também para aqui.
+@export var max_wild_enemies: int = 4
+## Chance de o encontro juntar criaturas de OUTRAS espécies do pool (grupo
+## misto). Provisório: a composição fica para o balanceamento (GDD).
+@export var mixed_group_chance: float = 0.2
+## Dado dos extras do grupo misto (1dN; só dados reais: 2 = moeda, 4, 6...).
+@export var mixed_group_extra_die: int = 2
+## Espécies (ids do ContentDB) que aparecem como monstro selvagem no mapa.
+@export var wild_species_pool: Array[StringName] = [&"slime", &"lobo_sombrio", &"fera_vermelha"]
+
+@export_group("Debug")
+## Combate de debug (tecla C): criatura do jogador contra a do inimigo.
+@export var debug_player_species: StringName = &"slime"
+@export var debug_enemy_species: StringName = &"lobo_sombrio"
+## Luta coop em rede (MVP): as criaturas fixas dos dois jogadores.
+@export var coop_player_species: Array[StringName] = [&"slime", &"lobo_sombrio"]
 
 static var _current: BalanceConfig
 

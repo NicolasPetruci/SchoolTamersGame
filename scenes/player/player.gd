@@ -9,7 +9,7 @@ const LitReceiver := preload("res://common/lit_receiver.gd")
 @export var speed: float = 160.0
 
 ## Monstro com que o jogador comeca o jogo (so entra em combate, nao aparece no mapa).
-@export var starter_creature: CreatureData = preload("res://resources/creature/exemplo_starter.tres")
+@export var starter_creature: CreatureData = preload("res://data/species/dragao_do_fim_filhote.tres")
 
 ## Item de cura com que o jogador comeca a bolsa.
 @export var starter_healing_item: ItemData = preload("res://resources/healing_item/exemplo_pocao_pequena.tres")

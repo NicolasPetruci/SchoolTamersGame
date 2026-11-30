@@ -3,6 +3,10 @@ extends Resource
 
 @export var creature_name: String = ""
 @export var species: String = ""
+## Id da espécie no ContentDB (data/species/<id>.tres), posto pela
+## CreatureFactory. `species` é o nome exibido (muda na evolução); este não.
+## Vazio em criaturas antigas do save.
+@export var species_id: StringName = &""
 @export_range(1, 30) var level: int = 1
 @export var portrait: Texture2D
 

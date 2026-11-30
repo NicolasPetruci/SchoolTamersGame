@@ -163,9 +163,9 @@ Em qualquer conflito, `game-architecture.md` prevalece.
 - Criatura de `.tres` usada como inimigo ou spawn: sempre `duplicate(true)` ([ALVO] pelo
   `CreatureFactory`). Exceção intencional: no solo, o time do jogador é o próprio `tamed_creatures`.
 - Item vindo do save é comparado por `resource_path` ([ALVO] por id), nunca por referência.
-- [ATUAL] O pool selvagem vive em duas listas paralelas em `main.gd` (`wild_creature_pool` e
-  `WILD_CREATURE_PATHS`): editar as duas no mesmo índice. As constantes de grid estão duplicadas em
-  `IsoGrid` e em `main.gd`.
+- O pool selvagem é `BalanceConfig.wild_species_pool` (ids do `ContentDB`, espécies em
+  `data/species/<id>.tres`); criatura nova só pela `CreatureFactory` (Story 1.11). As constantes de
+  grid estão duplicadas em `IsoGrid` e em `main.gd`.
 - [ALVO] Nunca `load("res://...tres")` espalhado: usar `ContentDB.<tipo>(id)`.
 - [ALVO] Números de balanceamento ficam no `BalanceConfig` (curva de XP, limiares de amizade, bônus de
   raça, carta dos pais, janela de reação, penalidade de desconexão). Nada de número mágico.
