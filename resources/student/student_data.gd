@@ -7,6 +7,9 @@ extends Resource
 ## Valor novo sempre no fim (enum salvo).
 enum Ambition { MAIOR_DOMADOR, MILITAR, ESTUDANTE_COMUM }
 
+## Presets provisórios de aparência até a arte do Epic 9 (decisão 2026-11-30).
+const APPEARANCE_COUNT := 4
+
 @export var student_name: String = ""
 ## Preset de aparência (provisório até a arte do Epic 9).
 @export var appearance_index: int = 0

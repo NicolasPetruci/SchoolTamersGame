@@ -57,3 +57,37 @@ func test_student_survives_in_player_data_copy() -> void:
 	assert_str(copy.student.student_name).is_equal("Lia")
 	assert_int(copy.student.attributes.resistencia).is_equal(2)
 	assert_object(copy.student).is_not_same(player.student)
+
+
+func test_invalid_ambition_or_appearance_gives_null() -> void:
+	assert_object(StudentFactory.create("Lia", 0, &"fada", [], [], &"mago", -1)).is_null()
+	assert_object(StudentFactory.create("Lia", 0, &"fada", [], [], &"mago", 7)).is_null()
+	assert_object(StudentFactory.create("Lia", StudentData.APPEARANCE_COUNT, &"fada", [], [], &"mago", 0)).is_null()
+
+
+func test_student_data_class_is_set_once() -> void:
+	var s := StudentData.new()
+	assert_bool(s.set_student_class(&"")).is_false()
+	assert_bool(s.set_student_class(&"mago")).is_true()
+	assert_bool(s.set_student_class(&"mago")).is_false()
+	assert_str(String(s.student_class_id)).is_equal("mago")
+
+
+func test_student_survives_a_real_tres_save() -> void:
+	var data := SaveGameData.new()
+	data.player_data = PlayerData.new()
+	data.player_data.student = StudentFactory.create("Lia", 2, &"humano", [A.COMBATE, A.MAGIA, A.SENTIDOS], [A.MAGIA], &"mago", StudentData.Ambition.MILITAR)
+	var path := "user://test_student_save.tres"
+	assert_int(ResourceSaver.save(data, path)).is_equal(OK)
+	var loaded := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as SaveGameData
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var s: StudentData = loaded.player_data.student
+	assert_str(s.student_name).is_equal("Lia")
+	assert_int(s.appearance_index).is_equal(2)
+	assert_str(String(s.race_id)).is_equal("humano")
+	assert_str(String(s.student_class_id)).is_equal("mago")
+	assert_int(s.ambition).is_equal(StudentData.Ambition.MILITAR)
+	assert_int(s.attributes.combate).is_equal(1)
+	assert_int(s.attributes.magia).is_equal(0)
+	assert_array(s.known_skills).is_equal([&"atrapalhar"])
+	assert_bool(s.set_student_class(&"defensor")).is_false()

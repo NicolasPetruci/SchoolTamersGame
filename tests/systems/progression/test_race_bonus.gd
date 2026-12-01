@@ -61,3 +61,29 @@ func test_apply_respects_attribute_limits() -> void:
 	attrs.magia = 4
 	RaceBonus.apply(attrs, {A.MAGIA: 2})
 	assert_int(attrs.magia).is_equal(5)
+
+
+func test_elf_invalid_choices() -> void:
+	var elfo := ContentDB.race(&"elfo")
+	assert_str(RaceBonus.validate(elfo, [], [])).is_equal("CREATION.ERR_MINUS_COUNT")
+	assert_str(RaceBonus.validate(elfo, [], [A.MAGIA, A.SENTIDOS])).is_equal("CREATION.ERR_MINUS_COUNT")
+	assert_str(RaceBonus.validate(elfo, [A.COMBATE], [A.SENTIDOS])).is_equal("CREATION.ERR_PLUS_COUNT")
+	assert_str(RaceBonus.validate(elfo, [], [42])).is_equal("CREATION.ERR_ATTRIBUTE")
+
+
+func test_all_races_match_the_gdd_table() -> void:
+	var table := {
+		&"elfo": {A.MAGIA: 1, A.CONHECIMENTO: 1, A.FORTUNA: 1},
+		&"anao": {A.RESISTENCIA: 2, A.PERICIA: 1, A.MAGIA: -1},
+		&"orc": {A.RESISTENCIA: 2, A.COMBATE: 1, A.CARISMA: -1},
+		&"goblinoide": {A.PERICIA: 1, A.SENTIDOS: 1, A.COMBATE: 1, A.CONHECIMENTO: -1},
+		&"semi_criatura": {A.RESISTENCIA: 1, A.CONHECIMENTO: 1, A.PERICIA: 1, A.FORTUNA: -1},
+		&"fada": {A.MAGIA: 2, A.CARISMA: 1, A.COMBATE: -1},
+		&"amaldicoado": {A.COMBATE: 1, A.MAGIA: 1, A.SENTIDOS: 1, A.CARISMA: -1},
+		&"humano": {},
+	}
+	for id in table:
+		assert_dict(RaceBonus.deltas(ContentDB.race(id), [], [])).override_failure_message(String(id)).is_equal(table[id])
+	assert_int(ContentDB.race(&"humano").choice_plus_count).is_equal(3)
+	assert_int(ContentDB.race(&"humano").choice_minus_count).is_equal(1)
+	assert_int(ContentDB.race(&"elfo").choice_minus_count).is_equal(1)

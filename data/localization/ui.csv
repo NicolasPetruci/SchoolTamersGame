@@ -82,3 +82,7 @@ SKILL.ATRAPALHAR.EFFECT,"Quando a criatura inimiga acerta a aliada 2 vezes segui
 AMBITION.MAIOR_DOMADOR,"Maior domador do mundo",,
 AMBITION.MILITAR,"Militar",,
 AMBITION.ESTUDANTE_COMUM,"Estudante comum",,
+CREATION.NONE,"—",,
+CREATION.ERR_CONFIRM,"Não foi possível criar o aluno. Confira os passos anteriores.",,
+RESOURCE.MANA,"Mana",,
+RESOURCE.VIGOR,"Vigor",,

@@ -167,8 +167,9 @@ Em qualquer conflito, `game-architecture.md` prevalece.
   `data/species/<id>.tres`); criatura nova só pela `CreatureFactory` (Story 1.11). As constantes de
   grid estão duplicadas em `IsoGrid` e em `main.gd`.
 - [ALVO] Nunca `load("res://...tres")` espalhado: usar `ContentDB.<tipo>(id)`.
-- [ALVO] Números de balanceamento ficam no `BalanceConfig` (curva de XP, limiares de amizade, bônus de
-  raça, carta dos pais, janela de reação, penalidade de desconexão). Nada de número mágico.
+- [ALVO] Números de balanceamento ficam no `BalanceConfig` (curva de XP, limiares de amizade, carta dos
+  pais, janela de reação, penalidade de desconexão). Nada de número mágico. Os bônus de raça e os dados de
+  classe são conteúdo em `data/races/` e `data/classes/` pelo `ContentDB` (decisão da Story 2.1).
 
 **Combate**
 - Todo dano passa por `_deal_damage` / `CombatRules` (respeita Ressurreição, Sobrevida e Portal do Fim).

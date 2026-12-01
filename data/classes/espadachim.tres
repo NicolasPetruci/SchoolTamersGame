@@ -10,4 +10,5 @@ initial_skill = &"ataque_rapido"
 skill_name_key = "SKILL.ATAQUE_RAPIDO.NAME"
 skill_kind_key = "SKILL.KIND.REACAO"
 skill_effect_key = "SKILL.ATAQUE_RAPIDO.EFFECT"
-skill_cost_text = "10 Vigor"
+skill_cost_amount = 10
+skill_cost_resource_key = "RESOURCE.VIGOR"

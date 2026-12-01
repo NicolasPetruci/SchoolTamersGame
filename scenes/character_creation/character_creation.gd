@@ -6,22 +6,25 @@ extends Control
 ## O estado da criação fica nas variáveis abaixo e sobrevive ao voltar; cada
 ## passo só é redesenhado (_render). Os métodos públicos (set_*, go_next,
 ## go_back, confirm) são o que a UI chama e o que o teste usa.
-## Navegação: direcional/Tab move o foco, Enter/A confirma, Esc/B volta.
+## Navegação: direcional/Tab move o foco, Enter/A confirma, Esc/B volta; o
+## mouse sobre um item equivale ao foco (EXPERIENCE.md). Depois de uma escolha
+## o passo é redesenhado e o foco volta ao mesmo controle (_focus_key).
 
 enum Step { NAME, RACE, CLASS, AMBITION, CONFIRM }
 
 const STEP_TITLES := ["CREATION.STEP_NAME", "CREATION.STEP_RACE", "CREATION.STEP_CLASS", "CREATION.STEP_AMBITION", "CREATION.STEP_CONFIRM"]
 const MAX_NAME_LENGTH := 16
-## Presets provisórios de aparência até a arte do Epic 9 (decisão 2026-11-30).
-const APPEARANCE_COUNT := 4
 const APPEARANCE_COLORS := [Color("#e8b04a"), Color("#6fb3d2"), Color("#b07cc6"), Color("#7cc68a")]
 const AMBITION_KEYS := ["AMBITION.MAIOR_DOMADOR", "AMBITION.MILITAR", "AMBITION.ESTUDANTE_COMUM"]
 const ATTR_KEYS := ["ATTR.COMBATE", "ATTR.MAGIA", "ATTR.CONHECIMENTO", "ATTR.PERICIA", "ATTR.RESISTENCIA", "ATTR.CARISMA", "ATTR.FORTUNA", "ATTR.SENTIDOS"]
-## Cores da DESIGN.md (as mesmas do DicePopup).
+## Cores da DESIGN.md: night-900 (fundo), text-light (texto), star-gold (foco).
 const COLOR_BG := Color("#141a2e")
 const COLOR_TEXT := Color("#f2ecdd")
-const COLOR_FOCUS := Color("#ffe066")
+const COLOR_FOCUS := Color("#f2c14e")
 const NONE := -1
+## Id do item "nenhum" no seletor de atributo. Não pode ser −1: o
+## OptionButton troca o id −1 pelo índice do item, que colide com Combate (0).
+const PICKER_NONE_ID := 100
 
 var step: Step = Step.NAME
 var student_name: String = ""
@@ -40,10 +43,14 @@ var on_cancel: Callable = _go_to_title
 
 var _title: Label
 var _counter: Label
+var _scroll: ScrollContainer
 var _body: VBoxContainer
 var _error: Label
 var _back: Button
 var _next: Button
+## Controle a focar depois do próximo _render (meta "focus_key").
+var _focus_key: String = ""
+var _confirmed := false
 
 
 func _ready() -> void:
@@ -65,7 +72,7 @@ func set_student_name(value: String) -> void:
 
 
 func set_appearance(index: int) -> void:
-	appearance_index = clampi(index, 0, APPEARANCE_COUNT - 1)
+	appearance_index = clampi(index, 0, StudentData.APPEARANCE_COUNT - 1)
 
 
 ## Trocar de raça zera as escolhas (cada raça pede quantidades diferentes).
@@ -99,7 +106,7 @@ func select_class(id: StringName) -> void:
 
 
 func select_ambition(value: int) -> void:
-	ambition = value
+	ambition = value if StudentData.Ambition.values().has(value) else NONE
 
 
 ## "" se o passo atual pode avançar; senão, a chave do motivo.
@@ -127,6 +134,7 @@ func go_next() -> bool:
 	if step == Step.CONFIRM or step_error() != "":
 		return false
 	step = (step + 1) as Step
+	_focus_key = ""
 	_render()
 	return true
 
@@ -137,39 +145,49 @@ func go_back() -> void:
 		on_cancel.call()
 		return
 	step = (step - 1) as Step
+	_focus_key = ""
 	_render()
 
 
-## Cria o aluno (StudentFactory) e entrega para on_finished. Null se faltar algo.
+## Cria o aluno (StudentFactory) e entrega para on_finished, uma vez só. Se a
+## fábrica recusar, mostra o motivo e devolve null.
 func confirm() -> StudentData:
-	if step != Step.CONFIRM:
+	if step != Step.CONFIRM or _confirmed:
 		return null
-	var student := StudentFactory.create(student_name, appearance_index, race_id, plus_choices, minus_choices, class_id, ambition as StudentData.Ambition)
-	if student != null:
-		on_finished.call(student)
+	var student := StudentFactory.create(student_name, appearance_index, race_id, plus_choices, minus_choices, class_id, ambition)
+	if student == null:
+		if _error != null:
+			_error.text = tr("CREATION.ERR_CONFIRM")
+		return null
+	_confirmed = true
+	on_finished.call(student)
 	return student
 
 
-## Atributos com o que já foi escolhido (para a prévia).
+## Atributos com o que já foi escolhido (para a prévia), com os limites do
+## CombatAttributes (aplicados pelo mesmo RaceBonus.apply da criação).
 func preview_attributes() -> Dictionary:
+	var attrs := CombatAttributes.new()
+	var race: RaceData = ContentDB.race(race_id) if race_id != &"" else null
+	if race != null:
+		var plus := plus_choices.filter(func(a: int) -> bool: return a != NONE)
+		var minus := minus_choices.filter(func(a: int) -> bool: return a != NONE)
+		RaceBonus.apply(attrs, RaceBonus.deltas(race, plus, minus))
 	var result := {}
 	for attr in CombatAttributes.AttributeType.values():
-		result[attr] = 0
-	var race: RaceData = ContentDB.race(race_id) if race_id != &"" else null
-	if race == null:
-		return result
-	var plus := plus_choices.filter(func(a: int) -> bool: return a != NONE)
-	var minus := minus_choices.filter(func(a: int) -> bool: return a != NONE)
-	var deltas := RaceBonus.deltas(race, plus, minus)
-	for attr in deltas:
-		result[attr] = clampi(result[attr] + deltas[attr], -10, 5)
+		result[attr] = attrs.get_value(attr)
 	return result
 
 
 # --- Destinos ---
 
-func _go_to_overworld(student: StudentData) -> void:
+## Deixa o aluno pendente para o overworld (player.gd o consome).
+func hand_off(student: StudentData) -> void:
 	GameState.pending_student = student
+
+
+func _go_to_overworld(student: StudentData) -> void:
+	hand_off(student)
 	get_tree().change_scene_to_file("res://scenes/main/main.tscn")
 
 
@@ -201,13 +219,13 @@ func _build_ui() -> void:
 	_title.add_theme_color_override("font_color", COLOR_FOCUS)
 	column.add_child(_title)
 
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(scroll)
+	_scroll = ScrollContainer.new()
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(_scroll)
 	_body = VBoxContainer.new()
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_body.add_theme_constant_override("separation", 6)
-	scroll.add_child(_body)
+	_scroll.add_child(_body)
 
 	_error = _label("", 12)
 	column.add_child(_error)
@@ -215,27 +233,40 @@ func _build_ui() -> void:
 	var nav := HBoxContainer.new()
 	nav.add_theme_constant_override("separation", 12)
 	column.add_child(nav)
-	_back = _button(tr("CREATION.BACK"), go_back)
+	_back = _button("", go_back, "nav_back")
 	nav.add_child(_back)
-	_next = _button(tr("CREATION.NEXT"), _on_next_pressed)
+	_next = _button("", _on_next_pressed, "nav_next")
 	nav.add_child(_next)
 
 
 func _render() -> void:
 	if _body == null:
 		return
+	var scroll_before := _scroll.scroll_vertical
 	for child in _body.get_children():
+		_body.remove_child(child)
 		child.queue_free()
 	_title.text = tr(STEP_TITLES[step])
 	_counter.text = tr("CREATION.STEP_COUNTER").format({"n": step + 1, "total": STEP_TITLES.size()})
-	match step:
-		Step.NAME: _render_name()
-		Step.RACE: _render_race()
-		Step.CLASS: _render_class()
-		Step.AMBITION: _render_ambition()
-		Step.CONFIRM: _render_confirm()
+	_back.text = tr("CREATION.BACK")
 	_next.text = tr("CREATION.CONFIRM") if step == Step.CONFIRM else tr("CREATION.NEXT")
+	var default_focus: Control
+	match step:
+		Step.NAME: default_focus = _render_name()
+		Step.RACE: default_focus = _render_race()
+		Step.CLASS: default_focus = _render_class()
+		Step.AMBITION: default_focus = _render_ambition()
+		Step.CONFIRM: default_focus = _render_confirm()
 	_refresh_validation()
+	## Depois de uma escolha, o foco volta ao controle usado e a rolagem fica
+	## onde estava; ao entrar no passo, foco no padrão e rolagem no topo.
+	var target := _find_focus_key(_focus_key) if _focus_key != "" else null
+	if target == null:
+		target = default_focus
+	else:
+		_restore_scroll(scroll_before)
+	if target != null:
+		_focus_later(target)
 
 
 func _refresh_validation() -> void:
@@ -251,48 +282,55 @@ func _on_next_pressed() -> void:
 		go_next()
 
 
-func _render_name() -> void:
+## Marca o controle a focar e redesenha o passo (depois de uma escolha).
+func _rerender_from(key: String) -> void:
+	_focus_key = key
+	_render()
+
+
+func _render_name() -> Control:
 	_body.add_child(_label(tr("CREATION.NAME_LABEL"), 14))
 	var edit := LineEdit.new()
 	edit.max_length = MAX_NAME_LENGTH
 	edit.placeholder_text = tr("CREATION.NAME_PLACEHOLDER")
 	edit.text = student_name
+	edit.set_meta("focus_key", "name")
 	edit.text_changed.connect(func(text: String) -> void:
 		set_student_name(text)
 		_refresh_validation())
 	edit.text_submitted.connect(func(_t: String) -> void: _on_next_pressed())
 	_body.add_child(edit)
-	_focus_later(edit)
 
 	_body.add_child(_label(tr("CREATION.APPEARANCE_LABEL"), 14))
 	var row := HBoxContainer.new()
 	_body.add_child(row)
-	for i in APPEARANCE_COUNT:
+	for i in StudentData.APPEARANCE_COUNT:
+		var key := "appearance_%d" % i
 		var btn := _button(tr("CREATION.APPEARANCE_N").format({"n": i + 1}), func() -> void:
 			set_appearance(i)
-			_render())
+			_rerender_from(key), key)
 		btn.add_theme_color_override("font_color", APPEARANCE_COLORS[i])
 		btn.toggle_mode = true
 		btn.button_pressed = i == appearance_index
 		row.add_child(btn)
+	return edit
 
 
-func _render_race() -> void:
+func _render_race() -> Control:
 	var list := HBoxContainer.new()
 	_body.add_child(list)
-	var first: Button
+	var default_focus: Control
 	for id in ContentDB.race_ids():
 		var race: RaceData = ContentDB.race(id)
+		var key := "race_%s" % id
 		var btn := _button(tr(race.name_key), func() -> void:
 			select_race(id)
-			_render())
+			_rerender_from(key), key)
 		btn.toggle_mode = true
 		btn.button_pressed = id == race_id
 		list.add_child(btn)
-		if first == null or id == race_id:
-			first = btn
-	if first != null:
-		_focus_later(first)
+		if default_focus == null or id == race_id:
+			default_focus = btn
 
 	var race: RaceData = ContentDB.race(race_id) if race_id != &"" else null
 	if race != null:
@@ -302,91 +340,120 @@ func _render_race() -> void:
 		if race.choice_plus_count > 0:
 			_body.add_child(_label(tr("CREATION.CHOOSE_PLUS").format({"n": race.choice_plus_count}), 12))
 			for slot in plus_choices.size():
-				_body.add_child(_attribute_picker(plus_choices[slot], func(attr: int) -> void:
+				var key := "plus_%d" % slot
+				_body.add_child(_attribute_picker(plus_choices[slot], key, func(attr: int) -> void:
 					set_plus_choice(slot, attr)
-					_render()))
+					_rerender_from(key)))
 		if race.choice_minus_count > 0:
 			_body.add_child(_label(tr("CREATION.CHOOSE_MINUS").format({"n": race.choice_minus_count}), 12))
 			for slot in minus_choices.size():
-				_body.add_child(_attribute_picker(minus_choices[slot], func(attr: int) -> void:
+				var key := "minus_%d" % slot
+				_body.add_child(_attribute_picker(minus_choices[slot], key, func(attr: int) -> void:
 					set_minus_choice(slot, attr)
-					_render()))
+					_rerender_from(key)))
 
 	_body.add_child(_label(tr("CREATION.PREVIEW"), 14))
-	var grid := GridContainer.new()
-	grid.columns = 4
-	var values := preview_attributes()
-	for attr in CombatAttributes.AttributeType.values():
-		grid.add_child(_label("%s %+d" % [tr(ATTR_KEYS[attr]), values[attr]], 12))
-	_body.add_child(grid)
+	_body.add_child(_attribute_grid())
+	return default_focus
 
 
-func _render_class() -> void:
-	var first: Button
+func _render_class() -> Control:
+	var default_focus: Control
 	for id in ContentDB.student_class_ids():
 		var data: StudentClassData = ContentDB.student_class(id)
+		var key := "class_%s" % id
 		var btn := _button(tr(data.name_key), func() -> void:
 			select_class(id)
-			_render())
+			_rerender_from(key), key)
 		btn.toggle_mode = true
 		btn.button_pressed = id == class_id
 		_body.add_child(btn)
-		if first == null or id == class_id:
-			first = btn
-		_body.add_child(_label("  %s: %s (%s, %s)" % [tr("CREATION.SKILL_START"), tr(data.skill_name_key), tr(data.skill_kind_key), data.skill_cost_text], 12))
+		if default_focus == null or id == class_id:
+			default_focus = btn
+		_body.add_child(_label("  %s: %s (%s, %s)" % [tr("CREATION.SKILL_START"), tr(data.skill_name_key), tr(data.skill_kind_key), _cost_text(data)], 12))
 		var effect := _label("  " + tr(data.skill_effect_key), 12)
 		effect.autowrap_mode = TextServer.AUTOWRAP_WORD
 		_body.add_child(effect)
 	_body.add_child(_label(tr("CREATION.CLASS_FIXED"), 12))
-	if first != null:
-		_focus_later(first)
+	return default_focus
 
 
-func _render_ambition() -> void:
-	var first: Button
+func _render_ambition() -> Control:
+	var default_focus: Control
 	for value in AMBITION_KEYS.size():
+		var key := "ambition_%d" % value
 		var btn := _button(tr(AMBITION_KEYS[value]), func() -> void:
 			select_ambition(value)
-			_render())
+			_rerender_from(key), key)
 		btn.toggle_mode = true
 		btn.button_pressed = value == ambition
 		_body.add_child(btn)
-		if first == null or value == ambition:
-			first = btn
-	_focus_later(first)
+		if default_focus == null or value == ambition:
+			default_focus = btn
+	return default_focus
 
 
-func _render_confirm() -> void:
+func _render_confirm() -> Control:
 	_body.add_child(_label(tr("CREATION.SUMMARY"), 14))
 	var race: RaceData = ContentDB.race(race_id)
 	var data: StudentClassData = ContentDB.student_class(class_id)
-	_body.add_child(_label("%s · %s" % [student_name, tr("CREATION.APPEARANCE_N").format({"n": appearance_index + 1})], 14))
-	_body.add_child(_label("%s · %s · %s" % [tr(race.name_key), tr(data.name_key), tr(AMBITION_KEYS[ambition])], 14))
-	_body.add_child(_label("%s: %s" % [tr("CREATION.SKILL_START"), tr(data.skill_name_key)], 12))
+	_body.add_child(_label("%s · %s" % [student_name.strip_edges(), tr("CREATION.APPEARANCE_N").format({"n": appearance_index + 1})], 14))
+	if race != null and data != null and ambition != NONE:
+		_body.add_child(_label("%s · %s · %s" % [tr(race.name_key), tr(data.name_key), tr(AMBITION_KEYS[ambition])], 14))
+		_body.add_child(_label("%s: %s" % [tr("CREATION.SKILL_START"), tr(data.skill_name_key)], 12))
+	_body.add_child(_attribute_grid())
+	return _next
+
+
+func _attribute_grid() -> GridContainer:
 	var grid := GridContainer.new()
 	grid.columns = 4
 	var values := preview_attributes()
 	for attr in CombatAttributes.AttributeType.values():
 		grid.add_child(_label("%s %+d" % [tr(ATTR_KEYS[attr]), values[attr]], 12))
-	_body.add_child(grid)
-	_focus_later(_next)
+	return grid
 
 
-func _attribute_picker(current: int, on_pick: Callable) -> OptionButton:
+## Seletor de atributo: o item "nenhum" usa PICKER_NONE_ID (ver a constante);
+## os atributos usam o próprio AttributeType como id.
+func _attribute_picker(current: int, key: String, on_pick: Callable) -> OptionButton:
 	var picker := OptionButton.new()
-	picker.add_item("—", NONE)
+	picker.add_item(tr("CREATION.NONE"), PICKER_NONE_ID)
 	for attr in CombatAttributes.AttributeType.values():
 		picker.add_item(tr(ATTR_KEYS[attr]), attr)
-	picker.select(picker.get_item_index(current))
-	picker.item_selected.connect(func(index: int) -> void: on_pick.call(picker.get_item_id(index)))
+	picker.select(picker.get_item_index(PICKER_NONE_ID if current == NONE else current))
+	picker.set_meta("focus_key", key)
+	picker.focus_mode = Control.FOCUS_ALL
+	picker.mouse_entered.connect(picker.grab_focus)
+	picker.item_selected.connect(func(index: int) -> void:
+		var id := picker.get_item_id(index)
+		on_pick.call(NONE if id == PICKER_NONE_ID else id))
 	return picker
 
 
-func _fixed_text(values: Dictionary, sign: String) -> String:
+func _cost_text(data: StudentClassData) -> String:
+	return "%d %s" % [data.skill_cost_amount, tr(data.skill_cost_resource_key)]
+
+
+func _fixed_text(values: Dictionary, prefix: String) -> String:
 	var parts := PackedStringArray()
 	for attr in values:
-		parts.append("%s%d %s" % [sign, values[attr], tr(ATTR_KEYS[attr])])
-	return ", ".join(parts) if not parts.is_empty() else "—"
+		parts.append("%s%d %s" % [prefix, values[attr], tr(ATTR_KEYS[attr])])
+	return ", ".join(parts) if not parts.is_empty() else tr("CREATION.NONE")
+
+
+func _find_focus_key(key: String) -> Control:
+	for node in _body.find_children("*", "Control", true, false):
+		if node.has_meta("focus_key") and node.get_meta("focus_key") == key:
+			return node
+	return null
+
+
+func _restore_scroll(value: int) -> void:
+	var restore := func() -> void:
+		if is_instance_valid(_scroll):
+			_scroll.scroll_vertical = value
+	restore.call_deferred()
 
 
 func _label(text: String, size: int) -> Label:
@@ -397,13 +464,17 @@ func _label(text: String, size: int) -> Label:
 	return label
 
 
-func _button(text: String, callback: Callable) -> Button:
+func _button(text: String, callback: Callable, key: String = "") -> Button:
 	var btn := Button.new()
 	btn.text = text
 	btn.custom_minimum_size = Vector2(120, 32)
 	btn.focus_mode = Control.FOCUS_ALL
 	btn.add_theme_color_override("font_focus_color", COLOR_FOCUS)
 	btn.add_theme_color_override("font_hover_color", COLOR_FOCUS)
+	if key != "":
+		btn.set_meta("focus_key", key)
+	## Mouse sobre o item = foco (EXPERIENCE.md).
+	btn.mouse_entered.connect(btn.grab_focus)
 	btn.pressed.connect(callback)
 	return btn
 

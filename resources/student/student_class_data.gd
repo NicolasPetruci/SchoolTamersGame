@@ -13,5 +13,6 @@ extends Resource
 @export var skill_kind_key: String = ""
 ## Gatilho / efeito.
 @export var skill_effect_key: String = ""
-## Custo como no GDD (ex.: "10 Mana").
-@export var skill_cost_text: String = ""
+## Custo como no GDD (ex.: 10 Mana): quantidade + chave do recurso.
+@export var skill_cost_amount: int = 0
+@export var skill_cost_resource_key: String = ""

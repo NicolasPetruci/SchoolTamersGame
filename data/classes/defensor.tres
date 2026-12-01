@@ -10,4 +10,5 @@ initial_skill = &"defesa_rapida"
 skill_name_key = "SKILL.DEFESA_RAPIDA.NAME"
 skill_kind_key = "SKILL.KIND.REACAO"
 skill_effect_key = "SKILL.DEFESA_RAPIDA.EFFECT"
-skill_cost_text = "10 Vigor"
+skill_cost_amount = 10
+skill_cost_resource_key = "RESOURCE.VIGOR"

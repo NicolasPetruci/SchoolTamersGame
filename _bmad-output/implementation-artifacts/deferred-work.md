@@ -77,3 +77,8 @@ Achados reais que já existiam antes da mudança que os revelou. Cada item cita 
 
 - O modelo de espécie do `ContentDB` é a mesma instância em cache que o `preload` do `starter_creature` (`player.gd`) e a `resources/inventory/exemplo_bolsa.tres` usam: o "somente leitura" vale por convenção. Hoje o starter é duplicado e a bolsa de exemplo não é carregada. Resolver quando o save passar a guardar só ids (JSON) e o starter vier da `CreatureFactory`.
 - `duplicate(true)` na `CreatureFactory` não copia sub-recursos que moram em outro `.tres` (externos); hoje os das espécies são embutidos. Se uma espécie passar a apontar para um `GrowthData`/ataque externo e alguém escrever nele, o modelo muda.
+
+## Deferred from: code review of 2-1-criar-o-aluno (2026-11-30)
+
+- `PlayerData.student` é nulo em save de antes da 2.1, no multiplayer e nas fumaças (que abrem o `main.tscn` direto). Da Story 2.2 em diante, todo uso de `GameState.player.student` precisa tratar o nulo ou criar um aluno padrão.
+- Os bônus em `data/races/*.tres` são chaves numéricas do `CombatAttributes.AttributeType`; reordenar o enum trocaria os bônus em silêncio. A regra "valor novo no fim" protege hoje; um formato por nome do atributo (ou validação por nome) seria mais seguro.

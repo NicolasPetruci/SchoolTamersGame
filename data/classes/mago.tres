@@ -10,4 +10,5 @@ initial_skill = &"atrapalhar"
 skill_name_key = "SKILL.ATRAPALHAR.NAME"
 skill_kind_key = "SKILL.KIND.REACAO"
 skill_effect_key = "SKILL.ATRAPALHAR.EFFECT"
-skill_cost_text = "10 Mana"
+skill_cost_amount = 10
+skill_cost_resource_key = "RESOURCE.MANA"

@@ -55,10 +55,19 @@ func test_races_and_classes_are_registered() -> void:
 	assert_object(ContentDB.student_class(&"nao_existe")).is_null()
 
 
-func test_validator_checks_race_totals_and_class_skill() -> void:
+func test_validator_checks_races() -> void:
 	var errors := ContentDB.validate_kind("res://tests/fixtures/content/races/", "RaceData")
-	assert_int(errors.size()).is_equal(1)
-	assert_str(errors[0]).contains("raca 'desbalanceada' soma +4/-1")
-	errors = ContentDB.validate_kind("res://tests/fixtures/content/classes/", "StudentClassData")
-	assert_int(errors.size()).is_equal(1)
-	assert_str(errors[0]).contains("classe 'sem_skill' sem skill inicial")
+	var text := "\n".join(errors)
+	assert_str(text).contains("raca 'chave_ruim' usa atributo invalido 9")
+	assert_str(text).contains("raca 'desbalanceada' soma +4/-1")
+	assert_str(text).contains("id_trocado.tres' tem id 'outro_nome' diferente do nome do arquivo")
+	assert_str(text).contains("nao_raca.tres' nao e' uma raca (RaceData)")
+	assert_int(errors.size()).is_equal(4)
+
+
+func test_validator_checks_classes() -> void:
+	var errors := ContentDB.validate_kind("res://tests/fixtures/content/classes/", "StudentClassData")
+	var text := "\n".join(errors)
+	assert_str(text).contains("classe 'sem_skill' sem skill inicial")
+	assert_str(text).contains("nao_classe.tres' nao e' uma classe (StudentClassData)")
+	assert_int(errors.size()).is_equal(2)

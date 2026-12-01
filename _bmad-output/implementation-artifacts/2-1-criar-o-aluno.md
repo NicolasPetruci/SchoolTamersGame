@@ -4,7 +4,7 @@ baseline_commit: bdc90307d2c4ab7f0c224c5cf37fea43f2d783da
 
 # Story 2.1: Criar o aluno
 
-Status: review
+Status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -51,6 +51,20 @@ so that ele seja meu desde o começo.
 - [x] **T6. Regressão**
   - [x] `tools/smoke/run_smokes.ps1` passa (hash `6dbc9312…`; as fumaças usam o combate de debug/esbarrão, não o Novo Jogo).
   - [x] Pedir ao usuário: Novo Jogo → criar um Humano (escolhas), voltar até o nome e ir de novo até o fim, confirmar; ver o overworld; salvar e carregar e conferir que o aluno volta (nome do slot).
+
+### Review Findings
+
+- [x] [Review][Patch] **Seletor de atributo quebrado:** o "—" entra com id −1, que o `OptionButton` troca pelo índice (0) — o mesmo id de Combate. Escolher Combate mostra "—"; escolher "—" grava Combate; slot novo aparece vazio. Escolhas do Humano/Elfo erradas na tela real (testes chamavam os setters direto) [scenes/character_creation/character_creation.gd:_attribute_picker]
+- [x] [Review][Patch] Testes da tela não passam pelos widgets (sinais `item_selected`/`pressed`, o que o seletor mostra, `_next.disabled`); falta conferir `GameState.pending_student` no confirmar [tests/scenes/test_character_creation.gd]
+- [x] [Review][Patch] Cada escolha redesenha o passo e manda o foco de volta ao topo (Humano precisa voltar até cada seletor no controle; a rolagem volta ao topo) [scenes/character_creation/character_creation.gd:_render]
+- [x] [Review][Patch] Cor de foco não é o `star-gold` da DESIGN.md (`#f2c14e`, não `#ffe066`); mouse sobre o item não vira foco (EXPERIENCE.md) [scenes/character_creation/character_creation.gd]
+- [x] [Review][Patch] Texto para o jogador fora do `tr()`: custo da skill ("10 Mana") cru no `.tres`, "—" literal [data/classes/*.tres, scenes/character_creation/character_creation.gd]
+- [x] [Review][Patch] Confirmar sem retorno quando a fábrica recusa; sem trava contra confirmar duas vezes; resumo mostra o nome sem `strip_edges`; fábrica aceita ambição −1/fora do enum e aparência fora da faixa [scenes/character_creation/character_creation.gd:confirm, systems/progression/student_factory.gd]
+- [x] [Review][Patch] Validador de raça não confere chaves (0..7), valores positivos nem `id` igual ao nome do arquivo; faltam fixtures de tipo errado em `races/`/`classes/` [common/content_db.gd:validate_kind]
+- [x] [Review][Patch] Testes que faltam: Elfo inválido (0/2 escolhas de −, + informado), `StudentData` puro (`set_student_class` true e id vazio), salvar/carregar `.tres` de verdade com o aluno, valores de todas as raças do GDD [tests/systems/progression/*]
+- [x] [Review][Patch] Pequenos: `pending_student` não é limpo no Continuar/Multiplayer; limites −10/+5 repetidos na prévia; textos Voltar/Avançar não atualizam com o idioma; `sign`/`name` sombreiam globais; project-context ainda diz "bônus de raça" no `BalanceConfig` [scenes/main_menu/main_menu.gd, scenes/character_creation/character_creation.gd, systems/progression/student_factory.gd, _bmad-output/project-context.md]
+- [x] [Review][Defer] Save antigo, multiplayer e fumaças entram sem aluno (`PlayerData.student == null`); da Story 2.2 em diante, quem usar o aluno precisa tratar o nulo (ou criar um padrão) [scenes/player/player.gd] — deferred, pre-existing
+- [x] [Review][Defer] Os bônus nos `.tres` de raça usam o número do `AttributeType` (reordenar o enum troca os bônus em silêncio); a regra "valor novo no fim" protege, mas um validador por nome seria mais seguro [data/races/*.tres] — deferred, pre-existing
 
 ## Dev Notes
 
@@ -184,3 +198,4 @@ Claude Opus 5.5 (claude-opus-5-5)
 ## Change Log
 
 - 2026-11-30: Implementação da Story 2.1. Criação do aluno (5 passos com voltar), `StudentData` no `PlayerData`, raças e classes como conteúdo no `ContentDB`, `RaceBonus` e `StudentFactory`. 20 testes novos; 299 passam; fumaças OK.
+- 2026-11-30: Ajustes da revisão de código. Seletor de atributo corrigido (o "—" usava id −1, que virava o id de Combate); foco volta ao controle usado e a rolagem fica no lugar; cor de foco `star-gold` (#f2c14e) e mouse sobre item = foco; custo da skill e "—" por `tr()` (`skill_cost_amount` + `RESOURCE.*`); confirmar uma vez só e com aviso se falhar; fábrica recusa ambição/aparência inválidas; validador confere chaves e valores das raças, id = nome do arquivo e tipo errado (fixtures novas); `pending_student` limpo no Continuar/Multiplayer; project-context atualizado. 14 testes novos (widgets, foco, save `.tres` real, todas as raças, Elfo inválido, `StudentData`). 313 testes passam; fumaças OK. 2 itens adiados.

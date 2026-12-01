@@ -107,3 +107,95 @@ func test_confirm_only_on_last_step() -> void:
 	screen.set_student_name("Lia")
 	assert_object(screen.confirm()).is_null()
 	assert_array(finished).is_empty()
+
+
+# --- Pelos widgets (revisão 2.1) ---
+
+func _picker(key: String) -> OptionButton:
+	return screen._find_focus_key(key) as OptionButton
+
+
+func _pick(picker: OptionButton, id: int) -> void:
+	var index := picker.get_item_index(id)
+	picker.select(index)
+	picker.item_selected.emit(index)
+
+
+func _to_race_step() -> void:
+	screen.set_student_name("Lia")
+	screen.go_next()
+	screen.select_race(&"humano")
+	screen._render()
+
+
+func test_picker_starts_on_none_and_stores_combate() -> void:
+	_to_race_step()
+	var picker := _picker("plus_0")
+	assert_str(picker.get_item_text(picker.selected)).is_equal(tr("CREATION.NONE"))
+	_pick(picker, A.COMBATE)
+	assert_int(screen.plus_choices[0]).is_equal(A.COMBATE)
+	picker = _picker("plus_0")  # o passo foi redesenhado
+	assert_int(picker.get_selected_id()).is_equal(A.COMBATE)
+	assert_str(picker.get_item_text(picker.selected)).is_equal(tr("ATTR.COMBATE"))
+
+
+func test_picker_none_clears_the_slot() -> void:
+	_to_race_step()
+	_pick(_picker("plus_1"), A.MAGIA)
+	assert_int(screen.plus_choices[1]).is_equal(A.MAGIA)
+	_pick(_picker("plus_1"), screen.PICKER_NONE_ID)
+	assert_int(screen.plus_choices[1]).is_equal(-1)
+
+
+func test_next_button_follows_validation() -> void:
+	_to_race_step()
+	assert_bool(screen._next.disabled).is_true()
+	_pick(_picker("plus_0"), A.COMBATE)
+	_pick(_picker("plus_1"), A.PERICIA)
+	_pick(_picker("plus_2"), A.SENTIDOS)
+	_pick(_picker("minus_0"), A.COMBATE)  # pode cair num +
+	assert_bool(screen._next.disabled).is_false()
+	_pick(_picker("plus_1"), A.COMBATE)  # + repetido
+	assert_bool(screen._next.disabled).is_true()
+	assert_str(screen._error.text).is_equal(tr("CREATION.ERR_PLUS_REPEATED"))
+
+
+func test_focus_returns_to_the_used_picker() -> void:
+	_to_race_step()
+	_pick(_picker("plus_2"), A.SENTIDOS)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var focused := get_viewport().gui_get_focus_owner()
+	assert_object(focused).is_not_null()
+	assert_str(str(focused.get_meta("focus_key", ""))).is_equal("plus_2")
+
+
+func test_race_button_press_selects_race() -> void:
+	screen.set_student_name("Lia")
+	screen.go_next()
+	var btn: Button = screen._find_focus_key("race_fada")
+	btn.pressed.emit()
+	assert_str(String(screen.race_id)).is_equal("fada")
+
+
+func test_hand_off_leaves_student_pending() -> void:
+	_fill_until_confirm()
+	screen.on_finished = screen.hand_off
+	var student: StudentData = screen.confirm()
+	assert_object(GameState.pending_student).is_same(student)
+	GameState.pending_student = null
+
+
+func test_confirm_only_once() -> void:
+	_fill_until_confirm()
+	assert_object(screen.confirm()).is_not_null()
+	assert_object(screen.confirm()).is_null()
+	assert_array(finished).has_size(1)
+
+
+func test_failed_confirm_shows_why() -> void:
+	_fill_until_confirm()
+	screen.class_id = &"nao_existe"
+	assert_object(screen.confirm()).is_null()
+	assert_str(screen._error.text).is_equal(tr("CREATION.ERR_CONFIRM"))
+	assert_array(finished).is_empty()

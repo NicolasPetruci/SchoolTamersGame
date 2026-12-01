@@ -112,12 +112,28 @@ func validate_kind(dir: String, type_name: String) -> PackedStringArray:
 		if not _is_type(res, type_name):
 			errors.append("'%s' nao e' %s (%s)" % [path, _kind_label(type_name), type_name])
 			continue
+		if (res is RaceData or res is StudentClassData) and res.id != StringName(id):
+			errors.append("'%s' tem id '%s' diferente do nome do arquivo" % [path, res.id])
 		if res is RaceData:
-			if res.total_plus() != RACE_TOTAL_PLUS or res.total_minus() != RACE_TOTAL_MINUS:
-				errors.append("raca '%s' soma +%d/-%d (esperado +%d/-%d)" % [id, res.total_plus(), res.total_minus(), RACE_TOTAL_PLUS, RACE_TOTAL_MINUS])
+			errors.append_array(_race_errors(id, res))
 		elif res is StudentClassData:
 			if res.initial_skill == &"":
 				errors.append("classe '%s' sem skill inicial" % id)
+	return errors
+
+
+## Raça: chaves só entre os 8 atributos, valores positivos, soma +3/−1.
+func _race_errors(id: String, race: RaceData) -> PackedStringArray:
+	var errors := PackedStringArray()
+	var valid := CombatAttributes.AttributeType.values()
+	for table in [race.fixed_bonuses, race.fixed_penalties]:
+		for attr in table:
+			if not valid.has(attr):
+				errors.append("raca '%s' usa atributo invalido %s" % [id, attr])
+			elif int(table[attr]) <= 0:
+				errors.append("raca '%s' tem valor nao positivo em %s" % [id, attr])
+	if race.total_plus() != RACE_TOTAL_PLUS or race.total_minus() != RACE_TOTAL_MINUS:
+		errors.append("raca '%s' soma +%d/-%d (esperado +%d/-%d)" % [id, race.total_plus(), race.total_minus(), RACE_TOTAL_PLUS, RACE_TOTAL_MINUS])
 	return errors
 
 
