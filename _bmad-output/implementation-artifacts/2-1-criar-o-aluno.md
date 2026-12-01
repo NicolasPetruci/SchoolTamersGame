@@ -1,6 +1,10 @@
+---
+baseline_commit: bdc90307d2c4ab7f0c224c5cf37fea43f2d783da
+---
+
 # Story 2.1: Criar o aluno
 
-Status: ready-for-dev
+Status: review
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -23,30 +27,30 @@ so that ele seja meu desde o começo.
 
 ## Tasks / Subtasks
 
-- [ ] **T1. Tipos** (AC: 2, 3, 4, 5, 6)
-  - [ ] `resources/student/race_data.gd` (`class_name RaceData extends Resource`): `id: StringName`, `name_key`, `fixed_bonuses: Dictionary` (AttributeType → +n), `fixed_penalties: Dictionary` (AttributeType → −n), `choice_plus_count: int` (Humano 3), `choice_minus_count: int` (Humano/Elfo 1).
-  - [ ] `resources/student/student_class_data.gd` (`class_name StudentClassData extends Resource`): `id`, `name_key`, `initial_skill: StringName`, `skill_name_key`, `skill_kind_key` (Ativa/Reação), `skill_effect_key`, `skill_cost_text` (ex.: "10 Mana").
-  - [ ] `resources/student/student_data.gd` (`class_name StudentData extends Resource`): `student_name`, `appearance_index`, `race_id`, `student_class_id` (só por `set_student_class`, que devolve `false` se já houver), `ambition: Ambition` (enum `MAIOR_DOMADOR, MILITAR, ESTUDANTE_COMUM` — valor novo sempre no fim), `attributes: CombatAttributes`, `known_skills: Array[StringName]`, `level := 1`. Vida/Vigor/Energia ficam para a Story 2.2.
-  - [ ] `PlayerData.student: StudentData` (nulo em save antigo; não quebra o `.tres`).
-- [ ] **T2. Regra dos bônus** (AC: 2, 5)
-  - [ ] `systems/progression/race_bonus.gd` (`class_name RaceBonus`, estático, puro): `deltas(race: RaceData, plus_choices: Array, minus_choices: Array) -> Dictionary` e `validate(...) -> String` ("" = ok). Regras: escolhas de + distintas, na quantidade da raça; − na quantidade da raça; o − à escolha **pode** cair num atributo que recebeu + (decisão do Project Lead); nada fora dos 8 atributos. Aplicar com `CombatAttributes.add_value` (respeita −10..+5).
-  - [ ] `systems/progression/student_factory.gd` (`class_name StudentFactory`, estático): `create(name, appearance, race_id, plus_choices, minus_choices, class_id, ambition) -> StudentData` (usa `ContentDB` e `RaceBonus`; devolve `null` com `Log.error` se algo for inválido).
-- [ ] **T3. Conteúdo** (AC: 2, 3, 7)
-  - [ ] `data/races/`: `humano`, `elfo`, `anao`, `orc`, `goblinoide`, `semi_criatura`, `fada`, `amaldicoado` com os valores do GDD (Character System). `data/classes/`: `mago` (`atrapalhar`), `espadachim` (`ataque_rapido`), `curandeiro` (`cura_rapida`), `defensor` (`defesa_rapida`).
-  - [ ] `ContentDB`: generalizar o carregamento por pasta+tipo (`species` em `data/species/`, `race` em `data/races/`, `student_class` em `data/classes/`), com `validate()` cobrindo as três pastas (tipo certo por pasta) e checando, para raças, que fixos + escolhas somam +3/−1; para classes, que `initial_skill` não está vazio.
-  - [ ] Chaves de texto em `data/localization/ui.csv` (coluna `pt_BR`; `en`/`it` vazias como as atuais): títulos dos passos, botões (Voltar, Avançar, Confirmar), nomes das raças, classes, skills (nome, tipo, efeito), ambições, atributos, mensagens de validação. Reimportar (`--headless --editor --quit`).
-- [ ] **T4. Tela** (AC: 1, 2, 3, 4, 5)
-  - [ ] `scenes/character_creation/character_creation.tscn` + `.gd` (Control, UI montada em `_build_ui()` como `main_menu.gd`): 5 passos num só nó (estado `step` + painel por passo), dados da criação num dicionário/objeto que sobrevive ao voltar. Passo 1: `LineEdit` do nome (não vazio, máx. 16 caracteres) e seleção de aparência (`APPEARANCE_COUNT := 4` presets; visual provisório — cor/silhueta — até o Epic 9). Passo 2: lista das 8 raças, painel com +/− e, para Humano/Elfo, seletores das escolhas; prévia dos 8 atributos. Passo 3: 4 classes com a skill inicial. Passo 4: 3 ambições. Passo 5: resumo + Confirmar.
-  - [ ] Foco inicial em cada passo; `ui_cancel` = voltar; Avançar desabilitado enquanto o passo é inválido (com o motivo em texto).
-  - [ ] Confirmar: `StudentFactory.create(...)` → `GameState.pending_student = student` → `change_scene_to_file("res://scenes/main/main.tscn")`.
-  - [ ] `main_menu.gd`: "Novo Jogo" abre `res://scenes/character_creation/character_creation.tscn` (mantém `NetworkManager.disconnect_game()` e `SaveManager.pending_load_data = null`).
-  - [ ] `player.gd` (ramo de jogo novo): se `GameState.pending_student != null`, `data.student = ...`, `data.player_name = student.student_name`, zera o pendente. Ramo de "Continuar" não muda. Combate de debug (tecla C) e multiplayer continuam sem aluno.
-- [ ] **T5. Testes** (AC: 8)
-  - [ ] `tests/systems/progression/test_race_bonus.gd`, `tests/systems/progression/test_student_factory.gd`, `tests/resources/test_student_data.gd` (classe fixa), `tests/common/test_content_db.gd` (raças/classes; o teste "conteúdo real válido" passa a cobrir as três pastas), `tests/scenes/test_character_creation.gd` (instanciar a cena, preencher passos por métodos/sinais, voltar e conferir que nada se perde, confirmar e conferir `GameState.pending_student` — sem trocar de cena no teste: isolar o `change_scene` num método sobrescrevível/`Callable`).
-  - [ ] Cada teste novo falharia sem o código (retro do Epic 1, item 5). Suíte verde.
-- [ ] **T6. Regressão**
-  - [ ] `tools/smoke/run_smokes.ps1` passa (hash `6dbc9312…`; as fumaças usam o combate de debug/esbarrão, não o Novo Jogo).
-  - [ ] Pedir ao usuário: Novo Jogo → criar um Humano (escolhas), voltar até o nome e ir de novo até o fim, confirmar; ver o overworld; salvar e carregar e conferir que o aluno volta (nome do slot).
+- [x] **T1. Tipos** (AC: 2, 3, 4, 5, 6)
+  - [x] `resources/student/race_data.gd` (`class_name RaceData extends Resource`): `id: StringName`, `name_key`, `fixed_bonuses: Dictionary` (AttributeType → +n), `fixed_penalties: Dictionary` (AttributeType → −n), `choice_plus_count: int` (Humano 3), `choice_minus_count: int` (Humano/Elfo 1).
+  - [x] `resources/student/student_class_data.gd` (`class_name StudentClassData extends Resource`): `id`, `name_key`, `initial_skill: StringName`, `skill_name_key`, `skill_kind_key` (Ativa/Reação), `skill_effect_key`, `skill_cost_text` (ex.: "10 Mana").
+  - [x] `resources/student/student_data.gd` (`class_name StudentData extends Resource`): `student_name`, `appearance_index`, `race_id`, `student_class_id` (só por `set_student_class`, que devolve `false` se já houver), `ambition: Ambition` (enum `MAIOR_DOMADOR, MILITAR, ESTUDANTE_COMUM` — valor novo sempre no fim), `attributes: CombatAttributes`, `known_skills: Array[StringName]`, `level := 1`. Vida/Vigor/Energia ficam para a Story 2.2.
+  - [x] `PlayerData.student: StudentData` (nulo em save antigo; não quebra o `.tres`).
+- [x] **T2. Regra dos bônus** (AC: 2, 5)
+  - [x] `systems/progression/race_bonus.gd` (`class_name RaceBonus`, estático, puro): `deltas(race: RaceData, plus_choices: Array, minus_choices: Array) -> Dictionary` e `validate(...) -> String` ("" = ok). Regras: escolhas de + distintas, na quantidade da raça; − na quantidade da raça; o − à escolha **pode** cair num atributo que recebeu + (decisão do Project Lead); nada fora dos 8 atributos. Aplicar com `CombatAttributes.add_value` (respeita −10..+5).
+  - [x] `systems/progression/student_factory.gd` (`class_name StudentFactory`, estático): `create(name, appearance, race_id, plus_choices, minus_choices, class_id, ambition) -> StudentData` (usa `ContentDB` e `RaceBonus`; devolve `null` com `Log.error` se algo for inválido).
+- [x] **T3. Conteúdo** (AC: 2, 3, 7)
+  - [x] `data/races/`: `humano`, `elfo`, `anao`, `orc`, `goblinoide`, `semi_criatura`, `fada`, `amaldicoado` com os valores do GDD (Character System). `data/classes/`: `mago` (`atrapalhar`), `espadachim` (`ataque_rapido`), `curandeiro` (`cura_rapida`), `defensor` (`defesa_rapida`).
+  - [x] `ContentDB`: generalizar o carregamento por pasta+tipo (`species` em `data/species/`, `race` em `data/races/`, `student_class` em `data/classes/`), com `validate()` cobrindo as três pastas (tipo certo por pasta) e checando, para raças, que fixos + escolhas somam +3/−1; para classes, que `initial_skill` não está vazio.
+  - [x] Chaves de texto em `data/localization/ui.csv` (coluna `pt_BR`; `en`/`it` vazias como as atuais): títulos dos passos, botões (Voltar, Avançar, Confirmar), nomes das raças, classes, skills (nome, tipo, efeito), ambições, atributos, mensagens de validação. Reimportar (`--headless --editor --quit`).
+- [x] **T4. Tela** (AC: 1, 2, 3, 4, 5)
+  - [x] `scenes/character_creation/character_creation.tscn` + `.gd` (Control, UI montada em `_build_ui()` como `main_menu.gd`): 5 passos num só nó (estado `step` + painel por passo), dados da criação num dicionário/objeto que sobrevive ao voltar. Passo 1: `LineEdit` do nome (não vazio, máx. 16 caracteres) e seleção de aparência (`APPEARANCE_COUNT := 4` presets; visual provisório — cor/silhueta — até o Epic 9). Passo 2: lista das 8 raças, painel com +/− e, para Humano/Elfo, seletores das escolhas; prévia dos 8 atributos. Passo 3: 4 classes com a skill inicial. Passo 4: 3 ambições. Passo 5: resumo + Confirmar.
+  - [x] Foco inicial em cada passo; `ui_cancel` = voltar; Avançar desabilitado enquanto o passo é inválido (com o motivo em texto).
+  - [x] Confirmar: `StudentFactory.create(...)` → `GameState.pending_student = student` → `change_scene_to_file("res://scenes/main/main.tscn")`.
+  - [x] `main_menu.gd`: "Novo Jogo" abre `res://scenes/character_creation/character_creation.tscn` (mantém `NetworkManager.disconnect_game()` e `SaveManager.pending_load_data = null`).
+  - [x] `player.gd` (ramo de jogo novo): se `GameState.pending_student != null`, `data.student = ...`, `data.player_name = student.student_name`, zera o pendente. Ramo de "Continuar" não muda. Combate de debug (tecla C) e multiplayer continuam sem aluno.
+- [x] **T5. Testes** (AC: 8)
+  - [x] `tests/systems/progression/test_race_bonus.gd`, `tests/systems/progression/test_student_factory.gd`, `tests/resources/test_student_data.gd` (classe fixa), `tests/common/test_content_db.gd` (raças/classes; o teste "conteúdo real válido" passa a cobrir as três pastas), `tests/scenes/test_character_creation.gd` (instanciar a cena, preencher passos por métodos/sinais, voltar e conferir que nada se perde, confirmar e conferir `GameState.pending_student` — sem trocar de cena no teste: isolar o `change_scene` num método sobrescrevível/`Callable`).
+  - [x] Cada teste novo falharia sem o código (retro do Epic 1, item 5). Suíte verde.
+- [x] **T6. Regressão**
+  - [x] `tools/smoke/run_smokes.ps1` passa (hash `6dbc9312…`; as fumaças usam o combate de debug/esbarrão, não o Novo Jogo).
+  - [x] Pedir ao usuário: Novo Jogo → criar um Humano (escolhas), voltar até o nome e ir de novo até o fim, confirmar; ver o overworld; salvar e carregar e conferir que o aluno volta (nome do slot).
 
 ## Dev Notes
 
@@ -145,12 +149,38 @@ Ambições: maior domador do mundo, militar, estudante comum (só falas e amizad
 
 ### Agent Model Used
 
-{{agent_model_name_version}}
+Claude Opus 5.5 (claude-opus-5-5)
 
 ### Debug Log References
+
+- `ContentDB._get(...)` não compilava: `_get` é método virtual do `Object` (assinatura `_get(StringName) -> Variant`). Renomeado para `_lookup`.
+- Fumaça de ponta a ponta (título → Novo Jogo → criação → overworld) mostrou 4 avisos `!is_inside_tree()`: o `grab_focus` adiado caía em botões já tirados da árvore por um `_render` seguido. Trocado por `_focus_later`, que confere `is_instance_valid` e `is_inside_tree` antes de focar.
 
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created
+- Decisões do Project Lead antes do dev (2026-11-30): o −1 à escolha do Humano/Elfo **pode** cair num atributo com +; aparência com 4 presets provisórios; raças e classes como conteúdo em `data/`.
+- T1: `RaceData` (fixos, escolhas, `total_plus`/`total_minus`), `StudentClassData` (skill inicial com nome, tipo, efeito e custo), `StudentData` (`Ambition` com valor novo no fim, `set_student_class` só uma vez, `known_skills`, `level`), `PlayerData.student`.
+- T2: `RaceBonus` (`validate`, `deltas`, `apply` com os limites do `CombatAttributes`) e `StudentFactory.create` (nome sem espaços nas pontas; raça/classe pelo `ContentDB`; null com `Log.error` se inválido).
+- T3: 8 raças em `data/races/` e 4 classes em `data/classes/` com os valores do GDD; `ContentDB` generalizado por pasta+tipo (`race`, `race_ids`, `student_class`, `student_class_ids`, `validate_kind`, `load_all`), validando +3/−1 das raças e a skill inicial das classes; `validate()` sem pasta cobre os três tipos; `tools/validate_content.gd` usa `load_all`. 54 chaves novas em `ui.csv` (as de atributo `ATTR.*` já existiam).
+- T4: `scenes/character_creation/` (UI por código, 5 passos, estado que sobrevive ao voltar, Avançar desabilitado com o motivo, `ui_cancel` volta, foco inicial em cada passo); "Novo Jogo" abre a criação; `player.gd` põe o aluno pendente no `PlayerData` e usa o nome dele como `player_name`.
+- T5: `test_race_bonus.gd` (5), `test_student_factory.gd` (6, inclui a classe fixa e a cópia do `PlayerData` como no save — no lugar do `tests/resources/test_student_data.gd` previsto), `test_character_creation.gd` (7), `test_content_db.gd` (+2) e fixtures em `tests/fixtures/content/{races,classes}/`. 299 testes passam.
+- T6: `tools/smoke/run_smokes.ps1` passa (hash `6dbc93124bba5bb80fe9ffd2192308f3`). Fumaça extra (fora do repositório) do fluxo completo: aluno "Lia", fada, defensor, Magia +2, skill `defesa_rapida`, chega ao overworld. Teste manual pedido ao usuário.
 
 ### File List
+
+- resources/student/race_data.gd, resources/student/student_class_data.gd, resources/student/student_data.gd (NEW, + .uid)
+- systems/progression/race_bonus.gd, systems/progression/student_factory.gd (NEW, + .uid)
+- data/races/{humano,elfo,anao,orc,goblinoide,semi_criatura,fada,amaldicoado}.tres (NEW)
+- data/classes/{mago,espadachim,curandeiro,defensor}.tres (NEW)
+- scenes/character_creation/character_creation.gd, character_creation.tscn (NEW, + .uid)
+- tests/systems/progression/test_race_bonus.gd, tests/systems/progression/test_student_factory.gd, tests/scenes/test_character_creation.gd (NEW, + .uid)
+- tests/fixtures/content/races/desbalanceada.tres, tests/fixtures/content/classes/sem_skill.tres (NEW)
+- tools/smoke/*.gd.uid (NEW, gerados pelo editor para as fumaças versionadas)
+- common/content_db.gd, common/game_state.gd, resources/player/player.gd, scenes/main_menu/main_menu.gd, scenes/player/player.gd, tools/validate_content.gd, tests/common/test_content_db.gd (UPDATE)
+- data/localization/ui.csv, data/localization/ui.pt_BR.translation (UPDATE)
+- _bmad-output/implementation-artifacts/sprint-status.yaml, _bmad-output/implementation-artifacts/2-1-criar-o-aluno.md (UPDATE)
+
+## Change Log
+
+- 2026-11-30: Implementação da Story 2.1. Criação do aluno (5 passos com voltar), `StudentData` no `PlayerData`, raças e classes como conteúdo no `ContentDB`, `RaceBonus` e `StudentFactory`. 20 testes novos; 299 passam; fumaças OK.

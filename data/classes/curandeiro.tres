@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="StudentClassData" format=3]
+
+[ext_resource type="Script" path="res://resources/student/student_class_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"curandeiro"
+name_key = "CLASS.CURANDEIRO"
+initial_skill = &"cura_rapida"
+skill_name_key = "SKILL.CURA_RAPIDA.NAME"
+skill_kind_key = "SKILL.KIND.ATIVA"
+skill_effect_key = "SKILL.CURA_RAPIDA.EFFECT"
+skill_cost_text = "10 Mana"

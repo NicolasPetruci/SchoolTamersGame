@@ -43,7 +43,9 @@ func _on_new_game_pressed() -> void:
 	## sobrou uma sessao de rede ativa de uma ida anterior ao Multiplayer.
 	NetworkManager.disconnect_game()
 	SaveManager.pending_load_data = null
-	get_tree().change_scene_to_file("res://scenes/main/main.tscn")
+	GameState.pending_student = null
+	## Story 2.1: o Novo Jogo passa pela criação do aluno antes do overworld.
+	get_tree().change_scene_to_file("res://scenes/character_creation/character_creation.tscn")
 
 func _on_continue_pressed() -> void:
 	NetworkManager.disconnect_game()

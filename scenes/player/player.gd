@@ -53,6 +53,11 @@ func _ready() -> void:
 		position = SaveManager.pending_load_data.overworld_position
 		SaveManager.pending_load_data = null
 	else:
+		## Jogo novo vindo da criação do aluno (Story 2.1).
+		if GameState.pending_student != null:
+			data.student = GameState.pending_student
+			data.player_name = GameState.pending_student.student_name
+			GameState.pending_student = null
 		if data.inventory.tamed_creatures.is_empty():
 			data.inventory.add_creature(starter_creature.duplicate(true))
 		if data.inventory.healing_items.is_empty():

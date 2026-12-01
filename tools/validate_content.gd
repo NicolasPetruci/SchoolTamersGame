@@ -2,7 +2,8 @@
 extends EditorScript
 ## Validador do conteúdo (Story 1.11, D7). No editor: abra este arquivo e use
 ## Arquivo → Executar (Ctrl+Shift+X). Lista ids inválidos ou duplicados,
-## arquivos que não são espécie e ids do BalanceConfig que não existem.
+## arquivos do tipo errado (espécies, raças, classes), raças que não somam
+## +3/−1, classes sem skill inicial e ids do BalanceConfig que não existem.
 ## (O mesmo vale como teste: tests/common/test_content_db.gd.)
 
 const ContentDBScript := preload("res://common/content_db.gd")
@@ -10,7 +11,7 @@ const ContentDBScript := preload("res://common/content_db.gd")
 
 func _run() -> void:
 	var db: Node = ContentDBScript.new()
-	db.load_species(ContentDBScript.SPECIES_DIR)
+	db.load_all()
 	var config := BalanceConfig.current()
 	var errors: PackedStringArray = db.validate()
 	errors.append_array(db.validate_ids(config.wild_species_pool, "wild_species_pool"))

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="StudentClassData" format=3]
+
+[ext_resource type="Script" path="res://resources/student/student_class_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"espadachim"
+name_key = "CLASS.ESPADACHIM"
+initial_skill = &"ataque_rapido"
+skill_name_key = "SKILL.ATAQUE_RAPIDO.NAME"
+skill_kind_key = "SKILL.KIND.REACAO"
+skill_effect_key = "SKILL.ATAQUE_RAPIDO.EFFECT"
+skill_cost_text = "10 Vigor"

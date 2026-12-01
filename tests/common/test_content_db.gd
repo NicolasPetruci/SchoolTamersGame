@@ -46,3 +46,19 @@ func test_validate_ids_flags_missing() -> void:
 	var errors := ContentDB.validate_ids([&"slime", &"fantasma"], "teste")
 	assert_int(errors.size()).is_equal(1)
 	assert_str(errors[0]).contains("'fantasma'")
+
+
+func test_races_and_classes_are_registered() -> void:
+	assert_array(ContentDB.race_ids()).is_equal([&"amaldicoado", &"anao", &"elfo", &"fada", &"goblinoide", &"humano", &"orc", &"semi_criatura"])
+	assert_array(ContentDB.student_class_ids()).is_equal([&"curandeiro", &"defensor", &"espadachim", &"mago"])
+	assert_object(ContentDB.race(&"nao_existe")).is_null()
+	assert_object(ContentDB.student_class(&"nao_existe")).is_null()
+
+
+func test_validator_checks_race_totals_and_class_skill() -> void:
+	var errors := ContentDB.validate_kind("res://tests/fixtures/content/races/", "RaceData")
+	assert_int(errors.size()).is_equal(1)
+	assert_str(errors[0]).contains("raca 'desbalanceada' soma +4/-1")
+	errors = ContentDB.validate_kind("res://tests/fixtures/content/classes/", "StudentClassData")
+	assert_int(errors.size()).is_equal(1)
+	assert_str(errors[0]).contains("classe 'sem_skill' sem skill inicial")
