@@ -54,7 +54,9 @@ var _confirmed := false
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	## Ocupa a janela inteira: só as âncoras não bastam (os offsets ficavam no
+	## tamanho zero e a área do meio sumia — campo do nome invisível).
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build_ui()
 	_render()
 
@@ -200,11 +202,11 @@ func _go_to_title() -> void:
 func _build_ui() -> void:
 	var background := ColorRect.new()
 	background.color = COLOR_BG
-	background.set_anchors_preset(Control.PRESET_FULL_RECT)
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(background)
 
 	var margin := MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 24)
 	add_child(margin)

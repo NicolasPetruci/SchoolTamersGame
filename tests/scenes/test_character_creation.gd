@@ -199,3 +199,21 @@ func test_failed_confirm_shows_why() -> void:
 	assert_object(screen.confirm()).is_null()
 	assert_str(screen._error.text).is_equal(tr("CREATION.ERR_CONFIRM"))
 	assert_array(finished).is_empty()
+
+
+## Bug visto no jogo (2026-11-30): a tela não ocupava a janela, a área do meio
+## ficava com altura 0 e o campo do nome não aparecia. Como no jogo, a tela
+## fica direto na raiz (a cena atual).
+func test_screen_fills_the_window_and_shows_the_name_field() -> void:
+	var standalone = Scene.instantiate()
+	get_tree().root.add_child(standalone)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var window_size := get_tree().root.get_visible_rect().size
+	assert_vector(standalone.size).is_equal(window_size)
+	assert_float(standalone._scroll.size.y).is_greater(40.0)
+	var name_field: Control = standalone._find_focus_key("name")
+	assert_bool(name_field.is_visible_in_tree()).is_true()
+	assert_float(name_field.size.y).is_greater(0.0)
+	assert_bool(standalone._scroll.get_global_rect().encloses(name_field.get_global_rect())).is_true()
+	standalone.queue_free()
