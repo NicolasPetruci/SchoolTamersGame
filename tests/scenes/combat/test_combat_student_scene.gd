@@ -6,6 +6,20 @@ extends GdUnitTestSuite
 const CombatScene := preload("res://scenes/combat/combat.tscn")
 const A := CombatAttributes.AttributeType
 
+var _previous_locale := ""
+var _previous_player: PlayerData
+
+
+func before_test() -> void:
+	_previous_locale = TranslationServer.get_locale()
+	TranslationServer.set_locale("pt_BR")
+	_previous_player = GameState.player
+
+
+func after_test() -> void:
+	TranslationServer.set_locale(_previous_locale)
+	GameState.player = _previous_player
+
 
 func _creature(name: String) -> CreatureData:
 	var c := CreatureFactory.from_species(BalanceConfig.current().debug_player_species)
@@ -67,3 +81,213 @@ func test_forced_swap_closes_intervene_but_keeps_gem() -> void:
 	combat._refresh_student_panel()
 	assert_bool(combat._student_panel.is_action_lit()).is_true()
 	assert_bool(combat._student_panel.intervene_button().disabled).is_true()
+
+
+# --- Story 2.4: Intervir ---
+
+func _healer() -> StudentData:
+	return StudentFactory.create("Bia", 1, &"orc", [], [], &"curandeiro", StudentData.Ambition.MILITAR, {A.SENTIDOS: 1}, 1)
+
+
+## Leva a luta até o turno do inimigo (passando o do jogador, se for o caso).
+func _to_enemy_turn(combat: Node) -> void:
+	if combat.state.current_unit.team == CombatState.TEAM_PLAYER:
+		combat.controller.submit(CombatController.command(&"pass", combat.state.index_of(combat.state.current_unit)))
+
+
+func _menu_texts(combat: Node) -> Array:
+	return combat._student_menu.option_buttons().map(func(b: Button) -> String: return b.text)
+
+
+## Aliada ferida: a Cura Rápida tem o que curar.
+func _hurt_ally(combat: Node) -> void:
+	var vida: Stat = combat.state.player_unit().creature.vida
+	vida.current_value = vida.max_value - 5
+
+
+func _with_potions(quantity: int) -> ItemStackData:
+	var item := HealingItemData.new()
+	item.item_name = "Poção"
+	item.effect = EffectData.new()
+	item.effect.effect_type = EffectData.EffectType.CURA
+	item.effect.magnitude = 5
+	var stack := ItemStackData.new()
+	stack.item = item
+	stack.quantity = quantity
+	GameState.player = PlayerData.new()
+	GameState.player.inventory.healing_items.assign([stack])
+	return stack
+
+
+func test_intervene_opens_menu_with_skills_attack_and_cancel() -> void:
+	GameState.player = null
+	var combat := _combat(_healer())
+	_hurt_ally(combat)
+	assert_bool(combat._student_menu.is_open()).is_false()
+	combat._student_panel.request_intervene()
+	assert_bool(combat._student_menu.is_open()).is_true()
+	var texts := _menu_texts(combat)
+	assert_str(texts[0]).is_equal("Cura Rápida (10 Mana)")
+	assert_str(texts[1]).is_equal("(vazio)")
+	assert_str(texts[4]).is_equal("Atacar (grátis; d20 + Combate contra a CE)")
+	assert_str(texts.back()).is_equal("Cancelar")
+	assert_int(texts.size()).is_equal(6)
+	assert_bool(combat._student_menu.option_buttons()[0].disabled).is_false()
+
+
+func test_quick_heal_disabled_at_full_life() -> void:
+	var combat := _combat(_healer())
+	combat._student_panel.request_intervene()
+	var first: Button = combat._student_menu.option_buttons()[0]
+	assert_bool(first.disabled).is_true()
+	assert_str(first.text).is_equal("Cura Rápida (10 Mana) — vida cheia")
+
+
+func test_quick_heal_disabled_without_mana() -> void:
+	var combat := _combat(_healer())
+	_hurt_ally(combat)
+	combat.state.student.energia.current_value = 0
+	combat._student_panel.request_intervene()
+	var first: Button = combat._student_menu.option_buttons()[0]
+	assert_bool(first.disabled).is_true()
+	assert_str(first.text).is_equal("Cura Rápida (10 Mana) — sem Mana")
+
+
+func test_open_menu_rereads_options_when_state_changes() -> void:
+	var combat := _combat(_healer())
+	_hurt_ally(combat)
+	combat._student_panel.request_intervene()
+	assert_bool(combat._student_menu.option_buttons()[0].disabled).is_false()
+	combat.state.student.energia.current_value = 0
+	combat._refresh_student_panel()
+	assert_bool(combat._student_menu.is_open()).is_true()
+	assert_str(_menu_texts(combat)[0]).is_equal("Cura Rápida (10 Mana) — sem Mana")
+
+
+func test_healing_items_are_listed_with_quantity() -> void:
+	_with_potions(3)
+	var combat := _combat(_student())
+	combat._student_panel.request_intervene()
+	var texts := _menu_texts(combat)
+	assert_str(texts[5]).is_equal("Poção (×3, 1 ação bônus)")
+	assert_bool(combat._student_menu.option_buttons()[5].disabled).is_false()
+
+
+func test_item_disabled_without_bonus_action() -> void:
+	_with_potions(1)
+	var combat := _combat(_student())
+	combat.player_bonus_actions_remaining = 0
+	combat._student_panel.request_intervene()
+	var item_button: Button = combat._student_menu.option_buttons()[5]
+	assert_bool(item_button.disabled).is_true()
+	assert_str(item_button.text).is_equal("Poção (×1, 1 ação bônus) — sem ação bônus")
+
+
+func test_choosing_item_heals_ally_and_spends_bonus() -> void:
+	var stack := _with_potions(2)
+	var combat := _combat(_student())
+	_hurt_ally(combat)
+	var bonus: int = combat.player_bonus_actions_remaining
+	combat._student_panel.request_intervene()
+	combat._student_menu.press(5)
+	assert_int(stack.quantity).is_equal(1)
+	assert_int(combat.player_bonus_actions_remaining).is_equal(bonus - 1)
+	assert_bool(combat.state.student_action_ready(CombatState.TEAM_PLAYER)).is_false()
+
+
+func test_voluntary_bag_blocks_intervene() -> void:
+	var combat := _combat(_student())
+	combat._combat_bag_open = true
+	assert_bool(combat._intervene_open()).is_false()
+	combat._student_panel.request_intervene()
+	assert_bool(combat._student_menu.is_open()).is_false()
+
+
+func test_intervene_cancels_pending_targeting() -> void:
+	var combat := _combat(_student())
+	combat.pending_mode = "move"
+	combat._press_pos = Vector2i(1, 1)
+	combat._student_panel.request_intervene()
+	assert_str(combat.pending_mode).is_equal("")
+	assert_that(combat._press_pos).is_equal(combat.INVALID_CELL)
+
+
+func test_reaction_skill_shows_disabled_with_reason() -> void:
+	var combat := _combat(_student())
+	combat._student_panel.request_intervene()
+	var first: Button = combat._student_menu.option_buttons()[0]
+	assert_bool(first.disabled).is_true()
+	assert_str(first.text).is_equal("Ataque Rápido (10 Vigor) — reação: dispara sozinha")
+
+
+func test_choosing_attack_spends_action_and_dims_gem() -> void:
+	var combat := _combat(_student())
+	var acted: Array = []
+	combat.events.student_acted.connect(func(ctx: Dictionary) -> void: acted.append(ctx.action))
+	combat._student_panel.request_intervene()
+	## Atacar é a 5ª opção (depois dos 4 slots); um inimigo só: sem lista de alvos.
+	combat._student_menu.press(4)
+	assert_array(acted).is_equal([&"attack"])
+	assert_bool(combat.state.student_action_ready(CombatState.TEAM_PLAYER)).is_false()
+	assert_bool(combat._student_panel.is_action_lit()).is_false()
+	assert_bool(combat._student_panel.intervene_button().disabled).is_true()
+	assert_bool(combat._student_menu.is_open()).is_false()
+
+
+func test_without_student_ai_is_synchronous() -> void:
+	var combat := _combat(null)
+	_to_enemy_turn(combat)
+	## Sem aluno o turno inimigo resolve no mesmo quadro: volta ao jogador (ou acaba).
+	assert_bool(combat.state.current_unit.team == CombatState.TEAM_PLAYER or combat.controller.phase() == CombatController.Phase.FINISHED).is_true()
+
+
+func test_with_student_ai_waits_and_holds_while_menu_open() -> void:
+	var combat := _combat(_student())
+	_to_enemy_turn(combat)
+	var enemy: CombatUnit = combat.state.current_unit
+	assert_int(enemy.team).is_equal(CombatState.TEAM_ENEMY)
+	var resolved: Array = []
+	combat.events.command_resolved.connect(func(cmd: Dictionary) -> void: resolved.append(cmd.type))
+	## O passo da IA está agendado; com o menu aberto ele não sai.
+	combat._student_panel.request_intervene()
+	combat._on_ai_step_timeout(combat._ai_step_token)
+	assert_array(resolved).is_empty()
+	assert_bool(combat._ai_waiting_for_menu).is_true()
+	## Fechou o menu: novo passo agendado, e ele sai quando o tempo vence.
+	combat._student_menu.close()
+	assert_bool(combat._ai_waiting_for_menu).is_false()
+	combat._on_ai_step_timeout(combat._ai_step_token)
+	assert_array(resolved).is_not_empty()
+
+
+func test_stale_ai_step_is_ignored() -> void:
+	var combat := _combat(_student())
+	_to_enemy_turn(combat)
+	var resolved: Array = []
+	combat.events.command_resolved.connect(func(cmd: Dictionary) -> void: resolved.append(cmd.type))
+	combat._on_ai_step_timeout(combat._ai_step_token - 1)
+	assert_array(resolved).is_empty()
+
+
+func test_intervene_on_enemy_turn_acts_before_the_ai_step() -> void:
+	var combat := _combat(_student())
+	_to_enemy_turn(combat)
+	assert_int(combat.state.current_unit.team).is_equal(CombatState.TEAM_ENEMY)
+	var order: Array = []
+	combat.events.command_resolved.connect(func(cmd: Dictionary) -> void: order.append(String(cmd.type)))
+	combat._student_panel.request_intervene()
+	## Nada do inimigo resolveu antes do aperto (o passo da IA está agendado).
+	assert_array(order).is_empty()
+	combat._student_menu.press(4)
+	assert_array(order).is_equal(["student_action"])
+	combat._on_ai_step_timeout(combat._ai_step_token)
+	assert_str(order[0]).is_equal("student_action")
+	assert_int(order.size()).is_greater(1)
+
+
+func test_menu_closes_when_forced_swap_opens() -> void:
+	var combat := _combat(_student())
+	combat._student_panel.request_intervene()
+	combat._awaiting_forced_swap = true
+	combat._refresh_student_panel()
+	assert_bool(combat._student_menu.is_open()).is_false()

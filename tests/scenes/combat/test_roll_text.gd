@@ -106,3 +106,10 @@ func test_initiative_naturals_have_own_text() -> void:
 	r.natural = 1
 	r.total = 2
 	assert_str(RollText.format(r)).is_equal("Slime: d20 (1) + Sentidos 1 = 2 (iniciativa, 1 natural)")
+
+
+## Story 2.4: o aluno não é CombatUnit; a rolagem dele vem com actor_name.
+func test_student_roll_uses_actor_name() -> void:
+	var text := RollText.format({"kind": &"hit", "actor": null, "actor_name": "Aluna Bia", "target": _unit("Lobo"), "natural": 14,
+		"terms": [{"label": &"COMBATE", "value": 3}], "total": 17, "against": {"label": &"dodge_class", "value": 15}, "outcome": &"hit"})
+	assert_str(text).is_equal("Aluna Bia: d20 (14) + Combate 3 = 17 vs CE 15: acerto!")

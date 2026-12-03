@@ -34,3 +34,4 @@ coop_player_species = Array[StringName]([&"slime", &"lobo_sombrio"])
 coop_client_enemy_placeholder = &"slime"
 student_attribute_die = 4
 student_max_level = 15
+enemy_step_delay_sec = 0.6

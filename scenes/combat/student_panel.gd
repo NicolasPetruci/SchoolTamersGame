@@ -2,7 +2,7 @@ extends PanelContainer
 ## Painel do aluno no combate (Story 2.3, UX-DR7; DESIGN.md "Painel do aluno").
 ## Retrato, Vida/Vigor/Energia da classe, a gema da ação da rodada e o botão
 ## Intervir. Só lê: quem decide se a ação está livre é o CombatState, e o
-## Intervir só avisa (o menu e a execução são da Story 2.4).
+## Intervir só avisa (o combate abre o menu do aluno, Story 2.4).
 ##
 ## Entra por preload (sem class_name). UI por código em _build_ui().
 
@@ -26,7 +26,7 @@ const GEM_SIZE := 14
 const BAR_WIDTH := 150.0
 
 ## O jogador pediu a ação do aluno (botão ou ação `student_intervene`) com a
-## ação livre. A Story 2.4 liga isso ao menu de skills e itens.
+## ação livre. O combate abre o menu de skills e itens (Story 2.4).
 signal intervene_requested
 
 ## Se o combate aceita intervir agora (o combate liga: fora da troca

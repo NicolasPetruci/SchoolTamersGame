@@ -7,12 +7,16 @@ extends Node
 ##   espécies (Story 1.11):        res://data/species/ → CreatureData
 ##   raças do aluno (Story 2.1):   res://data/races/   → RaceData
 ##   classes do aluno (Story 2.1): res://data/classes/ → StudentClassData
+##   skills do aluno (Story 2.4):  res://data/skills/  → StudentSkillData
 ##
 ## Sem class_name de propósito: o nome do autoload já é global.
 
 const SPECIES_DIR := "res://data/species/"
 const RACES_DIR := "res://data/races/"
 const CLASSES_DIR := "res://data/classes/"
+const SKILLS_DIR := "res://data/skills/"
+## Dados reais do jogo (nunca 1d3): dado de dano de skill.
+const VALID_DICE: Array[int] = [2, 4, 6, 8, 10, 12, 20]
 ## snake_case ASCII: começa com letra, só minúsculas, dígitos e "_".
 const ID_PATTERN := "^[a-z][a-z0-9_]*$"
 ## Toda raça soma +3 e −1 (GDD, Character System).
@@ -22,6 +26,7 @@ const RACE_TOTAL_MINUS := 1
 var _species: Dictionary = {}  ## StringName -> CreatureData
 var _races: Dictionary = {}  ## StringName -> RaceData
 var _classes: Dictionary = {}  ## StringName -> StudentClassData
+var _skills: Dictionary = {}  ## StringName -> StudentSkillData
 
 
 func _ready() -> void:
@@ -37,6 +42,7 @@ func load_all() -> void:
 	load_species(SPECIES_DIR)
 	_races = _load_kind(RACES_DIR, "RaceData")
 	_classes = _load_kind(CLASSES_DIR, "StudentClassData")
+	_skills = _load_kind(SKILLS_DIR, "StudentSkillData")
 
 
 ## (Re)carrega as espécies de `dir` (busca recursiva). Arquivo que não é
@@ -80,10 +86,24 @@ func student_class_ids() -> Array[StringName]:
 	return _sorted_ids(_classes)
 
 
+# --- Skills do aluno (Story 2.4) ---
+
+func student_skill(id: StringName) -> StudentSkillData:
+	return _lookup(_skills, id, "Skill")
+
+
+func has_student_skill(id: StringName) -> bool:
+	return _skills.has(id)
+
+
+func student_skill_ids() -> Array[StringName]:
+	return _sorted_ids(_skills)
+
+
 # --- Validação ---
 
-## Erros do conteúdo. Sem `dir`: valida as três pastas (espécies, raças,
-## classes). Com `dir`: valida a pasta como espécies (fixtures do teste).
+## Erros do conteúdo. Sem `dir`: valida as pastas (espécies, raças, classes,
+## skills) e se a skill inicial de cada classe existe. Com `dir`: valida a pasta como espécies (fixtures do teste).
 ## Acusa id fora do padrão, id repetido (mesmo nome em subpastas), arquivo do
 ## tipo errado e, por tipo, raça que não soma +3/−1 e classe sem skill
 ## inicial. Vazio = tudo certo.
@@ -93,6 +113,19 @@ func validate(dir: String = "") -> PackedStringArray:
 	var errors := validate_kind(SPECIES_DIR, "CreatureData")
 	errors.append_array(validate_kind(RACES_DIR, "RaceData"))
 	errors.append_array(validate_kind(CLASSES_DIR, "StudentClassData"))
+	errors.append_array(validate_kind(SKILLS_DIR, "StudentSkillData"))
+	errors.append_array(validate_class_skills(CLASSES_DIR))
+	return errors
+
+
+## Classes de `dir` cuja skill inicial não está no registro de skills (a
+## classe sem skill já é acusada pelo validate_kind).
+func validate_class_skills(dir: String) -> PackedStringArray:
+	var errors := PackedStringArray()
+	for path in _resource_paths(dir):
+		var res := load(path)
+		if res is StudentClassData and res.initial_skill != &"" and not _skills.has(res.initial_skill):
+			errors.append("classe '%s' usa a skill inicial '%s', que nao existe" % [_id_of(path), res.initial_skill])
 	return errors
 
 
@@ -112,7 +145,7 @@ func validate_kind(dir: String, type_name: String) -> PackedStringArray:
 		if not _is_type(res, type_name):
 			errors.append("'%s' nao e' %s (%s)" % [path, _kind_label(type_name), type_name])
 			continue
-		if (res is RaceData or res is StudentClassData) and res.id != StringName(id):
+		if (res is RaceData or res is StudentClassData or res is StudentSkillData) and res.id != StringName(id):
 			errors.append("'%s' tem id '%s' diferente do nome do arquivo" % [path, res.id])
 		if res is RaceData:
 			errors.append_array(_race_errors(id, res))
@@ -124,6 +157,27 @@ func validate_kind(dir: String, type_name: String) -> PackedStringArray:
 			var valid := CombatAttributes.AttributeType.values()
 			if res.suggested_attributes.is_empty() or res.suggested_attributes.any(func(a: int) -> bool: return not valid.has(a)):
 				errors.append("classe '%s' com sugestao de atributos vazia ou invalida" % id)
+		elif res is StudentSkillData:
+			errors.append_array(_skill_errors(id, res))
+	return errors
+
+
+## Skill: reação precisa de gatilho; ativa precisa de efeito; dado de dano só
+## dos reais.
+func _skill_errors(id: String, skill: StudentSkillData) -> PackedStringArray:
+	var errors := PackedStringArray()
+	if skill.kind == StudentSkillData.Kind.REACAO and skill.trigger == &"":
+		errors.append("skill '%s' de reacao sem gatilho" % id)
+	if skill.kind == StudentSkillData.Kind.ATIVA and skill.effect == StudentSkillData.Effect.NENHUM:
+		errors.append("skill '%s' ativa sem efeito" % id)
+	if skill.damage_die != 0 and not VALID_DICE.has(skill.damage_die):
+		errors.append("skill '%s' com dado de dano %d (use d2, d4, d6, d8, d10, d12 ou d20)" % [id, skill.damage_die])
+	if skill.effect == StudentSkillData.Effect.ATAQUE and not CombatAttributes.AttributeType.values().has(skill.attack_attribute):
+		errors.append("skill '%s' com atributo de ataque invalido %d" % [id, skill.attack_attribute])
+	if skill.effect == StudentSkillData.Effect.CURA_PERCENTUAL and skill.heal_percent <= 0.0:
+		errors.append("skill '%s' de cura sem heal_percent positivo" % id)
+	if skill.cost_amount < 0:
+		errors.append("skill '%s' com custo negativo %d" % [id, skill.cost_amount])
 	return errors
 
 
@@ -187,6 +241,7 @@ static func _is_type(res: Resource, type_name: String) -> bool:
 		"CreatureData": return res is CreatureData
 		"RaceData": return res is RaceData
 		"StudentClassData": return res is StudentClassData
+		"StudentSkillData": return res is StudentSkillData
 	return false
 
 
@@ -195,6 +250,7 @@ static func _kind_label(type_name: String) -> String:
 		"CreatureData": return "uma especie"
 		"RaceData": return "uma raca"
 		"StudentClassData": return "uma classe"
+		"StudentSkillData": return "uma skill"
 	return "do tipo esperado"
 
 

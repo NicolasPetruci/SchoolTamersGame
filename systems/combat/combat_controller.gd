@@ -26,6 +26,13 @@ const ALLOWED := {
 	Phase.FINISHED: [],
 }
 
+## Comando da ação do aluno (Story 2.4, arquitetura P1): Intervir.
+const STUDENT_ACTION := &"student_action"
+## Ações do aluno: Atacar (ataque básico, Combate), skill ativa, item da bolsa.
+const STUDENT_ATTACK := &"attack"
+const STUDENT_SKILL := &"skill"
+const STUDENT_ITEM := &"item"
+
 ## Mudez/Inutilização: silenciado, só ataque básico, defender e fugir.
 const SILENCE_NEGATIVE_KINDS: Array = [EffectCatalog.Kind.MUDEZ, EffectCatalog.Kind.INUTILIZACAO]
 
@@ -58,6 +65,8 @@ var _phase: Phase = Phase.TURN_END
 var _handlers: Dictionary = {}
 var _queue: Array[Dictionary] = []
 var _draining := false
+## true enquanto uma ação do aluno resolve (recusa outra no meio dela).
+var _student_acting := false
 ## end_turn() pedido de dentro de um handler: o fim de turno roda depois do
 ## command_resolved, para os ouvintes verem o comando terminar antes do
 ## próximo turno começar.
@@ -81,6 +90,8 @@ func _init(p_state: CombatState, p_events: CombatEvents) -> void:
 	register_handler(&"attack_tree", _handle_attack_tree)
 	register_handler(&"flee", _handle_flee)
 	register_handler(&"pass", _handle_pass)
+	## O comando do aluno não passa pela tabela de handlers: tem validação e
+	## fim próprios (não tem vez nem encerra turno), ver _execute_student.
 
 
 # --- Fases ---
@@ -116,27 +127,39 @@ func register_handler(type: StringName, handler: Callable) -> void:
 ## handler. Enfileira e, se ninguém está drenando a fila, drena: um comando
 ## enviado de dentro de outro (a IA começando o turno seguinte) espera o
 ## atual terminar, sem recursão.
+## O comando do aluno (Story 2.4) não tem vez: entra na FRENTE da fila, para
+## rodar no próximo ponto de interrupção (logo depois do comando que está
+## resolvendo e antes do próximo).
 func submit(cmd: Dictionary) -> bool:
 	var reason := _rejection_reason(cmd)
 	if reason != "":
 		Log.warn("combat", "Comando %s recusado: %s" % [cmd.get("type", "?"), reason])
 		return false
-	_queue.append(cmd)
 	if _draining:
+		if is_student_command(cmd):
+			_queue.push_front(cmd)
+		else:
+			_queue.append(cmd)
 		return true
+	_queue.append(cmd)
 	_draining = true
 	while not _queue.is_empty():
 		var next: Dictionary = _queue.pop_front()
-		var stale := _rejection_reason(next)
+		var stale := _rejection_reason(next, true)
 		if stale != "":
 			Log.warn("combat", "Comando %s descartado na fila: %s" % [next.get("type", "?"), stale])
+			if is_student_command(next) and _phase != Phase.FINISHED:
+				_say(tr("COMBAT.STUDENT.LOG_NOT_DONE"))
 			continue
 		_execute(next)
 	_draining = false
 	return true
 
 
-func _rejection_reason(cmd: Dictionary) -> String:
+## `at_execution`: revalidação ao sair da fila (o comando vai rodar agora).
+func _rejection_reason(cmd: Dictionary, at_execution: bool = false) -> String:
+	if is_student_command(cmd):
+		return _student_rejection_reason(cmd, at_execution)
 	if _phase != Phase.AWAITING_COMMAND:
 		return "fase %s" % Phase.keys()[_phase]
 	if not _handlers.has(cmd.get("type", &"")):
@@ -147,6 +170,9 @@ func _rejection_reason(cmd: Dictionary) -> String:
 
 
 func _execute(cmd: Dictionary) -> void:
+	if is_student_command(cmd):
+		_execute_student(cmd)
+		return
 	var unit := state.current_unit
 	_end_requested = false
 	_set_phase(Phase.RESOLVING)
@@ -275,6 +301,298 @@ func begin_first_round() -> void:
 func _renew_student_action() -> void:
 	if state.has_student():
 		state.student_action_available[CombatState.TEAM_PLAYER] = true
+
+
+# --- Ação do aluno (Story 2.4, FR17/FR19) ---
+
+## Comando do aluno: {type = student_action, actor = -1 (o aluno não é
+## CombatUnit), side, action, ...}. Extra: skill_id (skill), target (índice em
+## state.units; ataque), item (ItemStackData; item).
+static func student_command(side: int, action: StringName, extra: Dictionary = {}) -> Dictionary:
+	var cmd := {"type": STUDENT_ACTION, "actor": -1, "side": side, "action": action}
+	cmd.merge(extra)
+	return cmd
+
+
+static func is_student_command(cmd: Dictionary) -> bool:
+	return cmd.get("type", &"") == STUDENT_ACTION
+
+
+## O aluno age a qualquer momento (inclusive no turno inimigo), mas só com a
+## luta esperando comando: não com ela acabada nem com a troca obrigatória
+## aberta. Uma ação por rodada e um comando do aluno na fila por vez.
+## Pedido no meio de uma resolução (fila drenando) é aceito em qualquer fase
+## menos FINISHED e espera a vez na fila; para rodar, a fase tem de ser
+## AWAITING_COMMAND (senão é descartado sem gastar a ação).
+func _student_rejection_reason(cmd: Dictionary, at_execution: bool = false) -> String:
+	var waits_in_queue := _draining and not at_execution
+	if _phase == Phase.FINISHED or (not waits_in_queue and _phase != Phase.AWAITING_COMMAND):
+		return "fase %s" % Phase.keys()[_phase]
+	if _student_acting:
+		return "acao do aluno resolvendo"
+	if not state.has_student():
+		return "sem aluno"
+	if state.network_mode != "local":
+		return "aluno so' no solo"
+	if not state.student_action_ready(int(cmd.get("side", -1))):
+		return "acao do aluno ja' gasta"
+	if _queue.any(is_student_command):
+		return "ja' ha' acao do aluno na fila"
+	return ""
+
+
+## Resolve o comando do aluno sem trocar a vez. Ação tentada (inclusive erro e
+## 1 natural) gasta a ação da rodada; pedido inválido (alvo, recurso, skill)
+## não gasta. Se a ação derrubou a criatura da vez ou acabou a luta, o turno
+## termina pelo caminho normal (o portão decide vitória/troca obrigatória);
+## senão a mesma unidade continua escolhendo.
+## Pedido que não aconteceu avisa no log (LOG_NOT_DONE) e não chama
+## turn_ready: nada mudou, quem esperava (IA, menu de ações) segue como estava.
+func _execute_student(cmd: Dictionary) -> void:
+	var unit := state.current_unit
+	_set_phase(Phase.RESOLVING)
+	_student_acting = true
+	var side := int(cmd.get("side", CombatState.TEAM_PLAYER))
+	var target := _student_target(cmd)
+	var acted := _resolve_student_action(cmd, target)
+	_student_acting = false
+	if acted:
+		state.student_action_available[side] = false
+		events.student_acted.emit({"side": side, "action": cmd.get("action", &""), "skill_id": cmd.get("skill_id", &""), "target": target})
+	else:
+		_say(tr("COMBAT.STUDENT.LOG_NOT_DONE"))
+	events.command_resolved.emit(cmd)
+	_changed()
+	if acted and (unit == null or not unit.is_alive() or state.battle_outcome() != &"ongoing"):
+		_finish_turn()
+		return
+	_set_phase(Phase.AWAITING_COMMAND)
+	if acted:
+		turn_ready.emit(unit, false)
+
+
+func _student_target(cmd: Dictionary) -> CombatUnit:
+	var idx := int(cmd.get("target", -1))
+	if idx < 0 or idx >= state.units.size():
+		return null
+	return state.units[idx]
+
+
+func _resolve_student_action(cmd: Dictionary, target: CombatUnit) -> bool:
+	match cmd.get("action", &""):
+		STUDENT_ATTACK:
+			if not _is_student_enemy_target(target):
+				Log.warn("combat", "Ataque do aluno sem alvo valido")
+				return false
+			return resolve_student_attack(Dice.roll(20), target, CombatAttributes.AttributeType.COMBATE, 0, null)
+		STUDENT_SKILL:
+			return _resolve_student_skill(StringName(cmd.get("skill_id", &"")), target)
+		STUDENT_ITEM:
+			return _resolve_student_item(cmd.get("item") as ItemStackData)
+	Log.warn("combat", "Acao do aluno desconhecida: %s" % [cmd.get("action")])
+	return false
+
+
+## O aluno fora da grade ataca qualquer inimigo vivo (sem alcance).
+func _is_student_enemy_target(target: CombatUnit) -> bool:
+	return target != null and target.is_alive() and target.team != CombatState.TEAM_PLAYER
+
+
+## Skill ativa entre as 4 da luta; as de Reação disparam sozinhas (2.5).
+func _resolve_student_skill(skill_id: StringName, target: CombatUnit) -> bool:
+	var student := state.student
+	if not student.active_skill_ids().has(skill_id) or not ContentDB.has_student_skill(skill_id):
+		Log.warn("combat", "Skill do aluno fora das ativas: %s" % skill_id)
+		return false
+	var skill: StudentSkillData = ContentDB.student_skill(skill_id)
+	if skill.kind != StudentSkillData.Kind.ATIVA:
+		Log.warn("combat", "Skill de reacao nao sai pelo Intervir: %s" % skill_id)
+		return false
+	match skill.effect:
+		StudentSkillData.Effect.CURA_PERCENTUAL:
+			return _student_heal(skill)
+		StudentSkillData.Effect.ATAQUE:
+			if not _is_student_enemy_target(target):
+				Log.warn("combat", "Skill de ataque do aluno sem alvo valido")
+				return false
+			## Custo conferido antes do d20: sem recurso, nada é rolado.
+			if not student_can_pay(student, skill):
+				_say_no_resource(skill)
+				return false
+			return resolve_student_attack(Dice.roll(20), target, skill.attack_attribute, skill.damage_die, skill)
+	Log.warn("combat", "Skill do aluno sem efeito implementado: %s" % skill_id)
+	return false
+
+
+## Cura heal_percent da Vida máxima da criatura do jogador em campo (mínimo 1).
+## Com a Vida cheia é recusada sem gastar nada (revisão da 2.4).
+func _student_heal(skill: StudentSkillData) -> bool:
+	var ally := state.player_unit()
+	if ally == null or not ally.is_alive():
+		Log.warn("combat", "Cura do aluno sem criatura em campo")
+		return false
+	if student_heal_target_full(ally):
+		_say(tr("COMBAT.STUDENT.LOG_FULL_HP").format({"target": ally.creature.creature_name}))
+		return false
+	if not _student_pay(skill):
+		return false
+	var amount := maxi(1, int(round(ally.creature.vida.max_value * skill.heal_percent)))
+	ally.creature.vida.modify(amount)
+	_say(tr("COMBAT.STUDENT.LOG_HEAL").format({"student": state.student.student_name, "action": tr(skill.name_key), "amount": amount, "target": ally.creature.creature_name}))
+	return true
+
+
+## Item pelo aluno: na criatura do jogador em campo (mesmo no turno inimigo);
+## gasta 1 ação bônus da bolsa além da ação do aluno (GDD M1).
+func _resolve_student_item(stack: ItemStackData) -> bool:
+	var ally := state.player_unit()
+	if stack == null or state.player_bonus_actions_remaining <= 0 or stack.quantity <= 0 or ally == null or not ally.is_alive():
+		Log.warn("combat", "Item do aluno recusado (sem acao bonus, pilha vazia ou sem criatura)")
+		return false
+	var healing_item := stack.item as HealingItemData
+	if healing_item == null:
+		Log.warn("combat", "Item do aluno recusado: nao e' item de cura")
+		return false
+	var magnitude := healing_item.effect.magnitude
+	if healing_item.effect.uses_dice:
+		magnitude = Dice.roll(healing_item.effect.magnitude)
+	_say(tr("COMBAT.STUDENT.LOG_ITEM").format({"student": state.student.student_name, "item": healing_item.item_name, "target": ally.creature.creature_name}))
+	effects.apply_effect(state.student.student_name, healing_item.item_name, healing_item.effect.effect_type, magnitude, ally, -1)
+	stack.quantity -= 1
+	events.item_consumed.emit(stack)
+	state.player_bonus_actions_remaining -= 1
+	return true
+
+
+## Acerto do aluno (FR19): d20 + atributo do aluno contra a CE do alvo, com as
+## regras das criaturas (esquivas, defesa oposta, 20 = crítico ×2 sem custo,
+## 1 = falha gastando o custo). O aluno não é alvo: o 1 não dá contra-ataque.
+## `natural` é rolado por quem chama (teste com valor fixo). `damage_die` 0 =
+## dano do ataque básico (o atributo); `skill` null = sem custo (Atacar).
+## Devolve false (nada acontece) se o aluno não paga o custo.
+func resolve_student_attack(natural: int, target: CombatUnit, attribute: int, damage_die: int, skill: StudentSkillData) -> bool:
+	var student := state.student
+	if skill != null and not student_can_pay(student, skill):
+		_say_no_resource(skill)
+		return false
+	var attr := student.attributes.get_value(attribute)
+	var action_label := tr(skill.name_key) if skill != null else tr("COMBAT.STUDENT.ATTACK")
+	var texts := {"student": student.student_name, "action": action_label, "target": target.creature.creature_name}
+
+	if CombatRules.is_fumble(natural):
+		_emit_student_roll(target, natural, [], {}, &"fumble")
+		_student_spend(skill)
+		_say(tr("COMBAT.STUDENT.LOG_FUMBLE").format(texts))
+		return true
+
+	var critical := CombatRules.is_critical(natural)
+	var hit := true
+	if critical:
+		_emit_student_roll(target, natural, [], {}, &"critical")
+	else:
+		_student_spend(skill)
+		hit = _student_hit(natural, attr, attribute, target)
+
+	if not hit:
+		_say(tr("COMBAT.STUDENT.LOG_MISS").format(texts))
+		return true
+
+	var base := CombatRules.basic_damage(attr) if damage_die <= 0 else CombatRules.technique_damage(Dice.roll(damage_die), attr)
+	## Sem tipo de criatura nem tipo de dano: o aluno não tem matriz de tipos.
+	var result := CombatRules.resolve_damage({"base": base, "defender_types": target.creature.types, "critical": critical})
+	var dmg: int = result["damage"]
+	deal_damage(target, dmg)
+	texts["damage"] = dmg
+	_say(tr("COMBAT.STUDENT.LOG_CRITICAL" if critical else "COMBAT.STUDENT.LOG_HIT").format(texts))
+	return true
+
+
+## Mesma regra do resolve_attack_hit, com o bônus = atributo do aluno (sem
+## altura nem Abençoar: ele não está na grade nem recebe Guardas). O d20 de
+## defesa só é rolado quando a regra usa (mesma ordem de rolagens).
+func _student_hit(natural: int, attr: int, attribute: int, target: CombatUnit) -> bool:
+	var terms: Array = [{"label": StringName(CombatAttributes.AttributeType.keys()[attribute]), "value": attr}]
+	var target_name := target.creature.creature_name
+	if target.active_negative_effect != null and AUTO_HIT_NEGATIVE_KINDS.has(target.active_negative_effect["kind"]):
+		_emit_student_roll(target, natural, terms, {}, &"auto_hit")
+		_say(tr("COMBAT.STUDENT.LOG_AUTO_HIT").format({"target": target_name, "effect": EffectCatalog.name_of(target.active_negative_effect["kind"]).to_lower()}))
+		return true
+	var def_natural := 0
+	if target.dodges_remaining > 0 and target.is_defending:
+		def_natural = Dice.roll(20)
+	var resistencia := target.get_attribute(CombatAttributes.AttributeType.RESISTENCIA)
+	var result := CombatRules.resolve_hit(natural, attr, target.dodges_remaining, target.creature.dodge_class, target.is_defending, def_natural, resistencia)
+	if result.dodge_used:
+		target.dodges_remaining -= 1
+	match result.reason:
+		&"no_dodges":
+			_emit_student_roll(target, natural, terms, {}, &"no_dodges")
+			_say(tr("COMBAT.STUDENT.LOG_NO_DODGES").format({"target": target_name}))
+		&"dodge_class":
+			_emit_student_roll(target, natural, terms, {"label": &"dodge_class", "value": target.creature.dodge_class}, &"hit" if result.hit else &"miss")
+		_:
+			var defense := {"label": &"defense", "actor": target, "natural": def_natural, "terms": [{"label": &"RESISTENCIA", "value": resistencia}], "total": def_natural + resistencia}
+			var outcome: StringName = result.reason if result.reason != &"opposed" else (&"hit" if result.hit else &"miss")
+			_emit_student_roll(target, natural, terms, defense, outcome)
+			if result.reason == &"defense_fumble":
+				_say(tr("COMBAT.STUDENT.LOG_DEFENSE_FUMBLE").format({"target": target_name}))
+			elif result.reason == &"perfect_block":
+				_say(tr("COMBAT.STUDENT.LOG_PERFECT_BLOCK").format({"target": target_name}))
+	return result.hit
+
+
+## Registro da rolagem do aluno: sem CombatUnit, o texto usa actor_name.
+func _emit_student_roll(target: CombatUnit, natural: int, terms: Array, against: Dictionary, outcome: StringName) -> void:
+	var total := natural
+	for term in terms:
+		total += int(term.value)
+	events.roll_made.emit({
+		"kind": &"opposed" if against.get("label", &"") == &"defense" else &"hit",
+		"actor": null, "actor_name": state.student.student_name, "target": target,
+		"natural": natural, "terms": terms, "total": total, "against": against, "outcome": outcome,
+	})
+
+
+## Stat do aluno que paga o custo (Vigor ou a Energia da classe); null = grátis.
+static func student_resource(student: StudentData, cost_resource: StudentSkillData.CostResource) -> Stat:
+	match cost_resource:
+		StudentSkillData.CostResource.VIGOR: return student.vigor
+		StudentSkillData.CostResource.ENERGIA: return student.energia
+	return null
+
+
+## A Cura Rápida não sai com a criatura aliada de Vida cheia (menu e controlador).
+static func student_heal_target_full(ally: CombatUnit) -> bool:
+	return ally != null and ally.creature.vida.current_value >= ally.creature.vida.max_value
+
+
+static func student_can_pay(student: StudentData, skill: StudentSkillData) -> bool:
+	var stat := student_resource(student, skill.cost_resource)
+	return stat == null or stat.current_value >= skill.cost_amount
+
+
+## Paga o custo ou avisa no log (false) se não dá.
+func _student_pay(skill: StudentSkillData) -> bool:
+	if not student_can_pay(state.student, skill):
+		_say_no_resource(skill)
+		return false
+	_student_spend(skill)
+	return true
+
+
+func _student_spend(skill: StudentSkillData) -> void:
+	if skill == null:
+		return
+	var stat := student_resource(state.student, skill.cost_resource)
+	if stat != null:
+		stat.modify(-skill.cost_amount)
+
+
+func _say_no_resource(skill: StudentSkillData) -> void:
+	var stat_key := "RESOURCE.VIGOR" if skill.cost_resource == StudentSkillData.CostResource.VIGOR else state.student.energy_resource_key
+	if stat_key == "":
+		stat_key = "RESOURCE.ENERGY"
+	_say(tr("COMBAT.STUDENT.LOG_NO_RESOURCE").format({"student": state.student.student_name, "resource": tr(stat_key), "action": tr(skill.name_key)}))
 
 
 # --- Ataque básico ---

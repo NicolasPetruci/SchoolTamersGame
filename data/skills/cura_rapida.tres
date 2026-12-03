@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="StudentSkillData" format=3]
+
+[ext_resource type="Script" path="res://resources/student/student_skill_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"cura_rapida"
+name_key = "SKILL.CURA_RAPIDA.NAME"
+effect_key = "SKILL.CURA_RAPIDA.EFFECT"
+kind = 0
+trigger = &""
+cost_resource = 2
+cost_amount = 10
+effect = 1
+heal_percent = 0.1
+attack_attribute = 0
+damage_die = 0

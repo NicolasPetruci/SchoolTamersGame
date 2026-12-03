@@ -2,6 +2,7 @@ extends CanvasLayer
 
 const LitReceiver := preload("res://common/lit_receiver.gd")
 const StudentPanel := preload("res://scenes/combat/student_panel.gd")
+const StudentActionMenu := preload("res://scenes/combat/student_action_menu.gd")
 
 signal finished(victory: bool)
 
@@ -257,6 +258,15 @@ var _dice_popup: DicePopup
 var student: StudentData
 ## Painel do aluno (canto inferior direito); só existe com aluno.
 var _student_panel: Node
+## Menu do Intervir (Story 2.4), ao lado do painel; só existe com aluno.
+var _student_menu: Node
+## Ritmo da IA com aluno (Story 2.4): cada passo da IA espera um pouco para
+## dar tempo de intervir; o token descarta o timer de um passo que ficou velho.
+var _ai_step_token := 0
+## O passo da IA chegou com o menu do aluno aberto: volta quando ele fechar.
+var _ai_waiting_for_menu := false
+## Bolsa voluntária do combate aberta: o Intervir espera ela fechar.
+var _combat_bag_open := false
 
 func _ready() -> void:
 	## A UI so' e' construida dentro de start_combat(), depois que o formato
@@ -586,22 +596,189 @@ func _build_ui() -> void:
 		_student_panel.can_intervene = _intervene_open
 		add_child(_student_panel)
 		_student_panel.bind(state.student)
+		_student_panel.intervene_requested.connect(_open_student_menu)
+
+		## Menu do Intervir: mesmo canto, à esquerda do painel (posição exata
+		## no _open_student_menu, quando o painel já tem tamanho).
+		_student_menu = StudentActionMenu.new()
+		_student_menu.anchor_left = 1.0
+		_student_menu.anchor_right = 1.0
+		_student_menu.anchor_top = 1.0
+		_student_menu.anchor_bottom = 1.0
+		_student_menu.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		_student_menu.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		_student_menu.offset_top = -(ACTION_BAR_HEIGHT + 12.0)
+		_student_menu.offset_bottom = -(ACTION_BAR_HEIGHT + 12.0)
+		add_child(_student_menu)
+		_student_menu.action_chosen.connect(_on_student_action_chosen)
+		_student_menu.closed.connect(_on_student_menu_closed)
 		_refresh_student_panel()
 
 ## Dá para intervir agora? Em qualquer turno (inclusive o inimigo), mas não com
 ## a troca obrigatória aberta (o combate está pausado) nem com a luta acabada.
 func _intervene_open() -> bool:
-	return not _awaiting_forced_swap and controller.phase() != CombatController.Phase.FINISHED
+	return not _awaiting_forced_swap and not _combat_bag_open and controller.phase() != CombatController.Phase.FINISHED
 
 ## Painel do aluno relê os recursos e a ação da rodada (barato: 3 Stat e um bool).
+## O menu do Intervir fecha sozinho se intervir deixou de valer (luta acabou,
+## troca obrigatória abriu, ação gasta); aberto, relê as opções (recurso,
+## alvos, itens mudaram no meio do turno inimigo).
 func _refresh_student_panel(_ctx: Dictionary = {}) -> void:
 	if _student_panel == null:
 		return
 	_student_panel.refresh(state.student_action_ready(TEAM_PLAYER))
+	if _student_menu == null or not _student_menu.is_open():
+		return
+	if not _can_open_student_menu():
+		_student_menu.close()
+	else:
+		_student_menu.update_options(_student_menu_options())
+
+
+func _can_open_student_menu() -> bool:
+	return state.has_student() and state.student_action_ready(TEAM_PLAYER) and _intervene_open()
+
+
+## Intervir (Story 2.4, FR17): abre o menu com as 4 skills ativas, Atacar e os
+## itens. A escolha vira comando student_action no _on_student_action_chosen.
+func _open_student_menu() -> void:
+	if _student_menu == null or not _can_open_student_menu():
+		return
+	_cancel_pending_for_student_menu()
+	_student_menu.offset_right = -(20.0 + _student_panel.size.x + 8.0)
+	_student_menu.offset_left = _student_menu.offset_right
+	_student_menu.open(_student_menu_options())
+
+
+## Mira, movimento, prévia de área ou arrasto abertos viram estado velho
+## depois da ação do aluno: o Intervir cancela tudo e volta o menu de ações.
+func _cancel_pending_for_student_menu() -> void:
+	var had_pending := pending_mode != ""
+	pending_mode = ""
+	pending_attack = null
+	pending_ability = null
+	_press_pos = INVALID_CELL
+	_drag_mode = ""
+	if had_pending:
+		_refresh_grid_ui()
+		if _is_local_player_turn():
+			_show_action_menu()
+
+
+## Opções do menu: texto (com custo e, se desabilitada, o motivo), se dá para
+## usar agora, os alvos (inimigos vivos; o aluno está fora da grade e não tem
+## alcance) e o que o comando precisa. Só lê o estado; a regra é do controlador.
+func _student_menu_options() -> Array:
+	var aluno := state.student
+	var options: Array = []
+	var enemies := _student_enemy_targets()
+	var ally := state.player_unit()
+	var ally_ok := ally != null and ally.is_alive()
+	var ids := aluno.active_skill_ids()
+	for i in StudentData.ACTIVE_SKILL_SLOTS:
+		if i >= ids.size():
+			options.append({"id": &"", "text": tr("COMBAT.STUDENT.EMPTY_SLOT"), "enabled": false, "targets": []})
+			continue
+		var skill_id: StringName = ids[i]
+		if not ContentDB.has_student_skill(skill_id):
+			options.append(_student_option(skill_id, String(skill_id), "COMBAT.STUDENT.REASON_UNKNOWN", {}))
+			continue
+		var skill: StudentSkillData = ContentDB.student_skill(skill_id)
+		var label := tr("COMBAT.STUDENT.OPTION").format({"name": tr(skill.name_key), "detail": _student_cost_text(skill)})
+		var reason := ""
+		if skill.kind == StudentSkillData.Kind.REACAO:
+			reason = "COMBAT.STUDENT.REASON_REACTION"
+		elif not CombatController.student_can_pay(aluno, skill):
+			reason = "COMBAT.STUDENT.REASON_NO_RESOURCE"
+		elif skill.effect == StudentSkillData.Effect.ATAQUE and enemies.is_empty():
+			reason = "COMBAT.STUDENT.REASON_NO_TARGET"
+		elif skill.effect == StudentSkillData.Effect.CURA_PERCENTUAL and not ally_ok:
+			reason = "COMBAT.STUDENT.REASON_NO_ALLY"
+		elif skill.effect == StudentSkillData.Effect.CURA_PERCENTUAL and CombatController.student_heal_target_full(ally):
+			reason = "COMBAT.STUDENT.REASON_FULL_HP"
+		var option := _student_option(skill_id, label, reason, {"action": CombatController.STUDENT_SKILL, "skill_id": skill_id}, _student_resource_name(skill))
+		if skill.effect == StudentSkillData.Effect.ATAQUE:
+			option["targets"] = enemies
+		options.append(option)
+
+	var attack_label := tr("COMBAT.STUDENT.OPTION").format({"name": tr("COMBAT.STUDENT.ATTACK"), "detail": tr("COMBAT.STUDENT.ATTACK_DETAIL")})
+	var attack := _student_option(&"attack", attack_label, "" if not enemies.is_empty() else "COMBAT.STUDENT.REASON_NO_TARGET", {"action": CombatController.STUDENT_ATTACK})
+	attack["targets"] = enemies
+	options.append(attack)
+
+	if GameState.player != null and GameState.player.inventory != null:
+		for stack: ItemStackData in GameState.player.inventory.healing_items:
+			if stack == null or stack.item == null or stack.quantity <= 0:
+				continue
+			var item_label := tr("COMBAT.STUDENT.OPTION").format({"name": stack.item.item_name, "detail": tr("COMBAT.STUDENT.ITEM_DETAIL").format({"qty": stack.quantity})})
+			var reason := ""
+			if player_bonus_actions_remaining <= 0:
+				reason = "COMBAT.STUDENT.REASON_NO_BONUS"
+			elif not ally_ok:
+				reason = "COMBAT.STUDENT.REASON_NO_ALLY"
+			options.append(_student_option(&"item", item_label, reason, {"action": CombatController.STUDENT_ITEM, "item": stack}))
+	return options
+
+
+func _student_option(id: StringName, label: String, reason_key: String, command: Dictionary, resource_name: String = "") -> Dictionary:
+	var option := {"id": id, "text": label, "enabled": reason_key == "", "targets": []}
+	option.merge(command)
+	if reason_key != "":
+		var reason := tr(reason_key).format({"resource": resource_name})
+		option["text"] = tr("COMBAT.STUDENT.DISABLED").format({"option": label, "reason": reason})
+	return option
+
+
+## Inimigos vivos como alvo do aluno: {name, value = índice em state.units}.
+func _student_enemy_targets() -> Array:
+	var targets: Array = []
+	for u in state.units:
+		if u.team != TEAM_PLAYER and u.is_alive():
+			targets.append({"name": u.creature.creature_name, "value": state.index_of(u)})
+	return targets
+
+
+func _student_resource_name(skill: StudentSkillData) -> String:
+	match skill.cost_resource:
+		StudentSkillData.CostResource.VIGOR:
+			return tr("RESOURCE.VIGOR")
+		StudentSkillData.CostResource.ENERGIA:
+			return tr(state.student.energy_resource_key) if state.student.energy_resource_key != "" else tr("RESOURCE.ENERGY")
+	return ""
+
+
+func _student_cost_text(skill: StudentSkillData) -> String:
+	if skill.cost_resource == StudentSkillData.CostResource.NENHUM or skill.cost_amount <= 0:
+		return tr("COMBAT.STUDENT.FREE")
+	return tr("COMBAT.STUDENT.COST").format({"amount": skill.cost_amount, "resource": _student_resource_name(skill)})
+
+
+## Escolha do menu -> comando do aluno pelo mesmo submit() de todo mundo. O
+## controlador executa no próximo ponto de interrupção (agora, com nada
+## resolvendo) e diz se gastou a ação; o painel relê.
+func _on_student_action_chosen(option: Dictionary, target: int) -> void:
+	var extra := {}
+	if option.has("skill_id"):
+		extra["skill_id"] = option.skill_id
+	if option.has("item"):
+		extra["item"] = option.item
+	if target >= 0:
+		extra["target"] = target
+	controller.submit(CombatController.student_command(TEAM_PLAYER, option.get("action", &""), extra))
+	_refresh_student_panel()
+
+
+## O passo da IA que chegou com o menu aberto (turno inimigo) volta agora.
+func _on_student_menu_closed() -> void:
+	if not _ai_waiting_for_menu:
+		return
+	_ai_waiting_for_menu = false
+	if controller.phase() == CombatController.Phase.AWAITING_COMMAND and current_unit != null and _is_ai_controlled(current_unit):
+		_run_ai_turn()
 
 ## Tecla/botão do controle do Intervir (ação student_intervene). Só repassa ao
-## painel, que só avisa com a ação livre e com _intervene_open(); a Story 2.4
-## liga o menu.
+## painel, que só avisa com a ação livre e com _intervene_open(); o aviso abre
+## o menu do aluno (Story 2.4).
 func _unhandled_input(event: InputEvent) -> void:
 	if _student_panel == null or not event.is_action_pressed("student_intervene"):
 		return
@@ -687,6 +864,9 @@ func _is_local_player_turn() -> bool:
 ## (ver _on_cell_raw_input) faz a mesma coisa, so' que pelo clique-e-arraste.
 func _process(delta: float) -> void:
 	if grid_container == null:
+		return
+	## Setas/D-pad navegam no menu do Intervir aberto, não na câmera.
+	if _student_menu != null and _student_menu.is_open():
 		return
 	var pan := Vector2.ZERO
 	if Input.is_action_pressed("ui_left"):
@@ -1638,6 +1818,13 @@ func _open_combat_bag() -> void:
 	## "nada acontecia" ao clicar, sem erro nenhum.
 	bag.layer = 25
 	add_child(bag)
+	_combat_bag_open = true
+	if _student_menu != null and _student_menu.is_open():
+		_student_menu.close()
+	bag.tree_exited.connect(func() -> void:
+		_combat_bag_open = false
+		if not is_queued_for_deletion():
+			_refresh_student_panel())
 	bag.item_use_requested.connect(_on_combat_bag_item_selected.bind(bag))
 	bag.creature_swap_requested.connect(_on_combat_swap_requested.bind(bag))
 	bag.open()
@@ -1866,7 +2053,27 @@ func _cancel_area_attack() -> void:
 
 ## IA dos inimigos (Story 1.9): a decisão mora no CombatAI; a cena só manda o
 ## comando pelo mesmo submit() do jogador.
+## Story 2.4: com aluno na luta, cada passo da IA espera
+## BalanceConfig.enemy_step_delay_sec (e o menu do aluno fechar), para dar para
+## intervir no turno inimigo. Sem aluno continua síncrono (luta igual, mesmo
+## hash das fumaças).
 func _run_ai_turn() -> void:
+	if not state.has_student():
+		controller.submit(controller.ai.next_command(current_unit))
+		return
+	_ai_step_token += 1
+	var token := _ai_step_token
+	get_tree().create_timer(BalanceConfig.current().enemy_step_delay_sec).timeout.connect(_on_ai_step_timeout.bind(token))
+
+
+func _on_ai_step_timeout(token: int) -> void:
+	if token != _ai_step_token or not is_inside_tree():
+		return
+	if _student_menu != null and _student_menu.is_open():
+		_ai_waiting_for_menu = true
+		return
+	if controller.phase() != CombatController.Phase.AWAITING_COMMAND or current_unit == null or not _is_ai_controlled(current_unit):
+		return
 	controller.submit(controller.ai.next_command(current_unit))
 
 func _grid_distance(a: Vector2i, b: Vector2i) -> int:

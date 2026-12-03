@@ -63,6 +63,10 @@ const DEFAULT_PATH := "res://data/balance/balance.tres"
 ## Nível máximo do aluno (GDD: 1 a 15).
 @export var student_max_level: int = 15
 
+## Pausa (s) antes de cada passo da IA quando há aluno na luta (Story 2.4),
+## para o jogador poder Intervir no turno inimigo. Sem aluno a IA não espera.
+@export var enemy_step_delay_sec: float = 0.6
+
 @export_group("Debug")
 ## Combate de debug (tecla C): criatura do jogador contra a do inimigo.
 @export var debug_player_species: StringName = &"slime"

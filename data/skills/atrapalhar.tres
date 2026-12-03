@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="StudentSkillData" format=3]
+
+[ext_resource type="Script" path="res://resources/student/student_skill_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"atrapalhar"
+name_key = "SKILL.ATRAPALHAR.NAME"
+effect_key = "SKILL.ATRAPALHAR.EFFECT"
+kind = 1
+trigger = &"hit_streak_2"
+cost_resource = 2
+cost_amount = 10
+effect = 0
+heal_percent = 0.0
+attack_attribute = 0
+damage_die = 0

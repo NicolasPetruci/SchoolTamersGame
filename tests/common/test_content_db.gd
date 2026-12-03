@@ -74,3 +74,46 @@ func test_validator_checks_classes() -> void:
 	assert_str(text).contains("nao_classe.tres' nao e' uma classe (StudentClassData)")
 	assert_str(text).contains("classe 'sugestao_ruim' com sugestao de atributos vazia ou invalida")
 	assert_int(errors.size()).is_equal(5)
+
+
+# --- Skills do aluno (Story 2.4) ---
+
+func test_student_skills_are_registered_with_gdd_values() -> void:
+	assert_array(ContentDB.student_skill_ids()).is_equal([&"ataque_rapido", &"atrapalhar", &"cura_rapida", &"defesa_rapida"])
+	var cura: StudentSkillData = ContentDB.student_skill(&"cura_rapida")
+	assert_int(cura.kind).is_equal(StudentSkillData.Kind.ATIVA)
+	assert_int(cura.effect).is_equal(StudentSkillData.Effect.CURA_PERCENTUAL)
+	assert_float(cura.heal_percent).is_equal(0.1)
+	assert_int(cura.cost_resource).is_equal(StudentSkillData.CostResource.ENERGIA)
+	assert_int(cura.cost_amount).is_equal(10)
+	var ataque: StudentSkillData = ContentDB.student_skill(&"ataque_rapido")
+	assert_int(ataque.kind).is_equal(StudentSkillData.Kind.REACAO)
+	assert_str(String(ataque.trigger)).is_equal("attack_missed")
+	assert_int(ataque.effect).is_equal(StudentSkillData.Effect.ATAQUE)
+	assert_int(ataque.attack_attribute).is_equal(CombatAttributes.AttributeType.COMBATE)
+	assert_int(ataque.damage_die).is_equal(6)
+	assert_int(ataque.cost_resource).is_equal(StudentSkillData.CostResource.VIGOR)
+	assert_bool(ContentDB.has_student_skill(&"nao_existe")).is_false()
+	assert_object(ContentDB.student_skill(&"nao_existe")).is_null()
+
+
+func test_every_class_initial_skill_exists() -> void:
+	for class_id in ContentDB.student_class_ids():
+		assert_bool(ContentDB.has_student_skill(ContentDB.student_class(class_id).initial_skill)).is_true()
+
+
+func test_validator_checks_skills() -> void:
+	var errors := ContentDB.validate_kind("res://tests/fixtures/content/skills/", "StudentSkillData")
+	var text := "\n".join(errors)
+	assert_str(text).contains("skill 'reacao_sem_gatilho' de reacao sem gatilho")
+	assert_str(text).contains("skill 'dado_ruim' com dado de dano 3")
+	assert_str(text).contains("skill 'ativa_sem_efeito' ativa sem efeito")
+	assert_str(text).contains("skill 'atributo_ruim' com atributo de ataque invalido 99")
+	assert_str(text).contains("skill 'cura_zero' de cura sem heal_percent positivo")
+	assert_str(text).contains("skill 'custo_negativo' com custo negativo -5")
+	assert_int(errors.size()).is_equal(6)
+
+
+func test_validator_checks_class_skill_references() -> void:
+	var errors := ContentDB.validate_class_skills("res://tests/fixtures/content/class_skill_refs/")
+	assert_array(Array(errors)).is_equal(["classe 'skill_inexistente' usa a skill inicial 'nao_existe', que nao existe"])

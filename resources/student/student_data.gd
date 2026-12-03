@@ -9,6 +9,8 @@ enum Ambition { MAIOR_DOMADOR, MILITAR, ESTUDANTE_COMUM }
 
 ## Presets provisórios de aparência até a arte do Epic 9 (decisão 2026-11-30).
 const APPEARANCE_COUNT := 4
+## Skills que o aluno leva para a luta (GDD M1: conhece até 10, leva 4).
+const ACTIVE_SKILL_SLOTS := 4
 
 @export var student_name: String = ""
 ## Preset de aparência (provisório até a arte do Epic 9).
@@ -40,3 +42,9 @@ func set_student_class(class_id: StringName) -> bool:
 		return false
 	student_class_id = class_id
 	return true
+
+
+## Skills ativas na luta (Story 2.4): por enquanto as 4 primeiras conhecidas;
+## a Story 2.6 troca pelo repertório escolhido na escola.
+func active_skill_ids() -> Array[StringName]:
+	return known_skills.slice(0, ACTIVE_SKILL_SLOTS)

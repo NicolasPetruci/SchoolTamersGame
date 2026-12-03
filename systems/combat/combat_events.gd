@@ -22,6 +22,11 @@ signal technique_used(ctx: Dictionary)
 ## árvore e efeitos).
 signal unit_fell(ctx: Dictionary)
 
+## O aluno agiu pelo Intervir (Story 2.4): {side, action, skill_id, target}
+## (action: &"attack", &"skill", &"item"; target = CombatUnit ou null). A ação
+## da rodada já foi gasta quando ele chega. O ReactionSystem (2.5) escuta.
+signal student_acted(ctx: Dictionary)
+
 ## Linha de log pedida pelo controlador (o texto é o mesmo do protótipo; a
 ## chave de tradução vem depois). A cena escreve no painel de log.
 signal message_logged(text: String)
@@ -36,7 +41,8 @@ signal item_consumed(stack: ItemStackData)
 ## para a cena montar o texto por chave (Story 1.6). Chaves:
 ## kind (&"hit", &"opposed", &"initiative", &"flee"), actor, target, natural,
 ## terms [{label, value}], total, against ({label, value} ou, no oposto,
-## {label: &"defense", actor, natural, terms, total}; vazio na iniciativa) e
+## {label: &"defense", actor, natural, terms, total}; vazio na iniciativa),
+## actor_name (só quando o ator não é CombatUnit: o aluno, Story 2.4) e
 ## outcome (&"hit", &"miss", &"critical", &"fumble", &"no_dodges",
 ## &"auto_hit", &"perfect_block", &"defense_fumble", &"fled", &"flee_failed",
 ## &"initiative").

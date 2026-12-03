@@ -11,7 +11,8 @@ const HISTORY_LIMIT := 20
 
 
 static func format(roll: Dictionary) -> String:
-	var actor := _name_of(roll.get("actor"))
+	## O aluno (Story 2.4) não é CombatUnit: o nome vem em actor_name.
+	var actor: String = roll.get("actor_name", "") if roll.get("actor") == null else _name_of(roll.get("actor"))
 	var natural: int = roll.get("natural", 0)
 	var outcome: StringName = roll.get("outcome", &"")
 	var expr := expression(natural, roll.get("terms", []))
