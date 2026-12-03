@@ -1,6 +1,8 @@
 extends CanvasLayer
 
 const LitReceiver := preload("res://common/lit_receiver.gd")
+const StudentPanel := preload("res://scenes/combat/student_panel.gd")
+const StudentActionMenu := preload("res://scenes/combat/student_action_menu.gd")
 
 signal finished(victory: bool)
 
@@ -13,7 +15,7 @@ var outcome: Outcome = Outcome.DERROTA
 
 const TEAM_PLAYER := 0
 const TEAM_ENEMY := 1
-const EFFECT_DURATION_TURNS := 3
+## A duração padrão de efeitos vive no BalanceConfig (effect_duration_turns).
 const MAX_LOG_LINES := 8
 
 ## Tamanho do losango de cada celula na grade isometrica (mesma proporcao
@@ -29,28 +31,36 @@ const ISO_HEIGHT_LIFT := 8.0
 ## for "move"/"target_attack"/"target_ability" — ver _compute_highlighted_cells).
 enum CellHighlight { NONE, MOVE_RANGE, ATTACK_RANGE, ATTACK_TARGET }
 
-@export var grid_size: Vector2i = Vector2i(8, 6)
+## Estado de regra da luta (CombatState), eventos e controlador (Story 1.4).
+## As variáveis de estado abaixo são atalhos para `state`, para o resto do
+## arquivo continuar igual; a regra do ataque básico e o dano moram no
+## controller, e as outras ações são handlers de transição registrados nele.
+var state := CombatState.new()
+var events := CombatEvents.new()
+var controller := CombatController.new(state, events)
 
-## --- Arena procedural (so' combate local — ver _generate_arena_shape) ---
-const ARENA_MIN_WIDTH := 7
-const ARENA_MAX_WIDTH := 20
-const ARENA_MIN_HEIGHT := 5
-const ARENA_MAX_HEIGHT := 20
-## Profundidade maxima do corte em cada canto (em celulas). So' corta canto,
-## nunca o meio da arena — garante que ela fica sempre conectada de ponta a
-## ponta, sem precisar verificar alcançabilidade depois de gerar.
-const ARENA_MAX_CORNER_CUT := 4
-## Fracao de celulas (do que sobrou depois dos cantos) que _carve_arena_holes
+@export var grid_size: Vector2i = Vector2i(8, 6):
+	get: return state.grid_size
+	set(value): state.grid_size = value
+
+## --- Arena procedural (so' combate local — ver CombatArena.generate_shape) ---
+## Os numeros da arena vivem no BalanceConfig: arena_min/max_width,
+## arena_min/max_height, arena_max_corner_cut e arena_hole_ratio.
+## Profundidade maxima do corte em cada canto, em celulas
+## (BalanceConfig.arena_max_corner_cut).
+## Fracao de celulas (do que sobrou depois dos cantos) que CombatArena.carve_holes
 ## tenta transformar em buraco (celula intransponivel, fora de valid_cells) —
 ## da' bifurcacoes/corredores em vez de sempre um octogono cheio. So' aceita
-## a remocao se a arena continuar 100% conectada (ver _is_arena_connected);
+## a remocao se a arena continuar 100% conectada (ver CombatArena.is_arena_connected);
 ## senao desiste daquela celula e tenta a proxima candidata.
-const ARENA_HOLE_RATIO := 0.14
+## (BalanceConfig.arena_hole_ratio)
 ## Celulas que realmente fazem parte da arena deste combate (grid_size e' so'
 ## a caixa delimitadora — pode ter cantos cortados fora dela). Preenchido por
-## _generate_arena_shape()/_use_default_rectangular_arena() no inicio de
+## CombatArena.generate_shape(state)/CombatArena.default_rectangle(state) no inicio de
 ## start_combat(), antes de _build_ui() montar a grade visual.
-var valid_cells: Dictionary = {}
+var valid_cells: Dictionary:
+	get: return state.valid_cells
+	set(value): state.valid_cells = value
 
 ## --- Layout do HUD (tabuleiro centralizado, resto flutua ao redor — ver _build_ui) ---
 const PANEL_WIDTH := 220.0
@@ -69,7 +79,7 @@ const ACTION_MENU_WIDTH := 640.0
 const ATTACK_SLOT_COUNT := 4
 
 ## --- Camera do tabuleiro (ver _apply_camera_offset/_pan_camera/_zoom_camera) ---
-## O tabuleiro pode chegar a 20x20 (ver ARENA_MAX_WIDTH/HEIGHT) — maior que
+## O tabuleiro pode chegar a 20x20 (ver BalanceConfig.arena_max_width/height) — maior que
 ## isso em pixels nao caberia na tela. A "camera" e' um deslocamento (+ escala,
 ## pro zoom) de grid_container dentro de uma janela (grid_viewport,
 ## clip_contents ligado, dimensionada em _build_ui a partir do tamanho real
@@ -80,6 +90,10 @@ const ATTACK_SLOT_COUNT := 4
 const MIN_ZOOM := 0.6
 const MAX_ZOOM := 3.0
 const ZOOM_STEP := 0.12
+
+## Zoom da câmera sempre entre MIN_ZOOM e MAX_ZOOM (0,6× a 3×).
+static func clamp_zoom(value: float) -> float:
+	return clampf(value, MIN_ZOOM, MAX_ZOOM)
 ## Abaixo disso (em pixels) um clique na grade conta como toque simples, nao
 ## arrasto — evita que a camera treme 1-2px num clique normal de mira/inspecao.
 const DRAG_THRESHOLD := 10.0
@@ -93,66 +107,71 @@ var _press_pos: Vector2i = INVALID_CELL
 var _press_viewport_pos: Vector2 = Vector2.ZERO
 var _drag_mode: String = ""  ## "" (ainda indefinido) | "unit" | "camera"
 
-## --- Visao/tocha (item chave "Tocha", ver player.gd) ---
-## Fora do raio de visao limpa de toda unidade viva do time do jogador, a
-## celula escurece em faixas (ver _vision_darkness_factor) — isso NAO esconde
-## nada de verdade da logica do jogo (a IA/alcance nao respeitam isso), so'
-## fica visualmente dificil de enxergar, dando o motivo pra precisar de luz
-## no mapa escurecido (ver addons/lit e o _build_ui abaixo).
-const VISION_DIM_BAND := 2
-const VISION_DARK_BAND := 1
-const VISION_FACTOR_DIM := 0.68
-const VISION_FACTOR_DARK := 0.42
-const VISION_FACTOR_HIDDEN := 0.22
-
-var units: Array[CombatUnit] = []
+var units: Array[CombatUnit]:
+	get: return state.units
+	set(value): state.units = value
 ## Criaturas domadas que NAO estao lutando agora (so' preenchido em modo
-## local — ver start_combat/_swap_active_creature). Trocar pela bolsa poe a
+## local — ver start_combat/a troca no controlador). Trocar pela bolsa poe a
 ## ativa aqui e tira uma daqui pra' dentro.
-var player_bench: Array[CreatureData] = []
+var player_bench: Array[CreatureData]:
+	get: return state.player_bench
+	set(value): state.player_bench = value
 ## Toda criatura NOSSA que esteve ativa em algum momento desta luta (a
 ## inicial + qualquer uma trocada pra' dentro) — usado pra' dividir o XP no
 ## final entre todo mundo que participou, nao so' quem terminou a luta (ver
 ## _apply_victory_xp). Chave = CreatureData, valor sempre true (so' um set).
-var _player_creatures_used: Dictionary = {}
-var turn_order: Array[CombatUnit] = []
-var turn_index: int = -1
-var round_number: int = 0
-var current_unit: CombatUnit
+var _player_creatures_used: Dictionary:
+	get: return state.player_creatures_used
+	set(value): state.player_creatures_used = value
+var turn_order: Array[CombatUnit]:
+	get: return state.turn_order
+	set(value): state.turn_order = value
+var turn_index: int:
+	get: return state.turn_index
+	set(value): state.turn_index = value
+var round_number: int:
+	get: return state.round_number
+	set(value): state.round_number = value
+var current_unit: CombatUnit:
+	get: return state.current_unit
+	set(value): state.current_unit = value
 ## Quantos quadrados current_unit ja andou NESTE turno — pode mover em
 ## varias vezes seguidas, contanto que a soma nao ultrapasse
-## current_unit.effective_movement() (ver _enter_move_mode/_undo_movement). Reseta a cada
-## _start_next_turn().
-var movement_used_this_turn: int = 0
+## current_unit.effective_movement() (ver _enter_move_mode e o undo_move do controlador). Reseta a cada
+## turno (CombatController.start_next_turn).
+var movement_used_this_turn: int:
+	get: return state.movement_used_this_turn
+	set(value): state.movement_used_this_turn = value
 ## Posicao de current_unit no INICIO do turno atual — "Desfazer Movimentacao"
 ## volta pra ca e zera movement_used_this_turn.
-var turn_start_pos: Vector2i = Vector2i.ZERO
+var turn_start_pos: Vector2i:
+	get: return state.turn_start_pos
+	set(value): state.turn_start_pos = value
 
 var pending_mode: String = ""
 var pending_attack: AttackData
 var pending_ability: AbilityData
 
-const ROCK_HEIGHT := 1
-const MIN_OBSTACLES := 4
-const MAX_OBSTACLES := 7
-const TREE_MIN_HP := 1
-const TREE_MAX_HP := 5
-const TREE_FALL_DAMAGE_DICE := 6
+## Os numeros de terreno (altura da pedra, quantidade de obstaculos, vida e
+## dano de queda da arvore) vivem no BalanceConfig.
 
 ## Sentinela de "celula invalida/nao encontrada" (coordenadas de grade sao sempre >= 0).
 const INVALID_CELL := Vector2i(-1, -1)
-## Quantos passos a mais (sobre a distancia direta) a IA aceita andar a mais
-## pra contornar um obstaculo antes de preferir atacar uma arvore no caminho.
-const AI_DETOUR_ALLOWANCE := 2
 
 ## grid_pos -> altura extra da celula (pedras elevam +1; ausente = chao normal, altura 0).
-var terrain_heights: Dictionary = {}
+var terrain_heights: Dictionary:
+	get: return state.terrain_heights
+	set(value): state.terrain_heights = value
 ## grid_pos -> "pedra" (eleva altura, NAO bloqueia movimento) ou "arvore" (bloqueia
 ## movimento, altura normal). Usado tanto pra regras de combate quanto pro desenho da grade.
-var terrain_obstacles: Dictionary = {}
+var terrain_obstacles: Dictionary:
+	get: return state.terrain_obstacles
+	set(value): state.terrain_obstacles = value
 ## grid_pos -> {"hp": int, "max_hp": int, "fallen": bool}. So existe uma entrada
 ## aqui pra celulas onde terrain_obstacles[pos] == "arvore".
-var trees: Dictionary = {}
+var trees: Dictionary:
+	get: return state.trees
+	set(value): state.trees = value
 
 ## Container "livre" (sem layout automatico) — cada celula e' posicionada a
 ## mao em coordenadas isometricas, nao numa grade de linhas/colunas.
@@ -196,14 +215,13 @@ var _hud_tracked_unit: CombatUnit
 var inspect_label: Label
 var log_lines: Array[String] = []
 
-const MAX_PLAYER_BONUS_ACTIONS := 3
-var player_bonus_actions_remaining := MAX_PLAYER_BONUS_ACTIONS
+## Acoes bonus da bolsa por combate: BalanceConfig.bonus_actions_per_combat.
+var player_bonus_actions_remaining: int:
+	get: return state.player_bonus_actions_remaining
+	set(value): state.player_bonus_actions_remaining = value
 
-## true quando o jogador fugiu pelo botao Fugir — a luta acaba como FUGA sem
-## abrir a troca obrigatoria (fugir e' sair da luta, nao so' tirar a criatura).
-var _player_chose_flee: bool = false
 ## true enquanto a bolsa de troca obrigatoria esta aberta (ativa caiu com
-## banco vivo) — o combate fica "pausado": _start_next_turn nao avanca, e
+## banco vivo) — o combate fica "pausado": o controlador nao avanca o turno, e
 ## cliques na grade/menu sao ignorados ate a escolha (ver _open_forced_swap_bag).
 var _awaiting_forced_swap: bool = false
 
@@ -216,19 +234,43 @@ const bag_ui_scene := preload("res://scenes/bag_ui/bag_ui.tscn")
 ## "local" (padrao, tudo como sempre) | "host" (autoritativo: rola dado/dano
 ## de verdade e manda o resultado pro outro lado) | "client" (nunca decide
 ## nada sozinho — so' pede acoes ao host e espelha o que ele manda de volta).
-var network_mode: String = "local"
+var network_mode: String:
+	get: return state.network_mode
+	set(value): state.network_mode = value
 ## Id do OUTRO peer na partida (quem monta a luta define isso antes de
 ## start_combat() — ver multiplayer_menu.gd).
 var remote_peer_id: int = -1
+## Seed fixo para repetir uma luta (o do log "Combate iniciado"). -1 = sortear.
+## Quem monta a luta (debug, script de teste) define antes de start_combat().
+var forced_seed: int = -1
 ## indice em "units" -> peer_id dono daquela unidade. Preenchido a partir de
 ## unit_owner_peer_by_index (setado por fora, antes de start_combat()) assim
 ## que "units" e' montado.
 var unit_owner_peer: Dictionary = {}
 var unit_owner_peer_by_index: Dictionary = {}
 
+## Popup do dado e log de rolagens (ver DicePopup).
+var _dice_popup: DicePopup
+
+## Aluno do jogador (Story 2.3). Quem monta a luta seta antes de
+## start_combat(), como network_mode; só vale no solo (o aluno em rede é do
+## Epic 8). Null = luta sem aluno e sem painel.
+var student: StudentData
+## Painel do aluno (canto inferior direito); só existe com aluno.
+var _student_panel: Node
+## Menu do Intervir (Story 2.4), ao lado do painel; só existe com aluno.
+var _student_menu: Node
+## Ritmo da IA com aluno (Story 2.4): cada passo da IA espera um pouco para
+## dar tempo de intervir; o token descarta o timer de um passo que ficou velho.
+var _ai_step_token := 0
+## O passo da IA chegou com o menu do aluno aberto: volta quando ele fechar.
+var _ai_waiting_for_menu := false
+## Bolsa voluntária do combate aberta: o Intervir espera ela fechar.
+var _combat_bag_open := false
+
 func _ready() -> void:
 	## A UI so' e' construida dentro de start_combat(), depois que o formato
-	## da arena (variavel agora — ver _generate_arena_shape) e' decidido.
+	## da arena (variavel agora — ver CombatArena.generate_shape) e' decidido.
 	## _ready() roda antes de quem monta a luta ter chance de setar
 	## network_mode/etc, entao construir aqui usaria sempre o grid_size
 	## padrao do @export, errado pra combates locais com arena procedural.
@@ -237,132 +279,35 @@ func _ready() -> void:
 func _get_owner_peer_id(unit: CombatUnit) -> int:
 	return unit_owner_peer.get(unit, 1)
 
-## Gera uma arena de tamanho variavel (largura/altura sorteadas) com os 4
-## cantos cortados em profundidades independentes e aleatorias — um losango/
-## octogono irregular em vez de sempre o mesmo retangulo 8x6. Cortar so'
-## canto (nunca o meio) garante que a arena fica sempre conectada de ponta a
-## ponta, entao nao precisa verificar alcançabilidade depois.
-func _generate_arena_shape() -> void:
-	grid_size = Vector2i(randi_range(ARENA_MIN_WIDTH, ARENA_MAX_WIDTH), randi_range(ARENA_MIN_HEIGHT, ARENA_MAX_HEIGHT))
-	valid_cells.clear()
-
-	var cut_tl := randi_range(0, ARENA_MAX_CORNER_CUT)
-	var cut_tr := randi_range(0, ARENA_MAX_CORNER_CUT)
-	var cut_bl := randi_range(0, ARENA_MAX_CORNER_CUT)
-	var cut_br := randi_range(0, ARENA_MAX_CORNER_CUT)
-
-	for y in grid_size.y:
-		for x in grid_size.x:
-			if _is_corner_cut(x, y, cut_tl, cut_tr, cut_bl, cut_br):
-				continue
-			valid_cells[Vector2i(x, y)] = true
-
-	_carve_arena_holes()
-
-## Tenta remover uma fracao (ARENA_HOLE_RATIO) das celulas pro MEIO da arena
-## tambem, nao so' os cantos — cada remocao so' fica valendo se a arena
-## inteira continuar conectada (BFS a partir de qualquer celula tem que
-## alcançar todas as outras); senao desfaz e segue pra proxima candidata.
-## E' o que da' os "buracos"/bifurcacoes pedidos sem arriscar isolar um
-## pedaco do tabuleiro.
-func _carve_arena_holes() -> void:
-	var target := int(valid_cells.size() * ARENA_HOLE_RATIO)
-	if target <= 0:
-		return
-	var candidates: Array = valid_cells.keys()
-	candidates.shuffle()
-	var carved := 0
-	for pos in candidates:
-		if carved >= target:
-			break
-		valid_cells.erase(pos)
-		if _is_arena_connected():
-			carved += 1
-		else:
-			valid_cells[pos] = true
-
-## Flood-fill simples sobre valid_cells (4-direcoes) — true se toda celula
-## valida e' alcançavel a partir de qualquer outra.
-func _is_arena_connected() -> bool:
-	if valid_cells.is_empty():
-		return true
-	var keys: Array = valid_cells.keys()
-	var start: Vector2i = keys[0]
-	var seen := {start: true}
-	var queue: Array[Vector2i] = [start]
-	var dirs: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
-	while not queue.is_empty():
-		var cur: Vector2i = queue.pop_back()
-		for d in dirs:
-			var n: Vector2i = cur + d
-			if valid_cells.has(n) and not seen.has(n):
-				seen[n] = true
-				queue.append(n)
-	return seen.size() == valid_cells.size()
-
-func _is_corner_cut(x: int, y: int, cut_tl: int, cut_tr: int, cut_bl: int, cut_br: int) -> bool:
-	if cut_tl > 0 and x + y < cut_tl:
-		return true
-	if cut_tr > 0 and (grid_size.x - 1 - x) + y < cut_tr:
-		return true
-	if cut_bl > 0 and x + (grid_size.y - 1 - y) < cut_bl:
-		return true
-	if cut_br > 0 and (grid_size.x - 1 - x) + (grid_size.y - 1 - y) < cut_br:
-		return true
-	return false
-
-## Multiplayer usa sempre o retangulo padrao (sem cantos cortados) — nao
-## sincronizamos o formato da arena entre host/cliente, mesma simplificacao
-## ja documentada pro terreno (pedra/arvore) em partidas em rede.
-func _use_default_rectangular_arena() -> void:
-	grid_size = Vector2i(8, 6)
-	valid_cells.clear()
-	for y in grid_size.y:
-		for x in grid_size.x:
-			valid_cells[Vector2i(x, y)] = true
-
-## Acha ate' `count` celulas validas comecando na coluna indicada, de cima
-## pra baixo — substitui os antigos "cantos fixos" de spawn, ja' que a arena
-## agora varia de tamanho/formato. Se os cortes de canto deixarem poucas
-## celulas validas naquela coluna (raro, mas possivel com o corte maximo),
-## expande a busca pras colunas vizinhas rumo ao centro da arena, em vez de
-## empilhar duas unidades na mesma celula.
-func _find_spawn_positions(column: int, count: int) -> Array[Vector2i]:
-	var direction := 1 if column == 0 else -1
-	var positions: Array[Vector2i] = []
-	var search_column := column
-	var columns_tried := 0
-
-	while positions.size() < count and columns_tried < grid_size.x:
-		for row in grid_size.y:
-			var pos := Vector2i(search_column, row)
-			if valid_cells.has(pos) and not positions.has(pos):
-				positions.append(pos)
-				if positions.size() >= count:
-					break
-		search_column += direction
-		columns_tried += 1
-
-	while positions.size() < count:
-		positions.append(positions[-1] if not positions.is_empty() else Vector2i(column, 0))
-	return positions
 
 func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[CreatureData]) -> void:
+	_connect_controller()
+	## Seed antes de qualquer rolagem (arena, terreno, iniciativa): com o seed
+	## do log (via forced_seed) dá para repetir a mesma luta. O cliente não
+	## rola nada, então não sorteia seed: o que vale é o do log do host.
+	if network_mode == "client":
+		Log.info("combat", "Combate iniciado (cliente: as rolagens sao do host)")
+	else:
+		var combat_seed := Dice.begin_combat(forced_seed)
+		Log.info("combat", "Combate iniciado (seed %d, modo %s)" % [combat_seed, network_mode])
 	units.clear()
 	log_lines.clear()
 	terrain_heights.clear()
 	terrain_obstacles.clear()
 	trees.clear()
+	## Feature ainda não sincronizada em rede: fora do solo a luta fica sem aluno.
+	state.student = student if network_mode == "local" else null
+	state.student_action_available.clear()
 
 	if network_mode == "local":
-		_generate_arena_shape()
+		CombatArena.generate_shape(state)
 	else:
-		_use_default_rectangular_arena()
+		CombatArena.default_rectangle(state)
 
 	_build_ui()
 
-	var player_spawns := _find_spawn_positions(0, player_creatures.size())
-	var enemy_spawns := _find_spawn_positions(grid_size.x - 1, enemy_creatures.size())
+	var player_spawns := CombatArena.spawn_positions(state, 0, player_creatures.size())
+	var enemy_spawns := CombatArena.spawn_positions(state, grid_size.x - 1, enemy_creatures.size())
 
 	## Camera comeca focada na primeira unidade do jogador, com o zoom
 	## inicial ja' ajustado pro tamanho da arena (ver _apply_fit_zoom) — uma
@@ -378,7 +323,7 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 	if network_mode == "local":
 		## So' 1 criatura sua luta por vez agora — as outras ficam de fora
 		## (ver player_bench) ate' voce trocar pela bolsa (ver
-		## _swap_active_creature/_on_combat_swap_requested). So' vale pro
+		## _on_combat_swap_requested/CombatController._handle_swap). So' vale pro
 		## solo: a luta coop em rede continua 1 unidade POR PEER (nao por
 		## criatura — cada indice de player_creatures ali e' um jogador
 		## diferente, ver unit_owner_peer_by_index), entao mantem o
@@ -430,17 +375,20 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 	## MVP multiplayer: sem pedra/arvore, pra nao precisar sincronizar HP/
 	## estado de arvore entre os dois lados — simplificacao documentada.
 	if network_mode == "local":
-		_generate_terrain(player_spawns + enemy_spawns)
+		CombatArena.generate_terrain(state, player_spawns + enemy_spawns)
 	_roll_initiative()
 	turn_index = -1
 	round_number = 1
-	player_bonus_actions_remaining = MAX_PLAYER_BONUS_ACTIONS
-	_player_chose_flee = false
+	player_bonus_actions_remaining = BalanceConfig.current().bonus_actions_per_combat
+	state.player_fled = false
+	state.creatures_out.clear()
 	_awaiting_forced_swap = false
 	for u in units:
 		u.dodges_remaining = u.effective_max_dodges()
 		u.is_defending = false
-	_start_next_turn()
+	## Rodada 1: acende a ação do aluno (as próximas vêm do start_new_round).
+	controller.begin_first_round()
+	controller.start_next_turn()
 
 ## Funcao pura (static) pra' facilitar teste: primeira criatura com vida, ou
 ## null se o time inteiro caiu.
@@ -629,10 +577,218 @@ func _build_ui() -> void:
 	main_action_menu.custom_minimum_size = Vector2(ACTION_MENU_WIDTH, ACTION_BAR_HEIGHT - 24)
 	add_child(main_action_menu)
 
+	## --- Canto inferior-direito, acima da barra de acao: painel do aluno
+	## (Story 2.3, UX-DR7). Ancorado no canto e crescendo para cima/esquerda,
+	## para seguir o tamanho da tela; o log fica no alto, a inspecao a esquerda.
+	_student_panel = null
+	if state.student != null:
+		_student_panel = StudentPanel.new()
+		_student_panel.anchor_left = 1.0
+		_student_panel.anchor_right = 1.0
+		_student_panel.anchor_top = 1.0
+		_student_panel.anchor_bottom = 1.0
+		_student_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		_student_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		_student_panel.offset_left = -20.0
+		_student_panel.offset_right = -20.0
+		_student_panel.offset_top = -(ACTION_BAR_HEIGHT + 12.0)
+		_student_panel.offset_bottom = -(ACTION_BAR_HEIGHT + 12.0)
+		_student_panel.can_intervene = _intervene_open
+		add_child(_student_panel)
+		_student_panel.bind(state.student)
+		_student_panel.intervene_requested.connect(_open_student_menu)
+
+		## Menu do Intervir: mesmo canto, à esquerda do painel (posição exata
+		## no _open_student_menu, quando o painel já tem tamanho).
+		_student_menu = StudentActionMenu.new()
+		_student_menu.anchor_left = 1.0
+		_student_menu.anchor_right = 1.0
+		_student_menu.anchor_top = 1.0
+		_student_menu.anchor_bottom = 1.0
+		_student_menu.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		_student_menu.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		_student_menu.offset_top = -(ACTION_BAR_HEIGHT + 12.0)
+		_student_menu.offset_bottom = -(ACTION_BAR_HEIGHT + 12.0)
+		add_child(_student_menu)
+		_student_menu.action_chosen.connect(_on_student_action_chosen)
+		_student_menu.closed.connect(_on_student_menu_closed)
+		_refresh_student_panel()
+
+## Dá para intervir agora? Em qualquer turno (inclusive o inimigo), mas não com
+## a troca obrigatória aberta (o combate está pausado) nem com a luta acabada.
+func _intervene_open() -> bool:
+	return not _awaiting_forced_swap and not _combat_bag_open and controller.phase() != CombatController.Phase.FINISHED
+
+## Painel do aluno relê os recursos e a ação da rodada (barato: 3 Stat e um bool).
+## O menu do Intervir fecha sozinho se intervir deixou de valer (luta acabou,
+## troca obrigatória abriu, ação gasta); aberto, relê as opções (recurso,
+## alvos, itens mudaram no meio do turno inimigo).
+func _refresh_student_panel(_ctx: Dictionary = {}) -> void:
+	if _student_panel == null:
+		return
+	_student_panel.refresh(state.student_action_ready(TEAM_PLAYER))
+	if _student_menu == null or not _student_menu.is_open():
+		return
+	if not _can_open_student_menu():
+		_student_menu.close()
+	else:
+		_student_menu.update_options(_student_menu_options())
+
+
+func _can_open_student_menu() -> bool:
+	return state.has_student() and state.student_action_ready(TEAM_PLAYER) and _intervene_open()
+
+
+## Intervir (Story 2.4, FR17): abre o menu com as 4 skills ativas, Atacar e os
+## itens. A escolha vira comando student_action no _on_student_action_chosen.
+func _open_student_menu() -> void:
+	if _student_menu == null or not _can_open_student_menu():
+		return
+	_cancel_pending_for_student_menu()
+	_student_menu.offset_right = -(20.0 + _student_panel.size.x + 8.0)
+	_student_menu.offset_left = _student_menu.offset_right
+	_student_menu.open(_student_menu_options())
+
+
+## Mira, movimento, prévia de área ou arrasto abertos viram estado velho
+## depois da ação do aluno: o Intervir cancela tudo e volta o menu de ações.
+func _cancel_pending_for_student_menu() -> void:
+	var had_pending := pending_mode != ""
+	pending_mode = ""
+	pending_attack = null
+	pending_ability = null
+	_press_pos = INVALID_CELL
+	_drag_mode = ""
+	if had_pending:
+		_refresh_grid_ui()
+		if _is_local_player_turn():
+			_show_action_menu()
+
+
+## Opções do menu: texto (com custo e, se desabilitada, o motivo), se dá para
+## usar agora, os alvos (inimigos vivos; o aluno está fora da grade e não tem
+## alcance) e o que o comando precisa. Só lê o estado; a regra é do controlador.
+func _student_menu_options() -> Array:
+	var aluno := state.student
+	var options: Array = []
+	var enemies := _student_enemy_targets()
+	var ally := state.player_unit()
+	var ally_ok := ally != null and ally.is_alive()
+	var ids := aluno.active_skill_ids()
+	for i in StudentData.ACTIVE_SKILL_SLOTS:
+		if i >= ids.size():
+			options.append({"id": &"", "text": tr("COMBAT.STUDENT.EMPTY_SLOT"), "enabled": false, "targets": []})
+			continue
+		var skill_id: StringName = ids[i]
+		if not ContentDB.has_student_skill(skill_id):
+			options.append(_student_option(skill_id, String(skill_id), "COMBAT.STUDENT.REASON_UNKNOWN", {}))
+			continue
+		var skill: StudentSkillData = ContentDB.student_skill(skill_id)
+		var label := tr("COMBAT.STUDENT.OPTION").format({"name": tr(skill.name_key), "detail": _student_cost_text(skill)})
+		var reason := ""
+		if skill.kind == StudentSkillData.Kind.REACAO:
+			reason = "COMBAT.STUDENT.REASON_REACTION"
+		elif not CombatController.student_can_pay(aluno, skill):
+			reason = "COMBAT.STUDENT.REASON_NO_RESOURCE"
+		elif skill.effect == StudentSkillData.Effect.ATAQUE and enemies.is_empty():
+			reason = "COMBAT.STUDENT.REASON_NO_TARGET"
+		elif skill.effect == StudentSkillData.Effect.CURA_PERCENTUAL and not ally_ok:
+			reason = "COMBAT.STUDENT.REASON_NO_ALLY"
+		elif skill.effect == StudentSkillData.Effect.CURA_PERCENTUAL and CombatController.student_heal_target_full(ally):
+			reason = "COMBAT.STUDENT.REASON_FULL_HP"
+		var option := _student_option(skill_id, label, reason, {"action": CombatController.STUDENT_SKILL, "skill_id": skill_id}, _student_resource_name(skill))
+		if skill.effect == StudentSkillData.Effect.ATAQUE:
+			option["targets"] = enemies
+		options.append(option)
+
+	var attack_label := tr("COMBAT.STUDENT.OPTION").format({"name": tr("COMBAT.STUDENT.ATTACK"), "detail": tr("COMBAT.STUDENT.ATTACK_DETAIL")})
+	var attack := _student_option(&"attack", attack_label, "" if not enemies.is_empty() else "COMBAT.STUDENT.REASON_NO_TARGET", {"action": CombatController.STUDENT_ATTACK})
+	attack["targets"] = enemies
+	options.append(attack)
+
+	if GameState.player != null and GameState.player.inventory != null:
+		for stack: ItemStackData in GameState.player.inventory.healing_items:
+			if stack == null or stack.item == null or stack.quantity <= 0:
+				continue
+			var item_label := tr("COMBAT.STUDENT.OPTION").format({"name": stack.item.item_name, "detail": tr("COMBAT.STUDENT.ITEM_DETAIL").format({"qty": stack.quantity})})
+			var reason := ""
+			if player_bonus_actions_remaining <= 0:
+				reason = "COMBAT.STUDENT.REASON_NO_BONUS"
+			elif not ally_ok:
+				reason = "COMBAT.STUDENT.REASON_NO_ALLY"
+			options.append(_student_option(&"item", item_label, reason, {"action": CombatController.STUDENT_ITEM, "item": stack}))
+	return options
+
+
+func _student_option(id: StringName, label: String, reason_key: String, command: Dictionary, resource_name: String = "") -> Dictionary:
+	var option := {"id": id, "text": label, "enabled": reason_key == "", "targets": []}
+	option.merge(command)
+	if reason_key != "":
+		var reason := tr(reason_key).format({"resource": resource_name})
+		option["text"] = tr("COMBAT.STUDENT.DISABLED").format({"option": label, "reason": reason})
+	return option
+
+
+## Inimigos vivos como alvo do aluno: {name, value = índice em state.units}.
+func _student_enemy_targets() -> Array:
+	var targets: Array = []
+	for u in state.units:
+		if u.team != TEAM_PLAYER and u.is_alive():
+			targets.append({"name": u.creature.creature_name, "value": state.index_of(u)})
+	return targets
+
+
+func _student_resource_name(skill: StudentSkillData) -> String:
+	match skill.cost_resource:
+		StudentSkillData.CostResource.VIGOR:
+			return tr("RESOURCE.VIGOR")
+		StudentSkillData.CostResource.ENERGIA:
+			return tr(state.student.energy_resource_key) if state.student.energy_resource_key != "" else tr("RESOURCE.ENERGY")
+	return ""
+
+
+func _student_cost_text(skill: StudentSkillData) -> String:
+	if skill.cost_resource == StudentSkillData.CostResource.NENHUM or skill.cost_amount <= 0:
+		return tr("COMBAT.STUDENT.FREE")
+	return tr("COMBAT.STUDENT.COST").format({"amount": skill.cost_amount, "resource": _student_resource_name(skill)})
+
+
+## Escolha do menu -> comando do aluno pelo mesmo submit() de todo mundo. O
+## controlador executa no próximo ponto de interrupção (agora, com nada
+## resolvendo) e diz se gastou a ação; o painel relê.
+func _on_student_action_chosen(option: Dictionary, target: int) -> void:
+	var extra := {}
+	if option.has("skill_id"):
+		extra["skill_id"] = option.skill_id
+	if option.has("item"):
+		extra["item"] = option.item
+	if target >= 0:
+		extra["target"] = target
+	controller.submit(CombatController.student_command(TEAM_PLAYER, option.get("action", &""), extra))
+	_refresh_student_panel()
+
+
+## O passo da IA que chegou com o menu aberto (turno inimigo) volta agora.
+func _on_student_menu_closed() -> void:
+	if not _ai_waiting_for_menu:
+		return
+	_ai_waiting_for_menu = false
+	if controller.phase() == CombatController.Phase.AWAITING_COMMAND and current_unit != null and _is_ai_controlled(current_unit):
+		_run_ai_turn()
+
+## Tecla/botão do controle do Intervir (ação student_intervene). Só repassa ao
+## painel, que só avisa com a ação livre e com _intervene_open(); o aviso abre
+## o menu do aluno (Story 2.4).
+func _unhandled_input(event: InputEvent) -> void:
+	if _student_panel == null or not event.is_action_pressed("student_intervene"):
+		return
+	_student_panel.request_intervene()
+	get_viewport().set_input_as_handled()
+
 ## Desloca grid_container dentro de grid_viewport (janela fixa, clip_contents
 ## ligado) pra manter _camera_focus_pos centralizado — a "camera" do
 ## tabuleiro quando ele e' maior que a janela visivel (ate' 20x20, ver
-## ARENA_MAX_WIDTH/HEIGHT). Chamada no fim de start_combat(), quando ja'
+## BalanceConfig.arena_max_width/height). Chamada no fim de start_combat(), quando ja'
 ## sabemos onde a unidade do jogador nasceu.
 ## Fundo preto meio-transparente atras de um Label (turno/inspecao/log) —
 ## agora que o tabuleiro ocupa quase a tela toda, esses textos flutuam por
@@ -666,7 +822,7 @@ func _apply_fit_zoom() -> void:
 	if grid_container == null or _iso_grid_width <= 0.0 or _iso_grid_height <= 0.0:
 		return
 	var fit := minf(_viewport_size.x / _iso_grid_width, _viewport_size.y / _iso_grid_height)
-	var zoom := clampf(fit * 0.9, MIN_ZOOM, MAX_ZOOM)
+	var zoom := clamp_zoom(fit * 0.9)
 	grid_container.scale = Vector2(zoom, zoom)
 
 func _apply_camera_offset() -> void:
@@ -709,6 +865,9 @@ func _is_local_player_turn() -> bool:
 func _process(delta: float) -> void:
 	if grid_container == null:
 		return
+	## Setas/D-pad navegam no menu do Intervir aberto, não na câmera.
+	if _student_menu != null and _student_menu.is_open():
+		return
 	var pan := Vector2.ZERO
 	if Input.is_action_pressed("ui_left"):
 		pan.x += 1.0
@@ -747,7 +906,7 @@ func _pan_camera(delta_vec: Vector2) -> void:
 ## em espaco local de grid_viewport (fixo, nao se move com pan/zoom).
 func _zoom_camera(delta: float, anchor: Vector2) -> void:
 	var old_zoom: float = grid_container.scale.x
-	var new_zoom := clampf(old_zoom + delta, MIN_ZOOM, MAX_ZOOM)
+	var new_zoom := clamp_zoom(old_zoom + delta)
 	if is_equal_approx(new_zoom, old_zoom):
 		return
 	var point_in_grid := (anchor - grid_container.position) / old_zoom
@@ -893,9 +1052,11 @@ func _log(text: String) -> void:
 
 func _roll_initiative() -> void:
 	for u in units:
-		u.initiative = Dice.roll(20) + u.get_attribute(CombatAttributes.AttributeType.SENTIDOS)
-	turn_order = units.duplicate()
-	turn_order.sort_custom(func(a, b): return a.initiative > b.initiative)
+		var natural := Dice.roll(20)
+		var sentidos := u.get_attribute(CombatAttributes.AttributeType.SENTIDOS)
+		u.initiative = CombatRules.initiative(natural, sentidos)
+		events.roll_made.emit({"kind": &"initiative", "actor": u, "target": null, "natural": natural, "terms": [{"label": &"SENTIDOS", "value": sentidos}], "total": u.initiative, "against": {}, "outcome": &"initiative"})
+	turn_order.assign(CombatRules.sort_by_initiative(units, func(unit): return unit.initiative))
 
 	var order_text := "Ordem de turno: "
 	var parts: Array[String] = []
@@ -903,34 +1064,9 @@ func _roll_initiative() -> void:
 		parts.append("%s(%d)" % [u.creature.creature_name, u.initiative])
 	_log(order_text + ", ".join(parts))
 
-## Espalha pedras (elevam +1 de altura, nao bloqueiam) e arvores (bloqueiam a
-## celula, altura normal) pela grade, evitando as celulas de spawn das unidades.
-func _generate_terrain(excluded_positions: Array) -> void:
-	var excluded := {}
-	for pos in excluded_positions:
-		excluded[pos] = true
-
-	var obstacle_count := randi_range(MIN_OBSTACLES, MAX_OBSTACLES)
-	var attempts := 0
-	var placed := 0
-	while placed < obstacle_count and attempts < obstacle_count * 20:
-		attempts += 1
-		var pos := Vector2i(randi() % grid_size.x, randi() % grid_size.y)
-		if not valid_cells.has(pos) or excluded.has(pos) or terrain_obstacles.has(pos):
-			continue
-
-		if randf() < 0.5:
-			terrain_obstacles[pos] = "pedra"
-			terrain_heights[pos] = ROCK_HEIGHT
-		else:
-			terrain_obstacles[pos] = "arvore"
-			var hp := randi_range(TREE_MIN_HP, TREE_MAX_HP)
-			trees[pos] = {"hp": hp, "max_hp": hp, "fallen": false}
-
-		placed += 1
 
 func _get_height(pos: Vector2i) -> int:
-	return terrain_heights.get(pos, 0)
+	return state.height_at(pos)
 
 ## Uma pedra/plato bloqueia? So arvores (em pe, caida, ou o tronco extra que
 ## uma arvore caida ocupa) bloqueiam movimento; pedras sao caminhaveis (e' o
@@ -940,10 +1076,7 @@ func _get_height(pos: Vector2i) -> int:
 ## clique de movimento, empurrao de queda de arvore etc ja passam todos por
 ## aqui, entao a forma irregular da arena "so funciona" sem tocar em mais nada.
 func _is_movement_blocked(pos: Vector2i) -> bool:
-	if not valid_cells.has(pos):
-		return true
-	var obstacle: String = terrain_obstacles.get(pos, "")
-	return obstacle == "arvore" or obstacle == "arvore_caida"
+	return state.is_movement_blocked(pos)
 
 ## So conta diferenca de altura entre celulas coladas (adjacentes, distancia 1).
 ## -5 pra quem ataca de baixo pra cima, +5 pra quem ataca de cima pra baixo.
@@ -953,43 +1086,17 @@ func _get_height_to_hit_modifier(attacker: CombatUnit, target: CombatUnit) -> in
 ## Mesma regra acima, mas recebendo posicoes diretamente — usado tambem pra
 ## ataques contra arvores, que nao sao CombatUnit.
 func _height_to_hit_modifier_for_positions(attacker_pos: Vector2i, target_pos: Vector2i) -> int:
-	if _grid_distance(attacker_pos, target_pos) != 1:
-		return 0
-	var diff := _get_height(target_pos) - _get_height(attacker_pos)
-	if diff > 0:
-		return -5
-	elif diff < 0:
-		return 5
-	return 0
+	return state.height_to_hit_modifier_for_positions(attacker_pos, target_pos)
 
 func _has_height_advantage(attacker: CombatUnit, target: CombatUnit) -> bool:
-	return _grid_distance(attacker.grid_pos, target.grid_pos) == 1 and _get_height(attacker.grid_pos) > _get_height(target.grid_pos)
+	return state.has_height_advantage(attacker, target)
 
-## Dano dobrado pra quem ataca de cima pra baixo, estando colado ao alvo.
-func _apply_height_bonus(damage: int, attacker: CombatUnit, target: CombatUnit) -> int:
-	if damage <= 0:
-		return damage
-	if _has_height_advantage(attacker, target):
-		return damage * 2
-	return damage
-
-## Sufixo de log explicando o efeito da altura numa acao (vazio se nao ha diferenca).
-func _terrain_note(attacker: CombatUnit, target: CombatUnit, include_damage: bool) -> String:
-	var parts: Array[String] = []
-	var mod := _get_height_to_hit_modifier(attacker, target)
-	if mod != 0:
-		parts.append("%+d de acerto por altura" % mod)
-	if include_damage and _has_height_advantage(attacker, target):
-		parts.append("dano dobrado por altura")
-	if parts.is_empty():
-		return ""
-	return " [%s]" % ", ".join(parts)
 
 func _is_valid_cell(pos: Vector2i) -> bool:
-	return pos.x >= 0 and pos.x < grid_size.x and pos.y >= 0 and pos.y < grid_size.y
+	return state.is_valid_cell(pos)
 
 func _is_standing_tree(pos: Vector2i) -> bool:
-	return trees.has(pos) and not trees[pos].fallen
+	return state.is_standing_tree(pos)
 
 ## Barra de vida em texto (usada no tooltip ao passar o mouse sobre a arvore).
 func _tree_health_bar_text(hp: int, max_hp: int) -> String:
@@ -1025,186 +1132,103 @@ func _cell_description(pos: Vector2i) -> String:
 		_:
 			return ""
 
-func _direction_name(dir: Vector2i) -> String:
-	if dir.y == 0:
-		return "leste" if dir.x > 0 else "oeste"
-	if dir.x == 0:
-		return "sul" if dir.y > 0 else "norte"
-	if dir.x > 0:
-		return "sudeste" if dir.y > 0 else "nordeste"
-	return "sudoeste" if dir.y > 0 else "noroeste"
 
-## Ataque basico direcionado a celula de uma arvore em pe (nao existe pra
-## ataques customizados/habilidade, so o ataque basico "derruba" arvore).
-## Acerto garantido, sempre — arvore e' um alvo parado, sem chance nenhuma
-## de esquivar. Cada uso tira exatamente 1 HP da arvore, independente do
-## atributo/dano do atacante.
-func _attack_tree(attacker: CombatUnit, tree_pos: Vector2i) -> void:
-	if not _is_standing_tree(tree_pos):
-		_end_action()
-		return
-
-	trees[tree_pos].hp -= 1
-	_log("%s acerta a arvore (%d/%d de vida restante)." % [attacker.creature.creature_name, trees[tree_pos].hp, trees[tree_pos].max_hp])
-
-	if trees[tree_pos].hp <= 0:
-		_fell_tree(attacker, tree_pos)
-
-	_refresh_grid_ui()
-	_end_action()
-
-## A arvore cai no sentido OPOSTO a quem desferiu o golpe fatal e passa a
-## ocupar 2 celulas (a original + a celula na direcao da queda — ela tem uns
-## 2 metros deitada). Se alguem estiver na celula de pouso, toma dano de
-## queda; se essa celula virou bloqueada pelo tronco, o empurrao e'
-## obrigatorio (ver _knock_unit_out_of). Se a celula de pouso ja tinha outro
-## obstaculo (ou fica fora da grade), o tronco nao se estende ate la e o
-## empurrao continua sendo so um "bonus" condicional, como antes.
-func _fell_tree(attacker: CombatUnit, tree_pos: Vector2i) -> void:
-	trees[tree_pos].hp = 0
-	trees[tree_pos].fallen = true
-
-	var fall_dir := Vector2i(
-		clampi(tree_pos.x - attacker.grid_pos.x, -1, 1),
-		clampi(tree_pos.y - attacker.grid_pos.y, -1, 1),
-	)
-	_log("A arvore desaba, caindo para o %s!" % _direction_name(fall_dir))
-
-	var landing_pos := tree_pos + fall_dir
-	var trunk_blocks_landing := _is_valid_cell(landing_pos) and not terrain_obstacles.has(landing_pos)
-	if trunk_blocks_landing:
-		terrain_obstacles[landing_pos] = "arvore_caida"
-		_log("O tronco se estende e bloqueia a celula vizinha tambem.")
-
-	var victim := _unit_at(landing_pos)
-	if victim == null:
-		return
-
-	var fall_damage := Dice.roll(TREE_FALL_DAMAGE_DICE)
-	_deal_damage(victim, fall_damage)
-	_log("%s e' esmagado pela queda da arvore (%d de dano)!" % [victim.creature.creature_name, fall_damage])
-
-	if not victim.is_alive():
-		return
-
-	if trunk_blocks_landing:
-		_knock_unit_out_of(victim, landing_pos, fall_dir)
-	else:
-		var knockback_pos := landing_pos + fall_dir
-		if _is_valid_cell(knockback_pos) and _unit_at(knockback_pos) == null and not _is_movement_blocked(knockback_pos):
-			victim.grid_pos = knockback_pos
-			_log("%s e' arremessado para tras pela queda!" % victim.creature.creature_name)
-
-## Empurra obrigatoriamente uma unidade pra fora de from_pos, que acabou de
-## virar tronco de arvore caida (bloqueada). Tenta primeiro seguir reto na
-## direcao da queda, depois pros lados (perpendicular a queda) e, por ultimo,
-## qualquer celula livre ao redor — pra garantir que ela sempre saia dali.
-func _knock_unit_out_of(unit: CombatUnit, from_pos: Vector2i, fall_dir: Vector2i) -> void:
-	var side_a := Vector2i(-fall_dir.y, fall_dir.x)
-	var side_b := Vector2i(fall_dir.y, -fall_dir.x)
-	var candidates: Array[Vector2i] = [from_pos + fall_dir, from_pos + side_a, from_pos + side_b]
-
-	for dx in [-1, 0, 1]:
-		for dy in [-1, 0, 1]:
-			if dx == 0 and dy == 0:
-				continue
-			var extra := from_pos + Vector2i(dx, dy)
-			if not candidates.has(extra):
-				candidates.append(extra)
-
-	for candidate in candidates:
-		if _is_valid_cell(candidate) and _unit_at(candidate) == null and not _is_movement_blocked(candidate):
-			unit.grid_pos = candidate
-			_log("%s e' arremessado para fora do caminho da arvore!" % unit.creature.creature_name)
-			return
-
-	_log("%s fica sem espaco pra ser empurrado — preso junto ao tronco!" % unit.creature.creature_name)
-
-func _start_next_turn() -> void:
-	## Troca obrigatoria (so' solo — coop nao sincroniza troca): checada ANTES
-	## de avancar o indice, entao cobre queda por qualquer fonte (dano, area,
-	## veneno, turno inimigo) e, se a queda foi no proprio turno da criatura,
-	## a substituta nao age agora — o avanco ja' passa pra' proxima da ordem.
+## Portão do começo de turno (CombatController.turn_gate): troca obrigatória
+## (só solo, checada antes de avançar a vez) e fim de luta.
+func _turn_gate() -> StringName:
 	if _awaiting_forced_swap:
-		return
-	if _needs_forced_swap():
+		return CombatController.GATE_PAUSE
+	if controller.needs_forced_swap():
 		_open_forced_swap_bag()
-		return
+		return CombatController.GATE_PAUSE
 	if _check_victory():
+		return CombatController.GATE_FINISHED
+	return CombatController.GATE_CONTINUE
+
+## Vez de `unit` escolher. No começo do turno: câmera, grade e menu (ou IA,
+## ou espera). Depois de uma ação que não encerra o turno, só a IA continua.
+func _on_turn_ready(unit: CombatUnit, first: bool) -> void:
+	if not first:
+		if _is_ai_controlled(unit):
+			_run_ai_turn()
+		elif _is_local_player_turn():
+			## Mesmo com uma mira aberta: depois de trocar, usar item ou
+			## desfazer, o menu e a mira voltam ao normal (como no protótipo).
+			_show_action_menu()
 		return
 
-	var wrapped := false
-	var attempts := 0
-	while attempts <= turn_order.size():
-		if turn_index == turn_order.size() - 1:
-			wrapped = true
-		turn_index = (turn_index + 1) % turn_order.size()
-		current_unit = turn_order[turn_index]
-		attempts += 1
-		if current_unit.is_alive():
-			break
-
-	if not current_unit.is_alive():
-		return
-
-	if wrapped:
-		_start_new_round()
-
-	current_unit.is_defending = false
-
-	var regen_heal := current_unit.tick_regen_start_of_turn()
-	if regen_heal > 0:
-		current_unit.creature.vida.modify(regen_heal)
-		_log("%s regenera %d de vida." % [current_unit.creature.creature_name, regen_heal])
-
-	var poison_dmg := current_unit.tick_start_of_turn()
-	if poison_dmg > 0:
-		_log("%s sofre %d de dano de veneno." % [current_unit.creature.creature_name, poison_dmg])
-		_deal_damage(current_unit, poison_dmg)
-	if not current_unit.is_alive():
-		if current_unit.creature.is_alive():
-			_log("%s escapou da batalha antes do veneno terminar o servico." % current_unit.creature.creature_name)
-		else:
-			_log("%s sucumbiu ao veneno." % current_unit.creature.creature_name)
-		_start_next_turn()
-		return
-
-	if current_unit.consume_stun():
-		_log("%s esta atordoado e perde o turno." % current_unit.creature.creature_name)
-		current_unit.tick_end_of_turn()
-		_start_next_turn()
-		return
-
-	movement_used_this_turn = 0
-	turn_start_pos = current_unit.grid_pos
 	pending_mode = ""
-	_log("--- Turno de %s ---" % current_unit.creature.creature_name)
-
 	## Camera re-centraliza em quem esta comecando o turno agora (protagonista
 	## incluido) — so' nesse momento, nao a cada refresh, pra' nao brigar com
 	## o pan manual do jogador durante o proprio turno dele (ver _process).
-	_camera_focus_pos = current_unit.grid_pos
+	_camera_focus_pos = unit.grid_pos
 	_apply_camera_offset()
 
 	_refresh_grid_ui()
 
-	if network_mode == "local":
-		if current_unit.team == TEAM_ENEMY:
-			_run_ai_turn()
-		else:
-			_show_action_menu()
-	elif not unit_owner_peer.has(current_unit):
-		## Unidade sem dono numa partida em rede (ex: o monstro selvagem numa
-		## luta coop) — so' o HOST roda a IA dela; o cliente so' espera o
-		## resultado chegar pelo broadcast de estado, como qualquer outra acao.
-		if network_mode == "host":
-			_run_ai_turn()
-		else:
-			_show_waiting_message()
-	elif _get_owner_peer_id(current_unit) == multiplayer.get_unique_id():
+	if _is_ai_controlled(unit):
+		controller.ai.begin_turn()
+		_run_ai_turn()
+	elif network_mode == "local" or _get_owner_peer_id(unit) == multiplayer.get_unique_id():
 		_show_action_menu()
 	else:
 		_show_waiting_message()
+
+## Inimigo no solo, ou unidade sem dono numa partida em rede (o monstro
+## selvagem na luta coop): só o HOST roda a IA dela.
+func _is_ai_controlled(unit: CombatUnit) -> bool:
+	if network_mode == "local":
+		return unit.team == TEAM_ENEMY
+	return not unit_owner_peer.has(unit) and network_mode == "host"
+
+func _on_turn_ending(_unit: CombatUnit) -> void:
+	for child in action_panel.get_children():
+		child.queue_free()
+	for child in main_action_menu.get_children():
+		child.queue_free()
+
+## Liga a cena ao controlador (uma vez por luta) e registra os handlers de
+## transição: a ação que ainda não saiu do combat.gd (fugir, Story 1.10).
+func _connect_controller() -> void:
+	if events.message_logged.is_connected(_log):
+		return
+	events.message_logged.connect(_log)
+	## Popup do dado e log de rolagens (Story 1.6, camada 23).
+	## Fica na raiz da árvore (não dentro do combate): a cena do combate é
+	## liberada no mesmo quadro em que a luta acaba, e a rolagem decisiva
+	## precisa continuar na tela até o popup sumir.
+	_dice_popup = DicePopup.new()
+	get_tree().root.add_child(_dice_popup)
+	events.roll_made.connect(_dice_popup.show_roll)
+	tree_exiting.connect(_dice_popup.release)
+	events.state_changed.connect(_refresh_grid_ui)
+	controller.turn_ready.connect(_on_turn_ready)
+	controller.turn_ending.connect(_on_turn_ending)
+	controller.turn_gate = _turn_gate
+	events.item_consumed.connect(_on_item_consumed)
+	events.round_started.connect(_refresh_student_panel)
+
+## Pilha de item vazia sai do inventário (o controlador só desconta).
+func _on_item_consumed(stack: ItemStackData) -> void:
+	if stack.quantity <= 0:
+		GameState.player.inventory.healing_items.erase(stack)
+
+## Pedido de ação do jogador local: vira comando. No cliente vai ao host (que
+## valida e passa pelo controlador dele); no solo/host vai direto ao submit.
+func _request(type: StringName, extra: Dictionary = {}) -> void:
+	if current_unit == null:
+		return
+	if network_mode == "client":
+		var action := {"type": String(type)}
+		if extra.has("cell"):
+			action["cell"] = [extra.cell.x, extra.cell.y]
+		if extra.has("attack_index"):
+			action["attack_index"] = extra.attack_index
+		_send_remote_action(action)
+		return
+	if not controller.submit(CombatController.command(type, state.index_of(current_unit), extra)) and _is_local_player_turn():
+		_show_action_menu()
+
 
 ## So' usado em modo host/client: mostra que e' a vez do OUTRO jogador,
 ## sem menu interativo local.
@@ -1227,75 +1251,26 @@ func _send_remote_action(action: Dictionary) -> void:
 		return
 	rpc_request_action.rpc_id(remote_peer_id, action)
 
-## Recebida SO' no host. Reexecuta a intencao do cliente pelas MESMAS funcoes
-## que ja existiam pro jogo solo (_use_basic_attack, _use_attack etc) — nao
-## reimplementa a logica de combate, so' valida "e' a vez dele mesmo?" antes
-## de deixar passar.
+## Recebida SO' no host. Converte o pedido do cliente em comando e passa
+## pelo MESMO controlador do jogo solo — so' valida "e' a vez dele mesmo?"
+## antes (a validacao de cada acao fica no handler).
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_request_action(action: Dictionary) -> void:
 	if network_mode != "host" or current_unit == null:
 		return
 	if _get_owner_peer_id(current_unit) != multiplayer.get_remote_sender_id():
 		return
-
-	match String(action.get("kind", "")):
-		"move":
-			var pos := Vector2i(int(action["pos"][0]), int(action["pos"][1]))
-			var remaining := current_unit.effective_movement() - movement_used_this_turn
-			if remaining <= 0 or _unit_at(pos) != null or _is_movement_blocked(pos):
-				return
-			var dist := _grid_distance(current_unit.grid_pos, pos)
-			if dist > remaining:
-				return
-			current_unit.grid_pos = pos
-			movement_used_this_turn += dist
-			_log("%s se move." % current_unit.creature.creature_name)
-			_refresh_grid_ui()
-
-		"undo_move":
-			if movement_used_this_turn <= 0:
-				return
-			current_unit.grid_pos = turn_start_pos
-			movement_used_this_turn = 0
-			_log("%s desfaz a movimentacao e volta pra posicao inicial do turno." % current_unit.creature.creature_name)
-			_refresh_grid_ui()
-
-		"area_attack":
-			var idx: int = action.get("attack_index", -1)
-			if idx >= 0 and idx < current_unit.creature.attacks.size():
-				var attack := current_unit.creature.attacks[idx]
-				if attack.is_area_effect:
-					_use_area_attack(attack)
-
-		"basic_attack":
-			var target := _unit_at(Vector2i(int(action["pos"][0]), int(action["pos"][1])))
-			if target != null and target.is_alive() and _grid_distance(current_unit.grid_pos, target.grid_pos) <= 1:
-				_use_basic_attack(target)
-
-		"attack":
-			var target := _unit_at(Vector2i(int(action["pos"][0]), int(action["pos"][1])))
-			var idx: int = action.get("attack_index", -1)
-			if target != null and target.is_alive() and idx >= 0 and idx < current_unit.creature.attacks.size():
-				var attack := current_unit.creature.attacks[idx]
-				if _grid_distance(current_unit.grid_pos, target.grid_pos) <= attack.range_squares:
-					_use_attack(attack, target)
-
-		"ability":
-			var ability := current_unit.creature.special_ability
-			var target := _unit_at(Vector2i(int(action["pos"][0]), int(action["pos"][1])))
-			if ability != null and target != null and _grid_distance(current_unit.grid_pos, target.grid_pos) <= ability.range_squares:
-				_use_special_ability(ability, target)
-
-		"defend":
-			current_unit.is_defending = true
-			_log("%s entra em posicao de defesa (usara Resistencia contra ataques ate agir de novo)." % current_unit.creature.creature_name)
-			_end_action()
-
-		"flee":
-			_try_flee()
-
-		"pass":
-			_end_action()
+	var extra := {}
+	if action.has("cell"):
+		extra["cell"] = Vector2i(int(action["cell"][0]), int(action["cell"][1]))
+	if action.has("attack_index"):
+		extra["attack_index"] = int(action["attack_index"])
+	var type := StringName(String(action.get("type", "")))
+	## Bolsa e troca nao sao sincronizadas em rede (ver _open_combat_bag), e o
+	## MVP em rede nao tem terreno (sem arvore).
+	if type in [&"use_item", &"swap", &"attack_tree"]:
+		return
+	controller.submit(CombatController.command(type, state.index_of(current_unit), extra))
 
 ## Estado enxuto (so' o que muda de verdade: posicao/HP/vivo/log/de quem e' a
 ## vez). O MVP nao sincroniza terreno (nao existe em multiplayer) nem os
@@ -1346,11 +1321,11 @@ func _broadcast_state_to_client() -> void:
 ## locais (mesma ordem/indice que o host, ja que ambos chamaram start_combat
 ## com os mesmos times) e redesenha — nunca recalcula nada por conta propria.
 @rpc("authority", "call_remote", "reliable")
-func rpc_apply_state(state: Dictionary) -> void:
+func rpc_apply_state(snapshot: Dictionary) -> void:
 	if network_mode != "client":
 		return
 
-	var unit_states: Array = state.get("units", [])
+	var unit_states: Array = snapshot.get("units", [])
 	for i in mini(unit_states.size(), units.size()):
 		var s: Dictionary = unit_states[i]
 		var u := units[i]
@@ -1361,11 +1336,11 @@ func rpc_apply_state(state: Dictionary) -> void:
 		if s.has("name"):
 			u.creature.creature_name = str(s["name"])
 
-	var idx: int = state.get("current_unit_index", -1)
+	var idx: int = snapshot.get("current_unit_index", -1)
 	current_unit = units[idx] if idx >= 0 and idx < units.size() else null
-	movement_used_this_turn = int(state.get("movement_used", 0))
+	movement_used_this_turn = int(snapshot.get("movement_used", 0))
 
-	var log_array: Array = state.get("log", [])
+	var log_array: Array = snapshot.get("log", [])
 	log_lines.clear()
 	for line in log_array:
 		log_lines.append(str(line))
@@ -1374,8 +1349,8 @@ func rpc_apply_state(state: Dictionary) -> void:
 
 	_refresh_grid_ui()
 
-	if state.get("game_over", false):
-		var winner_peer_id: int = state.get("winner_peer_id", -1)
+	if snapshot.get("game_over", false):
+		var winner_peer_id: int = snapshot.get("winner_peer_id", -1)
 		for child in action_panel.get_children():
 			child.queue_free()
 		var won: bool = winner_peer_id == multiplayer.get_unique_id()
@@ -1390,27 +1365,12 @@ func rpc_apply_state(state: Dictionary) -> void:
 	else:
 		_show_waiting_message()
 
-func _start_new_round() -> void:
-	round_number += 1
-	for u in units:
-		u.dodges_remaining = u.effective_max_dodges()
-	_log("--- Rodada %d ---" % round_number)
 
+## Fim de luta (FR12): a regra é o CombatState.battle_outcome (vitória antes
+## da derrota); aqui ficam o texto, o XP, o painel e o aviso para o main/rede.
 func _check_victory() -> bool:
-	var player_alive := false
-	var enemy_alive := false
-	for u in units:
-		if u.is_alive():
-			if u.team == TEAM_PLAYER:
-				player_alive = true
-			else:
-				enemy_alive = true
-
-	## Vitoria e' checada ANTES da derrota: se a mesma acao derruba os dois
-	## lados (ex: dano refletido num ataque em area), o inimigo foi vencido —
-	## e _needs_forced_swap ja' pulou a troca contando com isso. Na ordem
-	## inversa o jogador desmaiava com banco vivo e o monstro ficava no mapa.
-	if not enemy_alive:
+	var result := state.battle_outcome()
+	if result == &"victory":
 		## Inimigo fugindo (Portal do Fim do selvagem) tambem cai aqui: conta
 		## como vitoria com XP, como sempre foi.
 		outcome = Outcome.VITORIA
@@ -1423,13 +1383,10 @@ func _check_victory() -> bool:
 		finished.emit(true)
 		return true
 
-	if not player_alive:
-		## Unidade do jogador "nao viva" com has_fled = saiu da luta (Fugir ou
-		## Portal do Fim sem banco vivo) -> FUGA; senao caiu -> DERROTA.
-		var fled := false
-		for u in units:
-			if u.team == TEAM_PLAYER and u.has_fled:
-				fled = true
+	if result == &"fled" or result == &"defeat":
+		## Saiu da luta (Fugir ou Portal do Fim sem substituta) -> FUGA; senão
+		## caiu -> DERROTA.
+		var fled := result == &"fled"
 		outcome = Outcome.FUGA if fled else Outcome.DERROTA
 		_log("Voce saiu da luta." if fled else "Voce perdeu a luta...")
 		for child in action_panel.get_children():
@@ -1441,20 +1398,18 @@ func _check_victory() -> bool:
 
 	return false
 
-const XP_PERCENT_OF_ENEMY_LEVEL_REQUIREMENT := 0.1
-
-## Um inimigo de nivel N vale 10% do XP que o nivel N exige (ex: nivel 1 =
+## Um inimigo de nivel N vale BalanceConfig.xp_percent_of_enemy_level (10%) do XP que o nivel N exige (ex: nivel 1 =
 ## 10% de 100 = 10 XP), somado entre todos os inimigos da luta. Em modo local,
 ## esse total e' DIVIDIDO entre toda criatura NOSSA que participou em algum
 ## momento (a que comecou + qualquer uma trocada pra' dentro pela bolsa — ver
-## _player_creatures_used/_swap_active_creature): 1 = xp cheio, 2 = metade,
+## _player_creatures_used/CombatController._handle_swap): 1 = xp cheio, 2 = metade,
 ## 3 = um terco. Fora do modo local (coop em rede), cada unidade sobrevivente
 ## ganha o total cheio, como sempre foi (nao ha' troca de criatura nesse modo).
 func _apply_victory_xp() -> void:
 	var total_xp := 0
 	for u in units:
 		if u.team == TEAM_ENEMY:
-			total_xp += int(round(CreatureData.xp_required_for_level(u.creature.level) * XP_PERCENT_OF_ENEMY_LEVEL_REQUIREMENT))
+			total_xp += int(round(CreatureData.xp_required_for_level(u.creature.level) * BalanceConfig.current().xp_percent_of_enemy_level))
 
 	if total_xp <= 0:
 		return
@@ -1634,10 +1589,11 @@ func _refresh_grid_ui() -> void:
 					polygon.color = _apply_highlight_tint(neutral, highlight)
 					marker.visible = false
 
-		## Visao/tocha: escurece em faixas quanto mais longe de toda unidade
-		## viva do jogador (ver VISION_* e _vision_darkness_factor). So'
+		## Visao/tocha (CombatArena.vision_factor; so' visual — a IA e o alcance
+		## nao respeitam a escuridao ate a Story 1.9): escurece em faixas quanto mais longe de toda unidade
+		## viva do jogador (ver CombatArena.VISION_* e vision_factor). So'
 		## visual — nao esconde nada da logica do jogo.
-		var vision_factor := _vision_darkness_factor(pos)
+		var vision_factor := CombatArena.vision_factor(state, pos)
 		if vision_factor < 1.0:
 			polygon.color = polygon.color.darkened(1.0 - vision_factor)
 			if marker.visible:
@@ -1652,6 +1608,7 @@ func _refresh_grid_ui() -> void:
 			_hud_tracked_unit = current_unit
 
 	_refresh_hp_bar()
+	_refresh_student_panel()
 
 	## Todo refresh de grade reflete uma mudanca de estado real — e' o ponto
 	## unico onde o host avisa o cliente do que aconteceu (ver _serialize_state).
@@ -1677,47 +1634,6 @@ func _refresh_hp_bar() -> void:
 	hp_bar.value = vida.current_value
 	hp_bar_label.text = "%s — Vida: %d/%d" % [_hud_tracked_unit.creature.creature_name, vida.current_value, vida.max_value]
 
-## Menor fator de escurecimento (1.0 = visao limpa) entre todas as unidades
-## vivas do time do jogador — quanto mais perto de QUALQUER uma delas, melhor
-## a visao daquela celula (ver VISION_DIM_BAND/VISION_DARK_BAND e
-## CombatUnit.vision_range).
-func _vision_darkness_factor(pos: Vector2i) -> float:
-	var best := VISION_FACTOR_HIDDEN
-	for u in units:
-		if u.team != TEAM_PLAYER or not u.is_alive():
-			continue
-		var dist := _grid_distance(u.grid_pos, pos)
-		var factor := 1.0
-		if dist > u.vision_range + VISION_DIM_BAND + VISION_DARK_BAND:
-			factor = VISION_FACTOR_HIDDEN
-		elif dist > u.vision_range + VISION_DIM_BAND:
-			factor = VISION_FACTOR_DARK
-		elif dist > u.vision_range:
-			factor = VISION_FACTOR_DIM
-		best = maxf(best, factor)
-	return best
-
-## Usa um item de cura na criatura do jogador que esta com o turno ativo.
-## Nao consome o turno — o jogador continua podendo mover/agir normalmente
-## (ou usar outra acao de jogador, se ainda tiver saldo). Chamado pelo dialog
-## da bolsa (ver _open_combat_bag/_on_combat_bag_item_selected).
-func _use_item_stack(stack: ItemStackData) -> void:
-	var healing_item := stack.item as HealingItemData
-	if healing_item == null or current_unit == null:
-		return
-
-	var magnitude := healing_item.effect.magnitude
-	if healing_item.effect.uses_dice:
-		magnitude = Dice.roll(healing_item.effect.magnitude)
-
-	_apply_effect(current_unit.creature.creature_name, healing_item.item_name, healing_item.effect.effect_type, magnitude, current_unit)
-
-	stack.quantity -= 1
-	if stack.quantity <= 0:
-		GameState.player.inventory.healing_items.erase(stack)
-
-	player_bonus_actions_remaining -= 1
-	_show_main_action_menu()
 
 ## Painel do topo-esquerda, logo abaixo de turn_label: agora so' mostra
 ## "Desfazer Movimentacao" (e so' quando ha' algo pra desfazer). Mover virou
@@ -1732,7 +1648,7 @@ func _show_action_menu() -> void:
 	if movement_used_this_turn > 0:
 		var undo_move_btn := Button.new()
 		undo_move_btn.text = "Desfazer Movimentacao"
-		undo_move_btn.pressed.connect(_undo_movement)
+		undo_move_btn.pressed.connect(_request.bind(&"undo_move", {}))
 		action_panel.add_child(undo_move_btn)
 
 	_show_main_action_menu()
@@ -1756,20 +1672,20 @@ func _show_main_action_menu() -> void:
 
 	var defend_btn := Button.new()
 	defend_btn.text = "Defesa"
-	defend_btn.pressed.connect(_use_defend)
+	defend_btn.pressed.connect(_request.bind(&"defend", {}))
 	main_action_menu.add_child(defend_btn)
 
 	var bag_btn := Button.new()
-	bag_btn.text = "Bolsa (%d/%d)" % [player_bonus_actions_remaining, MAX_PLAYER_BONUS_ACTIONS]
+	bag_btn.text = "Bolsa (%d/%d)" % [player_bonus_actions_remaining, BalanceConfig.current().bonus_actions_per_combat]
 	## Acoes de jogador (usar item) nao sao sincronizadas em multiplayer — ver
-	## nota original em MAX_PLAYER_BONUS_ACTIONS/player_bonus_actions_remaining.
+	## limite em BalanceConfig.bonus_actions_per_combat.
 	bag_btn.disabled = network_mode != "local" or player_bonus_actions_remaining <= 0
 	bag_btn.pressed.connect(_open_combat_bag)
 	main_action_menu.add_child(bag_btn)
 
 	var flee_btn := Button.new()
 	flee_btn.text = "Fugir"
-	flee_btn.pressed.connect(_try_flee)
+	flee_btn.pressed.connect(_request.bind(&"flee", {}))
 	main_action_menu.add_child(flee_btn)
 
 ## Submenu do botao "Ataque": Basico, Tecnica (AttackData.AttackKind.TECNICA),
@@ -1780,7 +1696,7 @@ func _show_attack_type_menu() -> void:
 
 	## Mudez/Inutilizacao: silenciado nao consegue usar tecnicas/magias com
 	## custo nem a habilidade especial — so ataque basico, defender e fugir.
-	var silenced := current_unit.active_negative_effect != null and SILENCE_NEGATIVE_KINDS.has(current_unit.active_negative_effect["kind"])
+	var silenced := CombatController.is_silenced(current_unit)
 
 	var basic_btn := Button.new()
 	basic_btn.text = "Ataque Basico"
@@ -1821,7 +1737,7 @@ func _show_attack_slot_menu(kind: AttackData.AttackKind) -> void:
 	for child in main_action_menu.get_children():
 		child.queue_free()
 
-	var silenced := current_unit.active_negative_effect != null and SILENCE_NEGATIVE_KINDS.has(current_unit.active_negative_effect["kind"])
+	var silenced := CombatController.is_silenced(current_unit)
 	var matching: Array[AttackData] = []
 	for attack in current_unit.creature.attacks:
 		if attack.kind == kind:
@@ -1831,9 +1747,9 @@ func _show_attack_slot_menu(kind: AttackData.AttackKind) -> void:
 		var slot_btn := Button.new()
 		if i < matching.size():
 			var attack := matching[i]
-			slot_btn.text = "%s (%s %d)" % [attack.attack_name, _cost_type_name(attack.cost_type), attack.cost_amount]
+			slot_btn.text = "%s (%s %d)" % [attack.attack_name, CombatController.cost_type_name(attack.cost_type), attack.cost_amount]
 			slot_btn.tooltip_text = _attack_tooltip(attack)
-			slot_btn.disabled = silenced or not _has_enough_resource(current_unit, attack.cost_type, attack.cost_amount)
+			slot_btn.disabled = silenced or not CombatController.has_enough_resource(current_unit, attack.cost_type, attack.cost_amount)
 			if attack.is_area_effect:
 				## Ataque de area nao precisa de celula-alvo, mas ainda pede
 				## confirmacao — ver _enter_area_preview.
@@ -1860,7 +1776,7 @@ func _attack_tooltip(attack: AttackData) -> String:
 	var attr_name: String = CombatAttributes.AttributeType.keys()[attack.attribute_used].capitalize()
 
 	var lines: Array[String] = []
-	lines.append("Custo: %d %s" % [attack.cost_amount, _cost_type_name(attack.cost_type)])
+	lines.append("Custo: %d %s" % [attack.cost_amount, CombatController.cost_type_name(attack.cost_type)])
 	lines.append("Dano: 1d%d (media %.1f) + %d (%s) = media %.1f" % [attack.damage_dice, dice_avg, mod, attr_name, total_avg])
 	lines.append("Alcance: %d quadrado(s)" % attack.range_squares)
 	if attack.has_damage_type:
@@ -1894,6 +1810,7 @@ func _open_combat_bag() -> void:
 	## (bonus de guardas/negativo vivem no CombatUnit, nao no CreatureData).
 	bag.active_combat_unit = current_unit
 	bag.bench_creatures = player_bench
+	bag.creatures_out = state.creatures_out
 	## CanvasLayer empilha por VALOR GLOBAL, nao por hierarquia pai/filho — o
 	## proprio combate esta' no layer 20 (ver combat.tscn) e bag_ui.tscn vem
 	## com layer 10 (pensado pro overworld, layer 1). Sem isso a bolsa abria
@@ -1901,89 +1818,38 @@ func _open_combat_bag() -> void:
 	## "nada acontecia" ao clicar, sem erro nenhum.
 	bag.layer = 25
 	add_child(bag)
+	_combat_bag_open = true
+	if _student_menu != null and _student_menu.is_open():
+		_student_menu.close()
+	bag.tree_exited.connect(func() -> void:
+		_combat_bag_open = false
+		if not is_queued_for_deletion():
+			_refresh_student_panel())
 	bag.item_use_requested.connect(_on_combat_bag_item_selected.bind(bag))
 	bag.creature_swap_requested.connect(_on_combat_swap_requested.bind(bag))
 	bag.open()
 
 func _on_combat_bag_item_selected(stack: ItemStackData, bag: CanvasLayer) -> void:
 	bag.close()
-	_use_item_stack(stack)
+	_request(&"use_item", {"item": stack})
 
 func _on_combat_swap_requested(creature: CreatureData, bag: CanvasLayer) -> void:
 	bag.close()
-	_swap_active_creature(creature)
+	_request(&"swap", {"creature": creature})
 
-## Troca a criatura ativa do jogador por uma do banco (ver player_bench) — o
-## banco recebe a que estava lutando, e a estado de batalha (defesa/guardas/
-## atordoamento/etc) e' resetado, ja que e' uma criatura "fresca" entrando.
-## Custa uma acao de jogador (mesmo recurso que usar item — ver
-## player_bonus_actions_remaining), nao consome o turno inteiro.
-func _swap_active_creature(new_creature: CreatureData) -> void:
-	if network_mode != "local" or player_bonus_actions_remaining <= 0:
-		return
-	var player_unit := _replace_player_creature(new_creature)
-	if player_unit == null:
-		return
-	player_bonus_actions_remaining -= 1
-
-	_log("Voce troca para %s!" % new_creature.creature_name)
-	if current_unit == player_unit:
-		_show_action_menu()
-	_refresh_grid_ui()
-
-func _get_player_unit() -> CombatUnit:
-	for u in units:
-		if u.team == TEAM_PLAYER:
-			return u
-	return null
-
-## Nucleo comum da troca voluntaria (_swap_active_creature) e da obrigatoria
-## (_on_forced_swap_chosen): so' a contabilidade do banco + reset do estado de
-## batalha. Mesma unidade = mesma celula e mesma posicao na iniciativa.
-## Rejeita criatura fora do banco ou sem vida (retorna null).
-func _replace_player_creature(new_creature: CreatureData) -> CombatUnit:
-	if not player_bench.has(new_creature) or not new_creature.is_alive():
-		return null
-	var player_unit := _get_player_unit()
-	if player_unit == null:
-		return null
-
-	player_bench.erase(new_creature)
-	player_bench.append(player_unit.creature)
-
-	player_unit.creature = new_creature
-	player_unit.reset_battle_state()
-
-	_player_creatures_used[new_creature] = true
-	return player_unit
-
-func _needs_forced_swap() -> bool:
-	if network_mode != "local" or _player_chose_flee:
-		return false
-	var player_unit := _get_player_unit()
-	if player_unit == null or player_unit.is_alive():
-		return false
-	## Inimigos todos fora (ex: dano refletido derrubou os dois lados) -> a
-	## luta ja' acabou em vitoria; nao faz sentido pedir substituta.
-	var enemy_alive := false
-	for u in units:
-		if u.team == TEAM_ENEMY and u.is_alive():
-			enemy_alive = true
-	if not enemy_alive:
-		return false
-	return _first_living_creature(player_bench) != null
 
 ## Abre a bolsa em modo troca obrigatoria e "pausa" o combate: nao ha' await,
 ## entao pausar = nao avancar o turno ate _on_forced_swap_chosen chamar
-## _start_next_turn de novo. O menu de acao some pra' nao agir com a caida.
+## controller.start_next_turn de novo. O menu de acao some pra' nao agir com a caida.
 func _open_forced_swap_bag() -> void:
 	_awaiting_forced_swap = true
+	_refresh_student_panel()
 	pending_mode = ""
 	for child in action_panel.get_children():
 		child.queue_free()
 	for child in main_action_menu.get_children():
 		child.queue_free()
-	var player_unit := _get_player_unit()
+	var player_unit := state.player_unit()
 	_log("%s nao pode continuar. Escolha a proxima criatura." % player_unit.creature.creature_name)
 	_refresh_grid_ui()
 
@@ -1993,6 +1859,7 @@ func _open_forced_swap_bag() -> void:
 	bag.active_combat_creature = player_unit.creature
 	bag.active_combat_unit = player_unit
 	bag.bench_creatures = player_bench
+	bag.creatures_out = state.creatures_out
 	## Mesmo layer da bolsa de combate normal (acima do combate, layer 20).
 	bag.layer = 25
 	add_child(bag)
@@ -2004,13 +1871,13 @@ func _open_forced_swap_bag() -> void:
 func _on_forced_swap_chosen(creature: CreatureData, bag: CanvasLayer) -> void:
 	if not _awaiting_forced_swap:
 		return
-	if _replace_player_creature(creature) == null:
+	if controller.replace_player_creature(creature) == null:
 		return
 	bag.close()
 	_awaiting_forced_swap = false
 	_log("%s entra em campo!" % creature.creature_name)
 	_refresh_grid_ui()
-	_start_next_turn()
+	controller.start_next_turn()
 
 func _enter_move_mode() -> void:
 	pending_mode = "move"
@@ -2018,19 +1885,6 @@ func _enter_move_mode() -> void:
 	_log("Selecione uma celula (ate %d quadrados restantes)." % remaining)
 	_refresh_grid_ui()
 
-## Volta current_unit pra posicao de INICIO do turno e devolve toda a
-## movimentacao gasta ate agora — pode mover de novo normalmente depois.
-func _undo_movement() -> void:
-	if movement_used_this_turn <= 0:
-		return
-	if network_mode == "client":
-		_send_remote_action({"kind": "undo_move"})
-		return
-	current_unit.grid_pos = turn_start_pos
-	movement_used_this_turn = 0
-	_log("%s desfaz a movimentacao e volta pra posicao inicial do turno." % current_unit.creature.creature_name)
-	_refresh_grid_ui()
-	_show_action_menu()
 
 func _enter_target_mode(attack: AttackData) -> void:
 	pending_mode = "target_attack"
@@ -2074,36 +1928,25 @@ func _on_cell_pressed(pos: Vector2i) -> void:
 				return
 			pending_mode = ""
 			if network_mode == "client":
-				_send_remote_action({"kind": "move", "pos": [pos.x, pos.y]})
+				_request(&"move", {"cell": pos})
 				_refresh_grid_ui()
 				return
-			current_unit.grid_pos = pos
-			movement_used_this_turn += dist
-			_log("%s se move." % current_unit.creature.creature_name)
-			_refresh_grid_ui()
-			_show_action_menu()
+			_request(&"move", {"cell": pos})
 
 		"target_attack":
 			var target := _unit_at(pos)
-			if target != null and target.is_alive():
+			if target != null and target.is_alive() and target != current_unit:
 				var max_range := pending_attack.range_squares if pending_attack != null else 1
 				if _grid_distance(current_unit.grid_pos, pos) > max_range:
 					_log("Alvo fora de alcance.")
 					return
 				pending_mode = ""
-				if network_mode == "client":
-					var idx := current_unit.creature.attacks.find(pending_attack) if pending_attack != null else -1
-					_send_remote_action({
-						"kind": "basic_attack" if pending_attack == null else "attack",
-						"pos": [pos.x, pos.y],
-						"attack_index": idx,
-					})
-					_refresh_grid_ui()
-					return
 				if pending_attack == null:
-					_use_basic_attack(target)
+					_request(&"basic_attack", {"cell": pos})
 				else:
-					_use_attack(pending_attack, target)
+					_request(&"technique", {"cell": pos, "attack_index": current_unit.creature.attacks.find(pending_attack)})
+				if network_mode == "client":
+					_refresh_grid_ui()
 				return
 
 			## So o ataque basico pode ser direcionado a uma arvore em pe — e
@@ -2114,7 +1957,7 @@ func _on_cell_pressed(pos: Vector2i) -> void:
 					_log("Alvo fora de alcance.")
 					return
 				pending_mode = ""
-				_attack_tree(current_unit, pos)
+				_request(&"attack_tree", {"cell": pos})
 
 		"target_ability":
 			var target := _unit_at(pos)
@@ -2124,11 +1967,9 @@ func _on_cell_pressed(pos: Vector2i) -> void:
 				_log("Alvo fora de alcance.")
 				return
 			pending_mode = ""
+			_request(&"ability", {"cell": pos})
 			if network_mode == "client":
-				_send_remote_action({"kind": "ability", "pos": [pos.x, pos.y]})
 				_refresh_grid_ui()
-				return
-			_use_special_ability(pending_ability, target)
 
 ## Mostra em inspect_label a descricao da celula clicada (criatura ou
 ## obstaculo), ou uma mensagem generica se a celula estiver vazia.
@@ -2144,391 +1985,12 @@ func _show_cell_inspection(pos: Vector2i) -> void:
 ## Caso contrario: atacante precisa alcancar a Classe de Esquiva do alvo.
 ## Cegueira/Ilusorio/Flutuar: o alvo nao consegue reagir de jeito nenhum,
 ## qualquer ataque acerta em cheio (mesmo mecanismo pros 3, so muda o nome/motivo).
-const AUTO_HIT_NEGATIVE_KINDS: Array = [EffectCatalog.Kind.CEGUEIRA, EffectCatalog.Kind.ILUSORIO, EffectCatalog.Kind.FLUTUAR]
-## Mudez/Inutilizacao: silenciado, so ataque basico/defender/fugir liberados.
-const SILENCE_NEGATIVE_KINDS: Array = [EffectCatalog.Kind.MUDEZ, EffectCatalog.Kind.INUTILIZACAO]
 
-func _resolve_attack_hit(natural: int, attacker: CombatUnit, target: CombatUnit, attack_attribute: CombatAttributes.AttributeType) -> bool:
-	if target.active_negative_effect != null and AUTO_HIT_NEGATIVE_KINDS.has(target.active_negative_effect["kind"]):
-		_log("%s esta %s e e' atingido em cheio!" % [target.creature.creature_name, EffectCatalog.name_of(target.active_negative_effect["kind"]).to_lower()])
-		return true
-
-	var blessing := attacker.guard_magnitude_sum(EffectCatalog.Kind.ABENCOAR)
-	var atk_roll := natural + attacker.get_attribute(attack_attribute) + _get_height_to_hit_modifier(attacker, target) + blessing
-
-	if target.dodges_remaining <= 0:
-		_log("%s ja esgotou as esquivas da rodada e e atingido em cheio." % target.creature.creature_name)
-		return true
-
-	target.dodges_remaining -= 1
-
-	if target.is_defending:
-		var def_natural := Dice.roll(20)
-		if def_natural == 1:
-			_log("%s tira 1 na defesa — falha critica, o ataque acerta em cheio!" % target.creature.creature_name)
-			return true
-		if def_natural == 20:
-			_log("%s tira 20 na defesa — bloqueio perfeito!" % target.creature.creature_name)
-			return false
-		var def_roll := def_natural + target.get_attribute(CombatAttributes.AttributeType.RESISTENCIA)
-		return atk_roll >= def_roll
-	else:
-		return atk_roll >= target.creature.dodge_class
-
-## Ponto central de aplicacao de dano de combate. Toda fonte de dano (ataques,
-## contra-ataques, veneno) passa por aqui, pra respeitar passivas de evolucao
-## como Portal do Fim (escapar de um golpe fatal).
-func _deal_damage(target: CombatUnit, amount: int) -> void:
-	if amount <= 0 or not target.is_alive():
-		return
-
-	var would_die := target.creature.vida.current_value - amount <= 0
-
-	## Guardas de "nao morrer" tem prioridade sobre a passiva Portal do Fim
-	## (sao um recurso escolhido taticamente pelo jogador, entao consomem
-	## primeiro). Ressurreicao (mais forte, volta com metade da vida) checa
-	## antes de Sobrevida (mais fraca, so 1 HP).
-	if would_die and target.has_guard(EffectCatalog.Kind.RESSURREICAO):
-		target.remove_one_guard(EffectCatalog.Kind.RESSURREICAO)
-		target.creature.vida.current_value = maxi(1, int(round(target.creature.vida.max_value * 0.5)))
-		_log("%s cairia, mas Ressurreicao o traz de volta com metade da vida!" % target.creature.creature_name)
-		_refresh_grid_ui()
-		return
-
-	if would_die and target.has_guard(EffectCatalog.Kind.SOBREVIDA):
-		target.remove_one_guard(EffectCatalog.Kind.SOBREVIDA)
-		target.creature.vida.current_value = 1
-		_log("%s sobrevive com 1 de vida gracas a Sobrevida!" % target.creature.creature_name)
-		_refresh_grid_ui()
-		return
-
-	if would_die and _get_passive_kind(target.creature) == PassiveTraitData.Kind.PORTAL_DO_FIM:
-		var roll := Dice.roll(20)
-		if roll > target.creature.passive_trait.escape_dc:
-			## INTERPRETACAO da regra do Son of History pra' combate com time:
-			## na criatura ativa do jogador (solo), escapar = sair de campo. Se
-			## o banco tem criatura viva, abre a troca obrigatoria (ver
-			## _needs_forced_swap); senao a luta acaba como FUGA (ver
-			## _check_victory). A substituta entra sem has_fled (reset_battle_state).
-			target.has_fled = true
-			_log("%s ativa Portal do Fim e escapa da batalha com vida! (rolou %d)" % [target.creature.creature_name, roll])
-			_refresh_grid_ui()
-			return
-		else:
-			_log("%s tenta escapar pelo Portal do Fim mas falha! (rolou %d)" % [target.creature.creature_name, roll])
-
-	target.creature.vida.modify(-amount)
-
-func _get_passive_kind(creature: CreatureData) -> int:
-	if creature.passive_trait == null:
-		return -1
-	return creature.passive_trait.kind
-
-## Rei do Fim: dano de saida aumentado pelo acumulo de furia daquela unidade.
-## Nao afeta dano ja zerado (imunidade continua zerando).
-func _apply_rage_bonus(damage: int, unit: CombatUnit) -> int:
-	if damage <= 0 or unit.rage_bonus_percent <= 0.0:
-		return damage
-	return maxi(1, int(round(damage * (1.0 + unit.rage_bonus_percent))))
-
-## Garras do Fim: recupera 25% (configuravel) do maximo de cada energia.
-func _refund_all_energy(creature: CreatureData, percent: float) -> void:
-	for stat in [creature.energia.mana, creature.energia.ki, creature.energia.usos, creature.energia.runas, creature.energia.bruxarias, creature.energia.feiticarias]:
-		stat.modify(int(round(stat.max_value * percent)))
-
-## Ataque basico normalmente usa Combate. Garras do Fim troca por Combate,
-## Fortuna ou Magia — o que for maior.
-func _get_basic_attack_attribute_value(unit: CombatUnit) -> int:
-	if _get_passive_kind(unit.creature) == PassiveTraitData.Kind.GARRAS_DO_FIM:
-		var combate := unit.get_attribute(CombatAttributes.AttributeType.COMBATE)
-		var fortuna := unit.get_attribute(CombatAttributes.AttributeType.FORTUNA)
-		var magia := unit.get_attribute(CombatAttributes.AttributeType.MAGIA)
-		return maxi(combate, maxi(fortuna, magia))
-	return unit.get_attribute(CombatAttributes.AttributeType.COMBATE)
-
-## Ataque garantido usado como punicao de 1 natural: sem esquiva, sem tipo, sem custo.
-func _guaranteed_counter_attack(beneficiary: CombatUnit, victim: CombatUnit) -> void:
-	if beneficiary == null or not beneficiary.is_alive() or not victim.is_alive():
-		return
-	var attr_value := _get_basic_attack_attribute_value(beneficiary)
-	var dmg := _apply_rage_bonus(_apply_height_bonus(attr_value if attr_value > 0 else 1, beneficiary, victim), beneficiary)
-	_deal_damage(victim, dmg)
-	var height_suffix := " [dano dobrado por altura]" if _has_height_advantage(beneficiary, victim) else ""
-	_log("%s aproveita a falha critica e acerta um ataque garantido em %s (%d de dano)%s." % [beneficiary.creature.creature_name, victim.creature.creature_name, dmg, height_suffix])
-	_refresh_grid_ui()
-
-func _use_basic_attack(target: CombatUnit) -> void:
-	var natural := Dice.roll(20)
-	var attr_value := _get_basic_attack_attribute_value(current_unit)
-
-	if natural == 1:
-		_log("%s tira 1 no ataque basico — falha critica!" % current_unit.creature.creature_name)
-		_guaranteed_counter_attack(target, current_unit)
-		_end_action()
-		return
-
-	if natural == 20:
-		var dmg := _apply_rage_bonus(_apply_height_bonus((attr_value if attr_value > 0 else 1) * 2, current_unit, target), current_unit)
-		_deal_damage(target, dmg)
-		_log("%s tira 20 — acerto critico garantido no ataque basico em %s (%d de dano)%s!" % [current_unit.creature.creature_name, target.creature.creature_name, dmg, _terrain_note(current_unit, target, true)])
-		_on_basic_attack_hit(current_unit, target)
-		_refresh_grid_ui()
-		_end_action()
-		return
-
-	if _resolve_attack_hit(natural, current_unit, target, CombatAttributes.AttributeType.COMBATE):
-		var dmg := _apply_rage_bonus(_apply_height_bonus(attr_value if attr_value > 0 else 1, current_unit, target), current_unit)
-		_deal_damage(target, dmg)
-		_log("%s acerta um ataque basico em %s (%d de dano)%s." % [current_unit.creature.creature_name, target.creature.creature_name, dmg, _terrain_note(current_unit, target, true)])
-		_on_basic_attack_hit(current_unit, target)
-	else:
-		_log("%s erra o ataque em %s%s." % [current_unit.creature.creature_name, target.creature.creature_name, _terrain_note(current_unit, target, false)])
-	_refresh_grid_ui()
-	_end_action()
-
-## Garras do Fim: abater um alvo com ataque basico recupera energia.
-func _on_basic_attack_hit(attacker: CombatUnit, target: CombatUnit) -> void:
-	if not target.creature.is_alive() and _get_passive_kind(attacker.creature) == PassiveTraitData.Kind.GARRAS_DO_FIM:
-		_refund_all_energy(attacker.creature, attacker.creature.passive_trait.energy_refund_percent)
-		_log("%s abate %s e recupera energia (Garras do Fim)." % [attacker.creature.creature_name, target.creature.creature_name])
-
-## Ataque basico nunca usa tipo (sempre neutro). Um ataque com "has_damage_type"
-## segue a categoria do DamageType (ver resources/damage_type/damage_type.gd):
-## - Arcano: matriz pedra-papel-tesoura contra as arcane_affinities do alvo
-##   (_apply_arcane_modifiers) — Resiste/Fraqueza refletem dano de volta.
-## - Fisico/Magico: sem matriz de tipo, so as Defesas equipadas pelo alvo
-##   (_apply_common_defense_modifiers) — Fisica/Magica reduzem pela metade,
-##   Especifica anula por completo.
-## Retorna {"damage": int, "reflect": int, "notes": PackedStringArray}.
-## "reflect" e' quanto dano volta pro atacante (so acontece no caso Arcano).
-func _apply_attack_type_modifiers(base_damage: int, attacker: CombatUnit, target: CombatUnit, attack: AttackData) -> Dictionary:
-	if not attack.has_damage_type:
-		return {"damage": maxi(1, base_damage), "reflect": 0, "notes": PackedStringArray()}
-
-	var category := DamageType.category_of(attack.damage_type)
-	if category == DamageType.Category.ARCANO:
-		return _apply_arcane_modifiers(base_damage, attacker, target, attack)
-	return _apply_common_defense_modifiers(base_damage, attacker, target, attack, category)
-
-## Conta quantas Defesas de um certo tipo o alvo tem, somando as permanentes
-## (creature.defenses) com as temporarias concedidas por Guardas (temp_defenses).
-func _count_matching_defenses(unit: CombatUnit, kind: DefenseData.Kind) -> int:
-	var count := 0
-	for defense in unit.creature.defenses:
-		if defense.kind == kind:
-			count += 1
-	for defense in unit.temp_defenses:
-		if defense.kind == kind:
-			count += 1
-	return count
 
 ## Fraqueza Fisica/Magica/Arcana (Efeito Especial): +50% de dano recebido
-## daquela categoria enquanto durar.
-const VULNERABILITY_MULTIPLIER := 1.5
+## daquela categoria enquanto durar (multiplicador em
+## BalanceConfig.category_weakness_multiplier).
 
-func _get_vulnerability_multiplier(target: CombatUnit, category: DamageType.Category) -> float:
-	if target.active_negative_effect == null:
-		return 1.0
-	var kind: int = target.active_negative_effect["kind"]
-	var matches: bool = (
-		(kind == EffectCatalog.Kind.FRAQUEZA_FISICA and category == DamageType.Category.FISICO)
-		or (kind == EffectCatalog.Kind.FRAQUEZA_MAGICA and category == DamageType.Category.MAGICO)
-		or (kind == EffectCatalog.Kind.FRAQUEZA_ARCANA and category == DamageType.Category.ARCANO)
-	)
-	return VULNERABILITY_MULTIPLIER if matches else 1.0
-
-## Combina as arcane_affinities do alvo (se tiver mais de uma) — usa a
-## primeira relacao que nao seja Igualdade, pra nao empilhar varias
-## reducoes/reflexos ao mesmo tempo.
-func _get_defender_arcane_relation(target: CombatUnit, attack_type: DamageType.Type) -> DamageType.ArcaneRelation:
-	for defender_type in target.creature.arcane_affinities:
-		var relation := DamageType.get_arcane_relation(defender_type, attack_type)
-		if relation != DamageType.ArcaneRelation.IGUALDADE:
-			return relation
-	return DamageType.ArcaneRelation.IGUALDADE
-
-## NOTA: a fonte descreve "Resiste" e "Fraqueza" com o MESMO efeito mecanico
-## (reduz o dano do defensor pela metade E reflete o dobro no atacante) — o
-## que e' estranho pra uma "fraqueza" (normalmente deveria ser pior pro
-## defensor, nao melhor). Implementado literalmente como veio da fonte,
-## sem tentar consertar — ver resumo da conversa pra essa decisao.
-func _apply_arcane_modifiers(base_damage: int, attacker: CombatUnit, target: CombatUnit, attack: AttackData) -> Dictionary:
-	var notes := PackedStringArray()
-	var multiplier := 1.0
-
-	if attacker.creature.arcane_affinities.has(attack.damage_type):
-		multiplier *= 1.25
-		notes.append("mesmo tipo arcano (+25%)")
-
-	var reforco_arcano := attacker.guard_magnitude_sum(EffectCatalog.Kind.REFORCO_ARCANO)
-	if reforco_arcano > 0:
-		multiplier *= 1.0 + (reforco_arcano / 100.0)
-		notes.append("Reforco Arcano (+%d%%)" % reforco_arcano)
-
-	var relation := _get_defender_arcane_relation(target, attack.damage_type)
-
-	var rei_do_fim := _get_passive_kind(target.creature) == PassiveTraitData.Kind.REI_DO_FIM
-	if rei_do_fim and relation == DamageType.ArcaneRelation.FRAQUEZA:
-		relation = DamageType.ArcaneRelation.ANULA
-		var trait_data := target.creature.passive_trait
-		target.rage_bonus_percent = minf(target.rage_bonus_percent + trait_data.rage_increment_percent, trait_data.rage_cap_percent)
-		notes.append("%s vira Anula por Rei do Fim e fica com +%d%% de dano (total %d%%)" % [
-			target.creature.creature_name,
-			int(trait_data.rage_increment_percent * 100),
-			int(target.rage_bonus_percent * 100),
-		])
-
-	var reflect := 0
-	match relation:
-		DamageType.ArcaneRelation.ANULA:
-			notes.append("%s anula %s" % [target.creature.creature_name, DamageType.type_name(attack.damage_type)])
-			return {"damage": 0, "reflect": 0, "notes": notes}
-		DamageType.ArcaneRelation.RESISTE:
-			reflect = maxi(1, int(round(base_damage * multiplier))) * 2
-			multiplier *= 0.5
-			notes.append("%s resiste a %s (dano pela metade, reflete o dobro)" % [target.creature.creature_name, DamageType.type_name(attack.damage_type)])
-		DamageType.ArcaneRelation.FRAQUEZA:
-			reflect = maxi(1, int(round(base_damage * multiplier))) * 2
-			multiplier *= 0.5
-			notes.append("%s tem fraqueza a %s (dano pela metade, reflete o dobro)" % [target.creature.creature_name, DamageType.type_name(attack.damage_type)])
-		DamageType.ArcaneRelation.IGUALDADE:
-			pass
-
-	var arcane_halvings := _count_matching_defenses(target, DefenseData.Kind.ARCANA)
-	for i in arcane_halvings:
-		multiplier *= 0.5
-	if arcane_halvings > 0:
-		notes.append("%s reduz dano Arcano pela metade (%dx, Defesa Arcana)" % [target.creature.creature_name, arcane_halvings])
-
-	var vulnerability := _get_vulnerability_multiplier(target, DamageType.Category.ARCANO)
-	if vulnerability > 1.0:
-		multiplier *= vulnerability
-		notes.append("%s esta com Fraqueza Arcana (+50%% de dano)" % target.creature.creature_name)
-
-	return {"damage": maxi(1, int(round(base_damage * multiplier))), "reflect": reflect, "notes": notes}
-
-## Fisico ignora armadura magica, Magico ignora armadura fisica (regra da
-## fonte) — na pratica isso ja' cai de graca aqui, ja que so' olhamos pra
-## Defesa da MESMA categoria do ataque. Defesa Especifica anula por completo
-## se o damage_type exato estiver na lista dela. Reforco Fisico/Magico
-## (Guarda ativa no ATACANTE) entra como bonus percentual antes da reducao.
-func _apply_common_defense_modifiers(base_damage: int, attacker: CombatUnit, target: CombatUnit, attack: AttackData, category: DamageType.Category) -> Dictionary:
-	var notes := PackedStringArray()
-
-	for defense in target.creature.defenses + target.temp_defenses:
-		if defense.kind == DefenseData.Kind.ESPECIFICA and defense.blocked_damage_types.has(attack.damage_type):
-			notes.append("%s tem Defesa Especifica contra %s — dano anulado" % [target.creature.creature_name, DamageType.type_name(attack.damage_type)])
-			return {"damage": 0, "reflect": 0, "notes": notes}
-
-	var multiplier := 1.0
-	var reforco_kind := EffectCatalog.Kind.REFORCO_FISICO if category == DamageType.Category.FISICO else EffectCatalog.Kind.REFORCO_MAGICO
-	var reforco := attacker.guard_magnitude_sum(reforco_kind)
-	if reforco > 0:
-		multiplier *= 1.0 + (reforco / 100.0)
-		notes.append("%s (+%d%%)" % [EffectCatalog.name_of(reforco_kind), reforco])
-
-	var matching_kind: DefenseData.Kind = DefenseData.Kind.FISICA if category == DamageType.Category.FISICO else DefenseData.Kind.MAGICA
-	var halvings := _count_matching_defenses(target, matching_kind)
-	for i in halvings:
-		multiplier *= 0.5
-	if halvings > 0:
-		notes.append("%s reduz dano %s pela metade (%dx, Defesa %s)" % [target.creature.creature_name, DamageType.category_name(category), halvings, DamageType.category_name(category)])
-
-	var vulnerability := _get_vulnerability_multiplier(target, category)
-	if vulnerability > 1.0:
-		multiplier *= vulnerability
-		notes.append("%s esta com Fraqueza %s (+50%% de dano)" % [target.creature.creature_name, DamageType.category_name(category)])
-
-	return {"damage": maxi(1, int(round(base_damage * multiplier))), "reflect": 0, "notes": notes}
-
-## Reflexo de dano arcano (Resiste/Fraqueza): o atacante recebe de volta uma
-## parte do proprio ataque. Passa por _deal_damage() como qualquer outro
-## dano (respeita Portal do Fim etc.).
-func _apply_reflect_damage(amount: int, attacker: CombatUnit, target: CombatUnit) -> void:
-	if amount <= 0 or not attacker.is_alive():
-		return
-	_deal_damage(attacker, amount)
-	_log("%s reflete %d de dano de volta em %s!" % [target.creature.creature_name, amount, attacker.creature.creature_name])
-
-func _format_notes(notes: PackedStringArray) -> String:
-	if notes.is_empty():
-		return ""
-	return " [%s]" % ", ".join(notes)
-
-func _use_attack(attack: AttackData, target: CombatUnit) -> void:
-	if not _has_enough_resource(current_unit, attack.cost_type, attack.cost_amount):
-		_log("Recursos insuficientes para %s." % attack.attack_name)
-		_show_action_menu()
-		return
-
-	var natural := Dice.roll(20)
-
-	if natural == 1:
-		_spend_resource(current_unit, attack.cost_type, attack.cost_amount)
-		_log("%s tira 1 usando %s — falha critica!" % [current_unit.creature.creature_name, attack.attack_name])
-		_guaranteed_counter_attack(target, current_unit)
-		_end_action()
-		return
-
-	if natural == 20:
-		var base_dmg := Dice.roll(attack.damage_dice) + maxi(current_unit.get_attribute(attack.attribute_used), 0)
-		var result := _apply_attack_type_modifiers(base_dmg, current_unit, target, attack)
-		var dmg: int = _apply_rage_bonus(_apply_height_bonus(int(result["damage"]) * 2, current_unit, target), current_unit)
-		_deal_damage(target, dmg)
-		var suffix := _format_notes(result["notes"]) + _terrain_note(current_unit, target, true)
-		_log("%s tira 20 — acerto critico gratuito e garantido com %s em %s (%d de dano)%s!" % [current_unit.creature.creature_name, attack.attack_name, target.creature.creature_name, dmg, suffix])
-		_apply_reflect_damage(int(result["reflect"]), current_unit, target)
-		if dmg > 0:
-			_apply_attack_bonus_effect(current_unit, target, attack)
-		_refresh_grid_ui()
-		_end_action()
-		return
-
-	_spend_resource(current_unit, attack.cost_type, attack.cost_amount)
-
-	if _resolve_attack_hit(natural, current_unit, target, attack.attribute_used):
-		var base_dmg := Dice.roll(attack.damage_dice) + maxi(current_unit.get_attribute(attack.attribute_used), 0)
-		var result := _apply_attack_type_modifiers(base_dmg, current_unit, target, attack)
-		var dmg: int = _apply_rage_bonus(_apply_height_bonus(int(result["damage"]), current_unit, target), current_unit)
-		var suffix := _format_notes(result["notes"]) + _terrain_note(current_unit, target, true)
-		_deal_damage(target, dmg)
-		if dmg == 0:
-			_log("%s usa %s, mas %s e imune a esse tipo!%s" % [current_unit.creature.creature_name, attack.attack_name, target.creature.creature_name, suffix])
-		else:
-			_log("%s usa %s em %s (%d de dano)%s." % [current_unit.creature.creature_name, attack.attack_name, target.creature.creature_name, dmg, suffix])
-			_apply_attack_bonus_effect(current_unit, target, attack)
-		_apply_reflect_damage(int(result["reflect"]), current_unit, target)
-	else:
-		_log("%s usa %s mas erra%s." % [current_unit.creature.creature_name, attack.attack_name, _terrain_note(current_unit, target, false)])
-	_refresh_grid_ui()
-	_end_action()
-
-## Se o ataque tiver um efeito bonus marcado (has_bonus_effect), aplica ele
-## no alvo depois de um acerto que causou dano de verdade. Escala por nivel
-## de quem atacou se bonus_effect_use_level_scaling estiver marcado.
-func _apply_attack_bonus_effect(attacker: CombatUnit, target: CombatUnit, attack: AttackData) -> void:
-	if not attack.has_bonus_effect:
-		return
-	var magnitude := attack.bonus_effect_magnitude
-	var duration_turns := EFFECT_DURATION_TURNS
-	if attack.bonus_effect_use_level_scaling:
-		magnitude = EffectLevelScaling.scale_magnitude(attack.bonus_effect_magnitude, attacker.creature.level)
-		duration_turns = EffectLevelScaling.scale_duration_turns(attacker.creature.level)
-	_apply_catalog_effect(attacker, target, attack.bonus_effect, magnitude, duration_turns)
-
-## Quem SERIA atingido por um ataque de area se usado agora, dado onde
-## current_unit esta (raio attack.range_squares, so' inimigos vivos). Usado
-## tanto pra pre-visualizar (_show_area_attack_confirmation/highlight) quanto
-## pra resolver de verdade (_use_area_attack) — a mesma lista, sem duplicar
-## a regra de quem entra no alcance.
-func _area_attack_targets(attack: AttackData) -> Array[CombatUnit]:
-	var targets: Array[CombatUnit] = []
-	for u in units:
-		if u == current_unit or not u.is_alive() or u.team == current_unit.team:
-			continue
-		if _grid_distance(current_unit.grid_pos, u.grid_pos) <= attack.range_squares:
-			targets.append(u)
-	return targets
 
 ## Ataque de area nao dispara direto ao clicar — primeiro entra em modo de
 ## pre-visualizacao (destaca no grid quem seria atingido, ver
@@ -2548,7 +2010,7 @@ func _show_area_attack_confirmation(attack: AttackData) -> void:
 	for child in main_action_menu.get_children():
 		child.queue_free()
 
-	var targets := _area_attack_targets(attack)
+	var targets := state.area_targets(current_unit, attack.range_squares)
 
 	var summary := Label.new()
 	summary.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -2575,11 +2037,12 @@ func _show_area_attack_confirmation(attack: AttackData) -> void:
 func _confirm_area_attack(attack: AttackData) -> void:
 	pending_mode = ""
 	pending_attack = null
+	var idx := current_unit.creature.attacks.find(attack)
 	if network_mode == "client":
-		_send_remote_action({"kind": "area_attack", "attack_index": current_unit.creature.attacks.find(attack)})
+		_request(&"area_attack", {"attack_index": idx})
 		_refresh_grid_ui()
 		return
-	_use_area_attack(attack)
+	_request(&"area_attack", {"attack_index": idx})
 
 func _cancel_area_attack() -> void:
 	pending_mode = ""
@@ -2587,948 +2050,34 @@ func _cancel_area_attack() -> void:
 	_refresh_grid_ui()
 	_show_action_menu()
 
-## Ataque de area (AttackData.is_area_effect): sem celula-alvo — mira TODAS
-## as unidades inimigas vivas dentro de attack.range_squares (raio em volta
-## de quem ataca, ver _area_attack_targets), sem ser bloqueado por quem
-## estiver "no meio". So' e' chamado depois de confirmado (ver
-## _confirm_area_attack) — nunca dispara so' de clicar no ataque. Um unico
-## 1d20 e' rolado pelo conjurador pro feitico inteiro: 1 natural erra em
-## todo mundo (fraqueja), 20 natural acerta em dobro em todo mundo sem
-## chance de esquiva (critico gratuito, como qualquer outro ataque). Fora
-## esses dois casos, esse MESMO d20 e' comparado contra a Classe de Esquiva
-## de CADA alvo individualmente (_resolve_attack_hit, a mesma logica de
-## qualquer ataque com alvo unico) — cada um pode esquivar por conta propria,
-## so quem falhar em esquivar toma o dano.
-func _use_area_attack(attack: AttackData) -> void:
-	if not _has_enough_resource(current_unit, attack.cost_type, attack.cost_amount):
-		_log("Recursos insuficientes para %s." % attack.attack_name)
-		_show_action_menu()
-		return
 
-	var targets := _area_attack_targets(attack)
-
-	if targets.is_empty():
-		_spend_resource(current_unit, attack.cost_type, attack.cost_amount)
-		_log("%s usa %s, mas ninguem esta dentro do alcance de %d quadrados." % [current_unit.creature.creature_name, attack.attack_name, attack.range_squares])
-		_refresh_grid_ui()
-		_end_action()
-		return
-
-	## Mesma regra de custo do ataque com alvo unico (_use_attack): 1 natural
-	## gasta o custo e falha; 20 natural NAO gasta custo (critico gratuito
-	## garantido); qualquer outro valor gasta o custo normalmente.
-	var natural := Dice.roll(20)
-
-	if natural == 1:
-		_spend_resource(current_unit, attack.cost_type, attack.cost_amount)
-		_log("%s tira 1 conjurando %s — o feitico fraqueja e nao causa dano!" % [current_unit.creature.creature_name, attack.attack_name])
-		_refresh_grid_ui()
-		_end_action()
-		return
-
-	var critical := natural == 20
-	if not critical:
-		_spend_resource(current_unit, attack.cost_type, attack.cost_amount)
-
-	var base_dmg := Dice.roll(attack.damage_dice) + maxi(current_unit.get_attribute(attack.attribute_used), 0)
-	_log("%s conjura %s, atingindo %d alvo(s) num raio de %d quadrados%s!" % [
-		current_unit.creature.creature_name, attack.attack_name, targets.size(), attack.range_squares,
-		" (critico gratuito!)" if critical else "",
-	])
-
-	for target in targets:
-		if not critical and not _resolve_attack_hit(natural, current_unit, target, attack.attribute_used):
-			_log("  %s desvia de %s." % [target.creature.creature_name, attack.attack_name])
-			continue
-
-		var result := _apply_attack_type_modifiers(base_dmg, current_unit, target, attack)
-		var dmg: int = int(result["damage"]) * (2 if critical else 1)
-		dmg = _apply_rage_bonus(_apply_height_bonus(dmg, current_unit, target), current_unit)
-		var suffix := _format_notes(result["notes"])
-		_deal_damage(target, dmg)
-		if dmg == 0:
-			_log("  %s e imune a esse tipo!%s" % [target.creature.creature_name, suffix])
-		else:
-			_log("  %d de dano em %s%s." % [dmg, target.creature.creature_name, suffix])
-			_apply_attack_bonus_effect(current_unit, target, attack)
-		_apply_reflect_damage(int(result["reflect"]), current_unit, target)
-
-	_refresh_grid_ui()
-	_end_action()
-
-func _use_defend() -> void:
-	if network_mode == "client":
-		_send_remote_action({"kind": "defend"})
-		return
-	current_unit.is_defending = true
-	_log("%s entra em posicao de defesa (usara Resistencia contra ataques ate agir de novo)." % current_unit.creature.creature_name)
-	_end_action()
-
-## Aplica um efeito da lista compartilhada (Guarda/Efeito Negativo/Controle)
-## com um valor final ja resolvido (chamador rola o dado se for o caso).
-## Usado tanto pela habilidade especial da criatura quanto por itens.
-## duration_turns e' opcional (padrao EFFECT_DURATION_TURNS) — quem chama
-## pode passar um valor vindo de EffectLevelScaling pra escalar por nivel
-## (ver AbilityData.use_level_scaling / _use_special_ability abaixo).
-func _apply_effect(user_name: String, source_label: String, effect_type: EffectData.EffectType, magnitude: int, target: CombatUnit, duration_turns: int = EFFECT_DURATION_TURNS) -> void:
-	match effect_type:
-		EffectData.EffectType.CURA:
-			target.creature.vida.modify(magnitude)
-			_log("%s usa %s e cura %d de vida em %s." % [user_name, source_label, magnitude, target.creature.creature_name])
-		EffectData.EffectType.BUFF_ATAQUE:
-			target.apply_modifier(CombatAttributes.AttributeType.COMBATE, magnitude, duration_turns)
-			_log("%s usa %s: +%d de Combate em %s por %d turnos." % [user_name, source_label, magnitude, target.creature.creature_name, duration_turns])
-		EffectData.EffectType.DEBUFF_ATAQUE:
-			target.apply_modifier(CombatAttributes.AttributeType.COMBATE, -magnitude, duration_turns)
-			_log("%s usa %s: -%d de Combate em %s por %d turnos." % [user_name, source_label, magnitude, target.creature.creature_name, duration_turns])
-		EffectData.EffectType.BUFF_DEFESA:
-			target.apply_modifier(CombatAttributes.AttributeType.RESISTENCIA, magnitude, duration_turns)
-			_log("%s usa %s: +%d de Resistencia em %s por %d turnos." % [user_name, source_label, magnitude, target.creature.creature_name, duration_turns])
-		EffectData.EffectType.DEBUFF_DEFESA:
-			target.apply_modifier(CombatAttributes.AttributeType.RESISTENCIA, -magnitude, duration_turns)
-			_log("%s usa %s: -%d de Resistencia em %s por %d turnos." % [user_name, source_label, magnitude, target.creature.creature_name, duration_turns])
-		EffectData.EffectType.ATORDOAR:
-			target.stunned_turns += 1
-			_log("%s usa %s e atordoa %s." % [user_name, source_label, target.creature.creature_name])
-		EffectData.EffectType.ENVENENAR:
-			target.poison_turns += duration_turns
-			target.poison_damage = magnitude
-			_log("%s usa %s e envenena %s." % [user_name, source_label, target.creature.creature_name])
-
-	_refresh_grid_ui()
-
-## --- EffectCatalog (Guardas/Controles de Grupo/Efeitos Especiais) ---
-## Ponto de entrada unico pra quem aplica um efeito do catalogo novo (habilidade
-## especial com has_catalog_reference, ou ataque com has_bonus_effect). As 3
-## listas (64 efeitos) tem mecanica agora.
-func _apply_catalog_effect(caster: CombatUnit, target: CombatUnit, kind: EffectCatalog.Kind, magnitude: int, duration_turns: int) -> void:
-	match EffectCatalog.group_of(kind):
-		EffectCatalog.Group.GUARDA:
-			_apply_guard(caster, target, kind, magnitude, duration_turns)
-		EffectCatalog.Group.CONTROLE_DE_GRUPO:
-			if _is_instant_group_control(kind):
-				_apply_instant_group_control(caster, target, kind, magnitude)
-			else:
-				_apply_group_control(caster, target, kind, magnitude, duration_turns)
-		EffectCatalog.Group.EFEITO_ESPECIAL:
-			_apply_special_effect(caster, target, kind, magnitude, duration_turns)
-		_:
-			pass
-
-## As 20 Guardas do EffectCatalog. A fonte so trazia nome/tipo/duracao, entao
-## a MECANICA de cada uma (o que ela realmente faz) e' uma interpretacao
-## pra ficar jogavel — ajustavel depois. Todas empilham livremente (regra
-## do sistema: positivos sem limite).
-func _apply_guard(caster: CombatUnit, target: CombatUnit, kind: EffectCatalog.Kind, magnitude: int, duration_turns: int) -> void:
-	var name := EffectCatalog.name_of(kind)
-	match kind:
-		EffectCatalog.Kind.SOBREVIDA:
-			target.add_guard(kind, duration_turns, magnitude)
-			_log("%s usa %s: %s sobrevive com 1 de vida na proxima vez que levaria um golpe fatal (%d turnos)." % [caster.creature.creature_name, name, target.creature.creature_name, duration_turns])
-
-		EffectCatalog.Kind.PURIFICACAO:
-			var had_negative := target.active_negative_effect != null
-			target.active_negative_effect = null
-			if had_negative:
-				_log("%s usa %s e purifica o efeito negativo de %s." % [caster.creature.creature_name, name, target.creature.creature_name])
-			else:
-				_log("%s usa %s em %s (sem efeito negativo pra purificar agora)." % [caster.creature.creature_name, name, target.creature.creature_name])
-
-		EffectCatalog.Kind.ENERGIZACAO:
-			var percent := clampf(magnitude / 100.0, 0.0, 1.0)
-			_refund_all_energy(target.creature, percent)
-			_log("%s usa %s e recupera energia de %s (%d%%)." % [caster.creature.creature_name, name, target.creature.creature_name, magnitude])
-
-		EffectCatalog.Kind.SOBREMANA:
-			## Reserva temporaria (interpretacao provisoria — ver CombatUnit.reserve_total).
-			target.add_guard(kind, duration_turns, magnitude)
-			_log("%s usa %s: %s ganha uma reserva de %d de mana por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, magnitude, duration_turns])
-
-		EffectCatalog.Kind.REVIGOR:
-			target.creature.vigor.modify(magnitude)
-			_log("%s usa %s e recupera %d de vigor em %s." % [caster.creature.creature_name, name, magnitude, target.creature.creature_name])
-
-		EffectCatalog.Kind.CAMUFLAGEM:
-			## O +1 no maximo vem de CombatUnit.effective_max_dodges(); aqui so'
-			## libera a esquiva extra ja nesta rodada.
-			target.dodges_remaining += 1
-			target.add_guard(kind, duration_turns, magnitude)
-			_log("%s usa %s: %s ganha +1 esquiva por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, duration_turns])
-
-		EffectCatalog.Kind.RESISTENCIA_MAGICA:
-			_apply_temp_defense(target, kind, DefenseData.Kind.MAGICA, duration_turns)
-			_log("%s usa %s: %s resiste a dano Magico por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, duration_turns])
-
-		EffectCatalog.Kind.RESISTENCIA_FISICA:
-			_apply_temp_defense(target, kind, DefenseData.Kind.FISICA, duration_turns)
-			_log("%s usa %s: %s resiste a dano Fisico por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, duration_turns])
-
-		EffectCatalog.Kind.RESISTENCIA_ARCANA:
-			_apply_temp_defense(target, kind, DefenseData.Kind.ARCANA, duration_turns)
-			_log("%s usa %s: %s resiste a dano Arcano por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, duration_turns])
-
-		EffectCatalog.Kind.INVISIBILIDADE:
-			target.add_guard(kind, duration_turns, magnitude)
-			_log("%s usa %s: %s fica fora da mira de inimigos por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, duration_turns])
-
-		EffectCatalog.Kind.RESSURREICAO:
-			target.add_guard(kind, duration_turns, magnitude)
-			_log("%s usa %s: se %s cair em combate nos proximos %d turnos, volta com metade da vida." % [caster.creature.creature_name, name, target.creature.creature_name, duration_turns])
-
-		EffectCatalog.Kind.REFORCO_FISICO, EffectCatalog.Kind.REFORCO_MAGICO, EffectCatalog.Kind.REFORCO_ARCANO:
-			target.add_guard(kind, duration_turns, magnitude)
-			var category_label := "Fisico"
-			if kind == EffectCatalog.Kind.REFORCO_MAGICO:
-				category_label = "Magico"
-			elif kind == EffectCatalog.Kind.REFORCO_ARCANO:
-				category_label = "Arcano"
-			_log("%s usa %s: dano %s de %s +%d%% por %d turnos." % [caster.creature.creature_name, name, category_label, target.creature.creature_name, magnitude, duration_turns])
-
-		EffectCatalog.Kind.REGENERACAO:
-			target.regen_turns += duration_turns
-			target.regen_amount = magnitude
-			_log("%s usa %s: %s regenera %d de vida por turno, por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, magnitude, duration_turns])
-
-		EffectCatalog.Kind.SOBREVIGOR:
-			## Reserva temporaria (interpretacao provisoria — ver CombatUnit.reserve_total).
-			target.add_guard(kind, duration_turns, magnitude)
-			_log("%s usa %s: %s ganha uma reserva de %d de vigor por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, magnitude, duration_turns])
-
-		EffectCatalog.Kind.PROTECAO:
-			target.add_guard(kind, duration_turns, magnitude)
-			_log("%s usa %s: %s fica protegido contra roubo de recursos por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, duration_turns])
-
-		EffectCatalog.Kind.CURA:
-			target.creature.vida.modify(magnitude)
-			_log("%s usa %s e cura %d de vida em %s." % [caster.creature.creature_name, name, magnitude, target.creature.creature_name])
-
-		EffectCatalog.Kind.ACELERACAO:
-			## Somado em CombatUnit.effective_movement(), nunca no CreatureData.
-			target.add_guard(kind, duration_turns, magnitude)
-			_log("%s usa %s: +%d de movimento em %s por %d turnos." % [caster.creature.creature_name, name, magnitude, target.creature.creature_name, duration_turns])
-
-		EffectCatalog.Kind.ABENCOAR:
-			target.add_guard(kind, duration_turns, magnitude)
-			_log("%s usa %s: +%d de acerto em %s por %d turnos." % [caster.creature.creature_name, name, magnitude, target.creature.creature_name, duration_turns])
-
-		_:
-			_log("%s tenta usar %s em %s, mas essa Guarda ainda nao tem mecanica implementada." % [caster.creature.creature_name, name, target.creature.creature_name])
-
-	_refresh_grid_ui()
-
-## Concede uma Defesa temporaria (Resistencia Fisica/Magica/Arcana) e registra
-## a Guarda pra _revert_expired_guard remove-la na expiracao.
-func _apply_temp_defense(target: CombatUnit, kind: EffectCatalog.Kind, defense_kind: DefenseData.Kind, duration_turns: int) -> void:
-	var defense := DefenseData.new()
-	defense.kind = defense_kind
-	target.temp_defenses.append(defense)
-	target.add_guard(kind, duration_turns, 0)
-
-func _remove_one_temp_defense(unit: CombatUnit, defense_kind: DefenseData.Kind) -> void:
-	for i in unit.temp_defenses.size():
-		if unit.temp_defenses[i].kind == defense_kind:
-			unit.temp_defenses.remove_at(i)
-			return
-
-## Chamado de _end_action logo apos tick_guards_end_of_turn() pra cada Guarda
-## que acabou de expirar. Quase todas sao so um flag/bonus consultado ao vivo
-## (has_guard()/guard_magnitude_sum() e os efetivos de CombatUnit —
-## Camuflagem/Aceleracao/Sobremana/Sobrevigor NAO tocam o CreatureData, entao
-## nao ha nada a desfazer). So as Resistencias guardam uma defesa temporaria
-## no CombatUnit que precisa sair junto.
-func _revert_expired_guard(unit: CombatUnit, guard: Dictionary) -> void:
-	var kind: int = guard["kind"]
-	match kind:
-		EffectCatalog.Kind.RESISTENCIA_MAGICA:
-			_remove_one_temp_defense(unit, DefenseData.Kind.MAGICA)
-		EffectCatalog.Kind.RESISTENCIA_FISICA:
-			_remove_one_temp_defense(unit, DefenseData.Kind.FISICA)
-		EffectCatalog.Kind.RESISTENCIA_ARCANA:
-			_remove_one_temp_defense(unit, DefenseData.Kind.ARCANA)
-		_:
-			pass
-	_log("O efeito de %s em %s termina." % [EffectCatalog.name_of(kind), unit.creature.creature_name])
-
-## --- Controles de Grupo (26, negativos) ---
-## Regra do sistema: no maximo 1 negativo ativo por alvo — aplicar um novo
-## SUBSTITUI o anterior. 10 deles tem duracao "Ataque Direto"/instantanea na
-## fonte (roubos, execucoes, justica/impureza, penetracao/perfuracao) e por
-## isso resolvem na hora sem ocupar o slot de efeito persistente; os outros
-## 16 usam active_negative_effect (com resistencia por CD+atributo ou
-## bloqueio por Guarda especifica, como a fonte descreve em "Necessario X").
-const INSTANT_GROUP_CONTROLS: Array = [
-	EffectCatalog.Kind.ROUBO_DE_ENERGIA, EffectCatalog.Kind.ROUBO_DE_VIDA, EffectCatalog.Kind.ROUBO_DE_VIGOR,
-	EffectCatalog.Kind.ROUBO_DE_RESISTENCIAS, EffectCatalog.Kind.EXECUCAO_VERDADEIRA, EffectCatalog.Kind.EXECUCAO_FALSA,
-	EffectCatalog.Kind.JUSTICA, EffectCatalog.Kind.IMPUREZA, EffectCatalog.Kind.PENETRACAO, EffectCatalog.Kind.PERFURACAO,
-]
-
-func _is_instant_group_control(kind: EffectCatalog.Kind) -> bool:
-	return INSTANT_GROUP_CONTROLS.has(kind)
-
-## 1d20 + soma dos atributos indicados >= cd conta como RESISTIU (efeito nao
-## aplica). Loga o resultado nos dois casos.
-func _roll_resistance(target: CombatUnit, cd: int, attrs: Array, kind: EffectCatalog.Kind) -> bool:
-	var roll := Dice.roll(20)
-	var total := roll
-	for attr in attrs:
-		total += target.get_attribute(attr)
-	var resisted := total >= cd
-	if resisted:
-		_log("%s resiste a %s! (%d contra CD %d)" % [target.creature.creature_name, EffectCatalog.name_of(kind), total, cd])
-	return resisted
-
-## "Necessario qualquer Guarda": QUALQUER Guarda ativa bloqueia e e' consumida.
-func _consume_any_guard_to_resist(target: CombatUnit, kind: EffectCatalog.Kind) -> bool:
-	if target.active_guards.is_empty():
-		return false
-	var blocking: Dictionary = target.active_guards[0]
-	target.remove_guard_at(0)
-	_log("%s usa %s pra resistir a %s!" % [target.creature.creature_name, EffectCatalog.name_of(blocking["kind"]), EffectCatalog.name_of(kind)])
-	return true
-
-## "Necessario X": so a Guarda X especifica bloqueia (e e' consumida).
-func _consume_guard_to_resist(target: CombatUnit, required_guard: EffectCatalog.Kind, kind: EffectCatalog.Kind) -> bool:
-	if not target.has_guard(required_guard):
-		return false
-	target.remove_one_guard(required_guard)
-	_log("%s usa %s pra resistir a %s!" % [target.creature.creature_name, EffectCatalog.name_of(required_guard), EffectCatalog.name_of(kind)])
-	return true
-
-## Testa se o alvo resiste a um Controle de Grupo PERSISTENTE (os instantaneos
-## fazem sua propria checagem em _apply_instant_group_control). Retorna true
-## se resistiu (efeito nao aplica).
-func _resist_group_control(target: CombatUnit, kind: EffectCatalog.Kind) -> bool:
-	var lvl := target.creature.level
-	match kind:
-		EffectCatalog.Kind.MUDEZ, EffectCatalog.Kind.RADIOATIVO, EffectCatalog.Kind.PROVOCAR, EffectCatalog.Kind.ENVENENADO:
-			return _consume_any_guard_to_resist(target, kind)
-		EffectCatalog.Kind.EPIDEMIA:
-			return _consume_guard_to_resist(target, EffectCatalog.Kind.PURIFICACAO, kind)
-		EffectCatalog.Kind.TRAICAO:
-			return _roll_resistance(target, 10 + lvl, [CombatAttributes.AttributeType.CARISMA], kind)
-		EffectCatalog.Kind.PESADELO, EffectCatalog.Kind.SONHO:
-			return _roll_resistance(target, 10 + lvl, [CombatAttributes.AttributeType.FORTUNA], kind)
-		EffectCatalog.Kind.CEGUEIRA, EffectCatalog.Kind.SURDEZ:
-			return _roll_resistance(target, 5 + lvl, [CombatAttributes.AttributeType.SENTIDOS], kind)
-		EffectCatalog.Kind.AFOGADO:
-			return _roll_resistance(target, 15 + lvl, [CombatAttributes.AttributeType.MAGIA, CombatAttributes.AttributeType.PERICIA], kind)
-		EffectCatalog.Kind.QUEIMADURA:
-			return _roll_resistance(target, 5 + lvl, [CombatAttributes.AttributeType.MAGIA, CombatAttributes.AttributeType.CONHECIMENTO], kind)
-		EffectCatalog.Kind.CONGELADO:
-			return _roll_resistance(target, 10 + lvl, [CombatAttributes.AttributeType.MAGIA, CombatAttributes.AttributeType.COMBATE], kind)
-		EffectCatalog.Kind.SUFOCADO:
-			return _roll_resistance(target, 10 + lvl, [CombatAttributes.AttributeType.MAGIA, CombatAttributes.AttributeType.SENTIDOS], kind)
-		EffectCatalog.Kind.AMALDICOAR:
-			return _roll_resistance(target, 15 + lvl, [CombatAttributes.AttributeType.COMBATE, CombatAttributes.AttributeType.MAGIA], kind)
-		_:
-			return false
-
-## CD "Classe de Esquiva Inimiga" usa o dodge_class de quem CASTOU, nao um
-## calculo por nivel — usado por Seducao/Execucao Falsa.
-func _resist_group_control_vs_caster(caster: CombatUnit, target: CombatUnit, kind: EffectCatalog.Kind) -> bool:
-	match kind:
-		EffectCatalog.Kind.SEDUCAO:
-			return _roll_resistance(target, caster.creature.dodge_class, [CombatAttributes.AttributeType.CARISMA], kind)
-		EffectCatalog.Kind.EXECUCAO_FALSA:
-			return _roll_resistance(target, caster.creature.dodge_class, [
-				CombatAttributes.AttributeType.COMBATE, CombatAttributes.AttributeType.MAGIA,
-				CombatAttributes.AttributeType.CONHECIMENTO, CombatAttributes.AttributeType.PERICIA,
-				CombatAttributes.AttributeType.RESISTENCIA, CombatAttributes.AttributeType.CARISMA,
-				CombatAttributes.AttributeType.FORTUNA, CombatAttributes.AttributeType.SENTIDOS,
-			], kind)
-		_:
-			return false
-
-## "Ate fim do combate" na fonte vira uma duracao bem longa (nao ha' um
-## conceito de "combate infinito" no sistema de turnos, entao uso um teto alto).
-const GROUP_CONTROL_INDEFINITE_TURNS := 999
-
-func _resolve_group_control_duration(kind: EffectCatalog.Kind, scaled_duration: int) -> int:
-	if EffectCatalog.DATA[kind]["duration"] == "Ate fim do combate":
-		return GROUP_CONTROL_INDEFINITE_TURNS
-	return scaled_duration
-
-## Os 16 Controles de Grupo com duracao persistente (multi-turno). Reaproveita
-## a infraestrutura que ja existe pra cada "sabor" de mecanica: atordoar
-## (stunned_turns), veneno (poison_turns/poison_damage), debuff de atributo
-## (apply_modifier) — active_negative_effect e' so o "marcador" que garante a
-## regra de 1-por-vez e permite Purificacao limpar.
-func _apply_group_control(caster: CombatUnit, target: CombatUnit, kind: EffectCatalog.Kind, magnitude: int, duration_turns: int) -> void:
-	var resisted := false
-	match kind:
-		EffectCatalog.Kind.SEDUCAO:
-			resisted = _resist_group_control_vs_caster(caster, target, kind)
-		_:
-			resisted = _resist_group_control(target, kind)
-	if resisted:
-		return
-
-	duration_turns = _resolve_group_control_duration(kind, duration_turns)
-	var name := EffectCatalog.name_of(kind)
-
-	if target.active_negative_effect != null:
-		_log("%s substitui o efeito anterior (%s) em %s." % [name, EffectCatalog.name_of(target.active_negative_effect["kind"]), target.creature.creature_name])
-	target.active_negative_effect = {"kind": kind, "turns_left": duration_turns, "magnitude": magnitude, "source": caster}
-
-	match kind:
-		EffectCatalog.Kind.TRAICAO, EffectCatalog.Kind.PESADELO, EffectCatalog.Kind.CONGELADO, EffectCatalog.Kind.SONHO:
-			target.stunned_turns += duration_turns
-			_log("%s usa %s em %s: perde os proximos %d turno(s)." % [caster.creature.creature_name, name, target.creature.creature_name, duration_turns])
-
-		EffectCatalog.Kind.MUDEZ:
-			_log("%s usa %s em %s: fica silenciado (so ataque basico/defender/fugir) por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, duration_turns])
-
-		EffectCatalog.Kind.CEGUEIRA:
-			_log("%s usa %s em %s: fica cego (todo ataque acerta) por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, duration_turns])
-
-		EffectCatalog.Kind.AFOGADO, EffectCatalog.Kind.RADIOATIVO, EffectCatalog.Kind.QUEIMADURA, EffectCatalog.Kind.EPIDEMIA, EffectCatalog.Kind.SUFOCADO, EffectCatalog.Kind.ENVENENADO:
-			target.poison_turns = duration_turns
-			target.poison_damage = magnitude
-			_log("%s usa %s em %s: %d de dano por turno, por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, magnitude, duration_turns])
-
-		EffectCatalog.Kind.SURDEZ:
-			target.apply_modifier(CombatAttributes.AttributeType.SENTIDOS, -magnitude, duration_turns)
-			_log("%s usa %s em %s: -%d de Sentidos por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, magnitude, duration_turns])
-
-		EffectCatalog.Kind.SEDUCAO:
-			target.apply_modifier(CombatAttributes.AttributeType.COMBATE, -magnitude, duration_turns)
-			_log("%s seduz %s: -%d de Combate por %d turnos." % [caster.creature.creature_name, target.creature.creature_name, magnitude, duration_turns])
-
-		EffectCatalog.Kind.AMALDICOAR:
-			target.apply_modifier(CombatAttributes.AttributeType.COMBATE, -magnitude, duration_turns)
-			target.apply_modifier(CombatAttributes.AttributeType.MAGIA, -magnitude, duration_turns)
-			_log("%s amaldicoa %s: -%d de Combate e Magia por %d turnos." % [caster.creature.creature_name, target.creature.creature_name, magnitude, duration_turns])
-
-		EffectCatalog.Kind.PROVOCAR:
-			_log("%s provoca %s: ele e' forcado a atacar %s por %d turnos." % [caster.creature.creature_name, target.creature.creature_name, caster.creature.creature_name, duration_turns])
-
-		_:
-			pass
-
-	_refresh_grid_ui()
-
-## Os 10 Controles de Grupo "instantaneos" (duracao Ataque Direto/1 na fonte)
-## — nao ocupam o slot de efeito negativo persistente, resolvem na hora.
-func _apply_instant_group_control(caster: CombatUnit, target: CombatUnit, kind: EffectCatalog.Kind, magnitude: int) -> void:
-	match kind:
-		EffectCatalog.Kind.ROUBO_DE_ENERGIA:
-			if _consume_guard_to_resist(target, EffectCatalog.Kind.PROTECAO, kind):
-				return
-			var stolen := 0
-			for stat in [target.creature.energia.mana, target.creature.energia.ki, target.creature.energia.usos, target.creature.energia.runas, target.creature.energia.bruxarias, target.creature.energia.feiticarias]:
-				var to_steal := magnitude
-				## Reserva de Sobremana conta como mana disponivel: sai primeiro,
-				## mesma regra do gasto (ver _spend_resource).
-				if stat == target.creature.energia.mana:
-					var from_reserve := to_steal - target.consume_reserve(EffectCatalog.Kind.SOBREMANA, to_steal)
-					stolen += from_reserve
-					to_steal -= from_reserve
-				var amount := mini(stat.current_value, to_steal)
-				stat.modify(-amount)
-				stolen += amount
-			_log("%s rouba %d de energia de %s!" % [caster.creature.creature_name, stolen, target.creature.creature_name])
-
-		EffectCatalog.Kind.ROUBO_DE_VIDA:
-			if _consume_guard_to_resist(target, EffectCatalog.Kind.PROTECAO, kind):
-				return
-			var amount := mini(target.creature.vida.current_value, magnitude)
-			target.creature.vida.modify(-amount)
-			caster.creature.vida.modify(amount)
-			_log("%s rouba %d de vida de %s!" % [caster.creature.creature_name, amount, target.creature.creature_name])
-
-		EffectCatalog.Kind.ROUBO_DE_VIGOR:
-			if _consume_guard_to_resist(target, EffectCatalog.Kind.PROTECAO, kind):
-				return
-			## Reserva de Sobrevigor sai primeiro (mesma regra do gasto); o
-			## ladrao recebe tudo no vigor base dele.
-			var from_reserve := magnitude - target.consume_reserve(EffectCatalog.Kind.SOBREVIGOR, magnitude)
-			var from_base := mini(target.creature.vigor.current_value, magnitude - from_reserve)
-			target.creature.vigor.modify(-from_base)
-			var amount := from_reserve + from_base
-			caster.creature.vigor.modify(amount)
-			_log("%s rouba %d de vigor de %s!" % [caster.creature.creature_name, amount, target.creature.creature_name])
-
-		EffectCatalog.Kind.ROUBO_DE_RESISTENCIAS:
-			if _consume_guard_to_resist(target, EffectCatalog.Kind.PROTECAO, kind) or _consume_guard_to_resist(target, EffectCatalog.Kind.PURIFICACAO, kind):
-				return
-			if target.temp_defenses.is_empty():
-				_log("%s tenta roubar uma resistencia de %s, mas ele nao tem nenhuma temporaria pra roubar." % [caster.creature.creature_name, target.creature.creature_name])
-			else:
-				var stolen_defense: DefenseData = target.temp_defenses.pop_back()
-				caster.temp_defenses.append(stolen_defense)
-				_log("%s rouba a %s de %s!" % [caster.creature.creature_name, DefenseData.kind_name(stolen_defense.kind), target.creature.creature_name])
-
-		EffectCatalog.Kind.EXECUCAO_VERDADEIRA:
-			if _consume_guard_to_resist(target, EffectCatalog.Kind.PURIFICACAO, kind):
-				return
-			_log("%s executa %s!" % [caster.creature.creature_name, target.creature.creature_name])
-			_deal_damage(target, target.creature.vida.current_value)
-
-		EffectCatalog.Kind.EXECUCAO_FALSA:
-			if _resist_group_control_vs_caster(caster, target, kind):
-				return
-			_log("%s finge um golpe fraco em %s, mas e' letal de verdade!" % [caster.creature.creature_name, target.creature.creature_name])
-			_deal_damage(target, target.creature.vida.current_value)
-
-		EffectCatalog.Kind.JUSTICA:
-			if _consume_guard_to_resist(target, EffectCatalog.Kind.PURIFICACAO, kind):
-				return
-			_deal_damage(target, magnitude)
-			_log("%s invoca Justica contra %s (%d de dano extra)!" % [caster.creature.creature_name, target.creature.creature_name, magnitude])
-
-		EffectCatalog.Kind.IMPUREZA:
-			if _consume_guard_to_resist(target, EffectCatalog.Kind.PURIFICACAO, kind):
-				return
-			target.poison_turns = maxi(target.poison_turns, 1)
-			target.poison_damage = magnitude
-			_log("%s corrompe %s com Impureza!" % [caster.creature.creature_name, target.creature.creature_name])
-
-		EffectCatalog.Kind.PENETRACAO, EffectCatalog.Kind.PERFURACAO:
-			if _consume_guard_to_resist(target, EffectCatalog.Kind.PURIFICACAO, kind):
-				return
-			_deal_damage(target, magnitude)
-			_log("%s causa %d de dano extra em %s com %s (ignora defesas)!" % [caster.creature.creature_name, magnitude, target.creature.creature_name, EffectCatalog.name_of(kind)])
-
-		_:
-			pass
-
-	_refresh_grid_ui()
-
-## --- Efeitos Especiais (18, negativos) ---
-## Mesma arquitetura dos Controles de Grupo persistentes (active_negative_effect,
-## 1 por vez, reaproveita stun/veneno/debuff de atributo) — so' 3 mecanicas
-## novas: silencio (INUTILIZACAO, ver SILENCE_NEGATIVE_KINDS), acerto
-## automatico (ILUSORIO/FLUTUAR, ver AUTO_HIT_NEGATIVE_KINDS) e vulnerabilidade
-## de dano (as 3 Fraquezas, ver _get_vulnerability_multiplier).
-func _resist_special_effect(target: CombatUnit, kind: EffectCatalog.Kind) -> bool:
-	var lvl := target.creature.level
-	match kind:
-		EffectCatalog.Kind.DESCARGA:
-			return _consume_guard_to_resist(target, EffectCatalog.Kind.PURIFICACAO, kind) or _consume_guard_to_resist(target, EffectCatalog.Kind.PROTECAO, kind)
-		EffectCatalog.Kind.SANGRAMENTO:
-			return _consume_guard_to_resist(target, EffectCatalog.Kind.REGENERACAO, kind) or _consume_guard_to_resist(target, EffectCatalog.Kind.PURIFICACAO, kind)
-		EffectCatalog.Kind.FRAQUEZA_ARCANA, EffectCatalog.Kind.FRAQUEZA_MAGICA, EffectCatalog.Kind.FRAQUEZA_FISICA:
-			return _consume_any_guard_to_resist(target, kind)
-		EffectCatalog.Kind.ABALADO:
-			return _consume_any_guard_to_resist(target, kind) or _roll_resistance(target, 15 + lvl, [CombatAttributes.AttributeType.CARISMA], kind)
-		EffectCatalog.Kind.INUTILIZACAO:
-			return _roll_resistance(target, 5 + lvl, [CombatAttributes.AttributeType.RESISTENCIA, CombatAttributes.AttributeType.PERICIA], kind)
-		EffectCatalog.Kind.LOUCURA:
-			return _roll_resistance(target, 10 + lvl, [CombatAttributes.AttributeType.CONHECIMENTO], kind)
-		EffectCatalog.Kind.PRISAO:
-			return _roll_resistance(target, 5 + lvl, [CombatAttributes.AttributeType.RESISTENCIA, CombatAttributes.AttributeType.COMBATE, CombatAttributes.AttributeType.MAGIA, CombatAttributes.AttributeType.PERICIA], kind)
-		EffectCatalog.Kind.LENTIDAO:
-			return _roll_resistance(target, 5 + lvl, [CombatAttributes.AttributeType.SENTIDOS, CombatAttributes.AttributeType.RESISTENCIA], kind)
-		EffectCatalog.Kind.ANEMICO:
-			return _roll_resistance(target, 15 + lvl, [CombatAttributes.AttributeType.CONHECIMENTO], kind)
-		EffectCatalog.Kind.EMBURRECIDO:
-			return _roll_resistance(target, 15 + lvl, [CombatAttributes.AttributeType.RESISTENCIA], kind)
-		EffectCatalog.Kind.AMEDRONTADO:
-			return _roll_resistance(target, 10 + lvl, [CombatAttributes.AttributeType.CARISMA], kind)
-		EffectCatalog.Kind.ILUSORIO:
-			return _roll_resistance(target, 15 + lvl, [CombatAttributes.AttributeType.SENTIDOS, CombatAttributes.AttributeType.CARISMA], kind)
-		EffectCatalog.Kind.NECROSE:
-			return _roll_resistance(target, 15 + lvl, [CombatAttributes.AttributeType.RESISTENCIA, CombatAttributes.AttributeType.FORTUNA], kind)
-		EffectCatalog.Kind.ATORDOAMENTO:
-			return _roll_resistance(target, 5 + lvl, [CombatAttributes.AttributeType.RESISTENCIA, CombatAttributes.AttributeType.SENTIDOS], kind)
-		EffectCatalog.Kind.DESLEIXO:
-			return _roll_resistance(target, 5 + lvl, [CombatAttributes.AttributeType.SENTIDOS, CombatAttributes.AttributeType.COMBATE, CombatAttributes.AttributeType.MAGIA], kind)
-		EffectCatalog.Kind.FLUTUAR:
-			return _roll_resistance(target, 10 + lvl, [CombatAttributes.AttributeType.RESISTENCIA, CombatAttributes.AttributeType.MAGIA], kind)
-		_:
-			return false
-
-func _apply_special_effect(caster: CombatUnit, target: CombatUnit, kind: EffectCatalog.Kind, magnitude: int, duration_turns: int) -> void:
-	if _resist_special_effect(target, kind):
-		return
-
-	duration_turns = _resolve_group_control_duration(kind, duration_turns)
-	var name := EffectCatalog.name_of(kind)
-
-	if target.active_negative_effect != null:
-		_log("%s substitui o efeito anterior (%s) em %s." % [name, EffectCatalog.name_of(target.active_negative_effect["kind"]), target.creature.creature_name])
-	target.active_negative_effect = {"kind": kind, "turns_left": duration_turns, "magnitude": magnitude, "source": caster}
-
-	match kind:
-		EffectCatalog.Kind.DESCARGA, EffectCatalog.Kind.PRISAO, EffectCatalog.Kind.ATORDOAMENTO:
-			target.stunned_turns += duration_turns
-			_log("%s usa %s em %s: perde os proximos %d turno(s)." % [caster.creature.creature_name, name, target.creature.creature_name, duration_turns])
-
-		EffectCatalog.Kind.SANGRAMENTO, EffectCatalog.Kind.ANEMICO, EffectCatalog.Kind.NECROSE:
-			target.poison_turns = duration_turns
-			target.poison_damage = magnitude
-			_log("%s usa %s em %s: %d de dano por turno, por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, magnitude, duration_turns])
-
-		EffectCatalog.Kind.LOUCURA, EffectCatalog.Kind.AMEDRONTADO, EffectCatalog.Kind.DESLEIXO:
-			target.apply_modifier(CombatAttributes.AttributeType.COMBATE, -magnitude, duration_turns)
-			_log("%s usa %s em %s: -%d de Combate por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, magnitude, duration_turns])
-
-		EffectCatalog.Kind.EMBURRECIDO:
-			target.apply_modifier(CombatAttributes.AttributeType.PERICIA, -magnitude, duration_turns)
-			_log("%s usa %s em %s: -%d de Pericia por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, magnitude, duration_turns])
-
-		EffectCatalog.Kind.ABALADO:
-			target.apply_modifier(CombatAttributes.AttributeType.RESISTENCIA, -magnitude, duration_turns)
-			_log("%s usa %s em %s: -%d de Resistencia por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, magnitude, duration_turns])
-
-		EffectCatalog.Kind.LENTIDAO:
-			## Subtraido em CombatUnit.effective_movement() enquanto este for o
-			## active_negative_effect — Purificacao/substituicao/fim da luta
-			## devolvem o movimento sozinhos, o CreatureData nunca muda.
-			_log("%s usa %s em %s: -%d de movimento por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, magnitude, duration_turns])
-
-		EffectCatalog.Kind.INUTILIZACAO:
-			_log("%s usa %s em %s: fica incapaz de usar tecnicas com custo por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, duration_turns])
-
-		EffectCatalog.Kind.ILUSORIO, EffectCatalog.Kind.FLUTUAR:
-			_log("%s usa %s em %s: qualquer ataque acerta em cheio por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, duration_turns])
-
-		EffectCatalog.Kind.FRAQUEZA_ARCANA, EffectCatalog.Kind.FRAQUEZA_MAGICA, EffectCatalog.Kind.FRAQUEZA_FISICA:
-			_log("%s usa %s em %s: +50%% de dano recebido daquela categoria por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, duration_turns])
-
-		_:
-			pass
-
-	_refresh_grid_ui()
-
-## Desfaz o mecanismo por baixo de um Controle de Grupo/Efeito Especial
-## persistente que acabou de expirar (chamado de _end_action). Os "de veneno"
-## encerram poison_turns na forca (caso o marcador expire antes/depois do
-## proprio contador por qualquer motivo de sincronia). Lentidao nao precisa de
-## nada aqui: e' derivada de active_negative_effect em
-## CombatUnit.effective_movement(), entao some sozinha quando o marcador sai.
-func _revert_expired_negative_effect(unit: CombatUnit, negative: Dictionary) -> void:
-	var kind: int = negative["kind"]
-	match kind:
-		EffectCatalog.Kind.AFOGADO, EffectCatalog.Kind.RADIOATIVO, EffectCatalog.Kind.QUEIMADURA, EffectCatalog.Kind.EPIDEMIA, EffectCatalog.Kind.SUFOCADO, EffectCatalog.Kind.ENVENENADO, EffectCatalog.Kind.IMPUREZA, EffectCatalog.Kind.SANGRAMENTO, EffectCatalog.Kind.ANEMICO, EffectCatalog.Kind.NECROSE:
-			unit.poison_turns = 0
-		_:
-			pass
-	_log("O efeito de %s em %s termina." % [EffectCatalog.name_of(kind), unit.creature.creature_name])
-
-## Se a habilidade estiver marcada com use_level_scaling, magnitude e duracao
-## vem de EffectLevelScaling (faixas de nivel 1-5/6-10/.../26-30) em vez dos
-## valores fixos exportados na propria AbilityData. has_catalog_reference
-## decide se a execucao real vem do EffectCatalog novo (Guardas etc, via
-## _apply_catalog_effect) ou do sistema mecanico antigo de 7 efeitos (effect/
-## _apply_effect) — o antigo continua sendo o padrao pra nao quebrar .tres existentes.
-func _use_special_ability(ability: AbilityData, target: CombatUnit) -> void:
-	var magnitude := ability.magnitude
-	var duration_turns := EFFECT_DURATION_TURNS
-	if ability.use_level_scaling:
-		magnitude = EffectLevelScaling.scale_magnitude(ability.magnitude, current_unit.creature.level)
-		duration_turns = EffectLevelScaling.scale_duration_turns(current_unit.creature.level)
-
-	if ability.has_catalog_reference:
-		_apply_catalog_effect(current_unit, target, ability.catalog_effect, magnitude, duration_turns)
-	else:
-		_apply_effect(current_unit.creature.creature_name, ability.ability_name, ability.effect, magnitude, target, duration_turns)
-	_end_action()
-
-func _try_flee() -> void:
-	if network_mode == "client":
-		_send_remote_action({"kind": "flee"})
-		return
-	var roll := Dice.roll(20)
-	if roll == 1:
-		_log("%s tira 1 tentando fugir — falha critica!" % current_unit.creature.creature_name)
-		_guaranteed_counter_attack(_closest_enemy_of(current_unit), current_unit)
-	elif roll == 20:
-		current_unit.has_fled = true
-		if current_unit.team == TEAM_PLAYER:
-			_player_chose_flee = true
-		_log("%s tira 20 e foge do combate com sucesso garantido!" % current_unit.creature.creature_name)
-	elif roll > 10:
-		current_unit.has_fled = true
-		if current_unit.team == TEAM_PLAYER:
-			_player_chose_flee = true
-		_log("%s fugiu do combate! (rolou %d)" % [current_unit.creature.creature_name, roll])
-	else:
-		_log("%s tentou fugir mas falhou. (rolou %d)" % [current_unit.creature.creature_name, roll])
-	_end_action()
-
-func _end_action() -> void:
-	for child in action_panel.get_children():
-		child.queue_free()
-	for child in main_action_menu.get_children():
-		child.queue_free()
-	if current_unit != null:
-		current_unit.tick_end_of_turn()
-		for expired_guard in current_unit.tick_guards_end_of_turn():
-			_revert_expired_guard(current_unit, expired_guard)
-		var expired_negative = current_unit.tick_negative_effect_end_of_turn()
-		if expired_negative != null:
-			_revert_expired_negative_effect(current_unit, expired_negative)
-	_start_next_turn()
-
-## Decisao da IA: primeiro tenta se posicionar numa celula elevada colada ao
-## alvo (neutraliza ou inverte a desvantagem de atacar de baixo — ver
-## _find_height_advantage_move). So depois disso entra a logica de perseguir
-## (que pode contornar obstaculos) ate ficar colada no alvo; se a rota exigir
-## um desvio grande demais (ou nem existir), prefere atacar uma arvore em pe
-## que esteja no caminho — especialmente se derruba-la vai deixar a arvore
-## cair em cima do alvo — em vez de insistir em rodear.
+## IA dos inimigos (Story 1.9): a decisão mora no CombatAI; a cena só manda o
+## comando pelo mesmo submit() do jogador.
+## Story 2.4: com aluno na luta, cada passo da IA espera
+## BalanceConfig.enemy_step_delay_sec (e o menu do aluno fechar), para dar para
+## intervir no turno inimigo. Sem aluno continua síncrono (luta igual, mesmo
+## hash das fumaças).
 func _run_ai_turn() -> void:
-	var target := _get_forced_taunt_target(current_unit)
-	if target == null:
-		target = _closest_enemy_of(current_unit)
-	if target == null:
-		_end_action()
+	if not state.has_student():
+		controller.submit(controller.ai.next_command(current_unit))
 		return
+	_ai_step_token += 1
+	var token := _ai_step_token
+	get_tree().create_timer(BalanceConfig.current().enemy_step_delay_sec).timeout.connect(_on_ai_step_timeout.bind(token))
 
-	var height_path := _find_height_advantage_move(current_unit, target)
-	if not height_path.is_empty():
-		current_unit.grid_pos = height_path[height_path.size() - 1]
-		_log("%s busca uma posicao elevada pra atacar com vantagem." % current_unit.creature.creature_name)
-		_refresh_grid_ui()
 
-	var dist := _grid_distance(current_unit.grid_pos, target.grid_pos)
-	if dist > 1:
-		var path := _bfs_path_to_adjacent(current_unit.grid_pos, target.grid_pos)
-		var detour_is_short := not path.is_empty() and path.size() <= dist + AI_DETOUR_ALLOWANCE
-
-		if not detour_is_short:
-			var blocking_tree := _find_attackable_tree_towards(current_unit, target)
-			if blocking_tree != INVALID_CELL:
-				_log("%s desiste de rodear e ataca a arvore no caminho." % current_unit.creature.creature_name)
-				_attack_tree(current_unit, blocking_tree)
-				return
-
-		if path.is_empty():
-			_end_action()
-			return
-
-		## Movimento efetivo pode ser 0 (Lentidao) — sem o guard, path[-1]
-		## teleportaria a IA pro fim do caminho.
-		var steps := mini(path.size(), current_unit.effective_movement())
-		if steps > 0:
-			current_unit.grid_pos = path[steps - 1]
-			_log("%s se aproxima." % current_unit.creature.creature_name)
-			_refresh_grid_ui()
-			dist = _grid_distance(current_unit.grid_pos, target.grid_pos)
-
-	if dist <= 1:
-		_use_basic_attack(target)
-	else:
-		_end_action()
-
-## Provocar: se a unidade estiver provocada e quem provocou ainda estiver
-## vivo, ela e' forcada a mirar nele em vez do inimigo mais proximo.
-func _get_forced_taunt_target(unit: CombatUnit) -> CombatUnit:
-	if unit.active_negative_effect == null or unit.active_negative_effect["kind"] != EffectCatalog.Kind.PROVOCAR:
-		return null
-	var source = unit.active_negative_effect.get("source")
-	if source is CombatUnit and source.is_alive():
-		return source
-	return null
-
-## Ignora unidades invisiveis (Guarda Invisibilidade) como alvo — a IA nao
-## consegue mira-las enquanto durar.
-func _closest_enemy_of(unit: CombatUnit) -> CombatUnit:
-	var best: CombatUnit = null
-	var best_dist := 9999
-	for u in units:
-		if u.team != unit.team and u.is_alive() and not u.has_guard(EffectCatalog.Kind.INVISIBILIDADE):
-			var d := _grid_distance(unit.grid_pos, u.grid_pos)
-			if d < best_dist:
-				best_dist = d
-				best = u
-	return best
-
-## Busca em largura (8 direcoes, custo 1 por celula) evitando obstaculos que
-## bloqueiam movimento e celulas ocupadas por outras unidades. Retorna o
-## caminho completo (sem contar a celula de partida) ate a celula MAIS
-## PROXIMA que fique colada ao alvo, ou um array vazio se nao existir rota.
-func _bfs_path_to_adjacent(from: Vector2i, target: Vector2i) -> Array[Vector2i]:
-	if _grid_distance(from, target) <= 1:
-		return []
-
-	var came_from := {}
-	var visited := {from: true}
-	var queue: Array[Vector2i] = [from]
-	var goal := INVALID_CELL
-
-	while not queue.is_empty():
-		var current: Vector2i = queue.pop_front()
-		if _grid_distance(current, target) == 1:
-			goal = current
-			break
-		for dx in [-1, 0, 1]:
-			for dy in [-1, 0, 1]:
-				if dx == 0 and dy == 0:
-					continue
-				var next_pos := current + Vector2i(dx, dy)
-				if not _is_valid_cell(next_pos) or visited.has(next_pos) or _is_movement_blocked(next_pos) or _unit_at(next_pos) != null:
-					continue
-				visited[next_pos] = true
-				came_from[next_pos] = current
-				queue.append(next_pos)
-
-	if goal == INVALID_CELL:
-		return []
-
-	var path: Array[Vector2i] = []
-	var step := goal
-	while step != from:
-		path.push_front(step)
-		step = came_from[step]
-	return path
-
-## Mesma busca em largura de _bfs_path_to_adjacent, mas mirando numa celula
-## EXATA (nao "qualquer uma colada") — usado pra IA subir numa celula
-## elevada especifica (ver _find_height_advantage_move).
-func _bfs_path_to_exact_cell(from: Vector2i, destination: Vector2i) -> Array[Vector2i]:
-	if from == destination or _is_movement_blocked(destination):
-		return []
-	var occupant := _unit_at(destination)
-	if occupant != null and occupant.grid_pos != from:
-		return []
-
-	var came_from := {}
-	var visited := {from: true}
-	var queue: Array[Vector2i] = [from]
-	var found := false
-
-	while not queue.is_empty():
-		var current: Vector2i = queue.pop_front()
-		if current == destination:
-			found = true
-			break
-		for dx in [-1, 0, 1]:
-			for dy in [-1, 0, 1]:
-				if dx == 0 and dy == 0:
-					continue
-				var next_pos := current + Vector2i(dx, dy)
-				if not _is_valid_cell(next_pos) or visited.has(next_pos) or _is_movement_blocked(next_pos) or _unit_at(next_pos) != null:
-					continue
-				visited[next_pos] = true
-				came_from[next_pos] = current
-				queue.append(next_pos)
-
-	if not found:
-		return []
-
-	var path: Array[Vector2i] = []
-	var step := destination
-	while step != from:
-		path.push_front(step)
-		step = came_from[step]
-	return path
-
-## Se a IA estiver numa celula MAIS BAIXA que o alvo (desvantagem: -5 pra
-## acertar), procura entre as celulas coladas ao alvo uma que neutralize
-## (mesma altura) ou inverta (mais alta: +5 e dano dobrado) essa desvantagem,
-## e so' considera se der pra alcanca-la dentro do movimento deste turno.
-## Prefere a mais alta entre as opcoes alcancaveis. Retorna vazio se a IA ja
-## estiver bem posicionada ou se nao achar nenhuma opcao alcancavel — nesse
-## caso quem chamou segue com o comportamento normal (perseguir/atacar de
-## onde estiver, mesmo em desvantagem).
-func _find_height_advantage_move(unit: CombatUnit, target: CombatUnit) -> Array[Vector2i]:
-	var target_height := _get_height(target.grid_pos)
-	if _get_height(unit.grid_pos) >= target_height:
-		return []
-
-	var best_path: Array[Vector2i] = []
-	var best_height := target_height - 1
-
-	for dx in [-1, 0, 1]:
-		for dy in [-1, 0, 1]:
-			if dx == 0 and dy == 0:
-				continue
-			var candidate := target.grid_pos + Vector2i(dx, dy)
-			if not _is_valid_cell(candidate):
-				continue
-			var candidate_height := _get_height(candidate)
-			if candidate_height < target_height or candidate_height <= best_height:
-				continue
-
-			var path := _bfs_path_to_exact_cell(unit.grid_pos, candidate)
-			if path.is_empty() or path.size() > unit.effective_movement():
-				continue
-
-			best_height = candidate_height
-			best_path = path
-
-	return best_path
-
-## Escolhe uma arvore em pe colada a IA pra atacar quando o caminho normal
-## esta bloqueado ou e' longo demais. Prioriza uma cuja queda (sentido oposto
-## a IA, a mesma regra de _fell_tree) vai acertar exatamente a celula do
-## alvo; na falta de uma "perfeita", qualquer arvore adjacente serve pra
-## tentar abrir caminho.
-func _find_attackable_tree_towards(unit: CombatUnit, target: CombatUnit) -> Vector2i:
-	var fallback := INVALID_CELL
-	var to_target := target.grid_pos - unit.grid_pos
-	for dx in [-1, 0, 1]:
-		for dy in [-1, 0, 1]:
-			if dx == 0 and dy == 0:
-				continue
-			var pos := unit.grid_pos + Vector2i(dx, dy)
-			if not _is_standing_tree(pos):
-				continue
-			if pos + Vector2i(dx, dy) == target.grid_pos:
-				return pos
-			## Fallback so considera arvores que nao fiquem no sentido
-			## totalmente oposto ao alvo (produto escalar >= 0) — nao faz
-			## sentido cortar uma arvore as costas do alvo.
-			if fallback == INVALID_CELL and (dx * to_target.x + dy * to_target.y) >= 0:
-				fallback = pos
-	return fallback
+func _on_ai_step_timeout(token: int) -> void:
+	if token != _ai_step_token or not is_inside_tree():
+		return
+	if _student_menu != null and _student_menu.is_open():
+		_ai_waiting_for_menu = true
+		return
+	if controller.phase() != CombatController.Phase.AWAITING_COMMAND or current_unit == null or not _is_ai_controlled(current_unit):
+		return
+	controller.submit(controller.ai.next_command(current_unit))
 
 func _grid_distance(a: Vector2i, b: Vector2i) -> int:
-	return maxi(absi(a.x - b.x), absi(a.y - b.y))
+	return CombatState.grid_distance(a, b)
 
 func _unit_at(pos: Vector2i) -> CombatUnit:
-	for u in units:
-		if u.is_alive() and u.grid_pos == pos:
-			return u
-	return null
-
-func _get_resource_stat(unit: CombatUnit, cost_type: AttackData.CostType) -> Stat:
-	match cost_type:
-		AttackData.CostType.VIGOR: return unit.creature.vigor
-		AttackData.CostType.MANA: return unit.creature.energia.mana
-		AttackData.CostType.KI: return unit.creature.energia.ki
-		AttackData.CostType.USOS: return unit.creature.energia.usos
-		AttackData.CostType.RUNAS: return unit.creature.energia.runas
-		AttackData.CostType.BRUXARIAS: return unit.creature.energia.bruxarias
-		AttackData.CostType.FEITICARIAS: return unit.creature.energia.feiticarias
-		_: return null
-
-## Guarda cuja reserva temporaria cobre esse custo (Sobremana → Mana,
-## Sobrevigor → Vigor), ou -1 se nenhuma.
-func _reserve_guard_for(cost_type: AttackData.CostType) -> int:
-	match cost_type:
-		AttackData.CostType.MANA: return EffectCatalog.Kind.SOBREMANA
-		AttackData.CostType.VIGOR: return EffectCatalog.Kind.SOBREVIGOR
-		_: return -1
-
-func _has_enough_resource(unit: CombatUnit, cost_type: AttackData.CostType, amount: int) -> bool:
-	var stat := _get_resource_stat(unit, cost_type)
-	if stat == null:
-		return true
-	var reserve_kind := _reserve_guard_for(cost_type)
-	var reserve := unit.reserve_total(reserve_kind) if reserve_kind >= 0 else 0
-	return stat.current_value + reserve >= amount
-
-## A reserva temporaria (Sobremana/Sobrevigor) e' gasta primeiro; so' o que
-## sobrar sai do recurso base da criatura.
-func _spend_resource(unit: CombatUnit, cost_type: AttackData.CostType, amount: int) -> void:
-	var stat := _get_resource_stat(unit, cost_type)
-	if stat == null:
-		return
-	var reserve_kind := _reserve_guard_for(cost_type)
-	var rest := unit.consume_reserve(reserve_kind, amount) if reserve_kind >= 0 else amount
-	stat.modify(-rest)
-
-func _cost_type_name(cost_type: AttackData.CostType) -> String:
-	match cost_type:
-		AttackData.CostType.NENHUM: return "Gratis"
-		AttackData.CostType.VIGOR: return "Vigor"
-		AttackData.CostType.MANA: return "Mana"
-		AttackData.CostType.KI: return "Ki"
-		AttackData.CostType.USOS: return "Usos"
-		AttackData.CostType.RUNAS: return "Runas"
-		AttackData.CostType.BRUXARIAS: return "Bruxarias"
-		AttackData.CostType.FEITICARIAS: return "Feiticarias"
-		_: return ""
+	return state.unit_at(pos)

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="RaceData" format=3]
+
+[ext_resource type="Script" path="res://resources/student/race_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"fada"
+name_key = "RACE.FADA"
+fixed_bonuses = {1: 2, 5: 1}
+fixed_penalties = {0: 1}
+choice_plus_count = 0
+choice_minus_count = 0

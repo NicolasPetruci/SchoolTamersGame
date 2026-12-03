@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="BalanceConfig" format=3 uid="uid://bbxn2s5qo8cfq"]
+
+[ext_resource type="Script" path="res://resources/balance/balance_config.gd" id="1_balance"]
+
+[resource]
+script = ExtResource("1_balance")
+effect_duration_turns = 3
+bonus_actions_per_combat = 3
+xp_percent_of_enemy_level = 0.1
+category_weakness_multiplier = 1.5
+flee_threshold = 10
+arena_min_width = 7
+arena_max_width = 20
+arena_min_height = 5
+arena_max_height = 20
+arena_max_corner_cut = 4
+arena_hole_ratio = 0.14
+rock_height = 1
+min_obstacles = 4
+max_obstacles = 7
+tree_min_hp = 1
+tree_max_hp = 5
+tree_fall_damage_dice = 6
+litter_chance = 0.3
+litter_die = 4
+max_wild_enemies = 4
+mixed_group_chance = 0.2
+mixed_group_extra_die = 2
+wild_species_pool = Array[StringName]([&"slime", &"lobo_sombrio", &"fera_vermelha"])
+initial_wild_species = &"fera_vermelha"
+debug_player_species = &"slime"
+debug_enemy_species = &"lobo_sombrio"
+coop_player_species = Array[StringName]([&"slime", &"lobo_sombrio"])
+coop_client_enemy_placeholder = &"slime"
+student_attribute_die = 4
+student_max_level = 15
+enemy_step_delay_sec = 0.6

@@ -9,7 +9,7 @@ const LitReceiver := preload("res://common/lit_receiver.gd")
 @export var speed: float = 160.0
 
 ## Monstro com que o jogador comeca o jogo (so entra em combate, nao aparece no mapa).
-@export var starter_creature: CreatureData = preload("res://resources/creature/exemplo_starter.tres")
+@export var starter_creature: CreatureData = preload("res://data/species/dragao_do_fim_filhote.tres")
 
 ## Item de cura com que o jogador comeca a bolsa.
 @export var starter_healing_item: ItemData = preload("res://resources/healing_item/exemplo_pocao_pequena.tres")
@@ -52,7 +52,14 @@ func _ready() -> void:
 		data = SaveManager.pending_load_data.player_data
 		position = SaveManager.pending_load_data.overworld_position
 		SaveManager.pending_load_data = null
+		## Save da 2.1: aluno sem Vida/Vigor/Energia ganha os da classe (Story 2.3).
+		StudentProgression.ensure_resources(data.student)
 	else:
+		## Jogo novo vindo da criação do aluno (Story 2.1).
+		if GameState.pending_student != null:
+			data.student = GameState.pending_student
+			data.player_name = GameState.pending_student.student_name
+			GameState.pending_student = null
 		if data.inventory.tamed_creatures.is_empty():
 			data.inventory.add_creature(starter_creature.duplicate(true))
 		if data.inventory.healing_items.is_empty():

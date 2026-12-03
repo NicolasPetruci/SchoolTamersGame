@@ -14,5 +14,79 @@ Achados reais que já existiam antes da mudança que os revelou. Cada item cita 
 
 - **Espaço abre a bolsa do overworld durante o combate.** `main.gd:_unhandled_input` (`toggle_bag`) não checa `in_combat`; a bolsa (layer 10) fica atrás do combate (20) e aparece no fim da luta, com botão Salvar — dá pra salvar criaturas com vida 0 no meio da luta.
 - **XP dividida inclui criaturas que caíram.** `_apply_victory_xp` reparte entre todas de `_player_creatures_used`. Com a troca obrigatória, vencer depois de perder uma criatura ficou possível: a caída leva parte da XP (e pode subir de nível com vida 0). Decidir a regra com o usuário.
-- **Criatura que saiu pelo Portal do Fim pode voltar por troca voluntária.** Ela vai viva para o banco; a regra "saída de campo" não diz se é definitiva.
+- **Criatura que saiu pelo Portal do Fim pode voltar por troca voluntária.** Ela vai viva para o banco; a regra "saída de campo" não diz se é definitiva. **Resolvido na Story 1.10:** fica fora até o fim da luta (`CombatState.creatures_out`); nenhuma troca a traz de volta.
 - **Cliente coop nunca remove a cópia do monstro** (sem RPC de despawn) e não vê a transparência da recarga.
+
+## Deferred from: code review of 1-1-projeto-na-4-7-2-com-testes-e-ferramentas-base (2026-11-29)
+
+- **Cache estático compartilhado do `BalanceConfig`:** alterar `BalanceConfig.current()` em teste ou ferramenta de debug vaza para todo o jogo e deixa os testes dependentes de ordem. Motivo: não há mutação hoje; tratar quando surgir o primeiro teste que ajusta balanceamento (adicionar um gancho de reset/override).
+- **Sem validação dos valores do `BalanceConfig`:** mín > máx (obstáculos, HP de árvore, tamanho de arena), dado 0 em `tree_fall_damage_dice`, corte de canto grande demais. Motivo: o validador de conteúdo chega com o `ContentDB` (Story 1.11).
+- **Host e cliente com `balance.tres` diferentes no PvP:** os valores deixaram de ser constantes compiladas. Motivo: checagem de versão do jogo no lobby do PvP (Epic 8).
+
+## Deferred from: code review of 1-2-dados-com-seed-e-regras-de-acerto-testaveis (2026-11-29)
+
+- Renovação de esquivas por rodada (AC5) sem teste automatizado; a lógica vive no `combat.gd` (linhas ~440 e ~1388). Testar quando o estado/controlador sair do `combat.gd` (Story 1.4).
+- Consequências do 1 e 20 naturais (dano ×2, custo gasto ou não, contra-ataque) sem teste; continuam inline nas ações. Cobrir com a Story 1.3 (dano).
+- Empate de iniciativa sem regra estável: `sort_custom` não é estável. Igual a antes; definir regra de desempate se o GDD pedir.
+- Pool de criaturas vazio ou grade de tamanho 0 agora falham em silêncio (`Dice.range_i(0, -1)`) em vez do erro de módulo por zero. Entra na validação de config (Story 1.11).
+- `Dice.world` é um `RandomNumberGenerator` público e cru: pode ser reatribuído ou usado no combate por engano. Avaliar um wrapper quando o overworld virar sistema próprio.
+
+## Deferred from: code review of 1-3-dano-completo-com-fraqueza-2-e-matriz-de-tipos (2026-11-29)
+
+- Nota do Rei do Fim mostra "+N%" mesmo quando a fúria já está no teto (`rage_cap_percent`). Já era assim antes.
+- Prévia de dano do tooltip (`combat.gd:_attack_tooltip`) ignora a matriz de tipos (agora pode errar muito: ×0,25, ×2,25, 0) e soma atributo negativo sem `max(attr, 0)`. Resolver junto com a conta na tela (Story 1.6), usando `CombatRules.resolve_damage`.
+- Dados de exemplo caem nos extremos da matriz: selvagens fazem ×0,25 na Fagulha (Dracônicos/Celestiais) e a Fera Vermelha (Bestas) não fere o Lobo Sombrio (Bestas/Espirituais). Revisar o balanceamento com o conteúdo real (Story 1.11 / bestiário).
+
+## Deferred from: code review of 1-4-estado-e-controlador-de-combate-por-comandos (2026-11-29)
+
+- O movimento da IA (`move` com `ai_reason`) pula a validação de célula ocupada/bloqueada e do orçamento de movimento, como no protótipo. Validar quando o movimento for para o controlador (Story 1.5). O host não repassa `ai_reason` vindo do cliente. **Resolvido na Story 1.9:** o orçamento vale para a IA também.
+- Host e cliente em versões diferentes: o formato do pedido mudou (`type`/`cell`); uma ação desconhecida é ignorada só com aviso no log. Entra na checagem de versão do lobby (Epic 8).
+
+## Deferred from: code review of 1-5-acoes-movimento-e-camera-no-controlador (2026-11-29)
+
+- O comando `move` com `ai_reason` pula o orçamento de movimento e o controlador não confere se o ator é controlado pela IA. A rede não repassa `ai_reason`, então só código local pode usar. A célula já é validada para todos. Resolver junto com a regra de movimento da IA (Story 1.9). **Resolvido na Story 1.9:** o orçamento vale para a IA também; `ai_reason` só escolhe o texto.
+
+## Deferred from: code review of 1-6-rolagens-visiveis-com-a-conta (2026-11-29)
+
+- O log de rolagens começa fechado e não tem atalho (o EXPERIENCE.md pede Select / L e "aberto por padrão" no perfil Mesa); aberto, cobre parte da HUD do canto esquerdo. Resolver com o visual e os controles finais do combate (Epic 9).
+- Os textos do popup montados com `tr()` na criação (botão e título do log) não mudam se o idioma mudar com o jogo aberto. Resolver com a troca de idioma (Story 4.11).
+
+## Deferred from: code review of 1-7-arena-procedural-e-terreno-no-novo-modulo (2026-11-29)
+
+- `hit_landed` informa o dano rolado mesmo quando uma Guarda (Sobrevida, Ressurreição) ou o Portal do Fim impede o dano — vale para todos os golpes, não só a queda de árvore. Revisar junto com os efeitos (Story 1.8), quando o `deal_damage` puder dizer quanto dano entrou.
+
+## Deferred from: code review of 1-8-os-64-efeitos-do-soh-no-estado-de-combate (2026-11-29)
+
+- Defesa temporária órfã: uma Guarda de Resistência gasta para resistir (`_consume_any_guard_to_resist`) sai sem remover sua `DefenseData`, e o Roubo de Resistências passa a defesa para o lançador sem Guarda — a defesa fica até o fim da luta. Não vaza para o `CreatureData`; regra do protótipo, decidir com o autor.
+- Roubo de Vida tira vida com `vida.modify` direto, sem `deal_damage`: ignora Ressurreição/Sobrevida/Portal do Fim e não dispara `unit_fell`.
+- Mortes por efeito (Execução Verdadeira/Falsa, Justiça, Penetração, Perfuração) chamam `deal_damage` sem `source`: `unit_fell.by` vem nulo (afeta crédito de abate/XP futuros).
+- Fim de um negativo de veneno zera `poison_turns` inteiro, levando junto um Envenenar antigo ou Impureza ativos.
+- Efeito bônus do ataque é aplicado com `dmg > 0` mesmo quando o alvo fugiu pelo Portal do Fim ou caiu (o `deal_damage` já devolve o dano aplicado).
+
+## Deferred from: code review of 1-9-ia-que-usa-tecnicas-magias-e-terreno (2026-11-29)
+
+- O orçamento de movimento (`_handle_move`) cobra a distância em grade até o destino, não o tamanho do caminho: contornar obstáculo sai mais barato. Vale para o jogador e para a IA; revisar com a regra de movimento do SoH.
+- A cena descarta o retorno do `submit()` do comando da IA: se o `_rejection_reason` recusar (fase/ator errados), ninguém chama a IA de novo e o turno trava. Hoje não acontece (a IA só manda comando na própria vez, em `AWAITING_COMMAND`); tratar com a ponte de rede (D2).
+
+## Deferred from: code review of 1-10-fim-de-luta-troca-obrigatoria-fuga-e-portal-do-fim (2026-11-30)
+
+- A criatura que saiu pelo Portal do Fim ainda entra na divisão do XP da vitória (`player_creatures_used`). Resolver junto com o XP dividido entre criaturas que caíram.
+- Coop em rede: se um jogador foge e o outro cai depois, `battle_outcome` devolve fuga para os dois (basta uma unidade do time com `has_fled`). Mesma regra do protótipo; rever com o PvP/rede (Epic 8).
+
+## Deferred from: code review of 1-11-encontros-selvagens-pelo-contentdb (2026-11-30)
+
+- O modelo de espécie do `ContentDB` é a mesma instância em cache que o `preload` do `starter_creature` (`player.gd`) e a `resources/inventory/exemplo_bolsa.tres` usam: o "somente leitura" vale por convenção. Hoje o starter é duplicado e a bolsa de exemplo não é carregada. Resolver quando o save passar a guardar só ids (JSON) e o starter vier da `CreatureFactory`.
+- `duplicate(true)` na `CreatureFactory` não copia sub-recursos que moram em outro `.tres` (externos); hoje os das espécies são embutidos. Se uma espécie passar a apontar para um `GrowthData`/ataque externo e alguém escrever nele, o modelo muda.
+
+## Deferred from: code review of 2-1-criar-o-aluno (2026-11-30)
+
+- `PlayerData.student` é nulo em save de antes da 2.1, no multiplayer e nas fumaças (que abrem o `main.tscn` direto). Da Story 2.2 em diante, todo uso de `GameState.player.student` precisa tratar o nulo ou criar um aluno padrão. (Story 2.3: o combate trata o nulo — sem aluno, sem painel. Os pontos da criação de um save da 2.1 continuam perdidos.)
+- Os bônus em `data/races/*.tres` são chaves numéricas do `CombatAttributes.AttributeType`; reordenar o enum trocaria os bônus em silêncio. A regra "valor novo no fim" protege hoje; um formato por nome do atributo (ou validação por nome) seria mais seguro.
+
+## Deferred from: code review of 2-2-atributos-e-recursos-do-aluno (2026-12-02)
+
+- A ordem da sugestão de atributos nos `.tres` das classes usa os números do `AttributeType` (mesmo risco dos bônus de raça): reordenar o enum troca a sugestão em silêncio.
+
+## Deferred from: code review of 2-3-o-aluno-fora-da-grade (2026-12-03)
+
+- O painel do aluno no combate não segue o DESIGN.md no botão (estilos normal/hover/pressed `night-700`, deslocamento de 1px no foco) nem nas fontes (rótulo 9px, número 11px mono). O resto da HUD de combate também não segue; resolver na HUD final (Story 9.5).

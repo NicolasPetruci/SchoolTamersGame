@@ -14,26 +14,9 @@ const healer_npc_script := preload("res://scenes/main/healer_npc.gd")
 ## So' pra' ler o enum Outcome de combat.gd (ver _on_combat_finished).
 const CombatScript := preload("res://scenes/combat/combat.gd")
 
-## Criaturas de exemplo usadas so pelo combate de debug (tecla C) e pela
-## luta coop multiplayer (ver _on_wild_monster_bumped — mesma simplificacao
-## de criaturas fixas do "Duelo Rapido" em multiplayer_menu.gd).
-var demo_creature_slime: CreatureData = preload("res://resources/creature/exemplo_slime.tres")
-var demo_creature_lobo: CreatureData = preload("res://resources/creature/exemplo_lobo_sombrio.tres")
-
-## Pool de criaturas que podem aparecer como monstro selvagem no mapa — usado
-## tanto no spawn inicial quanto pelo gerador periodico. WILD_CREATURE_PATHS
-## e' a MESMA lista em forma de caminho (mesmo indice) — usada pra' avisar o
-## outro peer "spawna essa especie" sem transmitir o Resource inteiro por RPC.
-var wild_creature_pool: Array[CreatureData] = [
-	preload("res://resources/creature/exemplo_slime.tres"),
-	preload("res://resources/creature/exemplo_lobo_sombrio.tres"),
-	preload("res://resources/creature/exemplo_fera_vermelha.tres"),
-]
-const WILD_CREATURE_PATHS := [
-	"res://resources/creature/exemplo_slime.tres",
-	"res://resources/creature/exemplo_lobo_sombrio.tres",
-	"res://resources/creature/exemplo_fera_vermelha.tres",
-]
+## Criaturas do combate de debug, do coop e do pool selvagem: ids do
+## ContentDB no BalanceConfig (debug_*_species, coop_player_species,
+## wild_species_pool), criadas pela CreatureFactory (Story 1.11).
 
 const SCENERY_MIN_PROPS := 10
 const SCENERY_MAX_PROPS := 18
@@ -48,10 +31,10 @@ const MAX_WILD_MONSTERS := 6
 const MIN_SPAWN_DISTANCE_FROM_PLAYER := 96.0
 
 ## "Aparicao de ninhada": chance de um encontro selvagem vir com um GRUPO da
-## MESMA especie (1d6) em vez de 1 so' — ver _build_wild_encounter. So' se
+## MESMA especie (1d6, ate' 4) em vez de 1 so' — ver EncounterBuilder. So' se
 ## aplica ao encontro (bump em combate), nao ao monstro vagando pelo mapa,
 ## que continua sendo sempre 1 CharacterBody2D ate' esbarrar no jogador.
-const LITTER_CHANCE := 0.3
+## A chance de ninhada, o teto e o grupo misto vivem no BalanceConfig.
 
 ## Ambiente de luz (addon Lit, ver addons/lit) — um so por overworld, guardado
 ## aqui pra' poder ser "reaplicado" depois que um combate acaba (o combate tem
@@ -103,7 +86,7 @@ func _ready() -> void:
 	_spawn_healer_npc()
 
 	if not _is_multiplayer_active() or multiplayer.is_server():
-		_spawn_wild_monster(wild_creature_pool[2].duplicate(true), _grid_to_iso(2, grid_size - 2), WILD_CREATURE_PATHS[2])
+		_spawn_wild_monster(BalanceConfig.current().initial_wild_species, _grid_to_iso(2, grid_size - 2))
 		_spawn_scenery()
 		_setup_wild_spawn_timer()
 
@@ -247,15 +230,30 @@ func _faint() -> void:
 func _start_debug_combat() -> void:
 	if in_combat:
 		return
+	var config := BalanceConfig.current()
+	var player_creature := CreatureFactory.from_species(config.debug_player_species)
+	var enemy_creature := CreatureFactory.from_species(config.debug_enemy_species)
+	if player_creature == null or enemy_creature == null:
+		Log.error("content", "Combate de debug sem especie valida (debug_player_species/debug_enemy_species)")
+		return
 	_enter_combat()
 
 	var combat := combat_scene.instantiate()
 	add_child(combat)
 	combat.finished.connect(_on_combat_finished.bind(combat, null))
 
-	var player_team: Array[CreatureData] = [demo_creature_slime.duplicate(true)]
-	var enemy_team: Array[CreatureData] = [demo_creature_lobo.duplicate(true)]
+	var player_team: Array[CreatureData] = [player_creature]
+	var enemy_team: Array[CreatureData] = [enemy_creature]
+	if not _is_multiplayer_active():
+		combat.student = _current_student()
 	combat.start_combat(player_team, enemy_team)
+
+## Aluno do jogador para o combate solo (Story 2.3); null sem jogador ou sem
+## aluno (save de antes da 2.1, fumaças que abrem o main.tscn direto).
+func _current_student() -> StudentData:
+	if GameState.player == null:
+		return null
+	return GameState.player.student
 
 ## Cria um avatar POR PEER ja conectado (host = sempre peer 1, mais quem
 ## estiver em multiplayer.get_peers()). Cada avatar so' e' controlado
@@ -284,17 +282,22 @@ func _setup_multiplayer_players() -> void:
 		if id == multiplayer.get_unique_id():
 			player = avatar
 
-func _spawn_wild_monster(creature_data: CreatureData, spawn_position: Vector2, creature_path: String) -> CharacterBody2D:
+## Espécie desconhecida (id errado no BalanceConfig): não spawna (o
+## ContentDB já registrou o erro) e devolve null.
+func _spawn_wild_monster(species_id: StringName, spawn_position: Vector2) -> CharacterBody2D:
+	var creature := CreatureFactory.from_species(species_id)
+	if creature == null:
+		return null
 	var monster := wild_monster_scene.instantiate()
 	monster.name = "WildMonster%d" % _wild_monster_next_id
-	monster.creature = creature_data
+	monster.creature = creature
 	monster.position = spawn_position
 	monster.player_bumped.connect(_on_wild_monster_bumped.bind(monster))
 	wild_monsters.append(monster)
 	add_child(monster)
 
 	if _is_multiplayer_active():
-		rpc_spawn_wild_monster.rpc(_wild_monster_next_id, creature_path, spawn_position)
+		rpc_spawn_wild_monster.rpc(_wild_monster_next_id, String(species_id), spawn_position)
 
 	_wild_monster_next_id += 1
 	return monster
@@ -303,10 +306,13 @@ func _spawn_wild_monster(creature_data: CreatureData, spawn_position: Vector2, c
 ## ja se desliga de simular fisica/IA quando nao e' o host) so' pra existir
 ## visualmente e receber a posicao via wild_monster.gd:rpc_receive_position.
 @rpc("authority", "call_remote", "reliable")
-func rpc_spawn_wild_monster(id: int, creature_path: String, spawn_position: Vector2) -> void:
+func rpc_spawn_wild_monster(id: int, species_id: String, spawn_position: Vector2) -> void:
+	var creature := CreatureFactory.from_species(StringName(species_id))
+	if creature == null:
+		return
 	var monster := wild_monster_scene.instantiate()
 	monster.name = "WildMonster%d" % id
-	monster.creature = (load(creature_path) as CreatureData).duplicate(true)
+	monster.creature = creature
 	monster.position = spawn_position
 	add_child(monster)
 
@@ -314,24 +320,6 @@ func rpc_spawn_wild_monster(id: int, creature_path: String, spawn_position: Vect
 ## monstro). Em multiplayer monta uma luta COOP (as 2 criaturas fixas dos
 ## jogadores contra o monstro, que fica sem dono = IA — ver combat.gd) e
 ## avisa o cliente via RPC pra montar a mesma luta do lado dele.
-## Monta o time inimigo de um encontro selvagem solo: normalmente 1 copia de
-## base_creature, mas com LITTER_CHANCE de chance vem em grupo de 1d6 —
-## quanto maior o grupo, menor a vida de CADA membro (1 = vida normal, 2 =
-## metade, 3 = terco, ... 6 = sexto — mais alvos, mas cada um cai mais rapido).
-func _build_wild_encounter(base_creature: CreatureData) -> Array[CreatureData]:
-	var count := 1
-	if randf() < LITTER_CHANCE:
-		count = Dice.roll(6)
-
-	var team: Array[CreatureData] = []
-	for i in count:
-		var copy: CreatureData = base_creature.duplicate(true)
-		if count > 1:
-			copy.vida.max_value = maxi(1, copy.vida.max_value / count)
-			copy.vida.current_value = copy.vida.max_value
-		team.append(copy)
-	return team
-
 func _has_living_tamed_creature() -> bool:
 	if GameState.player == null:
 		return false
@@ -375,7 +363,11 @@ func _on_wild_monster_bumped(monster: CharacterBody2D) -> void:
 		combat.remote_peer_id = client_id
 		combat.unit_owner_peer_by_index = {0: host_id, 1: client_id}
 
-		var player_team: Array[CreatureData] = [demo_creature_slime.duplicate(true), demo_creature_lobo.duplicate(true)]
+		var player_team: Array[CreatureData] = []
+		for id in BalanceConfig.current().coop_player_species:
+			var ally := CreatureFactory.from_species(id)
+			if ally != null:
+				player_team.append(ally)
 		var enemy_team: Array[CreatureData] = [monster.creature.duplicate(true)]
 		combat.start_combat(player_team, enemy_team)
 
@@ -383,7 +375,13 @@ func _on_wild_monster_bumped(monster: CharacterBody2D) -> void:
 		return
 
 	var player_team: Array[CreatureData] = GameState.player.inventory.tamed_creatures
-	var enemy_team := _build_wild_encounter(monster.creature)
+	var enemy_team := EncounterBuilder.build(monster.creature.species_id, Dice.world)
+	if enemy_team.is_empty():
+		## Monstro sem espécie conhecida: luta contra ele mesmo, em vez de uma
+		## vitória instantânea sem inimigos.
+		Log.warn("content", "Encontro sem especie conhecida ('%s'); usando o proprio monstro" % monster.creature.species_id)
+		enemy_team.append(monster.creature.duplicate(true))
+	combat.student = _current_student()
 	combat.start_combat(player_team, enemy_team)
 
 ## So' o CLIENTE recebe isso. O nome/especie exibido da criatura inimiga
@@ -404,8 +402,16 @@ func rpc_start_coop_combat(host_id: int, client_id: int) -> void:
 	combat.unit_owner_peer_by_index = {0: host_id, 1: client_id}
 	combat.finished.connect(_on_client_combat_finished.bind(combat))
 
-	var player_team: Array[CreatureData] = [demo_creature_slime.duplicate(true), demo_creature_lobo.duplicate(true)]
-	var enemy_team: Array[CreatureData] = [demo_creature_slime.duplicate(true)]
+	## Placeholder: o estado real chega no primeiro rpc_apply_state do host.
+	var player_team: Array[CreatureData] = []
+	for id in BalanceConfig.current().coop_player_species:
+		var ally := CreatureFactory.from_species(id)
+		if ally != null:
+			player_team.append(ally)
+	var enemy_team: Array[CreatureData] = []
+	var placeholder := CreatureFactory.from_species(BalanceConfig.current().coop_client_enemy_placeholder)
+	if placeholder != null:
+		enemy_team.append(placeholder)
 	combat.start_combat(player_team, enemy_team)
 
 func _on_client_combat_finished(_victory: bool, combat: CanvasLayer) -> void:
@@ -495,26 +501,31 @@ func _on_wild_spawn_timer_timeout() -> void:
 	if in_combat or wild_monsters.size() >= MAX_WILD_MONSTERS:
 		return
 
-	var idx := _pick_wild_creature_index_preferring_new_type()
+	var species_id := _pick_wild_species_preferring_new()
+	if species_id == &"":
+		return
 	var spawn_position := _find_wild_spawn_position()
-	_spawn_wild_monster(wild_creature_pool[idx].duplicate(true), spawn_position, WILD_CREATURE_PATHS[idx])
+	_spawn_wild_monster(species_id, spawn_position)
 
 ## Prefere uma especie que ainda NAO esteja entre as criaturas selvagens ja
 ## no mapa (pra variar o que aparece); se todas as especies do pool ja
 ## estiverem presentes, sorteia qualquer uma.
-func _pick_wild_creature_index_preferring_new_type() -> int:
+func _pick_wild_species_preferring_new() -> StringName:
+	var pool := BalanceConfig.current().wild_species_pool
+	if pool.is_empty():
+		return &""
 	var present_species := {}
 	for monster in wild_monsters:
 		if is_instance_valid(monster) and monster.creature != null:
-			present_species[monster.creature.species] = true
+			present_species[monster.creature.species_id] = true
 
-	var unused_indices: Array[int] = []
-	for i in wild_creature_pool.size():
-		if not present_species.has(wild_creature_pool[i].species):
-			unused_indices.append(i)
+	var unused: Array[StringName] = []
+	for id in pool:
+		if not present_species.has(id):
+			unused.append(id)
 
-	var options := unused_indices if not unused_indices.is_empty() else range(wild_creature_pool.size())
-	return options[randi() % options.size()]
+	var options: Array[StringName] = unused if not unused.is_empty() else pool
+	return options[Dice.world.randi_range(0, options.size() - 1)]
 
 ## Sorteia uma celula da grade longe o bastante do jogador pra' servir de
 ## "casa" de uma criatura selvagem nova. Depois de algumas tentativas sem
@@ -522,7 +533,7 @@ func _pick_wild_creature_index_preferring_new_type() -> int:
 ## valida, nunca null).
 func _find_wild_spawn_position() -> Vector2:
 	for attempt in 20:
-		var cell := Vector2i(randi() % grid_size, randi() % grid_size)
+		var cell := Vector2i(Dice.world.randi_range(0, grid_size - 1), Dice.world.randi_range(0, grid_size - 1))
 		var candidate_pos := _grid_to_iso(cell.x, cell.y)
 		if candidate_pos.distance_to(player.position) >= MIN_SPAWN_DISTANCE_FROM_PLAYER:
 			return candidate_pos
@@ -544,18 +555,18 @@ func _spawn_scenery() -> void:
 	occupied[Vector2i(grid_size - 3, 3)] = true
 	occupied[Vector2i(grid_size - 4, 3)] = true
 
-	var prop_count := randi_range(SCENERY_MIN_PROPS, SCENERY_MAX_PROPS)
+	var prop_count := Dice.world.randi_range(SCENERY_MIN_PROPS, SCENERY_MAX_PROPS)
 	var attempts := 0
 	var placed := 0
 	var placed_props := []
 	while placed < prop_count and attempts < prop_count * 20:
 		attempts += 1
-		var cell := Vector2i(randi() % grid_size, randi() % grid_size)
+		var cell := Vector2i(Dice.world.randi_range(0, grid_size - 1), Dice.world.randi_range(0, grid_size - 1))
 		if occupied.has(cell):
 			continue
 		occupied[cell] = true
 
-		var kind: int = SceneryProp.Kind.PEDRA if randf() < 0.5 else SceneryProp.Kind.ARVORE
+		var kind: int = SceneryProp.Kind.PEDRA if Dice.world.randf() < 0.5 else SceneryProp.Kind.ARVORE
 		_place_scenery_prop(kind, cell)
 		placed_props.append({"kind": kind, "cell": [cell.x, cell.y]})
 		placed += 1
@@ -605,7 +616,7 @@ func _build_ground() -> void:
 	## tipo xadrez — manchas organicas de grama mais clara/escura, parecido
 	## com variacao natural de terreno em vez de um padrao mecanico repetido.
 	var noise := FastNoiseLite.new()
-	noise.seed = randi()
+	noise.seed = Dice.world.randi()
 	noise.frequency = 0.18
 
 	for row in range(grid_size):

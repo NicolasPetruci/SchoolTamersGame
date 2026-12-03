@@ -23,6 +23,9 @@ var combat_mode: bool = false
 ## de troca pra ela mesma) e quem esta no banco (ganha botao de troca).
 var active_combat_creature: CreatureData = null
 var bench_creatures: Array[CreatureData] = []
+## So' em combat_mode — quem saiu pelo Portal do Fim (CombatState.creatures_out):
+## fica fora ate o fim da luta, sem botao de troca.
+var creatures_out: Dictionary = {}
 ## So' preenchido em combat_mode — a unidade de combate da criatura ativa,
 ## de onde saem os valores EFETIVOS (movimento/esquivas com bonus de guardas
 ## e Lentidao, reserva de Sobremana/Sobrevigor). Fora do combate a bolsa
@@ -228,6 +231,8 @@ func _build_creatures_tab(inventory: InventoryData) -> void:
 			label += " [+%d ponto(s)!]" % creature.pending_attribute_points
 		if combat_mode and not creature.is_alive():
 			label += " [sem forcas]"
+		elif combat_mode and creatures_out.has(creature):
+			label += " [fora da luta]"
 		elif combat_mode and creature == active_combat_creature:
 			label += " [lutando agora]"
 		var btn := _make_row_button(_creature_icon(creature), label)
@@ -236,8 +241,8 @@ func _build_creatures_tab(inventory: InventoryData) -> void:
 
 		## So' quem esta no banco (nao a que esta lutando agora) E viva ganha
 		## o botao de troca — criatura caida nao pode entrar em campo (o
-		## combate tambem rejeita, ver combat.gd:_replace_player_creature).
-		if combat_mode and bench_creatures.has(creature) and creature.is_alive():
+		## combate tambem rejeita, ver CombatController.replace_player_creature).
+		if combat_mode and bench_creatures.has(creature) and creature.is_alive() and not creatures_out.has(creature):
 			var swap_btn := Button.new()
 			swap_btn.text = "Trocar por %s" % creature.creature_name
 			swap_btn.pressed.connect(_on_creature_swap_pressed.bind(creature))

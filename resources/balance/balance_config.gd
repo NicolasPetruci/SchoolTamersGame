@@ -1,0 +1,90 @@
+class_name BalanceConfig
+extends Resource
+## Números de regra de jogo num lugar só (arquitetura: Cross-cutting Concerns >
+## Configuration). Os sistemas leem daqui em vez de constantes espalhadas.
+## A instância usada pelo jogo é res://data/balance/balance.tres, que é a fonte
+## da verdade: os valores estão escritos nela. Os padrões abaixo só valem se o
+## .tres não carregar (fallback com aviso); mantê-los iguais ao .tres.
+## Valores iniciais = constantes antigas do protótipo (Story 1.1 não muda regra).
+
+const DEFAULT_PATH := "res://data/balance/balance.tres"
+
+@export_group("Combate")
+## Duração padrão (turnos) de efeitos aplicados sem duração explícita.
+@export var effect_duration_turns: int = 3
+## Ações bônus da bolsa (item ou troca) por combate.
+@export var bonus_actions_per_combat: int = 3
+## Fração do XP do nível do inimigo que vira XP de vitória.
+@export var xp_percent_of_enemy_level: float = 0.1
+## Multiplicador da "Fraqueza de categoria" do protótipo (vulnerabilidade).
+@export var category_weakness_multiplier: float = 1.5
+## Fuga tem sucesso com 1d20 > este valor (ou 20 natural).
+@export var flee_threshold: int = 10
+
+@export_group("Arena")
+@export var arena_min_width: int = 7
+@export var arena_max_width: int = 20
+@export var arena_min_height: int = 5
+@export var arena_max_height: int = 20
+@export var arena_max_corner_cut: int = 4
+## Fração aproximada de células que viram buraco.
+@export var arena_hole_ratio: float = 0.14
+
+@export_group("Terreno")
+@export var rock_height: int = 1
+@export var min_obstacles: int = 4
+@export var max_obstacles: int = 7
+@export var tree_min_hp: int = 1
+@export var tree_max_hp: int = 5
+## Dado de dano da árvore que cai em cima de uma unidade (1dN).
+@export var tree_fall_damage_dice: int = 6
+
+@export_group("Encontros")
+## Chance de um encontro selvagem vir em ninhada.
+@export var litter_chance: float = 0.3
+## Dado do tamanho da ninhada (1dN cópias). 1d4: o teto de 4 sem pesar o 4
+## (revisão da Story 1.11; o 1d6 limitado a 4 dava 4 em metade das ninhadas).
+@export var litter_die: int = 4
+## Teto de inimigos selvagens na grade (FR15); a ninhada também para aqui.
+@export var max_wild_enemies: int = 4
+## Chance de o encontro juntar criaturas de OUTRAS espécies do pool (grupo
+## misto). Provisório: a composição fica para o balanceamento (GDD).
+@export var mixed_group_chance: float = 0.2
+## Dado dos extras do grupo misto (1dN; só dados reais: 2 = moeda, 4, 6...).
+@export var mixed_group_extra_die: int = 2
+## Espécies (ids do ContentDB) que aparecem como monstro selvagem no mapa.
+@export var wild_species_pool: Array[StringName] = [&"slime", &"lobo_sombrio", &"fera_vermelha"]
+## Monstro que já começa no mapa (solo/host).
+@export var initial_wild_species: StringName = &"fera_vermelha"
+
+@export_group("Aluno")
+## Dado dos pontos de atributo do aluno, na criação e a cada nível (1dN; FR25).
+@export var student_attribute_die: int = 4
+## Nível máximo do aluno (GDD: 1 a 15).
+@export var student_max_level: int = 15
+
+## Pausa (s) antes de cada passo da IA quando há aluno na luta (Story 2.4),
+## para o jogador poder Intervir no turno inimigo. Sem aluno a IA não espera.
+@export var enemy_step_delay_sec: float = 0.6
+
+@export_group("Debug")
+## Combate de debug (tecla C): criatura do jogador contra a do inimigo.
+@export var debug_player_species: StringName = &"slime"
+@export var debug_enemy_species: StringName = &"lobo_sombrio"
+## Luta coop em rede (MVP): as criaturas fixas dos dois jogadores.
+@export var coop_player_species: Array[StringName] = [&"slime", &"lobo_sombrio"]
+## Inimigo provisório do coop no cliente (o real chega no rpc_apply_state).
+@export var coop_client_enemy_placeholder: StringName = &"slime"
+
+static var _current: BalanceConfig
+
+
+## Instância ativa (carregada na primeira chamada e mantida em cache).
+static func current() -> BalanceConfig:
+	if _current == null:
+		_current = load(DEFAULT_PATH) as BalanceConfig
+		if _current == null:
+			## Sem o .tres o jogo segue com os padrões do script.
+			push_warning("BalanceConfig: %s nao carregou; usando valores padrao" % DEFAULT_PATH)
+			_current = BalanceConfig.new()
+	return _current

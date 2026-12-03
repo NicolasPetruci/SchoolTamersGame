@@ -22,7 +22,7 @@ enum CostType { NENHUM, VIGOR, MANA, KI, USOS, RUNAS, BRUXARIAS, FEITICARIAS }
 ## Se marcado, este ataque nao usa alvo unico: ao ser usado, acerta
 ## imediatamente TODAS as unidades inimigas vivas dentro de range_squares de
 ## quem ataca (raio, nao precisa de celula-alvo), sem checagem de esquiva e
-## sem ser bloqueado por quem estiver "no meio" — ver combat.gd:_use_area_attack.
+## sem ser bloqueado por quem estiver "no meio" — ver CombatController.use_area_attack.
 @export var is_area_effect: bool = false
 
 ## Se marcado, este ataque tem um DamageType associado (taxonomia "Danos &

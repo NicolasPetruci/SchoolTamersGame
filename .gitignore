@@ -5,3 +5,6 @@
 # BMad - configs pessoais
 _bmad/config.user.toml
 _bmad/custom/config.user.toml
+
+# Relatorios gerados pelo gdUnit4 (runtest)
+/reports/

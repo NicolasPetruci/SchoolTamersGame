@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="StudentClassData" format=3]
+
+[ext_resource type="Script" path="res://resources/student/student_class_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"sugestao_ruim"
+initial_skill = &"x"
+base_vida = 1
+base_vigor = 1
+base_energy = 1
+energy_resource_key = "RESOURCE.MANA"
+suggested_attributes = Array[int]([42])
