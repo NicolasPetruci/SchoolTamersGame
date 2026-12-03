@@ -15,7 +15,8 @@ enum Step { NAME, RACE, CLASS, ATTRIBUTES, AMBITION, CONFIRM }
 
 const STEP_TITLES := ["CREATION.STEP_NAME", "CREATION.STEP_RACE", "CREATION.STEP_CLASS", "CREATION.STEP_ATTRIBUTES", "CREATION.STEP_AMBITION", "CREATION.STEP_CONFIRM"]
 const MAX_NAME_LENGTH := 16
-const APPEARANCE_COLORS := [Color("#e8b04a"), Color("#6fb3d2"), Color("#b07cc6"), Color("#7cc68a")]
+## Cores dos presets de aparência (compartilhadas com o painel do combate).
+const StudentLook := preload("res://scenes/common/student_look.gd")
 const AMBITION_KEYS := ["AMBITION.MAIOR_DOMADOR", "AMBITION.MILITAR", "AMBITION.ESTUDANTE_COMUM"]
 const ATTR_KEYS := ["ATTR.COMBATE", "ATTR.MAGIA", "ATTR.CONHECIMENTO", "ATTR.PERICIA", "ATTR.RESISTENCIA", "ATTR.CARISMA", "ATTR.FORTUNA", "ATTR.SENTIDOS"]
 ## Cores da DESIGN.md: night-900 (fundo), text-light (texto), star-gold (foco).
@@ -391,7 +392,7 @@ func _render_name() -> Control:
 		var btn := _button(tr("CREATION.APPEARANCE_N").format({"n": i + 1}), func() -> void:
 			set_appearance(i)
 			_rerender_from(key), key)
-		btn.add_theme_color_override("font_color", APPEARANCE_COLORS[i])
+		btn.add_theme_color_override("font_color", StudentLook.appearance_color(i))
 		btn.toggle_mode = true
 		btn.button_pressed = i == appearance_index
 		row.add_child(btn)

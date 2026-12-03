@@ -114,3 +114,41 @@ func test_spend_points() -> void:
 	assert_int(s.attributes.combate).is_equal(1)
 	assert_int(s.attributes.fortuna).is_equal(1)
 	assert_int(s.pending_attribute_points).is_equal(0)
+
+
+# --- Story 2.3: save antigo sem recursos ---
+
+func test_ensure_resources_fills_student_saved_without_them() -> void:
+	var s := StudentData.new()
+	s.student_class_id = &"espadachim"
+	assert_bool(StudentProgression.ensure_resources(s)).is_true()
+	assert_int(s.vida.max_value).is_equal(24)
+	assert_int(s.vida.current_value).is_equal(24)
+	assert_int(s.vigor.current_value).is_equal(30)
+	assert_int(s.energia.current_value).is_equal(10)
+	assert_str(s.energy_resource_key).is_equal("RESOURCE.KI")
+
+
+func test_ensure_resources_keeps_existing_resources() -> void:
+	var s := StudentFactory.create("Lia", 0, &"orc", [], [], &"curandeiro", StudentData.Ambition.MILITAR, {A.SENTIDOS: 1}, 1)
+	s.vida.current_value = 5
+	assert_bool(StudentProgression.ensure_resources(s)).is_false()
+	assert_int(s.vida.current_value).is_equal(5)
+	assert_int(s.vida.max_value).is_equal(18)
+
+
+func test_ensure_resources_fills_when_only_vigor_is_missing() -> void:
+	var s := StudentFactory.create("Lia", 0, &"orc", [], [], &"curandeiro", StudentData.Ambition.MILITAR, {A.SENTIDOS: 1}, 1)
+	s.vigor = Stat.new(0)
+	assert_bool(StudentProgression.ensure_resources(s)).is_true()
+	assert_int(s.vigor.max_value).is_equal(10)
+	s.energia = null
+	assert_bool(StudentProgression.ensure_resources(s)).is_true()
+	assert_int(s.energia.current_value).is_equal(30)
+
+
+func test_ensure_resources_with_unknown_class_does_nothing() -> void:
+	var s := StudentData.new()
+	s.student_class_id = &"nao_existe"
+	assert_bool(StudentProgression.ensure_resources(s)).is_false()
+	assert_int(s.vida.max_value).is_equal(0)

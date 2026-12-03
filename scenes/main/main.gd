@@ -244,7 +244,16 @@ func _start_debug_combat() -> void:
 
 	var player_team: Array[CreatureData] = [player_creature]
 	var enemy_team: Array[CreatureData] = [enemy_creature]
+	if not _is_multiplayer_active():
+		combat.student = _current_student()
 	combat.start_combat(player_team, enemy_team)
+
+## Aluno do jogador para o combate solo (Story 2.3); null sem jogador ou sem
+## aluno (save de antes da 2.1, fumaças que abrem o main.tscn direto).
+func _current_student() -> StudentData:
+	if GameState.player == null:
+		return null
+	return GameState.player.student
 
 ## Cria um avatar POR PEER ja conectado (host = sempre peer 1, mais quem
 ## estiver em multiplayer.get_peers()). Cada avatar so' e' controlado
@@ -372,6 +381,7 @@ func _on_wild_monster_bumped(monster: CharacterBody2D) -> void:
 		## vitória instantânea sem inimigos.
 		Log.warn("content", "Encontro sem especie conhecida ('%s'); usando o proprio monstro" % monster.creature.species_id)
 		enemy_team.append(monster.creature.duplicate(true))
+	combat.student = _current_student()
 	combat.start_combat(player_team, enemy_team)
 
 ## So' o CLIENTE recebe isso. O nome/especie exibido da criatura inimiga

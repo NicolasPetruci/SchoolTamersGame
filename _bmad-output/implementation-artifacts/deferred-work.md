@@ -80,10 +80,13 @@ Achados reais que já existiam antes da mudança que os revelou. Cada item cita 
 
 ## Deferred from: code review of 2-1-criar-o-aluno (2026-11-30)
 
-- `PlayerData.student` é nulo em save de antes da 2.1, no multiplayer e nas fumaças (que abrem o `main.tscn` direto). Da Story 2.2 em diante, todo uso de `GameState.player.student` precisa tratar o nulo ou criar um aluno padrão.
+- `PlayerData.student` é nulo em save de antes da 2.1, no multiplayer e nas fumaças (que abrem o `main.tscn` direto). Da Story 2.2 em diante, todo uso de `GameState.player.student` precisa tratar o nulo ou criar um aluno padrão. (Story 2.3: o combate trata o nulo — sem aluno, sem painel. Os pontos da criação de um save da 2.1 continuam perdidos.)
 - Os bônus em `data/races/*.tres` são chaves numéricas do `CombatAttributes.AttributeType`; reordenar o enum trocaria os bônus em silêncio. A regra "valor novo no fim" protege hoje; um formato por nome do atributo (ou validação por nome) seria mais seguro.
 
 ## Deferred from: code review of 2-2-atributos-e-recursos-do-aluno (2026-12-02)
 
-- Um aluno salvo na 2.1 carrega com Vida/Vigor/Energia em 0/0, sem tipo de energia e sem os pontos da criação. Nada lê esses recursos ainda; quando o combate (2.3+) ou o Epic 4 usarem, rodar `StudentProgression.apply_class_resources` ao carregar quando `vida.max_value == 0` (ou recriar o aluno). Protótipo sem jogadores: sem migração formal.
 - A ordem da sugestão de atributos nos `.tres` das classes usa os números do `AttributeType` (mesmo risco dos bônus de raça): reordenar o enum troca a sugestão em silêncio.
+
+## Deferred from: code review of 2-3-o-aluno-fora-da-grade (2026-12-03)
+
+- O painel do aluno no combate não segue o DESIGN.md no botão (estilos normal/hover/pressed `night-700`, deslocamento de 1px no foco) nem nas fontes (rótulo 9px, número 11px mono). O resto da HUD de combate também não segue; resolver na HUD final (Story 9.5).

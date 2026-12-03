@@ -34,6 +34,14 @@ var player_fled: bool = false
 ## fim da luta, mesmo com vida. Chave = CreatureData, valor true.
 var creatures_out: Dictionary = {}
 
+## Aluno do jogador nesta luta (Story 2.3, FR16); null sem aluno (save antigo,
+## fumaças, coop). De propósito NÃO é CombatUnit: fica fora da grade, de
+## `units` e de `turn_order`, então nunca é alvo e nunca cai.
+var student: StudentData = null
+## Ação da rodada do aluno por lado (arquitetura P1): lado -> bool. Só tem a
+## chave do lado que tem aluno; renovada no começo de cada rodada.
+var student_action_available: Dictionary = {}
+
 var grid_size: Vector2i = Vector2i(8, 6)
 ## Células que existem na arena (os cantos e buracos cortados não estão aqui).
 var valid_cells: Dictionary = {}
@@ -46,6 +54,15 @@ var trees: Dictionary = {}
 
 ## "local" | "host" | "client".
 var network_mode: String = "local"
+
+
+func has_student() -> bool:
+	return student != null
+
+
+## A ação da rodada do aluno de `side` está livre (false sem aluno).
+func student_action_ready(side: int) -> bool:
+	return student_action_available.get(side, false)
 
 
 func height_at(pos: Vector2i) -> int:

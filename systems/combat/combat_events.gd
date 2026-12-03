@@ -6,6 +6,9 @@ extends RefCounted
 ## ReactionSystem do aluno escutam. `ctx` é um Dictionary para poder crescer
 ## sem mudar a assinatura (ver Dev Notes da Story 1.4 para as chaves).
 
+## Começo de uma rodada, inclusive a 1ª: {round}. A ação do aluno já foi
+## renovada quando ele chega (Story 2.3: a gema acende).
+signal round_started(ctx: Dictionary)
 ## Começo do turno de uma unidade: {unit, round}.
 signal turn_started(ctx: Dictionary)
 ## Golpe que errou: {attacker, target, natural, kind} (kind: basic, technique, area).

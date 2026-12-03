@@ -52,6 +52,8 @@ func _ready() -> void:
 		data = SaveManager.pending_load_data.player_data
 		position = SaveManager.pending_load_data.overworld_position
 		SaveManager.pending_load_data = null
+		## Save da 2.1: aluno sem Vida/Vigor/Energia ganha os da classe (Story 2.3).
+		StudentProgression.ensure_resources(data.student)
 	else:
 		## Jogo novo vindo da criação do aluno (Story 2.1).
 		if GameState.pending_student != null:

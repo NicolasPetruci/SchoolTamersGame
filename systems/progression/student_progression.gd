@@ -100,6 +100,30 @@ static func spend_points(student: StudentData, distribution: Dictionary) -> bool
 	return true
 
 
+## Aluno salvo antes da Story 2.2 carrega com Vida/Vigor/Energia em 0/0: dá os
+## recursos base da classe (cheios) para o painel do combate não mostrar zero
+## (Story 2.3). Basta um dos três faltar (nulo ou máximo 0) para reaplicar os
+## três, cheios. Não mexe em quem já tem todos. true = preencheu.
+static func ensure_resources(student: StudentData) -> bool:
+	if student == null or not _missing_resources(student):
+		return false
+	## Conferido antes do lookup: classe desconhecida num save é aviso, não o
+	## erro que o ContentDB registra.
+	if not ContentDB.student_class_ids().has(student.student_class_id):
+		Log.warn("save", "Aluno sem classe conhecida ('%s'); recursos ficam em 0" % student.student_class_id)
+		return false
+	var student_class: StudentClassData = ContentDB.student_class(student.student_class_id)
+	apply_class_resources(student, student_class)
+	return true
+
+
+static func _missing_resources(student: StudentData) -> bool:
+	for stat: Stat in [student.vida, student.vigor, student.energia]:
+		if stat == null or stat.max_value <= 0:
+			return true
+	return false
+
+
 ## Recursos base da classe, cheios (nível 1; crescimento no Epic 4).
 static func apply_class_resources(student: StudentData, student_class: StudentClassData) -> void:
 	student.vida = Stat.new(student_class.base_vida)

@@ -253,12 +253,28 @@ func start_next_turn() -> void:
 		return
 
 
-## Nova rodada: esquivas de todos renovadas.
+## Nova rodada: esquivas de todos e ação do aluno renovadas.
 func start_new_round() -> void:
 	state.round_number += 1
 	for u in state.units:
 		u.dodges_remaining = u.effective_max_dodges()
 	_say("--- Rodada %d ---" % state.round_number)
+	_renew_student_action()
+	events.round_started.emit({"round": state.round_number})
+
+
+## A rodada 1 não passa por start_new_round (a cena já põe round_number = 1
+## antes do primeiro turno). Sem linha de log, para o log das lutas sem aluno
+## (e o hash das fumaças) não mudar.
+func begin_first_round() -> void:
+	_renew_student_action()
+	events.round_started.emit({"round": state.round_number})
+
+
+## Story 2.3: 1 ação por rodada; no solo o aluno é sempre do lado do jogador.
+func _renew_student_action() -> void:
+	if state.has_student():
+		state.student_action_available[CombatState.TEAM_PLAYER] = true
 
 
 # --- Ataque básico ---

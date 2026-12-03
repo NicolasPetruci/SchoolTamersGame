@@ -1,6 +1,7 @@
 extends CanvasLayer
 
 const LitReceiver := preload("res://common/lit_receiver.gd")
+const StudentPanel := preload("res://scenes/combat/student_panel.gd")
 
 signal finished(victory: bool)
 
@@ -250,6 +251,13 @@ var unit_owner_peer_by_index: Dictionary = {}
 ## Popup do dado e log de rolagens (ver DicePopup).
 var _dice_popup: DicePopup
 
+## Aluno do jogador (Story 2.3). Quem monta a luta seta antes de
+## start_combat(), como network_mode; só vale no solo (o aluno em rede é do
+## Epic 8). Null = luta sem aluno e sem painel.
+var student: StudentData
+## Painel do aluno (canto inferior direito); só existe com aluno.
+var _student_panel: Node
+
 func _ready() -> void:
 	## A UI so' e' construida dentro de start_combat(), depois que o formato
 	## da arena (variavel agora — ver CombatArena.generate_shape) e' decidido.
@@ -277,6 +285,9 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 	terrain_heights.clear()
 	terrain_obstacles.clear()
 	trees.clear()
+	## Feature ainda não sincronizada em rede: fora do solo a luta fica sem aluno.
+	state.student = student if network_mode == "local" else null
+	state.student_action_available.clear()
 
 	if network_mode == "local":
 		CombatArena.generate_shape(state)
@@ -365,6 +376,8 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 	for u in units:
 		u.dodges_remaining = u.effective_max_dodges()
 		u.is_defending = false
+	## Rodada 1: acende a ação do aluno (as próximas vêm do start_new_round).
+	controller.begin_first_round()
 	controller.start_next_turn()
 
 ## Funcao pura (static) pra' facilitar teste: primeira criatura com vida, ou
@@ -553,6 +566,47 @@ func _build_ui() -> void:
 	main_action_menu.position = Vector2((screen_size.x - ACTION_MENU_WIDTH) / 2.0, screen_size.y - ACTION_BAR_HEIGHT + 12)
 	main_action_menu.custom_minimum_size = Vector2(ACTION_MENU_WIDTH, ACTION_BAR_HEIGHT - 24)
 	add_child(main_action_menu)
+
+	## --- Canto inferior-direito, acima da barra de acao: painel do aluno
+	## (Story 2.3, UX-DR7). Ancorado no canto e crescendo para cima/esquerda,
+	## para seguir o tamanho da tela; o log fica no alto, a inspecao a esquerda.
+	_student_panel = null
+	if state.student != null:
+		_student_panel = StudentPanel.new()
+		_student_panel.anchor_left = 1.0
+		_student_panel.anchor_right = 1.0
+		_student_panel.anchor_top = 1.0
+		_student_panel.anchor_bottom = 1.0
+		_student_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		_student_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		_student_panel.offset_left = -20.0
+		_student_panel.offset_right = -20.0
+		_student_panel.offset_top = -(ACTION_BAR_HEIGHT + 12.0)
+		_student_panel.offset_bottom = -(ACTION_BAR_HEIGHT + 12.0)
+		_student_panel.can_intervene = _intervene_open
+		add_child(_student_panel)
+		_student_panel.bind(state.student)
+		_refresh_student_panel()
+
+## Dá para intervir agora? Em qualquer turno (inclusive o inimigo), mas não com
+## a troca obrigatória aberta (o combate está pausado) nem com a luta acabada.
+func _intervene_open() -> bool:
+	return not _awaiting_forced_swap and controller.phase() != CombatController.Phase.FINISHED
+
+## Painel do aluno relê os recursos e a ação da rodada (barato: 3 Stat e um bool).
+func _refresh_student_panel(_ctx: Dictionary = {}) -> void:
+	if _student_panel == null:
+		return
+	_student_panel.refresh(state.student_action_ready(TEAM_PLAYER))
+
+## Tecla/botão do controle do Intervir (ação student_intervene). Só repassa ao
+## painel, que só avisa com a ação livre e com _intervene_open(); a Story 2.4
+## liga o menu.
+func _unhandled_input(event: InputEvent) -> void:
+	if _student_panel == null or not event.is_action_pressed("student_intervene"):
+		return
+	_student_panel.request_intervene()
+	get_viewport().set_input_as_handled()
 
 ## Desloca grid_container dentro de grid_viewport (janela fixa, clip_contents
 ## ligado) pra manter _camera_focus_pos centralizado — a "camera" do
@@ -972,6 +1026,7 @@ func _connect_controller() -> void:
 	controller.turn_ending.connect(_on_turn_ending)
 	controller.turn_gate = _turn_gate
 	events.item_consumed.connect(_on_item_consumed)
+	events.round_started.connect(_refresh_student_panel)
 
 ## Pilha de item vazia sai do inventário (o controlador só desconta).
 func _on_item_consumed(stack: ItemStackData) -> void:
@@ -1373,6 +1428,7 @@ func _refresh_grid_ui() -> void:
 			_hud_tracked_unit = current_unit
 
 	_refresh_hp_bar()
+	_refresh_student_panel()
 
 	## Todo refresh de grade reflete uma mudanca de estado real — e' o ponto
 	## unico onde o host avisa o cliente do que aconteceu (ver _serialize_state).
@@ -1600,6 +1656,7 @@ func _on_combat_swap_requested(creature: CreatureData, bag: CanvasLayer) -> void
 ## controller.start_next_turn de novo. O menu de acao some pra' nao agir com a caida.
 func _open_forced_swap_bag() -> void:
 	_awaiting_forced_swap = true
+	_refresh_student_panel()
 	pending_mode = ""
 	for child in action_panel.get_children():
 		child.queue_free()
