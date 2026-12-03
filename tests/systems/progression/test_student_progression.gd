@@ -49,7 +49,7 @@ func test_validate_distribution() -> void:
 	var base := CombatAttributes.new()
 	assert_str(StudentProgression.validate_distribution(base, {A.MAGIA: 2, A.CARISMA: 1}, 3)).is_empty()
 	assert_str(StudentProgression.validate_distribution(base, {A.MAGIA: 2}, 3)).is_equal("CREATION.ERR_POINTS_LEFT")
-	assert_str(StudentProgression.validate_distribution(base, {A.MAGIA: 4}, 3)).is_equal("CREATION.ERR_POINTS_OVER")
+	assert_str(StudentProgression.validate_distribution(base, {A.MAGIA: 4}, 3)).is_equal("CREATION.ERR_POINTS_TOO_MANY")
 	assert_str(StudentProgression.validate_distribution(base, {42: 3}, 3)).is_equal("CREATION.ERR_ATTRIBUTE")
 	assert_str(StudentProgression.validate_distribution(base, {A.MAGIA: -1, A.CARISMA: 4}, 3)).is_equal("CREATION.ERR_ATTRIBUTE")
 	base.magia = 4
@@ -72,6 +72,37 @@ func test_level_up_stops_at_max_level() -> void:
 	assert_int(StudentProgression.level_up(s, _rng(1))).is_equal(0)
 	assert_int(s.level).is_equal(15)
 	assert_int(s.pending_attribute_points).is_equal(0)
+
+
+func test_spend_with_nothing_pending_fails() -> void:
+	var s := StudentData.new()
+	assert_bool(StudentProgression.spend_points(s, {})).is_false()
+
+
+func test_points_that_do_not_fit_are_lost() -> void:
+	# decisão da revisão da 2.2: com tudo quase no teto, gasta o que cabe
+	var s := StudentData.new()
+	for attr in CombatAttributes.AttributeType.values():
+		s.attributes.add_value(attr, CombatAttributes.MAX_VALUE)
+	s.attributes.magia = CombatAttributes.MAX_VALUE - 1  # só 1 ponto cabe
+	s.pending_attribute_points = 4
+	assert_int(StudentProgression.spendable(s.attributes, 4)).is_equal(1)
+	assert_str(StudentProgression.validate_distribution(s.attributes, {}, 4)).is_equal("CREATION.ERR_POINTS_LEFT")
+	assert_bool(StudentProgression.spend_points(s, {A.MAGIA: 1})).is_true()
+	assert_int(s.attributes.magia).is_equal(CombatAttributes.MAX_VALUE)
+	assert_int(s.pending_attribute_points).is_equal(0)
+	# tudo no teto: nada cabe, a distribuição vazia gasta (perde) os pontos
+	s.pending_attribute_points = 3
+	assert_bool(StudentProgression.spend_points(s, {})).is_true()
+	assert_int(s.pending_attribute_points).is_equal(0)
+
+
+func test_balance_dice_are_real_dice() -> void:
+	# regra do projeto: só dados reais (d2, d4, d6, d8, d10, d12, d20)
+	var real := [2, 4, 6, 8, 10, 12, 20]
+	var c := BalanceConfig.current()
+	for die in [c.student_attribute_die, c.litter_die, c.mixed_group_extra_die, c.tree_fall_damage_dice]:
+		assert_bool(real.has(die)).override_failure_message("dado d%d" % die).is_true()
 
 
 func test_spend_points() -> void:

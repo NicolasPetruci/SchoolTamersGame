@@ -72,4 +72,5 @@ func test_validator_checks_classes() -> void:
 	assert_str(text).contains("classe 'sem_skill' sem recursos base")
 	assert_str(text).contains("classe 'sem_skill' com sugestao de atributos vazia ou invalida")
 	assert_str(text).contains("nao_classe.tres' nao e' uma classe (StudentClassData)")
-	assert_int(errors.size()).is_equal(4)
+	assert_str(text).contains("classe 'sugestao_ruim' com sugestao de atributos vazia ou invalida")
+	assert_int(errors.size()).is_equal(5)

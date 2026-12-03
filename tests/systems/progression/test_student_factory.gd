@@ -77,6 +77,7 @@ func test_student_survives_a_real_tres_save() -> void:
 	var data := SaveGameData.new()
 	data.player_data = PlayerData.new()
 	data.player_data.student = StudentFactory.create("Lia", 2, &"humano", [A.COMBATE, A.MAGIA, A.SENTIDOS], [A.MAGIA], &"mago", StudentData.Ambition.MILITAR, {A.FORTUNA: 2}, 2)
+	data.player_data.student.pending_attribute_points = 3
 	var path := "user://test_student_save.tres"
 	assert_int(ResourceSaver.save(data, path)).is_equal(OK)
 	var loaded := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as SaveGameData
@@ -94,8 +95,13 @@ func test_student_survives_a_real_tres_save() -> void:
 	# Story 2.2: pontos e recursos também voltam do .tres
 	assert_int(s.attributes.fortuna).is_equal(2)
 	assert_int(s.vida.max_value).is_equal(16)
+	assert_int(s.vida.current_value).is_equal(16)
+	assert_int(s.vigor.max_value).is_equal(10)
+	assert_int(s.vigor.current_value).is_equal(10)
 	assert_int(s.energia.max_value).is_equal(30)
+	assert_int(s.energia.current_value).is_equal(30)
 	assert_str(s.energy_resource_key).is_equal("RESOURCE.MANA")
+	assert_int(s.pending_attribute_points).is_equal(3)  # posto antes de salvar
 
 
 # --- Story 2.2 ---
@@ -110,6 +116,7 @@ func test_points_must_match_the_roll() -> void:
 	assert_object(StudentFactory.create("Lia", 0, &"fada", [], [], &"mago", 0, {A.MAGIA: 1}, 3)).is_null()
 	assert_object(StudentFactory.create("Lia", 0, &"fada", [], [], &"mago", 0, {A.MAGIA: 4}, 3)).is_null()
 	assert_object(StudentFactory.create("Lia", 0, &"fada", [], [], &"mago", 0, {}, 0)).is_null()
+	assert_object(StudentFactory.create("Lia", 0, &"fada", [], [], &"mago", 0, {A.SENTIDOS: 5}, 5)).is_null()  # mais que o d4
 	assert_object(StudentFactory.create("Lia", 0, &"fada", [], [], &"mago", 0, {A.MAGIA: 4}, 4)).is_null()  # 2 + 4 > +5
 
 

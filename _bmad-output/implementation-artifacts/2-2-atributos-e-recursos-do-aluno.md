@@ -4,7 +4,7 @@ baseline_commit: 581d5e654b97533d8c3fa47cdebffc8eabca1671
 
 # Story 2.2: Atributos e recursos do aluno
 
-Status: review
+Status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -50,6 +50,20 @@ so that a build seja minha.
 - [x] **T4. Textos** (AC: 5): `CREATION.STEP_ATTRIBUTES`, `CREATION.ROLL_RESULT` ("Você rolou {n} no 1d4"), `CREATION.POINTS_LEFT`, `CREATION.SUGGESTION`, `CREATION.ERR_POINTS_LEFT`, `CREATION.ERR_POINTS_OVER`, `CREATION.RESOURCES`, `RESOURCE.VIDA`, `RESOURCE.KI` (o `RESOURCE.MANA`/`VIGOR` já existem).
 - [x] **T5. Testes** (AC: 6): `tests/systems/progression/test_student_progression.gd`; atualizar `test_student_factory.gd` (nova assinatura, recursos, save `.tres` com recursos/pontos) e `test_character_creation.gd` (passo novo; `_fill_until_confirm` passa pelos 6 passos; o teste de layout continua). Cada teste novo falharia sem o código. Suíte verde.
 - [x] **T6. Regressão**: `tools/smoke/run_smokes.ps1` (hash `6dbc9312…`); fumaça do fluxo completo (título → criação → overworld) com o aluno tendo recursos. Pedir ao usuário: Novo Jogo, ver a rolagem, usar a sugestão e mudar à mão, voltar e conferir que não rolou de novo, confirmar, salvar e carregar.
+
+### Review Findings
+
+- [x] [Review][Decision] Pontos que não cabem — **Seguido o recomendado (o Project Lead disse "pode seguir"): o que não cabe se perde** (`StudentProgression.spendable`; a distribuição gasta só o que cabe e o resto é descartado). com 1d4 na criação e a cada um dos 14 níveis, o aluno ganha de 15 a 60 pontos (média ~37), mas os 8 atributos só comportam 40 acima de zero (teto +5). Quando tudo chega ao teto, `spend_points` (tudo ou nada) nunca mais aceita e os pendentes se acumulam para sempre. Decidir: o que sobra além do que cabe se perde (gastar até encher), ou guardar para algo futuro.
+- [x] [Review][Decision] Trocar de raça descarta a distribuição manual — **Seguido o recomendado: só volta à sugestão se ficar inválida** (`_keep_distribution_valid` na troca de raça e nas escolhas do Humano; a troca de classe continua reaplicando). `select_race` reaplica a sugestão sempre (o AC só pedia na troca de classe), e mudar as escolhas do Humano não revalida nada. Decidir: reaplicar só quando a distribuição atual ficar inválida (e revalidar também nas escolhas do Humano), ou manter.
+- [x] [Review][Patch] Testes vazios ou fracos: `test_point_cannot_pass_the_cap` passa sem a trava do teto; "rola uma vez" pode passar por sorte (não confere que o RNG não foi consumido de novo); sugestão comparada com a própria função; widgets só pelo "+" (falta "−", botão da sugestão, `disabled`, foco); save não confere `current_value`, `vigor` e `pending_attribute_points` [tests/scenes/test_character_creation.gd, tests/systems/progression/test_student_factory.gd]
+- [x] [Review][Patch] "−", "+" e "(+%d)" literais na tela; a 2.1 levou o "—" para o `tr()` — mesmo padrão aqui [scenes/character_creation/character_creation.gd:_render_attributes]
+- [x] [Review][Patch] `CREATION.ERR_POINTS_OVER` usado para dois motivos (passou do teto e pontos demais) [systems/progression/student_progression.gd:validate_distribution]
+- [x] [Review][Patch] Fábrica não limita `points` ao dado (`points <= student_attribute_die`); `spend_points` com 0 pendentes devolve sucesso; dado do aluno no `BalanceConfig` sem conferência de "dado real" [systems/progression/student_factory.gd, systems/progression/student_progression.gd]
+- [x] [Review][Patch] Foco volta para um botão −/+ que ficou desabilitado depois do redesenho [scenes/character_creation/character_creation.gd:_render]
+- [x] [Review][Patch] Validador de classe: falta fixture com atributo inválido na sugestão [tests/fixtures/content/classes/]
+- [x] [Review][Patch] EXPERIENCE.md ainda lista o fluxo de 5 passos [_bmad-output/planning-artifacts/ux-designs/ux-school-tamers-2026-11-29/EXPERIENCE.md:33]
+- [x] [Review][Defer] Save da 2.1 carrega o aluno com Vida/Vigor/Energia 0/0 e sem pontos da criação; nada lê esses recursos ainda — vira bug quando o combate (2.3+) ou o Epic 4 usarem [resources/student/student_data.gd] — deferred, pre-existing
+- [x] [Review][Defer] Ordem da sugestão nos `.tres` das classes em números do `AttributeType` (mesmo risco das raças) [data/classes/*.tres] — deferred, pre-existing
 
 ## Dev Notes
 
@@ -154,3 +168,4 @@ Claude Opus 5.5 (claude-opus-5-5)
 ## Change Log
 
 - 2026-12-02: Implementação da Story 2.2. Passo Atributos na criação (1d4 uma vez, sugestão da classe, ±), regra de subida de nível com pontos pendentes, recursos do aluno por classe. 18 testes novos; 332 passam; fumaças OK.
+- 2026-12-03: Ajustes da revisão de código. Pontos que não cabem nos atributos se perdem (nunca travam pendência); troca de raça/escolhas do Humano só reaplicam a sugestão se a distribuição ficar inválida (as duas decisões seguiram o recomendado, "pode seguir" do Project Lead); erro separado para pontos demais (`ERR_POINTS_TOO_MANY`); fábrica limita `points` ao dado; `spend_points` sem pendentes falha; foco não vai para botão desabilitado; "−", "+" e "(+n)" por `tr()`; EXPERIENCE.md com o fluxo de 6 passos; testes refeitos (teto de verdade, RNG usado uma vez, sugestão com ordem concreta, botões − e sugestão, foco, save com atual/vigor/pendentes, dados reais no `BalanceConfig`) e fixture de sugestão inválida. 339 testes passam; fumaças OK. 2 itens adiados.

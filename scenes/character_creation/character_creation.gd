@@ -98,19 +98,19 @@ func select_race(id: StringName) -> void:
 		plus_choices.append(NONE)
 	for i in race.choice_minus_count:
 		minus_choices.append(NONE)
-	## A base mudou: a distribuição pode passar do teto; volta à sugestão.
-	if rolled_points > 0:
-		apply_suggestion()
+	_keep_distribution_valid()
 
 
 func set_plus_choice(slot: int, attr: int) -> void:
 	if slot >= 0 and slot < plus_choices.size():
 		plus_choices[slot] = attr
+		_keep_distribution_valid()
 
 
 func set_minus_choice(slot: int, attr: int) -> void:
 	if slot >= 0 and slot < minus_choices.size():
 		minus_choices[slot] = attr
+		_keep_distribution_valid()
 
 
 ## Trocar de classe com os pontos já rolados reaplica a sugestão da classe.
@@ -162,6 +162,15 @@ func remove_point(attr: int) -> void:
 func apply_suggestion() -> void:
 	var data: StudentClassData = ContentDB.student_class(class_id) if class_id != &"" else null
 	distribution = StudentProgression.suggested_distribution(data, race_attributes(), rolled_points) if data != null else {}
+
+
+## A base (raça e escolhas) mudou depois de rolar: mantém a distribuição do
+## jogador e só volta à sugestão se ela passou do teto (revisão da 2.2).
+func _keep_distribution_valid() -> void:
+	if rolled_points <= 0:
+		return
+	if StudentProgression.validate_distribution(race_attributes(), distribution, rolled_points) == "CREATION.ERR_POINTS_OVER":
+		apply_suggestion()
 
 
 ## Rola o 1d4 na primeira vez que o passo Atributos abre.
@@ -331,6 +340,9 @@ func _render() -> void:
 	## Depois de uma escolha, o foco volta ao controle usado e a rolagem fica
 	## onde estava; ao entrar no passo, foco no padrão e rolagem no topo.
 	var target := _find_focus_key(_focus_key) if _focus_key != "" else null
+	## Um botão que ficou desabilitado (ex.: o último "+") não recebe o foco.
+	if target is BaseButton and target.disabled:
+		target = null
 	if target == null:
 		target = default_focus
 	else:
@@ -463,16 +475,16 @@ func _render_attributes() -> Control:
 	for attr in CombatAttributes.AttributeType.values():
 		var given: int = distribution.get(attr, 0)
 		grid.add_child(_label("%s %+d" % [tr(ATTR_KEYS[attr]), base.get_value(attr) + given], 14))
-		grid.add_child(_label("(+%d)" % given, 12))
+		grid.add_child(_label(tr("CREATION.POINTS_GIVEN").format({"n": given}), 12))
 		var minus_key := "minus_point_%d" % attr
-		var minus := _button("−", func() -> void:
+		var minus := _button(tr("CREATION.POINT_MINUS"), func() -> void:
 			remove_point(attr)
 			_rerender_from(minus_key), minus_key)
 		minus.custom_minimum_size = Vector2(40, 32)
 		minus.disabled = given <= 0
 		grid.add_child(minus)
 		var plus_key := "plus_point_%d" % attr
-		var plus := _button("+", func() -> void:
+		var plus := _button(tr("CREATION.POINT_PLUS"), func() -> void:
 			add_point(attr)
 			_rerender_from(plus_key), plus_key)
 		plus.custom_minimum_size = Vector2(40, 32)

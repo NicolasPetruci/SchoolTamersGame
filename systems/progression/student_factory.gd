@@ -37,7 +37,7 @@ static func create(student_name: String, appearance_index: int, race_id: StringN
 	student.attributes = CombatAttributes.new()
 	RaceBonus.apply(student.attributes, RaceBonus.deltas(race, plus_choices, minus_choices))
 	var points_problem := StudentProgression.validate_distribution(student.attributes, distribution, points)
-	if points < 1 or points_problem != "":
+	if points < 1 or points > BalanceConfig.current().student_attribute_die or points_problem != "":
 		Log.error("content", "Distribuicao de pontos invalida (%d pontos): %s" % [points, points_problem])
 		return null
 	StudentProgression.apply_distribution(student.attributes, distribution)

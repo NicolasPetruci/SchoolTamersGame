@@ -37,8 +37,23 @@ static func suggested_distribution(student_class: StudentClassData, attributes: 
 	return result
 
 
-## "" se a distribuição gasta exatamente `points` sem passar do teto; senão,
-## a chave de tradução do motivo.
+## Quantos pontos ainda cabem nos 8 atributos (até o teto).
+static func capacity(attributes: CombatAttributes) -> int:
+	var room := 0
+	for attr in CombatAttributes.AttributeType.values():
+		room += maxi(0, CombatAttributes.MAX_VALUE - attributes.get_value(attr))
+	return room
+
+
+## Quantos dos `points` precisam ser gastos: todos, ou só o que cabe. O que
+## não cabe se perde (decisão da revisão da 2.2, para nunca travar pontos
+## pendentes quando os atributos chegam ao teto).
+static func spendable(attributes: CombatAttributes, points: int) -> int:
+	return mini(points, capacity(attributes))
+
+
+## "" se a distribuição gasta exatamente os pontos que cabem (ver spendable)
+## sem passar do teto; senão, a chave de tradução do motivo.
 static func validate_distribution(attributes: CombatAttributes, distribution: Dictionary, points: int) -> String:
 	var valid := CombatAttributes.AttributeType.values()
 	var total := 0
@@ -48,10 +63,10 @@ static func validate_distribution(attributes: CombatAttributes, distribution: Di
 		if attributes.get_value(attr) + int(distribution[attr]) > CombatAttributes.MAX_VALUE:
 			return "CREATION.ERR_POINTS_OVER"
 		total += int(distribution[attr])
-	if total < points:
-		return "CREATION.ERR_POINTS_LEFT"
 	if total > points:
-		return "CREATION.ERR_POINTS_OVER"
+		return "CREATION.ERR_POINTS_TOO_MANY"
+	if total < spendable(attributes, points):
+		return "CREATION.ERR_POINTS_LEFT"
 	return ""
 
 
@@ -73,8 +88,11 @@ static func level_up(student: StudentData, rng: RandomNumberGenerator, config: B
 	return points
 
 
-## Gasta todos os pontos pendentes com uma distribuição válida.
+## Gasta os pontos pendentes com uma distribuição válida; o que não cabe nos
+## atributos (todos no teto) se perde. Sem pontos pendentes, não faz nada.
 static func spend_points(student: StudentData, distribution: Dictionary) -> bool:
+	if student.pending_attribute_points <= 0:
+		return false
 	if validate_distribution(student.attributes, distribution, student.pending_attribute_points) != "":
 		return false
 	apply_distribution(student.attributes, distribution)

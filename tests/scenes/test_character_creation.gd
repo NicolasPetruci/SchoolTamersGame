@@ -247,12 +247,20 @@ func test_attributes_step_rolls_1d4_once() -> void:
 	screen.go_back()
 	screen.go_next()
 	assert_int(screen.rolled_points).is_equal(rolled)
+	# o RNG foi usado uma vez só: o próximo número é o de um gêmeo que rolou uma vez
+	var twin := RandomNumberGenerator.new()
+	twin.seed = 2
+	twin.randi_range(1, 4)
+	assert_int(screen.roll_rng.randi()).is_equal(twin.randi())
 
 
 func test_suggestion_spends_all_points_in_class_order() -> void:
-	_to_attributes_step(&"mago")
+	_to_attributes_step(&"mago")  # Magia, Conhecimento, Sentidos, em ciclo
 	assert_int(screen.points_left()).is_equal(0)
-	var expected := StudentProgression.suggested_distribution(ContentDB.student_class(&"mago"), screen.race_attributes(), screen.rolled_points)
+	var order := [A.MAGIA, A.CONHECIMENTO, A.SENTIDOS, A.MAGIA]
+	var expected := {}
+	for i in screen.rolled_points:
+		expected[order[i]] = expected.get(order[i], 0) + 1
 	assert_dict(screen.distribution).is_equal(expected)
 	assert_bool(screen._next.disabled).is_false()
 
@@ -275,14 +283,16 @@ func test_manual_points_and_next_button() -> void:
 
 
 func test_point_cannot_pass_the_cap() -> void:
-	_to_attributes_step()
-	for attr in screen.distribution.keys():
-		while screen.distribution.get(attr, 0) > 0:
-			screen.remove_point(attr)
-	screen.race_id = &""  # base 0 para o teste
-	for i in 10:
-		screen.add_point(A.COMBATE)
-	assert_int(screen.distribution.get(A.COMBATE, 0)).is_less_equal(CombatAttributes.MAX_VALUE)
+	_to_attributes_step()  # fada: Magia +2
+	screen.rolled_points = 4
+	screen.distribution = {}
+	for i in 4:
+		screen.add_point(A.MAGIA)
+	assert_int(screen.distribution[A.MAGIA]).is_equal(3)  # 2 + 3 = +5, o 4º barra
+	assert_int(screen.points_left()).is_equal(1)
+	screen._render()
+	var plus: Button = screen._find_focus_key("plus_point_%d" % A.MAGIA)
+	assert_bool(plus.disabled).is_true()
 
 
 func test_plus_button_adds_a_point() -> void:
@@ -312,3 +322,66 @@ func test_confirm_gives_class_resources() -> void:
 	assert_int(student.vigor.max_value).is_equal(10)
 	assert_int(student.energia.max_value).is_equal(30)
 	assert_str(student.energy_resource_key).is_equal("RESOURCE.MANA")
+
+
+func test_minus_and_suggestion_buttons() -> void:
+	_to_attributes_step(&"mago")
+	var given: int = screen.distribution[A.MAGIA]
+	var minus: Button = screen._find_focus_key("minus_point_%d" % A.MAGIA)
+	minus.pressed.emit()
+	assert_int(screen.distribution.get(A.MAGIA, 0)).is_equal(given - 1)
+	assert_int(screen.points_left()).is_equal(1)
+	assert_bool(screen._next.disabled).is_true()
+	var suggestion: Button = screen._find_focus_key("suggestion")
+	suggestion.pressed.emit()
+	assert_int(screen.points_left()).is_equal(0)
+	assert_bool(screen._next.disabled).is_false()
+
+
+func test_focus_returns_to_enabled_point_button() -> void:
+	_to_attributes_step(&"mago")
+	screen.rolled_points = 2
+	screen.distribution = {A.MAGIA: 2}
+	screen._render()
+	var minus: Button = screen._find_focus_key("minus_point_%d" % A.MAGIA)
+	minus.pressed.emit()  # Magia fica com 1: o "−" continua ativo
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var focused := get_viewport().gui_get_focus_owner()
+	assert_str(str(focused.get_meta("focus_key", ""))).is_equal("minus_point_%d" % A.MAGIA)
+	var plus: Button = screen._find_focus_key("plus_point_%d" % A.FORTUNA)
+	plus.pressed.emit()  # gasta o último ponto: o "+" de Fortuna fica desabilitado
+	await get_tree().process_frame
+	await get_tree().process_frame
+	focused = get_viewport().gui_get_focus_owner()
+	assert_bool(focused is BaseButton and focused.disabled).is_false()
+
+
+func test_race_change_keeps_a_valid_manual_distribution() -> void:
+	_to_attributes_step(&"mago")
+	screen.distribution = {A.FORTUNA: screen.rolled_points}
+	screen.go_back()
+	screen.go_back()
+	screen.select_race(&"orc")  # não mexe em Fortuna: continua válida
+	assert_dict(screen.distribution).is_equal({A.FORTUNA: screen.rolled_points})
+
+
+func test_human_choice_that_breaks_the_cap_restores_suggestion() -> void:
+	screen.set_student_name("Lia")
+	screen.go_next()
+	screen.select_race(&"humano")
+	screen.set_plus_choice(0, A.COMBATE)
+	screen.set_plus_choice(1, A.PERICIA)
+	screen.set_plus_choice(2, A.SENTIDOS)
+	screen.set_minus_choice(0, A.CARISMA)
+	screen.go_next()
+	screen.select_class(&"mago")
+	screen.go_next()
+	screen.rolled_points = 4
+	screen.distribution = {A.FORTUNA: 4}
+	screen.set_plus_choice(0, A.FORTUNA)  # Fortuna +1 + 4 = +5: ainda cabe
+	assert_dict(screen.distribution).is_equal({A.FORTUNA: 4})
+	screen.distribution = {A.MAGIA: 4}
+	screen.race_id = &"fada"  # força uma base com Magia +2 (2 + 4 > +5)
+	screen.set_minus_choice(0, A.CARISMA)
+	assert_bool(screen.distribution.get(A.MAGIA, 0) < 4).is_true()

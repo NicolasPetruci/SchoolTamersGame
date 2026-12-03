@@ -31,7 +31,7 @@ combate.
 
 - **Título:** Novo Jogo · Continuar (3 slots) · PvP Rankeado · Opções · Sair.
 - **Criação do aluno** (linear, com voltar): Nome e aparência → Raça (com os bônus) → Classe (com a skill
-  inicial) → Ambição → Confirmação.
+  inicial) → Atributos (rola 1d4 e distribui, com a sugestão da classe; Story 2.2) → Ambição → Confirmação.
 - **Hub da escola** (mapa explorável): Salas por professor · Incubadoras · Estábulo · Loja do Teo ·
   Cantina · Dormitório · Observatório · Biblioteca · Pátio · Arenas · Direção.
   - **Save e cura** acontecem só no **Dormitório**.
