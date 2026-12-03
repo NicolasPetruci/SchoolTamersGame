@@ -13,6 +13,9 @@ enum AttributeType {
 }
 
 ## Atributos de combate. Vao de -10 a +5.
+## Limites usados por add_value (o export_range abaixo precisa dos literais).
+const MIN_VALUE := -10
+const MAX_VALUE := 5
 @export_range(-10, 5, 1) var combate: int = 0
 @export_range(-10, 5, 1) var magia: int = 0
 @export_range(-10, 5, 1) var conhecimento: int = 0
@@ -37,11 +40,11 @@ func get_value(attr: AttributeType) -> int:
 ## Soma amount ao atributo, sempre respeitando o teto de -10 a +5.
 func add_value(attr: AttributeType, amount: int) -> void:
 	match attr:
-		AttributeType.COMBATE: combate = clampi(combate + amount, -10, 5)
-		AttributeType.MAGIA: magia = clampi(magia + amount, -10, 5)
-		AttributeType.CONHECIMENTO: conhecimento = clampi(conhecimento + amount, -10, 5)
-		AttributeType.PERICIA: pericia = clampi(pericia + amount, -10, 5)
-		AttributeType.RESISTENCIA: resistencia = clampi(resistencia + amount, -10, 5)
-		AttributeType.CARISMA: carisma = clampi(carisma + amount, -10, 5)
-		AttributeType.FORTUNA: fortuna = clampi(fortuna + amount, -10, 5)
-		AttributeType.SENTIDOS: sentidos = clampi(sentidos + amount, -10, 5)
+		AttributeType.COMBATE: combate = clampi(combate + amount, MIN_VALUE, MAX_VALUE)
+		AttributeType.MAGIA: magia = clampi(magia + amount, MIN_VALUE, MAX_VALUE)
+		AttributeType.CONHECIMENTO: conhecimento = clampi(conhecimento + amount, MIN_VALUE, MAX_VALUE)
+		AttributeType.PERICIA: pericia = clampi(pericia + amount, MIN_VALUE, MAX_VALUE)
+		AttributeType.RESISTENCIA: resistencia = clampi(resistencia + amount, MIN_VALUE, MAX_VALUE)
+		AttributeType.CARISMA: carisma = clampi(carisma + amount, MIN_VALUE, MAX_VALUE)
+		AttributeType.FORTUNA: fortuna = clampi(fortuna + amount, MIN_VALUE, MAX_VALUE)
+		AttributeType.SENTIDOS: sentidos = clampi(sentidos + amount, MIN_VALUE, MAX_VALUE)

@@ -1,6 +1,7 @@
 extends GdUnitTestSuite
-## Tela de criação do aluno (Story 2.1): avançar/voltar sem perder escolhas e
-## confirmar entregando o aluno. Sem trocar de cena (on_finished/on_cancel).
+## Tela de criação do aluno (Stories 2.1 e 2.2): avançar/voltar sem perder
+## escolhas, passo Atributos (1d4) e confirmar entregando o aluno. Sem trocar
+## de cena (on_finished/on_cancel).
 
 const A := CombatAttributes.AttributeType
 const Scene := preload("res://scenes/character_creation/character_creation.tscn")
@@ -16,6 +17,9 @@ func before_test() -> void:
 	screen = auto_free(Scene.instantiate())
 	screen.on_finished = func(s: StudentData) -> void: finished.append(s)
 	screen.on_cancel = func() -> void: cancelled.append(true)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2
+	screen.roll_rng = rng
 	add_child(screen)
 
 
@@ -31,6 +35,7 @@ func _fill_until_confirm() -> void:
 	assert_bool(screen.go_next()).is_true()
 	screen.select_class(&"curandeiro")
 	assert_bool(screen.go_next()).is_true()
+	assert_bool(screen.go_next()).is_true()  # Atributos: a sugestão já gasta os pontos
 	screen.select_ambition(StudentData.Ambition.MAIOR_DOMADOR)
 	assert_bool(screen.go_next()).is_true()
 
@@ -38,7 +43,7 @@ func _fill_until_confirm() -> void:
 func test_steps_in_order() -> void:
 	assert_int(screen.step).is_equal(0)
 	_fill_until_confirm()
-	assert_int(screen.step).is_equal(4)
+	assert_int(screen.step).is_equal(5)
 
 
 func test_cannot_advance_with_invalid_step() -> void:
@@ -57,7 +62,8 @@ func test_cannot_advance_with_invalid_step() -> void:
 
 func test_back_keeps_choices() -> void:
 	_fill_until_confirm()
-	for i in 4:
+	var rolled: int = screen.rolled_points
+	for i in 5:
 		screen.go_back()
 	assert_int(screen.step).is_equal(0)
 	assert_str(screen.student_name).is_equal("Lia")
@@ -67,6 +73,7 @@ func test_back_keeps_choices() -> void:
 	assert_array(screen.minus_choices).is_equal([A.FORTUNA])
 	assert_str(String(screen.class_id)).is_equal("curandeiro")
 	assert_int(screen.ambition).is_equal(StudentData.Ambition.MAIOR_DOMADOR)
+	assert_int(screen.rolled_points).is_equal(rolled)
 	assert_array(cancelled).is_empty()
 	screen.go_back()  # no primeiro passo: volta ao título
 	assert_array(cancelled).has_size(1)
@@ -217,3 +224,91 @@ func test_screen_fills_the_window_and_shows_the_name_field() -> void:
 	assert_float(name_field.size.y).is_greater(0.0)
 	assert_bool(standalone._scroll.get_global_rect().encloses(name_field.get_global_rect())).is_true()
 	standalone.queue_free()
+
+
+# --- Passo Atributos (Story 2.2) ---
+
+func _to_attributes_step(class_name_id: StringName = &"mago") -> void:
+	screen.set_student_name("Lia")
+	screen.go_next()
+	screen.select_race(&"fada")
+	screen.go_next()
+	screen.select_class(class_name_id)
+	assert_bool(screen.go_next()).is_true()
+	assert_int(screen.step).is_equal(screen.Step.ATTRIBUTES)
+
+
+func test_attributes_step_rolls_1d4_once() -> void:
+	_to_attributes_step()
+	var rolled: int = screen.rolled_points
+	assert_int(rolled).is_between(1, 4)
+	screen.go_back()
+	screen.go_next()
+	screen.go_back()
+	screen.go_next()
+	assert_int(screen.rolled_points).is_equal(rolled)
+
+
+func test_suggestion_spends_all_points_in_class_order() -> void:
+	_to_attributes_step(&"mago")
+	assert_int(screen.points_left()).is_equal(0)
+	var expected := StudentProgression.suggested_distribution(ContentDB.student_class(&"mago"), screen.race_attributes(), screen.rolled_points)
+	assert_dict(screen.distribution).is_equal(expected)
+	assert_bool(screen._next.disabled).is_false()
+
+
+func test_manual_points_and_next_button() -> void:
+	_to_attributes_step()
+	for attr in screen.distribution.keys():
+		while screen.distribution.get(attr, 0) > 0:
+			screen.remove_point(attr)
+	assert_int(screen.points_left()).is_equal(screen.rolled_points)
+	screen._render()
+	assert_bool(screen._next.disabled).is_true()
+	assert_str(screen._error.text).is_equal(tr("CREATION.ERR_POINTS_LEFT"))
+	for i in screen.rolled_points:
+		screen.add_point(A.SENTIDOS)
+	screen.add_point(A.SENTIDOS)  # sem pontos sobrando: não soma
+	assert_int(screen.distribution[A.SENTIDOS]).is_equal(screen.rolled_points)
+	screen._render()
+	assert_bool(screen._next.disabled).is_false()
+
+
+func test_point_cannot_pass_the_cap() -> void:
+	_to_attributes_step()
+	for attr in screen.distribution.keys():
+		while screen.distribution.get(attr, 0) > 0:
+			screen.remove_point(attr)
+	screen.race_id = &""  # base 0 para o teste
+	for i in 10:
+		screen.add_point(A.COMBATE)
+	assert_int(screen.distribution.get(A.COMBATE, 0)).is_less_equal(CombatAttributes.MAX_VALUE)
+
+
+func test_plus_button_adds_a_point() -> void:
+	_to_attributes_step()
+	var attr: int = screen.distribution.keys()[0]
+	screen.remove_point(attr)
+	screen._render()
+	var btn: Button = screen._find_focus_key("plus_point_%d" % A.FORTUNA)
+	btn.pressed.emit()
+	assert_int(screen.distribution.get(A.FORTUNA, 0)).is_greater_equal(1)
+	assert_int(screen.points_left()).is_equal(0)
+
+
+func test_changing_class_reapplies_suggestion() -> void:
+	_to_attributes_step(&"mago")
+	screen.go_back()
+	screen.select_class(&"espadachim")
+	var expected := StudentProgression.suggested_distribution(ContentDB.student_class(&"espadachim"), screen.race_attributes(), screen.rolled_points)
+	assert_dict(screen.distribution).is_equal(expected)
+
+
+func test_confirm_gives_class_resources() -> void:
+	_fill_until_confirm()
+	var student: StudentData = screen.confirm()
+	assert_int(student.vida.max_value).is_equal(18)
+	assert_int(student.vida.current_value).is_equal(18)
+	assert_int(student.vigor.max_value).is_equal(10)
+	assert_int(student.energia.max_value).is_equal(30)
+	assert_str(student.energy_resource_key).is_equal("RESOURCE.MANA")

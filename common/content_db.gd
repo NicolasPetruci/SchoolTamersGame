@@ -119,6 +119,11 @@ func validate_kind(dir: String, type_name: String) -> PackedStringArray:
 		elif res is StudentClassData:
 			if res.initial_skill == &"":
 				errors.append("classe '%s' sem skill inicial" % id)
+			if res.base_vida <= 0 or res.base_vigor <= 0 or res.base_energy <= 0 or res.energy_resource_key == "":
+				errors.append("classe '%s' sem recursos base (vida, vigor, energia e tipo)" % id)
+			var valid := CombatAttributes.AttributeType.values()
+			if res.suggested_attributes.is_empty() or res.suggested_attributes.any(func(a: int) -> bool: return not valid.has(a)):
+				errors.append("classe '%s' com sugestao de atributos vazia ou invalida" % id)
 	return errors
 
 

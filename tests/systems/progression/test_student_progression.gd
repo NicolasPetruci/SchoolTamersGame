@@ -1,0 +1,85 @@
+extends GdUnitTestSuite
+## StudentProgression (Story 2.2, FR25): 1d4 de pontos na criação e a cada
+## nível, sugestão da classe, distribuição e recursos.
+
+const A := CombatAttributes.AttributeType
+
+
+func _rng(seed_value: int) -> RandomNumberGenerator:
+	var r := RandomNumberGenerator.new()
+	r.seed = seed_value
+	return r
+
+
+func test_roll_is_1d4() -> void:
+	var seen := {}
+	for s in 200:
+		var n := StudentProgression.roll_points(_rng(s))
+		assert_int(n).is_between(1, 4)
+		seen[n] = true
+	assert_array(seen.keys()).contains_exactly_in_any_order([1, 2, 3, 4])
+	assert_int(StudentProgression.roll_points(_rng(9))).is_equal(StudentProgression.roll_points(_rng(9)))
+
+
+func test_suggestion_cycles_through_class_order() -> void:
+	var mago := ContentDB.student_class(&"mago")  # Magia, Conhecimento, Sentidos
+	var base := CombatAttributes.new()
+	assert_dict(StudentProgression.suggested_distribution(mago, base, 1)).is_equal({A.MAGIA: 1})
+	assert_dict(StudentProgression.suggested_distribution(mago, base, 3)).is_equal({A.MAGIA: 1, A.CONHECIMENTO: 1, A.SENTIDOS: 1})
+	assert_dict(StudentProgression.suggested_distribution(mago, base, 4)).is_equal({A.MAGIA: 2, A.CONHECIMENTO: 1, A.SENTIDOS: 1})
+
+
+func test_suggestion_skips_attributes_at_the_cap() -> void:
+	var mago := ContentDB.student_class(&"mago")
+	var base := CombatAttributes.new()
+	base.magia = CombatAttributes.MAX_VALUE
+	assert_dict(StudentProgression.suggested_distribution(mago, base, 2)).is_equal({A.CONHECIMENTO: 1, A.SENTIDOS: 1})
+	base.conhecimento = CombatAttributes.MAX_VALUE
+	base.sentidos = CombatAttributes.MAX_VALUE
+	assert_dict(StudentProgression.suggested_distribution(mago, base, 2)).is_empty()
+
+
+func test_class_suggestion_orders() -> void:
+	assert_array(ContentDB.student_class(&"curandeiro").suggested_attributes).is_equal([A.MAGIA, A.CARISMA, A.RESISTENCIA])
+	assert_array(ContentDB.student_class(&"espadachim").suggested_attributes).is_equal([A.COMBATE, A.PERICIA, A.SENTIDOS])
+	assert_array(ContentDB.student_class(&"defensor").suggested_attributes).is_equal([A.RESISTENCIA, A.COMBATE, A.FORTUNA])
+
+
+func test_validate_distribution() -> void:
+	var base := CombatAttributes.new()
+	assert_str(StudentProgression.validate_distribution(base, {A.MAGIA: 2, A.CARISMA: 1}, 3)).is_empty()
+	assert_str(StudentProgression.validate_distribution(base, {A.MAGIA: 2}, 3)).is_equal("CREATION.ERR_POINTS_LEFT")
+	assert_str(StudentProgression.validate_distribution(base, {A.MAGIA: 4}, 3)).is_equal("CREATION.ERR_POINTS_OVER")
+	assert_str(StudentProgression.validate_distribution(base, {42: 3}, 3)).is_equal("CREATION.ERR_ATTRIBUTE")
+	assert_str(StudentProgression.validate_distribution(base, {A.MAGIA: -1, A.CARISMA: 4}, 3)).is_equal("CREATION.ERR_ATTRIBUTE")
+	base.magia = 4
+	assert_str(StudentProgression.validate_distribution(base, {A.MAGIA: 2}, 2)).is_equal("CREATION.ERR_POINTS_OVER")
+
+
+func test_level_up_rolls_pending_points() -> void:
+	var s := StudentData.new()
+	var probe := _rng(5)
+	var expected := probe.randi_range(1, 4)
+	var gained := StudentProgression.level_up(s, _rng(5))
+	assert_int(gained).is_equal(expected)
+	assert_int(s.level).is_equal(2)
+	assert_int(s.pending_attribute_points).is_equal(expected)
+
+
+func test_level_up_stops_at_max_level() -> void:
+	var s := StudentData.new()
+	s.level = BalanceConfig.current().student_max_level
+	assert_int(StudentProgression.level_up(s, _rng(1))).is_equal(0)
+	assert_int(s.level).is_equal(15)
+	assert_int(s.pending_attribute_points).is_equal(0)
+
+
+func test_spend_points() -> void:
+	var s := StudentData.new()
+	s.pending_attribute_points = 2
+	assert_bool(StudentProgression.spend_points(s, {A.COMBATE: 1})).is_false()
+	assert_int(s.pending_attribute_points).is_equal(2)
+	assert_bool(StudentProgression.spend_points(s, {A.COMBATE: 1, A.FORTUNA: 1})).is_true()
+	assert_int(s.attributes.combate).is_equal(1)
+	assert_int(s.attributes.fortuna).is_equal(1)
+	assert_int(s.pending_attribute_points).is_equal(0)

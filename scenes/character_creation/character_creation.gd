@@ -1,7 +1,8 @@
 extends Control
-## Criação do aluno (Story 2.1, FR24, UX-DR22). Linear, com voltar:
-## Nome e aparência → Raça (bônus +3/−1) → Classe (skill inicial) → Ambição
-## → Confirmação. UI montada em código (_build_ui), textos por tr().
+## Criação do aluno (Story 2.1, FR24, UX-DR22; 2.2, FR25). Linear, com voltar:
+## Nome e aparência → Raça (bônus +3/−1) → Classe (skill inicial) →
+## Atributos (1d4 pontos, sugestão da classe) → Ambição → Confirmação.
+## UI montada em código (_build_ui), textos por tr().
 ##
 ## O estado da criação fica nas variáveis abaixo e sobrevive ao voltar; cada
 ## passo só é redesenhado (_render). Os métodos públicos (set_*, go_next,
@@ -10,9 +11,9 @@ extends Control
 ## mouse sobre um item equivale ao foco (EXPERIENCE.md). Depois de uma escolha
 ## o passo é redesenhado e o foco volta ao mesmo controle (_focus_key).
 
-enum Step { NAME, RACE, CLASS, AMBITION, CONFIRM }
+enum Step { NAME, RACE, CLASS, ATTRIBUTES, AMBITION, CONFIRM }
 
-const STEP_TITLES := ["CREATION.STEP_NAME", "CREATION.STEP_RACE", "CREATION.STEP_CLASS", "CREATION.STEP_AMBITION", "CREATION.STEP_CONFIRM"]
+const STEP_TITLES := ["CREATION.STEP_NAME", "CREATION.STEP_RACE", "CREATION.STEP_CLASS", "CREATION.STEP_ATTRIBUTES", "CREATION.STEP_AMBITION", "CREATION.STEP_CONFIRM"]
 const MAX_NAME_LENGTH := 16
 const APPEARANCE_COLORS := [Color("#e8b04a"), Color("#6fb3d2"), Color("#b07cc6"), Color("#7cc68a")]
 const AMBITION_KEYS := ["AMBITION.MAIOR_DOMADOR", "AMBITION.MILITAR", "AMBITION.ESTUDANTE_COMUM"]
@@ -35,6 +36,12 @@ var plus_choices: Array[int] = []
 var minus_choices: Array[int] = []
 var class_id: StringName = &""
 var ambition: int = NONE
+## Pontos do 1d4 da criação (0 = ainda não rolou; rola uma vez só).
+var rolled_points: int = 0
+## AttributeType → pontos distribuídos (por cima dos bônus de raça).
+var distribution: Dictionary = {}
+## RNG da rolagem (no jogo, o do mundo); o teste troca por um com seed.
+var roll_rng: RandomNumberGenerator = Dice.world
 
 ## Ao confirmar (padrão: guarda o aluno e abre o overworld). O teste troca.
 var on_finished: Callable = _go_to_overworld
@@ -91,6 +98,9 @@ func select_race(id: StringName) -> void:
 		plus_choices.append(NONE)
 	for i in race.choice_minus_count:
 		minus_choices.append(NONE)
+	## A base mudou: a distribuição pode passar do teto; volta à sugestão.
+	if rolled_points > 0:
+		apply_suggestion()
 
 
 func set_plus_choice(slot: int, attr: int) -> void:
@@ -103,8 +113,63 @@ func set_minus_choice(slot: int, attr: int) -> void:
 		minus_choices[slot] = attr
 
 
+## Trocar de classe com os pontos já rolados reaplica a sugestão da classe.
 func select_class(id: StringName) -> void:
+	if id == class_id:
+		return
 	class_id = id
+	if rolled_points > 0:
+		apply_suggestion()
+
+
+# --- Pontos de atributo (Story 2.2) ---
+
+## Atributos só com os bônus de raça (a base da distribuição).
+func race_attributes() -> CombatAttributes:
+	var attrs := CombatAttributes.new()
+	var race: RaceData = ContentDB.race(race_id) if race_id != &"" else null
+	if race != null:
+		var plus := plus_choices.filter(func(a: int) -> bool: return a != NONE)
+		var minus := minus_choices.filter(func(a: int) -> bool: return a != NONE)
+		RaceBonus.apply(attrs, RaceBonus.deltas(race, plus, minus))
+	return attrs
+
+
+func points_left() -> int:
+	var used := 0
+	for v in distribution.values():
+		used += int(v)
+	return rolled_points - used
+
+
+func add_point(attr: int) -> void:
+	if points_left() <= 0 or not CombatAttributes.AttributeType.values().has(attr):
+		return
+	if race_attributes().get_value(attr) + distribution.get(attr, 0) >= CombatAttributes.MAX_VALUE:
+		return
+	distribution[attr] = distribution.get(attr, 0) + 1
+
+
+func remove_point(attr: int) -> void:
+	if distribution.get(attr, 0) <= 0:
+		return
+	distribution[attr] -= 1
+	if distribution[attr] == 0:
+		distribution.erase(attr)
+
+
+## Distribuição padrão da classe (se ainda não houver classe, zera).
+func apply_suggestion() -> void:
+	var data: StudentClassData = ContentDB.student_class(class_id) if class_id != &"" else null
+	distribution = StudentProgression.suggested_distribution(data, race_attributes(), rolled_points) if data != null else {}
+
+
+## Rola o 1d4 na primeira vez que o passo Atributos abre.
+func _ensure_rolled() -> void:
+	if rolled_points > 0:
+		return
+	rolled_points = StudentProgression.roll_points(roll_rng)
+	apply_suggestion()
 
 
 func select_ambition(value: int) -> void:
@@ -127,6 +192,10 @@ func step_error() -> String:
 			return RaceBonus.validate(race, plus_choices, minus_choices)
 		Step.CLASS:
 			return "" if class_id != &"" else "CREATION.ERR_NO_CLASS"
+		Step.ATTRIBUTES:
+			if rolled_points <= 0:
+				return "CREATION.ERR_POINTS_LEFT"
+			return StudentProgression.validate_distribution(race_attributes(), distribution, rolled_points)
 		Step.AMBITION:
 			return "" if ambition != NONE else "CREATION.ERR_NO_AMBITION"
 	return ""
@@ -136,6 +205,8 @@ func go_next() -> bool:
 	if step == Step.CONFIRM or step_error() != "":
 		return false
 	step = (step + 1) as Step
+	if step == Step.ATTRIBUTES:
+		_ensure_rolled()
 	_focus_key = ""
 	_render()
 	return true
@@ -156,7 +227,7 @@ func go_back() -> void:
 func confirm() -> StudentData:
 	if step != Step.CONFIRM or _confirmed:
 		return null
-	var student := StudentFactory.create(student_name, appearance_index, race_id, plus_choices, minus_choices, class_id, ambition)
+	var student := StudentFactory.create(student_name, appearance_index, race_id, plus_choices, minus_choices, class_id, ambition, distribution, rolled_points)
 	if student == null:
 		if _error != null:
 			_error.text = tr("CREATION.ERR_CONFIRM")
@@ -166,15 +237,11 @@ func confirm() -> StudentData:
 	return student
 
 
-## Atributos com o que já foi escolhido (para a prévia), com os limites do
-## CombatAttributes (aplicados pelo mesmo RaceBonus.apply da criação).
+## Atributos com o que já foi escolhido (raça + pontos distribuídos), com os
+## limites do CombatAttributes (as mesmas funções da criação).
 func preview_attributes() -> Dictionary:
-	var attrs := CombatAttributes.new()
-	var race: RaceData = ContentDB.race(race_id) if race_id != &"" else null
-	if race != null:
-		var plus := plus_choices.filter(func(a: int) -> bool: return a != NONE)
-		var minus := minus_choices.filter(func(a: int) -> bool: return a != NONE)
-		RaceBonus.apply(attrs, RaceBonus.deltas(race, plus, minus))
+	var attrs := race_attributes()
+	StudentProgression.apply_distribution(attrs, distribution)
 	var result := {}
 	for attr in CombatAttributes.AttributeType.values():
 		result[attr] = attrs.get_value(attr)
@@ -257,6 +324,7 @@ func _render() -> void:
 		Step.NAME: default_focus = _render_name()
 		Step.RACE: default_focus = _render_race()
 		Step.CLASS: default_focus = _render_class()
+		Step.ATTRIBUTES: default_focus = _render_attributes()
 		Step.AMBITION: default_focus = _render_ambition()
 		Step.CONFIRM: default_focus = _render_confirm()
 	_refresh_validation()
@@ -380,6 +448,39 @@ func _render_class() -> Control:
 	return default_focus
 
 
+func _render_attributes() -> Control:
+	var die := BalanceConfig.current().student_attribute_die
+	_body.add_child(_label(tr("CREATION.ROLL_RESULT").format({"n": rolled_points, "die": die}), 14))
+	_body.add_child(_label(tr("CREATION.POINTS_LEFT").format({"n": points_left()}), 14))
+	var suggestion := _button(tr("CREATION.SUGGESTION"), func() -> void:
+		apply_suggestion()
+		_rerender_from("suggestion"), "suggestion")
+	_body.add_child(suggestion)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	_body.add_child(grid)
+	var base := race_attributes()
+	for attr in CombatAttributes.AttributeType.values():
+		var given: int = distribution.get(attr, 0)
+		grid.add_child(_label("%s %+d" % [tr(ATTR_KEYS[attr]), base.get_value(attr) + given], 14))
+		grid.add_child(_label("(+%d)" % given, 12))
+		var minus_key := "minus_point_%d" % attr
+		var minus := _button("−", func() -> void:
+			remove_point(attr)
+			_rerender_from(minus_key), minus_key)
+		minus.custom_minimum_size = Vector2(40, 32)
+		minus.disabled = given <= 0
+		grid.add_child(minus)
+		var plus_key := "plus_point_%d" % attr
+		var plus := _button("+", func() -> void:
+			add_point(attr)
+			_rerender_from(plus_key), plus_key)
+		plus.custom_minimum_size = Vector2(40, 32)
+		plus.disabled = points_left() <= 0 or base.get_value(attr) + given >= CombatAttributes.MAX_VALUE
+		grid.add_child(plus)
+	return suggestion
+
+
 func _render_ambition() -> Control:
 	var default_focus: Control
 	for value in AMBITION_KEYS.size():
@@ -403,6 +504,7 @@ func _render_confirm() -> Control:
 	if race != null and data != null and ambition != NONE:
 		_body.add_child(_label("%s · %s · %s" % [tr(race.name_key), tr(data.name_key), tr(AMBITION_KEYS[ambition])], 14))
 		_body.add_child(_label("%s: %s" % [tr("CREATION.SKILL_START"), tr(data.skill_name_key)], 12))
+		_body.add_child(_label("%s: %s %d · %s %d · %s %d" % [tr("CREATION.RESOURCES"), tr("RESOURCE.VIDA"), data.base_vida, tr("RESOURCE.VIGOR"), data.base_vigor, tr(data.energy_resource_key), data.base_energy], 12))
 	_body.add_child(_attribute_grid())
 	return _next
 

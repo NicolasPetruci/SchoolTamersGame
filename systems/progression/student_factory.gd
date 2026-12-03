@@ -1,11 +1,14 @@
 class_name StudentFactory
 extends RefCounted
-## Cria o StudentData da criação do aluno (Story 2.1): raça e classe pelo
-## ContentDB, bônus de raça pelo RaceBonus, skill inicial da classe.
+## Cria o StudentData da criação do aluno: raça e classe pelo ContentDB, bônus
+## de raça pelo RaceBonus (2.1), pontos rolados distribuídos e recursos da
+## classe (2.2), skill inicial da classe.
 
 
 ## O aluno pronto, ou null (com erro no log) se algo for inválido.
-static func create(student_name: String, appearance_index: int, race_id: StringName, plus_choices: Array, minus_choices: Array, class_id: StringName, ambition: int) -> StudentData:
+## `points` é o 1d4 rolado na criação e `distribution` (AttributeType → pontos)
+## precisa gastá-los todos, por cima dos bônus de raça.
+static func create(student_name: String, appearance_index: int, race_id: StringName, plus_choices: Array, minus_choices: Array, class_id: StringName, ambition: int, distribution: Dictionary, points: int) -> StudentData:
 	var clean_name := student_name.strip_edges()
 	if clean_name.is_empty():
 		Log.error("content", "Aluno sem nome")
@@ -33,5 +36,11 @@ static func create(student_name: String, appearance_index: int, race_id: StringN
 	student.ambition = ambition as StudentData.Ambition
 	student.attributes = CombatAttributes.new()
 	RaceBonus.apply(student.attributes, RaceBonus.deltas(race, plus_choices, minus_choices))
+	var points_problem := StudentProgression.validate_distribution(student.attributes, distribution, points)
+	if points < 1 or points_problem != "":
+		Log.error("content", "Distribuicao de pontos invalida (%d pontos): %s" % [points, points_problem])
+		return null
+	StudentProgression.apply_distribution(student.attributes, distribution)
+	StudentProgression.apply_class_resources(student, student_class)
 	student.known_skills.append(student_class.initial_skill)
 	return student

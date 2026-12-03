@@ -57,6 +57,12 @@ const DEFAULT_PATH := "res://data/balance/balance.tres"
 ## Monstro que já começa no mapa (solo/host).
 @export var initial_wild_species: StringName = &"fera_vermelha"
 
+@export_group("Aluno")
+## Dado dos pontos de atributo do aluno, na criação e a cada nível (1dN; FR25).
+@export var student_attribute_die: int = 4
+## Nível máximo do aluno (GDD: 1 a 15).
+@export var student_max_level: int = 15
+
 @export_group("Debug")
 ## Combate de debug (tecla C): criatura do jogador contra a do inimigo.
 @export var debug_player_species: StringName = &"slime"

@@ -1,6 +1,10 @@
+---
+baseline_commit: 581d5e654b97533d8c3fa47cdebffc8eabca1671
+---
+
 # Story 2.2: Atributos e recursos do aluno
 
-Status: ready-for-dev
+Status: review
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -30,22 +34,22 @@ so that a build seja minha.
 
 ## Tasks / Subtasks
 
-- [ ] **T1. Dados** (AC: 3, 5)
-  - [ ] `StudentClassData`: `base_vida`, `base_vigor`, `base_energy: int`, `energy_resource_key` (`RESOURCE.MANA` / `RESOURCE.KI`), `suggested_attributes: Array[int]` (ordem de prioridade — Mago: Magia, Conhecimento, Sentidos · Curandeiro: Magia, Carisma, Resistência · Espadachim: Combate, Perícia, Sentidos · Defensor: Resistência, Combate, Fortuna). Preencher os 4 `.tres`.
-  - [ ] `ContentDB.validate_kind` (classes): recursos > 0, `energy_resource_key` não vazio, `suggested_attributes` não vazio e só com os 8 atributos.
-  - [ ] `BalanceConfig`: `student_attribute_die := 4`, `student_max_level := 15` (+ `balance.tres`).
-  - [ ] `StudentData`: `vida: Stat`, `vigor: Stat`, `energia: Stat`, `energy_resource_key: String`, `pending_attribute_points: int` (padrões que não quebram o `.tres` da 2.1).
-- [ ] **T2. Regras** (AC: 1, 2)
-  - [ ] `systems/progression/student_progression.gd` (`class_name StudentProgression`, estático, puro com o RNG passado): `roll_points(rng) -> int` (1d`student_attribute_die`), `suggested_distribution(student_class, attributes, points) -> Dictionary` (1 ponto por atributo em ciclo pela ordem da classe, pulando quem chegaria acima de +5), `validate_distribution(attributes, distribution, points) -> String` ("" ou a chave do erro), `apply_distribution(attributes, distribution)`, `level_up(student, rng) -> int` (pontos ganhos; 0 no teto), `spend_points(student, distribution) -> bool`.
-  - [ ] `StudentFactory.create(..., distribution: Dictionary, points: int)`: aplica raça → distribuição (validada contra os `points` rolados) → recursos da classe (cheios).
-- [ ] **T3. Tela** (AC: 1)
-  - [ ] `character_creation.gd`: `Step.ATTRIBUTES` entre CLASS e AMBITION (o enum e os títulos crescem; os passos depois mudam de número). Ao entrar a primeira vez: `rolled_points = StudentProgression.roll_points(Dice.world)` e a sugestão da classe; voltar/avançar não rola de novo; trocar de classe (com pontos já rolados) reaplica a sugestão.
-  - [ ] Passo: resultado do dado ("Você rolou N no 1d4"), pontos restantes, por atributo: valor (raça + pontos) e botões − / + (com `focus_key`, como os outros controles), botão "Usar a sugestão da classe". Avançar desabilitado com o motivo enquanto sobrar ponto.
-  - [ ] Confirmação: mostra os atributos finais e os recursos (Vida, Vigor, Energia).
-  - [ ] API para o teste: `add_point(attr)`, `remove_point(attr)`, `apply_suggestion()`, `points_left()`.
-- [ ] **T4. Textos** (AC: 5): `CREATION.STEP_ATTRIBUTES`, `CREATION.ROLL_RESULT` ("Você rolou {n} no 1d4"), `CREATION.POINTS_LEFT`, `CREATION.SUGGESTION`, `CREATION.ERR_POINTS_LEFT`, `CREATION.ERR_POINTS_OVER`, `CREATION.RESOURCES`, `RESOURCE.VIDA`, `RESOURCE.KI` (o `RESOURCE.MANA`/`VIGOR` já existem).
-- [ ] **T5. Testes** (AC: 6): `tests/systems/progression/test_student_progression.gd`; atualizar `test_student_factory.gd` (nova assinatura, recursos, save `.tres` com recursos/pontos) e `test_character_creation.gd` (passo novo; `_fill_until_confirm` passa pelos 6 passos; o teste de layout continua). Cada teste novo falharia sem o código. Suíte verde.
-- [ ] **T6. Regressão**: `tools/smoke/run_smokes.ps1` (hash `6dbc9312…`); fumaça do fluxo completo (título → criação → overworld) com o aluno tendo recursos. Pedir ao usuário: Novo Jogo, ver a rolagem, usar a sugestão e mudar à mão, voltar e conferir que não rolou de novo, confirmar, salvar e carregar.
+- [x] **T1. Dados** (AC: 3, 5)
+  - [x] `StudentClassData`: `base_vida`, `base_vigor`, `base_energy: int`, `energy_resource_key` (`RESOURCE.MANA` / `RESOURCE.KI`), `suggested_attributes: Array[int]` (ordem de prioridade — Mago: Magia, Conhecimento, Sentidos · Curandeiro: Magia, Carisma, Resistência · Espadachim: Combate, Perícia, Sentidos · Defensor: Resistência, Combate, Fortuna). Preencher os 4 `.tres`.
+  - [x] `ContentDB.validate_kind` (classes): recursos > 0, `energy_resource_key` não vazio, `suggested_attributes` não vazio e só com os 8 atributos.
+  - [x] `BalanceConfig`: `student_attribute_die := 4`, `student_max_level := 15` (+ `balance.tres`).
+  - [x] `StudentData`: `vida: Stat`, `vigor: Stat`, `energia: Stat`, `energy_resource_key: String`, `pending_attribute_points: int` (padrões que não quebram o `.tres` da 2.1).
+- [x] **T2. Regras** (AC: 1, 2)
+  - [x] `systems/progression/student_progression.gd` (`class_name StudentProgression`, estático, puro com o RNG passado): `roll_points(rng) -> int` (1d`student_attribute_die`), `suggested_distribution(student_class, attributes, points) -> Dictionary` (1 ponto por atributo em ciclo pela ordem da classe, pulando quem chegaria acima de +5), `validate_distribution(attributes, distribution, points) -> String` ("" ou a chave do erro), `apply_distribution(attributes, distribution)`, `level_up(student, rng) -> int` (pontos ganhos; 0 no teto), `spend_points(student, distribution) -> bool`.
+  - [x] `StudentFactory.create(..., distribution: Dictionary, points: int)`: aplica raça → distribuição (validada contra os `points` rolados) → recursos da classe (cheios).
+- [x] **T3. Tela** (AC: 1)
+  - [x] `character_creation.gd`: `Step.ATTRIBUTES` entre CLASS e AMBITION (o enum e os títulos crescem; os passos depois mudam de número). Ao entrar a primeira vez: `rolled_points = StudentProgression.roll_points(Dice.world)` e a sugestão da classe; voltar/avançar não rola de novo; trocar de classe (com pontos já rolados) reaplica a sugestão.
+  - [x] Passo: resultado do dado ("Você rolou N no 1d4"), pontos restantes, por atributo: valor (raça + pontos) e botões − / + (com `focus_key`, como os outros controles), botão "Usar a sugestão da classe". Avançar desabilitado com o motivo enquanto sobrar ponto.
+  - [x] Confirmação: mostra os atributos finais e os recursos (Vida, Vigor, Energia).
+  - [x] API para o teste: `add_point(attr)`, `remove_point(attr)`, `apply_suggestion()`, `points_left()`.
+- [x] **T4. Textos** (AC: 5): `CREATION.STEP_ATTRIBUTES`, `CREATION.ROLL_RESULT` ("Você rolou {n} no 1d4"), `CREATION.POINTS_LEFT`, `CREATION.SUGGESTION`, `CREATION.ERR_POINTS_LEFT`, `CREATION.ERR_POINTS_OVER`, `CREATION.RESOURCES`, `RESOURCE.VIDA`, `RESOURCE.KI` (o `RESOURCE.MANA`/`VIGOR` já existem).
+- [x] **T5. Testes** (AC: 6): `tests/systems/progression/test_student_progression.gd`; atualizar `test_student_factory.gd` (nova assinatura, recursos, save `.tres` com recursos/pontos) e `test_character_creation.gd` (passo novo; `_fill_until_confirm` passa pelos 6 passos; o teste de layout continua). Cada teste novo falharia sem o código. Suíte verde.
+- [x] **T6. Regressão**: `tools/smoke/run_smokes.ps1` (hash `6dbc9312…`); fumaça do fluxo completo (título → criação → overworld) com o aluno tendo recursos. Pedir ao usuário: Novo Jogo, ver a rolagem, usar a sugestão e mudar à mão, voltar e conferir que não rolou de novo, confirmar, salvar e carregar.
 
 ## Dev Notes
 
@@ -118,12 +122,35 @@ so that a build seja minha.
 
 ### Agent Model Used
 
-{{agent_model_name_version}}
+Claude Opus 5.5 (claude-opus-5-5)
 
 ### Debug Log References
+
+- A sessão caiu no meio da implementação (antes dos testes); retomada a partir do estado no disco, conferido pelo `git status`/`git diff`.
 
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created
+- Decisões do Project Lead (2026-11-30): recursos base da tabela do AC3, passo Atributos depois da Classe, sugestão Mago (Magia, Conhecimento, Sentidos) · Curandeiro (Magia, Carisma, Resistência) · Espadachim (Combate, Perícia, Sentidos) · Defensor (Resistência, Combate, Fortuna), crescimento dos recursos no Epic 4.
+- T1: `StudentClassData` ganhou `base_vida`, `base_vigor`, `base_energy`, `energy_resource_key`, `suggested_attributes` (preenchidos nos 4 `.tres`); `StudentData` ganhou `vida`, `vigor`, `energia`, `energy_resource_key`, `pending_attribute_points`; `BalanceConfig.student_attribute_die = 4` e `student_max_level = 15`; o validador de classes confere recursos e sugestão. `CombatAttributes.MIN_VALUE/MAX_VALUE` substituem os −10/+5 repetidos no `add_value` (o `export_range` continua com literais).
+- T2: `StudentProgression` (`roll_points`, `suggested_distribution` em ciclo pulando o teto, `validate_distribution`, `apply_distribution`, `level_up` até o nível 15 com pontos pendentes, `spend_points`, `apply_class_resources`). `StudentFactory.create` recebe `distribution` e `points` (o 1d4 rolado) e valida antes de aplicar; recursos da classe cheios.
+- T3: `Step.ATTRIBUTES` entre Classe e Ambição (6 passos); rola uma vez ao entrar (`roll_rng`, padrão `Dice.world`) e aplica a sugestão; trocar de classe ou de raça com pontos rolados reaplica a sugestão; botões −/+ por atributo com `focus_key`; "Usar a sugestão da classe"; confirmação mostra os recursos. Os símbolos "−"/"+" dos botões não passam por `tr()` (são sinais, não texto).
+- T4: 9 chaves novas no `ui.csv`.
+- T5: `test_student_progression.gd` (8), `test_student_factory.gd` (+3 e nova assinatura; o save `.tres` confere pontos e recursos), `test_character_creation.gd` (+7; fluxo de 6 passos), `test_content_db.gd` (validador de classes). 332 testes passam.
+- T6: `run_smokes.ps1` OK (hash `6dbc93124bba5bb80fe9ffd2192308f3`); fumaça do fluxo completo: Defensor fada, rolou 3, sugestão gasta tudo, Vida 28 / Vigor 30 / Ki 10 no overworld. Teste manual pedido ao usuário.
 
 ### File List
+
+- systems/progression/student_progression.gd (NEW, + .uid)
+- tests/systems/progression/test_student_progression.gd (NEW, + .uid)
+- resources/student/student_class_data.gd, resources/student/student_data.gd, resources/combat_attributes/combat_attributes.gd (UPDATE)
+- data/classes/{mago,curandeiro,espadachim,defensor}.tres (UPDATE)
+- resources/balance/balance_config.gd, data/balance/balance.tres (UPDATE)
+- common/content_db.gd, systems/progression/student_factory.gd, scenes/character_creation/character_creation.gd (UPDATE)
+- data/localization/ui.csv, data/localization/ui.pt_BR.translation (UPDATE)
+- tests/systems/progression/test_student_factory.gd, tests/scenes/test_character_creation.gd, tests/common/test_content_db.gd (UPDATE)
+- _bmad-output/implementation-artifacts/sprint-status.yaml, _bmad-output/implementation-artifacts/2-2-atributos-e-recursos-do-aluno.md (UPDATE)
+
+## Change Log
+
+- 2026-12-02: Implementação da Story 2.2. Passo Atributos na criação (1d4 uma vez, sugestão da classe, ±), regra de subida de nível com pontos pendentes, recursos do aluno por classe. 18 testes novos; 332 passam; fumaças OK.

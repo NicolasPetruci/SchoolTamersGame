@@ -69,5 +69,7 @@ func test_validator_checks_classes() -> void:
 	var errors := ContentDB.validate_kind("res://tests/fixtures/content/classes/", "StudentClassData")
 	var text := "\n".join(errors)
 	assert_str(text).contains("classe 'sem_skill' sem skill inicial")
+	assert_str(text).contains("classe 'sem_skill' sem recursos base")
+	assert_str(text).contains("classe 'sem_skill' com sugestao de atributos vazia ou invalida")
 	assert_str(text).contains("nao_classe.tres' nao e' uma classe (StudentClassData)")
-	assert_int(errors.size()).is_equal(2)
+	assert_int(errors.size()).is_equal(4)

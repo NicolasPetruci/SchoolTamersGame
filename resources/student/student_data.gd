@@ -23,6 +23,15 @@ const APPEARANCE_COUNT := 4
 @export var known_skills: Array[StringName] = []
 @export var level: int = 1
 
+## Recursos próprios do aluno (Story 2.2, FR16), separados das criaturas.
+@export var vida: Stat = Stat.new()
+@export var vigor: Stat = Stat.new()
+## Energia da classe (Mana ou Ki); o tipo em energy_resource_key.
+@export var energia: Stat = Stat.new()
+@export var energy_resource_key: String = ""
+## Pontos de atributo rolados na subida de nível e ainda não distribuídos.
+@export var pending_attribute_points: int = 0
+
 
 ## Define a classe uma vez só (classe fixa). Recusa (false) se já houver
 ## classe ou se o id for vazio.

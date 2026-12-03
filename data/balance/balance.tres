@@ -32,3 +32,5 @@ debug_player_species = &"slime"
 debug_enemy_species = &"lobo_sombrio"
 coop_player_species = Array[StringName]([&"slime", &"lobo_sombrio"])
 coop_client_enemy_placeholder = &"slime"
+student_attribute_die = 4
+student_max_level = 15
