@@ -99,3 +99,7 @@ Achados reais que já existiam antes da mudança que os revelou. Cada item cita 
 
 - Espaço é `ui_accept` e `toggle_bag` ao mesmo tempo: com foco num botão da bolsa (ou do repertório), Espaço aperta o botão em vez de fechar a bolsa; ao fechar o repertório o foco volta ao botão "Repertório" e Espaço o reabre. Conflito do Input Map anterior à 2.6 (revisar no remapeamento, Story 9.x).
 - Skill conhecida que sumiu do `ContentDB` (id renomeado/removido) aparece como "skill desconhecida", pode ser marcada e ocupa uma vaga ativa. Tratar na migração do save (Story 4.1).
+
+## Deferred from: dev da Story 2.7 (2026-12-03)
+
+- ~~**Fagulha de save antigo sem `species_id`:** a criatura inicial salva antes da 2.7 veio de `duplicate(true)` do `.tres` e tem `species_id` vazio, então não recebe a sinergia espécie × classe. Preencher o id na migração do save (Story 4.1).~~ **Resolvido na revisão da 2.7** (`CreatureFactory.backfill_species_id` no load).

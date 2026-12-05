@@ -30,6 +30,12 @@ func test_real_content_is_valid() -> void:
 	errors.append_array(ContentDB.validate_ids(config.wild_species_pool, "wild_species_pool"))
 	errors.append_array(ContentDB.validate_ids([config.debug_player_species, config.debug_enemy_species], "debug"))
 	errors.append_array(ContentDB.validate_ids(config.coop_player_species, "coop_player_species"))
+	## Tabela de sinergia (Story 2.7): espécies e classes têm de existir.
+	errors.append_array(ContentDB.validate_ids(config.species_class_synergy.keys(), "species_class_synergy"))
+	for species_id in config.species_class_synergy:
+		for class_id in config.species_class_synergy[species_id]:
+			if not ContentDB.student_class_ids().has(StringName(class_id)):
+				errors.append("classe '%s' nao existe (species_class_synergy.%s)" % [class_id, species_id])
 	assert_array(Array(errors)).is_empty()
 
 

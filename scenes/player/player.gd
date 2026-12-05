@@ -11,7 +11,12 @@ const MOVEMENT_BLOCKER_GROUP := &"blocks_player_movement"
 
 @export var speed: float = 160.0
 
+## Espécie da criatura inicial (Story 2.7): criada pela CreatureFactory para
+## vir com species_id, que a sinergia espécie × classe usa.
+const STARTER_SPECIES := &"dragao_do_fim_filhote"
+
 ## Monstro com que o jogador comeca o jogo (so entra em combate, nao aparece no mapa).
+## Só usado se o ContentDB não tiver a STARTER_SPECIES.
 @export var starter_creature: CreatureData = preload("res://data/species/dragao_do_fim_filhote.tres")
 
 ## Item de cura com que o jogador comeca a bolsa.
@@ -57,6 +62,9 @@ func _ready() -> void:
 		SaveManager.pending_load_data = null
 		## Save da 2.1: aluno sem Vida/Vigor/Energia ganha os da classe (Story 2.3).
 		StudentProgression.ensure_resources(data.student)
+		## Save de antes da 2.7: criatura sem species_id não ganha sinergia.
+		for creature in data.inventory.tamed_creatures:
+			CreatureFactory.backfill_species_id(creature)
 	else:
 		## Jogo novo vindo da criação do aluno (Story 2.1).
 		if GameState.pending_student != null:
@@ -64,7 +72,7 @@ func _ready() -> void:
 			data.player_name = GameState.pending_student.student_name
 			GameState.pending_student = null
 		if data.inventory.tamed_creatures.is_empty():
-			data.inventory.add_creature(starter_creature.duplicate(true))
+			data.inventory.add_creature(_new_starter())
 		if data.inventory.healing_items.is_empty():
 			data.inventory.add_item(starter_healing_item, starter_healing_item_amount)
 		if data.inventory.key_items.is_empty():
@@ -172,3 +180,16 @@ func _draw_ellipse(center: Vector2, radii: Vector2, color: Color) -> void:
 		var angle := (TAU / segments) * i
 		points.append(center + Vector2(cos(angle) * radii.x, sin(angle) * radii.y))
 	draw_colored_polygon(points, color)
+
+
+## Criatura inicial do jogo novo: cópia da espécie pelo ContentDB (com
+## species_id). Sem a espécie, cai na cópia do starter_creature, com aviso e
+## com o mesmo species_id, para a sinergia valer igual.
+func _new_starter(species_id: StringName = STARTER_SPECIES) -> CreatureData:
+	var creature := CreatureFactory.from_species(species_id)
+	if creature != null:
+		return creature
+	Log.warn("content", "Especie inicial '%s' nao encontrada; usando starter_creature" % species_id)
+	var fallback: CreatureData = starter_creature.duplicate(true)
+	fallback.species_id = species_id
+	return fallback

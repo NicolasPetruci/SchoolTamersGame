@@ -17,3 +17,23 @@ static func from_species(id: StringName, level: int = 0) -> CreatureData:
 	while creature.level < level and creature.level_up():
 		pass
 	return creature
+
+
+## Save antigo (Story 2.7): a criatura sem species_id ganha o id da espécie do
+## ContentDB que tem a mesma linha de evolução (o mesmo .tres em todos os
+## estágios) ou, sem linha, o mesmo nome de espécie. Devolve true se preencheu.
+## Sem espécie que bata, nada muda (sem sinergia até a migração da Story 4.1).
+static func backfill_species_id(creature: CreatureData) -> bool:
+	if creature == null or creature.species_id != &"":
+		return false
+	var line_path := creature.evolution_line.resource_path if creature.evolution_line != null else ""
+	for id in ContentDB.species_ids():
+		var template: CreatureData = ContentDB.species(id)
+		var template_line := template.evolution_line.resource_path if template.evolution_line != null else ""
+		var same_line := line_path != "" and line_path == template_line
+		var same_species := line_path == "" and template_line == "" and creature.species != "" and creature.species == template.species
+		if same_line or same_species:
+			creature.species_id = id
+			Log.info("content", "Save antigo: '%s' ganhou species_id '%s'" % [creature.creature_name, id])
+			return true
+	return false

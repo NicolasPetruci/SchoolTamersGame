@@ -1766,8 +1766,8 @@ func _emit_roll(kind: StringName, actor: CombatUnit, target: CombatUnit, natural
 	})
 
 
-## Termos do acerto: atributo usado, altura (±5, se houver), Abençoar e a
-## penalidade do Atrapalhar.
+## Termos do acerto: atributo usado, altura (±5, se houver), Abençoar, a
+## sinergia espécie × classe (Story 2.7) e a penalidade do Atrapalhar.
 func hit_terms(attacker: CombatUnit, target: CombatUnit, attack_attribute: CombatAttributes.AttributeType) -> Array:
 	var terms: Array = [{"label": StringName(CombatAttributes.AttributeType.keys()[attack_attribute]), "value": attacker.get_attribute(attack_attribute)}]
 	var height := state.height_to_hit_modifier(attacker, target)
@@ -1776,10 +1776,21 @@ func hit_terms(attacker: CombatUnit, target: CombatUnit, attack_attribute: Comba
 	var blessing := attacker.guard_magnitude_sum(EffectCatalog.Kind.ABENCOAR)
 	if blessing != 0:
 		terms.append({"label": &"BLESSING", "value": blessing})
+	var synergy := _synergy_bonus(attacker)
+	if synergy != 0:
+		terms.append({"label": &"SYNERGY", "value": synergy})
 	## Atrapalhar do aluno (Story 2.5): −1d4 já rolado, no próximo golpe.
 	if attacker.hit_penalty > 0:
 		terms.append({"label": &"HINDER", "value": -attacker.hit_penalty})
 	return terms
+
+
+## Sinergia espécie × classe (FR22): só a criatura do jogador numa luta com
+## aluno; a classe é a do aluno e a espécie é o species_id da criatura.
+func _synergy_bonus(unit: CombatUnit) -> int:
+	if state.student == null or unit.team != CombatState.TEAM_PLAYER:
+		return 0
+	return BalanceConfig.current().synergy_bonus(unit.creature.species_id, state.student.student_class_id)
 
 
 ## 1 ou 20 natural do atacante, tratados antes do acerto (sem conta de CE).

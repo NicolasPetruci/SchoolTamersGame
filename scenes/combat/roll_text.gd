@@ -76,6 +76,8 @@ static func term_label(label: StringName) -> String:
 			return _t("ROLL.TERM_BLESSING")
 		&"HINDER":
 			return _t("ROLL.TERM_HINDER")
+		&"SYNERGY":
+			return _t("ROLL.TERM_SYNERGY")
 	return _t("ATTR." + String(label))
 
 

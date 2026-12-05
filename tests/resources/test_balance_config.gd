@@ -38,3 +38,69 @@ func test_values_match_previous_constants() -> void:
 
 func test_current_is_cached() -> void:
 	assert_object(BalanceConfig.current()).is_same(BalanceConfig.current())
+
+
+# --- Sinergia espécie × classe (Story 2.7, FR22) ---
+
+func _config(table: Dictionary) -> BalanceConfig:
+	var c := BalanceConfig.new()
+	c.species_class_synergy = table
+	return c
+
+
+func test_synergy_known_row() -> void:
+	var c := _config({&"dragao": {&"mago": 3, &"curandeiro": 0}})
+	assert_int(c.synergy_bonus(&"dragao", &"mago")).is_equal(3)
+	assert_int(c.synergy_bonus(&"dragao", &"curandeiro")).is_equal(0)
+
+
+func test_synergy_unknown_or_empty_ids_give_zero() -> void:
+	var c := _config({&"dragao": {&"mago": 3}})
+	assert_int(c.synergy_bonus(&"slime", &"mago")).is_equal(0)
+	assert_int(c.synergy_bonus(&"dragao", &"defensor")).is_equal(0)
+	assert_int(c.synergy_bonus(&"", &"mago")).is_equal(0)
+	assert_int(c.synergy_bonus(&"dragao", &"")).is_equal(0)
+
+
+func test_synergy_out_of_range_is_clamped() -> void:
+	var c := _config({&"a": {&"mago": 5, &"defensor": -1}})
+	assert_int(c.synergy_bonus(&"a", &"mago")).is_equal(BalanceConfig.SYNERGY_MAX)
+	assert_int(c.synergy_bonus(&"a", &"defensor")).is_equal(BalanceConfig.SYNERGY_MIN)
+
+
+func test_synergy_bad_row_gives_zero() -> void:
+	var c := _config({&"a": 3})
+	assert_int(c.synergy_bonus(&"a", &"mago")).is_equal(0)
+
+
+func test_balance_tres_has_dragon_synergy_row() -> void:
+	## O padrão do script tem a mesma linha: conferir que ela está escrita no
+	## .tres, que é a fonte da verdade.
+	var text := FileAccess.get_file_as_string(BalanceConfig.DEFAULT_PATH)
+	assert_str(text).contains("species_class_synergy")
+	assert_str(text).contains("&\"dragao_do_fim_filhote\"")
+	var b := BalanceConfig.current()
+	assert_int(b.synergy_bonus(&"dragao_do_fim_filhote", &"mago")).is_equal(3)
+	assert_int(b.synergy_bonus(&"dragao_do_fim_filhote", &"espadachim")).is_equal(2)
+	assert_int(b.synergy_bonus(&"dragao_do_fim_filhote", &"curandeiro")).is_equal(0)
+	assert_int(b.synergy_bonus(&"dragao_do_fim_filhote", &"defensor")).is_equal(1)
+	assert_int(b.synergy_bonus(&"slime", &"mago")).is_equal(0)
+
+
+func test_synergy_accepts_string_keys_from_the_inspector() -> void:
+	var c := _config({"dragao": {"mago": 2}})
+	assert_int(c.synergy_bonus(&"dragao", &"mago")).is_equal(2)
+
+
+func test_synergy_non_numeric_value_gives_zero() -> void:
+	var c := _config({&"a": {&"mago": [3], &"defensor": "2"}})
+	assert_int(c.synergy_bonus(&"a", &"mago")).is_equal(0)
+	assert_int(c.synergy_bonus(&"a", &"defensor")).is_equal(0)
+
+
+func test_synergy_warns_once_per_pair() -> void:
+	var c := _config({&"a": {&"mago": 5}})
+	c.synergy_bonus(&"a", &"mago")
+	c.synergy_bonus(&"a", &"mago")
+	assert_int(c._synergy_warned.size()).is_equal(1)
+	assert_bool(c._synergy_warned.has("a|mago")).is_true()

@@ -122,3 +122,8 @@ func test_student_quick_defense_uses_actor_name_and_nullified() -> void:
 		"terms": [{"label": &"COMBATE", "value": 2}, {"label": &"HINDER", "value": -3}], "total": 11, "outcome": &"nullified",
 		"against": {"label": &"defense", "actor": null, "actor_name": "Lia", "natural": 15, "terms": [{"label": &"RESISTENCIA", "value": 1}], "total": 16}})
 	assert_str(text).is_equal("Lobo: d20 (12) + Combate 2 − Atrapalhar 3 = 11 vs Lia: d20 (15) + Resistência 1 = 16: dano anulado!")
+
+
+func test_synergy_term_in_expression() -> void:
+	var terms := [{"label": &"COMBATE", "value": 2}, {"label": &"SYNERGY", "value": 3}]
+	assert_str(RollText.expression(14, terms)).is_equal("d20 (14) + Combate 2 + Sinergia 3")

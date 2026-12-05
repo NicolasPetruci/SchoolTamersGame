@@ -37,3 +37,44 @@ func test_lower_or_zero_level_keeps_template_level() -> void:
 
 func test_unknown_species_is_null() -> void:
 	assert_object(CreatureFactory.from_species(&"nao_existe")).is_null()
+
+
+# --- Save antigo sem species_id (revisão da Story 2.7) ---
+
+const OLD_SAVE_PATH := "user://test_backfill_species_id.tres"
+
+
+func after_test() -> void:
+	if FileAccess.file_exists(OLD_SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(OLD_SAVE_PATH))
+
+
+## Como a Fagulha de antes da 2.7: cópia do .tres (sem species_id), salva e
+## carregada pelo PlayerData; depois de evoluir o nome muda, a linha não.
+func test_old_save_starter_gets_species_id_back() -> void:
+	var old: CreatureData = load("res://data/species/dragao_do_fim_filhote.tres").duplicate(true)
+	old.species = "Dragao do Fim (Desenvolvido)"
+	var player := PlayerData.new()
+	player.inventory.add_creature(old)
+	assert_int(ResourceSaver.save(player.duplicate(true), OLD_SAVE_PATH)).is_equal(OK)
+	var loaded := ResourceLoader.load(OLD_SAVE_PATH, "", ResourceLoader.CACHE_MODE_IGNORE) as PlayerData
+	var creature: CreatureData = loaded.inventory.tamed_creatures[0]
+	assert_str(String(creature.species_id)).is_empty()
+	assert_bool(CreatureFactory.backfill_species_id(creature)).is_true()
+	assert_str(String(creature.species_id)).is_equal("dragao_do_fim_filhote")
+
+
+func test_backfill_by_species_name_without_line() -> void:
+	var old: CreatureData = ContentDB.species(&"slime").duplicate(true)
+	assert_bool(CreatureFactory.backfill_species_id(old)).is_true()
+	assert_str(String(old.species_id)).is_equal("slime")
+
+
+func test_backfill_keeps_existing_id_and_ignores_unknown() -> void:
+	var known := CreatureFactory.from_species(&"slime")
+	assert_bool(CreatureFactory.backfill_species_id(known)).is_false()
+	assert_str(String(known.species_id)).is_equal("slime")
+	var unknown := CreatureData.new()
+	unknown.species = "Especie que nao existe"
+	assert_bool(CreatureFactory.backfill_species_id(unknown)).is_false()
+	assert_str(String(unknown.species_id)).is_empty()

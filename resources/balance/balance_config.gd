@@ -8,6 +8,9 @@ extends Resource
 ## Valores iniciais = constantes antigas do protótipo (Story 1.1 não muda regra).
 
 const DEFAULT_PATH := "res://data/balance/balance.tres"
+## Faixa do bônus de sinergia espécie × classe (GDD: 0 a +3).
+const SYNERGY_MIN := 0
+const SYNERGY_MAX := 3
 
 @export_group("Combate")
 ## Duração padrão (turnos) de efeitos aplicados sem duração explícita.
@@ -67,6 +70,16 @@ const DEFAULT_PATH := "res://data/balance/balance.tres"
 ## para o jogador poder Intervir no turno inimigo. Sem aluno a IA não espera.
 @export var enemy_step_delay_sec: float = 0.6
 
+@export_group("Sinergia")
+## Bônus de acerto da criatura do jogador pela classe do aluno (FR22; GDD M2,
+## valores [ASSUMPTION] a validar no balanceamento). Formato:
+## {&"<id da espécie>": {&"<id da classe>": bônus}}. A chave é o species_id do
+## ContentDB, que não muda na evolução. Espécie ou classe fora da tabela = 0.
+## As outras espécies de ovo entram com elas (Story 3.1).
+@export var species_class_synergy: Dictionary = {
+	&"dragao_do_fim_filhote": {&"mago": 3, &"espadachim": 2, &"curandeiro": 0, &"defensor": 1},
+}
+
 @export_group("Debug")
 ## Combate de debug (tecla C): criatura do jogador contra a do inimigo.
 @export var debug_player_species: StringName = &"slime"
@@ -77,6 +90,46 @@ const DEFAULT_PATH := "res://data/balance/balance.tres"
 @export var coop_client_enemy_placeholder: StringName = &"slime"
 
 static var _current: BalanceConfig
+
+
+## Bônus de acerto da espécie `species_id` com a classe `class_id` (FR22).
+## 0 quando falta a espécie, a classe ou a linha. Aceita chave StringName ou
+## String (o Inspector cria String). Valor não numérico vale 0 e valor fora de
+## 0..3 é limitado à faixa; os dois avisam no log uma vez por par.
+func synergy_bonus(species_id: StringName, class_id: StringName) -> int:
+	if species_id == &"" or class_id == &"":
+		return 0
+	var row = _get_either(species_class_synergy, species_id)
+	if not row is Dictionary:
+		return 0
+	var value = _get_either(row, class_id)
+	if value == null:
+		return 0
+	if not (value is int or value is float):
+		_warn_synergy_once(species_id, class_id, "Sinergia nao numerica (%s x %s); usando 0" % [species_id, class_id])
+		return 0
+	var clamped := clampi(int(value), SYNERGY_MIN, SYNERGY_MAX)
+	if clamped != int(value):
+		_warn_synergy_once(species_id, class_id, "Sinergia fora da faixa (%s x %s = %d); usando %d" % [species_id, class_id, int(value), clamped])
+	return clamped
+
+
+## Pares (espécie|classe) que já avisaram: o acerto roda a cada ataque.
+var _synergy_warned: Dictionary = {}
+
+
+static func _get_either(table: Dictionary, key: StringName) -> Variant:
+	if table.has(key):
+		return table[key]
+	return table.get(String(key))
+
+
+func _warn_synergy_once(species_id: StringName, class_id: StringName, message: String) -> void:
+	var pair := "%s|%s" % [species_id, class_id]
+	if _synergy_warned.has(pair):
+		return
+	_synergy_warned[pair] = true
+	Log.warn("balance", message)
 
 
 ## Instância ativa (carregada na primeira chamada e mantida em cache).
