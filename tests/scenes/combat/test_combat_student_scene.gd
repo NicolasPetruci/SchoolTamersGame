@@ -388,3 +388,47 @@ func test_undim_restores_the_previous_modulate() -> void:
 	_open_quick_attack_window(combat)
 	combat._reaction_prompt.decline()
 	assert_that(combat.log_label.modulate).is_equal(Color(1, 1, 1, 0.5))
+
+
+# --- Story 2.6: repertório ---
+
+func test_combat_locks_repertoire_and_unlocks_on_exit() -> void:
+	var student := _student()
+	var combat := _combat(student)
+	assert_bool(student.active_skills_locked).is_true()
+	var ids: Array[StringName] = [&"ataque_rapido"]
+	assert_str(student.set_active_skills(ids)).is_equal(StudentData.REASON_IN_COMBAT)
+	remove_child(combat)
+	assert_bool(student.active_skills_locked).is_false()
+	assert_str(student.set_active_skills(ids)).is_empty()
+
+
+func test_ending_fight_does_not_unlock_the_next_one() -> void:
+	var student := _student()
+	var first := _combat(student)
+	var second := _combat(student)
+	remove_child(first)
+	assert_bool(student.active_skills_locked).is_true()
+	remove_child(second)
+	assert_bool(student.active_skills_locked).is_false()
+
+
+func test_coop_does_not_lock_repertoire() -> void:
+	var student := _student()
+	_combat(student, "host")
+	assert_bool(student.active_skills_locked).is_false()
+
+
+func test_intervene_menu_shows_only_chosen_actives() -> void:
+	GameState.player = null
+	var student := _healer()
+	student.learn_skill(&"ataque_rapido")
+	var only_attack: Array[StringName] = [&"ataque_rapido"]
+	assert_str(student.set_active_skills(only_attack)).is_empty()
+	var combat := _combat(student)
+	combat._student_panel.request_intervene()
+	var texts := _menu_texts(combat)
+	assert_str(texts[0]).starts_with("Ataque Rápido")
+	assert_str(texts[1]).is_equal("(vazio)")
+	for text: String in texts:
+		assert_bool(text.begins_with("Cura Rápida")).is_false()

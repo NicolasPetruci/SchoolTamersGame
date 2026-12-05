@@ -51,11 +51,16 @@ const FALLBACK_ITEM_ICON_PATH := "res://tiles/pouch_LVL_01.png"
 const FALLBACK_CREATURE_ICON_PATH := "res://tiles/eyeball_01.png"
 
 var save_slots_scene: PackedScene = preload("res://scenes/save_slots/save_slots.tscn")
+## Tela do repertório do aluno (Story 2.6): aberta pelo botão "Repertório",
+## só fora de combate e com aluno.
+const RepertoireUI := preload("res://scenes/repertoire/repertoire_ui.gd")
 
 var _active_tab: Tab = Tab.CREATURES
 var _title_label: Label
 var _tab_bar: HBoxContainer
 var _bottom_row: HBoxContainer
+var _repertoire_button: Button
+var _repertoire_ui: CanvasLayer
 var _tab_buttons: Dictionary = {}
 var _content_container: VBoxContainer
 var _creature_detail_container: VBoxContainer
@@ -85,6 +90,7 @@ func open() -> void:
 	_title_label.text = "Escolha a proxima criatura" if forced_swap else "BOLSA"
 	_tab_bar.visible = not forced_swap
 	_bottom_row.visible = not forced_swap
+	_repertoire_button.visible = _can_open_repertoire()
 	if forced_swap:
 		_active_tab = Tab.CREATURES
 	_refresh()
@@ -95,6 +101,9 @@ func open() -> void:
 ## fechar. A bolsa persistente do overworld (combat_mode=false) so' esconde.
 func close() -> void:
 	visible = false
+	## A tela do repertório é uma CanvasLayer própria: fecha junto, sem aplicar.
+	if _repertoire_ui != null and _repertoire_ui.is_open():
+		_repertoire_ui.cancel()
 	if combat_mode:
 		queue_free()
 
@@ -149,6 +158,16 @@ func _build_ui() -> void:
 	save_btn.pressed.connect(_open_save_slots)
 	_bottom_row.add_child(save_btn)
 
+	## Story 2.6: o repertório só se escolhe fora de combate (a regra "só na
+	## escola" é do Epic 4). Visibilidade atualizada em open().
+	_repertoire_button = Button.new()
+	_repertoire_button.name = "RepertoireButton"
+	_repertoire_button.text = tr("REPERTOIRE.OPEN")
+	_repertoire_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_repertoire_button.visible = false
+	_repertoire_button.pressed.connect(open_repertoire)
+	_bottom_row.add_child(_repertoire_button)
+
 	var close_btn := Button.new()
 	close_btn.text = "Fechar"
 	close_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -166,6 +185,31 @@ func _add_tab_button(parent: HBoxContainer, tab: Tab) -> void:
 func _on_tab_pressed(tab: Tab) -> void:
 	_active_tab = tab
 	_refresh()
+
+## Botão "Repertório": só na bolsa do overworld (não na do combate), com aluno
+## e fora de luta (repertório travado).
+func _can_open_repertoire() -> bool:
+	if combat_mode or forced_swap or GameState.player == null or GameState.player.student == null:
+		return false
+	return not GameState.player.student.active_skills_locked
+
+
+func repertoire_button() -> Button:
+	return _repertoire_button
+
+
+## Abre a tela do repertório (Story 2.6) por cima da bolsa.
+func open_repertoire() -> void:
+	if not _can_open_repertoire():
+		return
+	if _repertoire_ui == null:
+		_repertoire_ui = RepertoireUI.new()
+		add_child(_repertoire_ui)
+	_repertoire_ui.open(GameState.player.student)
+
+
+func repertoire_ui() -> CanvasLayer:
+	return _repertoire_ui
 
 ## Acesso rapido a "Salvar" sem precisar voltar ao menu principal — reaproveita
 ## a mesma SaveSlotsUI que o menu usa pra "Continuar", so' que em modo SAVE.

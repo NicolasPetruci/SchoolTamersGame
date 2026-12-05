@@ -94,3 +94,8 @@ Achados reais que já existiam antes da mudança que os revelou. Cada item cita 
 ## Deferred from: code review of 2-5-janela-de-reacao-e-as-4-skills-iniciais.md (2026-12-03)
 
 - Ciclo de referência forte `CombatController` ↔ `ReactionSystem` (ambos `RefCounted`): o controlador/estado de cada luta não é liberado. Mesmo padrão já existente de `CombatAI`/`CombatEffects`; resolver junto (weakref ou `free` explícito no fim da luta).
+
+## Deferred from: code review of 2-6-repertorio-de-10-skills-e-4-ativas (2026-12-03)
+
+- Espaço é `ui_accept` e `toggle_bag` ao mesmo tempo: com foco num botão da bolsa (ou do repertório), Espaço aperta o botão em vez de fechar a bolsa; ao fechar o repertório o foco volta ao botão "Repertório" e Espaço o reabre. Conflito do Input Map anterior à 2.6 (revisar no remapeamento, Story 9.x).
+- Skill conhecida que sumiu do `ContentDB` (id renomeado/removido) aparece como "skill desconhecida", pode ser marcada e ocupa uma vaga ativa. Tratar na migração do save (Story 4.1).

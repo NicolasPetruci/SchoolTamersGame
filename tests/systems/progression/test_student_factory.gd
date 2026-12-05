@@ -18,6 +18,8 @@ func test_creates_student_with_race_bonuses_and_skill() -> void:
 	assert_int(s.attributes.combate).is_equal(-1)
 	assert_int(s.attributes.resistencia).is_equal(0)
 	assert_array(s.known_skills).is_equal([&"defesa_rapida"])
+	## Story 2.6: a skill inicial já sai escolhida como ativa.
+	assert_array(s.active_skills).is_equal([&"defesa_rapida"])
 	assert_int(s.level).is_equal(1)
 
 

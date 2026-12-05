@@ -278,6 +278,9 @@ var _reaction_prompt: Node
 var _action_bar_bg: ColorRect
 ## modulate de cada nó da HUD antes de escurecer (devolvido ao clarear).
 var _hud_modulate_before_dim: Dictionary = {}
+## Aluno cujo repertório esta luta travou (Story 2.6): guardado à parte para
+## destravar em _exit_tree mesmo se o state mudar.
+var _locked_student: StudentData
 
 func _ready() -> void:
 	## A UI so' e' construida dentro de start_combat(), depois que o formato
@@ -286,6 +289,13 @@ func _ready() -> void:
 	## network_mode/etc, entao construir aqui usaria sempre o grid_size
 	## padrao do @export, errado pra combates locais com arena procedural.
 	pass
+
+## A luta sai da árvore no queue_free do fim (vitória, fuga, derrota) ou se a
+## cena for fechada: o repertório do aluno destrava sempre (Story 2.6).
+func _exit_tree() -> void:
+	if _locked_student != null:
+		_locked_student.unlock_repertoire(self)
+		_locked_student = null
 
 func _get_owner_peer_id(unit: CombatUnit) -> int:
 	return unit_owner_peer.get(unit, 1)
@@ -309,6 +319,10 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 	## Feature ainda não sincronizada em rede: fora do solo a luta fica sem aluno.
 	state.student = student if network_mode == "local" else null
 	state.student_action_available.clear()
+	## Repertório travado durante a luta (Story 2.6, FR20): as ativas não mudam.
+	if state.student != null:
+		_locked_student = state.student
+		_locked_student.lock_repertoire(self)
 
 	if network_mode == "local":
 		CombatArena.generate_shape(state)

@@ -775,3 +775,23 @@ func test_area_fumble_counts_as_a_miss() -> void:
 	assert_bool(_window_open()).is_true()
 	assert_array(controller.reaction_options()).is_equal([&"ataque_rapido"])
 
+
+## Story 2.6: reação conhecida mas fora das ativas escolhidas não abre janela.
+func test_known_but_inactive_reaction_does_not_open_window() -> void:
+	_use([&"cura_rapida", &"ataque_rapido"])
+	var only_heal: Array[StringName] = [&"cura_rapida"]
+	assert_str(student.set_active_skills(only_heal)).is_empty()
+	_force_enemy_miss()
+	assert_bool(_enemy_basic_attack()).is_true()
+	assert_bool(_window_open()).is_false()
+	assert_int(opened.size()).is_equal(0)
+
+
+## Controle positivo do teste acima: o mesmo cenário, com a reação ativa, abre.
+func test_same_reaction_opens_window_once_active() -> void:
+	_use([&"cura_rapida", &"ataque_rapido"])
+	var both: Array[StringName] = [&"cura_rapida", &"ataque_rapido"]
+	assert_str(student.set_active_skills(both)).is_empty()
+	_force_enemy_miss()
+	assert_bool(_enemy_basic_attack()).is_true()
+	assert_bool(_window_open()).is_true()

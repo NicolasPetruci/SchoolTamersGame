@@ -390,6 +390,7 @@ func _on_wild_monster_bumped(monster: CharacterBody2D) -> void:
 ## exatamente com o monstro real do host.
 @rpc("authority", "call_remote", "reliable")
 func rpc_start_coop_combat(host_id: int, client_id: int) -> void:
+	_close_bag_for_combat()
 	if player != null:
 		player.set_physics_process(false)
 	_set_all_torches_enabled(false)
@@ -428,6 +429,7 @@ func _on_client_combat_finished(_victory: bool, combat: CanvasLayer) -> void:
 ## e' pausado do lado dele mesmo, dentro de rpc_start_coop_combat().
 func _enter_combat() -> void:
 	in_combat = true
+	_close_bag_for_combat()
 	player.set_physics_process(false)
 	_set_all_torches_enabled(false)
 	for monster in wild_monsters:
@@ -435,6 +437,13 @@ func _enter_combat() -> void:
 			monster.set_physics_process(false)
 	if wild_spawn_timer != null:
 		wild_spawn_timer.paused = true
+
+## Bolsa do overworld (e o repertório por cima dela, Story 2.6) fecham quando a
+## luta começa: nada de menu do mapa por cima do combate. Fecha antes de
+## congelar o avatar (o repertório descongela ao fechar).
+func _close_bag_for_combat() -> void:
+	if bag_ui != null:
+		bag_ui.close()
 
 ## A luz do addon Lit e' global (nao respeita CanvasLayer — ver
 ## light_packer.gd), entao a tocha de QUALQUER avatar (o nosso ou, em

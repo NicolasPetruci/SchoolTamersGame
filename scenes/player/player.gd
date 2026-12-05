@@ -1,6 +1,9 @@
 extends CharacterBody2D
 
 const LitReceiver := preload("res://common/lit_receiver.gd")
+## Grupo dos menus abertos que usam o direcional (ex.: repertório, Story 2.6):
+## com algum nó nele, o avatar não anda.
+const MOVEMENT_BLOCKER_GROUP := &"blocks_player_movement"
 
 ## Dados do personagem (nome + bolsa). Atributos de combate proprios
 ## do personagem ainda serao definidos e entram aqui futuramente.
@@ -116,6 +119,10 @@ func _physics_process(delta: float) -> void:
 		return
 
 	var input_dir := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+	## Menu navegável pelo direcional aberto (repertório, Story 2.6): o mesmo
+	## input anda nas linhas, então o avatar fica parado.
+	if get_tree().get_first_node_in_group(MOVEMENT_BLOCKER_GROUP) != null:
+		input_dir = Vector2.ZERO
 	var iso_dir := Vector2(input_dir.x - input_dir.y, (input_dir.x + input_dir.y) * 0.5)
 
 	if iso_dir.length() > 0.0:
