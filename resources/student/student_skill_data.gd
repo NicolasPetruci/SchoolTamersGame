@@ -3,7 +3,7 @@ extends Resource
 ## Skill do aluno (Story 2.4; GDD M1): conteúdo em data/skills/<id>.tres,
 ## lido pelo ContentDB. O aluno leva 4 ativas para a luta (StudentData.
 ## active_skill_ids); as Ativas saem pelo Intervir, as de Reação disparam
-## sozinhas pelo gatilho (ReactionSystem, Story 2.5). O efeito é descrito em
+## pelo gatilho na janela de reação (ReactionSystem, Story 2.5). O efeito é descrito em
 ## dados para o controlador resolver sem código por skill.
 
 ## Valores novos sempre no fim (enum salvo no .tres como int).
@@ -14,8 +14,12 @@ enum CostResource { NENHUM, VIGOR, ENERGIA }
 ## CURA_PERCENTUAL: cura heal_percent da Vida máxima da criatura aliada em campo.
 ## ATAQUE: d20 + attack_attribute do aluno contra a CE; dano 1d(damage_die) +
 ## atributo (damage_die 0 = dano do ataque básico, o atributo).
-## NENHUM: efeito ainda não implementado (as reações da Story 2.5).
-enum Effect { NENHUM, CURA_PERCENTUAL, ATAQUE }
+## NENHUM: sem efeito (só para conteúdo em construção; o validador acusa).
+## DEFESA_OPOSTA (Story 2.5, reação): teste oposto 1d20 + attack_attribute do
+## aluno contra o acerto total do inimigo; vencendo, o dano na aliada é anulado.
+## PENALIDADE_ACERTO (Story 2.5, reação): rola 1d(penalty_die) e o próximo
+## golpe da criatura inimiga leva −valor no acerto.
+enum Effect { NENHUM, CURA_PERCENTUAL, ATAQUE, DEFESA_OPOSTA, PENALIDADE_ACERTO }
 
 @export var id: StringName = &""
 @export var name_key: String = ""
@@ -28,7 +32,10 @@ enum Effect { NENHUM, CURA_PERCENTUAL, ATAQUE }
 @export var effect: Effect = Effect.NENHUM
 ## Fração da Vida máxima curada (0.10 = 10%).
 @export var heal_percent: float = 0.0
-## Atributo do aluno no acerto e no dano (CombatAttributes.AttributeType).
+## Atributo do aluno no acerto e no dano (CombatAttributes.AttributeType); na
+## DEFESA_OPOSTA, o atributo do teste oposto (Resistência na Defesa Rápida).
 @export var attack_attribute: int = 0
 ## Dado de dano (só dados reais: 2, 4, 6, 8, 10, 12, 20); 0 = sem dado.
 @export var damage_die: int = 0
+## Dado da penalidade de acerto (PENALIDADE_ACERTO; só dados reais); 0 = sem.
+@export var penalty_die: int = 0

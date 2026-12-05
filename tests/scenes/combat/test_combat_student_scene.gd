@@ -291,3 +291,100 @@ func test_menu_closes_when_forced_swap_opens() -> void:
 	combat._awaiting_forced_swap = true
 	combat._refresh_student_panel()
 	assert_bool(combat._student_menu.is_open()).is_false()
+
+
+# --- Story 2.5: janela de reação ---
+
+## Espadachim (Ataque Rápido) e o inimigo da vez forçado a errar: a cena abre o
+## prompt pelo controlador.
+func _open_quick_attack_window(combat: Node) -> CombatUnit:
+	_to_enemy_turn(combat)
+	var enemy: CombatUnit = combat.state.current_unit
+	var ally: CombatUnit = combat.state.player_unit()
+	ally.dodges_remaining = 1
+	ally.creature.dodge_class = 100
+	## Aliada encostada no inimigo para o ataque básico valer.
+	enemy.grid_pos = ally.grid_pos + Vector2i(1, 0)
+	combat.state.valid_cells[enemy.grid_pos] = true
+	Dice.set_seed(1)  ## 18 natural, contra CE 100: erro
+	combat.controller.submit(CombatController.command(&"basic_attack", combat.state.index_of(enemy), {"cell": ally.grid_pos}))
+	return enemy
+
+
+func test_reaction_window_opens_prompt_dims_hud_not_grid() -> void:
+	var combat := _combat(_student())
+	_open_quick_attack_window(combat)
+	assert_int(combat.controller.phase()).is_equal(CombatController.Phase.REACTION_WINDOW)
+	assert_bool(combat._reaction_prompt.is_open()).is_true()
+	assert_that(combat.log_label.modulate).is_equal(Color(0.7, 0.7, 0.7))
+	assert_that(combat._student_panel.modulate).is_equal(Color(0.7, 0.7, 0.7))
+	assert_that(combat.grid_viewport.modulate).is_equal(Color.WHITE)
+	assert_bool(combat._intervene_open()).is_false()
+	assert_bool(combat._student_panel.intervene_button().disabled).is_true()
+	## Opção com nome, custo e motivo traduzidos.
+	var texts: PackedStringArray = combat._reaction_prompt.card_texts(0)
+	assert_bool(texts.has("Ataque Rápido (10 Vigor)")).is_true()
+
+
+func test_ai_does_not_act_while_window_is_open() -> void:
+	var combat := _combat(_student())
+	_open_quick_attack_window(combat)
+	var resolved: Array = []
+	combat.events.command_resolved.connect(func(cmd: Dictionary) -> void: resolved.append(cmd.type))
+	combat._on_ai_step_timeout(combat._ai_step_token)
+	assert_array(resolved).is_empty()
+	assert_int(combat.controller.phase()).is_equal(CombatController.Phase.REACTION_WINDOW)
+
+
+func test_accepting_reaction_spends_action_and_undims() -> void:
+	var combat := _combat(_student())
+	var enemy := _open_quick_attack_window(combat)
+	enemy.dodges_remaining = 0
+	Dice.set_seed(1)
+	combat._reaction_prompt.press(0)
+	assert_bool(combat._reaction_prompt.is_open()).is_false()
+	assert_bool(combat.state.student_action_ready(CombatState.TEAM_PLAYER)).is_false()
+	assert_bool(combat._student_panel.is_action_lit()).is_false()
+	assert_that(combat.log_label.modulate).is_equal(Color.WHITE)
+	assert_int(combat.controller.phase()).is_not_equal(CombatController.Phase.REACTION_WINDOW)
+
+
+func test_declining_reaction_keeps_action() -> void:
+	var combat := _combat(_student())
+	_open_quick_attack_window(combat)
+	combat._reaction_prompt.decline()
+	assert_bool(combat.state.student_action_ready(CombatState.TEAM_PLAYER)).is_true()
+	assert_that(combat._student_panel.modulate).is_equal(Color.WHITE)
+
+
+func test_no_reaction_prompt_without_student() -> void:
+	var combat := _combat(null)
+	assert_object(combat._reaction_prompt).is_null()
+	var opened: Array = []
+	combat.controller.reaction_window_opened.connect(func(ctx: Dictionary) -> void: opened.append(ctx))
+	## Sem aluno a IA joga na hora: a aliada fica impossível de acertar, o
+	## inimigo encostado nela, e o turno passa. A IA erra, e nenhuma janela abre.
+	var misses: Array = []
+	combat.events.attack_missed.connect(func(ctx: Dictionary) -> void: misses.append(ctx))
+	var ally: CombatUnit = combat.state.player_unit()
+	var enemy: CombatUnit = combat.state.units.filter(func(u: CombatUnit) -> bool: return u.team == CombatState.TEAM_ENEMY)[0]
+	ally.dodges_remaining = 1
+	ally.creature.dodge_class = 100
+	enemy.grid_pos = ally.grid_pos + Vector2i(1, 0)
+	combat.state.valid_cells[enemy.grid_pos] = true
+	for i in 2:
+		if combat.state.current_unit.team == CombatState.TEAM_PLAYER:
+			ally.dodges_remaining = 1
+			combat.controller.submit(CombatController.command(&"pass", combat.state.index_of(combat.state.current_unit)))
+	assert_array(misses).is_not_empty()
+	assert_array(opened).is_empty()
+	assert_int(combat.controller.phase()).is_not_equal(CombatController.Phase.REACTION_WINDOW)
+
+
+## Revisão da 2.5: clarear devolve o modulate que o nó tinha (não força branco).
+func test_undim_restores_the_previous_modulate() -> void:
+	var combat := _combat(_student())
+	combat.log_label.modulate = Color(1, 1, 1, 0.5)
+	_open_quick_attack_window(combat)
+	combat._reaction_prompt.decline()
+	assert_that(combat.log_label.modulate).is_equal(Color(1, 1, 1, 0.5))

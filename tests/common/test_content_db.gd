@@ -93,6 +93,19 @@ func test_student_skills_are_registered_with_gdd_values() -> void:
 	assert_int(ataque.attack_attribute).is_equal(CombatAttributes.AttributeType.COMBATE)
 	assert_int(ataque.damage_die).is_equal(6)
 	assert_int(ataque.cost_resource).is_equal(StudentSkillData.CostResource.VIGOR)
+	## Story 2.5: as reações com efeito em dados.
+	var defesa: StudentSkillData = ContentDB.student_skill(&"defesa_rapida")
+	assert_str(String(defesa.trigger)).is_equal("technique_used")
+	assert_int(defesa.effect).is_equal(StudentSkillData.Effect.DEFESA_OPOSTA)
+	assert_int(defesa.attack_attribute).is_equal(CombatAttributes.AttributeType.RESISTENCIA)
+	assert_int(defesa.cost_resource).is_equal(StudentSkillData.CostResource.VIGOR)
+	assert_int(defesa.cost_amount).is_equal(10)
+	var atrapalhar: StudentSkillData = ContentDB.student_skill(&"atrapalhar")
+	assert_str(String(atrapalhar.trigger)).is_equal("hit_streak_2")
+	assert_int(atrapalhar.effect).is_equal(StudentSkillData.Effect.PENALIDADE_ACERTO)
+	assert_int(atrapalhar.penalty_die).is_equal(4)
+	assert_int(atrapalhar.cost_resource).is_equal(StudentSkillData.CostResource.ENERGIA)
+	assert_int(atrapalhar.cost_amount).is_equal(10)
 	assert_bool(ContentDB.has_student_skill(&"nao_existe")).is_false()
 	assert_object(ContentDB.student_skill(&"nao_existe")).is_null()
 
@@ -111,7 +124,13 @@ func test_validator_checks_skills() -> void:
 	assert_str(text).contains("skill 'atributo_ruim' com atributo de ataque invalido 99")
 	assert_str(text).contains("skill 'cura_zero' de cura sem heal_percent positivo")
 	assert_str(text).contains("skill 'custo_negativo' com custo negativo -5")
-	assert_int(errors.size()).is_equal(6)
+	## Story 2.5: reação sem efeito e penalidade com dado que não existe.
+	assert_str(text).contains("skill 'reacao_sem_gatilho' de reacao sem efeito")
+	assert_str(text).contains("skill 'penalidade_dado_ruim' de penalidade com dado 3")
+	## Revisão da 2.5: efeito amarrado ao gatilho e ao tipo.
+	assert_str(text).contains("skill 'ataque_reacao_gatilho_ruim' de ataque de reacao exige o gatilho attack_missed")
+	assert_str(text).contains("skill 'defesa_ativa' com efeito de reacao numa skill ativa")
+	assert_int(errors.size()).is_equal(10)
 
 
 func test_validator_checks_class_skill_references() -> void:

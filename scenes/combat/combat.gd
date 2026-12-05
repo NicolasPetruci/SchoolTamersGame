@@ -3,6 +3,11 @@ extends CanvasLayer
 const LitReceiver := preload("res://common/lit_receiver.gd")
 const StudentPanel := preload("res://scenes/combat/student_panel.gd")
 const StudentActionMenu := preload("res://scenes/combat/student_action_menu.gd")
+const ReactionPrompt := preload("res://scenes/combat/reaction_prompt.gd")
+## Camada do prompt de reação (project-context: combate 20, prompt 22, dado 23).
+const REACTION_PROMPT_LAYER := 22
+## HUD escurecida 30% com a janela de reação aberta (a grade não: UX-DR8).
+const REACTION_HUD_DIM := Color(0.7, 0.7, 0.7)
 
 signal finished(victory: bool)
 
@@ -267,6 +272,12 @@ var _ai_step_token := 0
 var _ai_waiting_for_menu := false
 ## Bolsa voluntária do combate aberta: o Intervir espera ela fechar.
 var _combat_bag_open := false
+## Prompt de reação (Story 2.5), numa CanvasLayer própria; só existe com aluno.
+var _reaction_prompt: Node
+## Fundo da barra de ações (escurece com a janela de reação).
+var _action_bar_bg: ColorRect
+## modulate de cada nó da HUD antes de escurecer (devolvido ao clarear).
+var _hud_modulate_before_dim: Dictionary = {}
 
 func _ready() -> void:
 	## A UI so' e' construida dentro de start_combat(), depois que o formato
@@ -569,6 +580,7 @@ func _build_ui() -> void:
 	action_bar_bg.offset_top = -ACTION_BAR_HEIGHT
 	action_bar_bg.offset_bottom = 0.0
 	add_child(action_bar_bg)
+	_action_bar_bg = action_bar_bg
 
 	main_action_menu = HBoxContainer.new()
 	main_action_menu.add_theme_constant_override("separation", 12)
@@ -612,12 +624,33 @@ func _build_ui() -> void:
 		add_child(_student_menu)
 		_student_menu.action_chosen.connect(_on_student_action_chosen)
 		_student_menu.closed.connect(_on_student_menu_closed)
+
+		## Prompt de reação (Story 2.5): embaixo, centralizado pela viewport,
+		## logo acima da barra de ações (vazia com a janela aberta), longe do
+		## popup do dado, que fica no alto (revisão da 2.5). Camada 22: acima
+		## da HUD, abaixo do popup do dado.
+		var reaction_layer := CanvasLayer.new()
+		reaction_layer.layer = REACTION_PROMPT_LAYER
+		add_child(reaction_layer)
+		_reaction_prompt = ReactionPrompt.new()
+		_reaction_prompt.anchor_left = 0.5
+		_reaction_prompt.anchor_right = 0.5
+		_reaction_prompt.anchor_top = 1.0
+		_reaction_prompt.anchor_bottom = 1.0
+		_reaction_prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		_reaction_prompt.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		_reaction_prompt.offset_top = -ACTION_BAR_HEIGHT
+		_reaction_prompt.offset_bottom = -ACTION_BAR_HEIGHT
+		reaction_layer.add_child(_reaction_prompt)
+		_reaction_prompt.accepted.connect(_on_reaction_accepted)
+		_reaction_prompt.declined.connect(_on_reaction_declined)
 		_refresh_student_panel()
 
 ## Dá para intervir agora? Em qualquer turno (inclusive o inimigo), mas não com
 ## a troca obrigatória aberta (o combate está pausado) nem com a luta acabada.
+## Com a janela de reação aberta o combate está pausado (Story 2.5).
 func _intervene_open() -> bool:
-	return not _awaiting_forced_swap and not _combat_bag_open and controller.phase() != CombatController.Phase.FINISHED
+	return not _awaiting_forced_swap and not _combat_bag_open and controller.phase() != CombatController.Phase.FINISHED and controller.phase() != CombatController.Phase.REACTION_WINDOW
 
 ## Painel do aluno relê os recursos e a ação da rodada (barato: 3 Stat e um bool).
 ## O menu do Intervir fecha sozinho se intervir deixou de valer (luta acabou,
@@ -768,6 +801,109 @@ func _on_student_action_chosen(option: Dictionary, target: int) -> void:
 	_refresh_student_panel()
 
 
+# --- Janela de reação (Story 2.5, FR18, UX-DR8) ---
+
+func _reaction_prompt_open() -> bool:
+	return _reaction_prompt != null and _reaction_prompt.is_open()
+
+
+## O controlador pausou numa janela de reação: o resto da HUD escurece (a
+## grade não), mira/menu do Intervir/barra de ações saem (voltam pelo
+## turn_ready da continuação) e o prompt mostra as opções.
+func _on_reaction_window_opened(ctx: Dictionary) -> void:
+	if _reaction_prompt == null:
+		## Sem prompt (não deveria acontecer: só há janela com aluno) a luta
+		## não pode travar: recusa.
+		controller.submit(CombatController.reaction_command(ctx.side, &"", false))
+		return
+	if _student_menu != null and _student_menu.is_open():
+		_student_menu.close()
+	_cancel_pending_for_student_menu()
+	for child in action_panel.get_children():
+		child.queue_free()
+	for child in main_action_menu.get_children():
+		child.queue_free()
+	_set_hud_dimmed(true)
+	_reaction_prompt.open(_reaction_prompt_options(ctx))
+	_refresh_student_panel()
+
+
+func _on_reaction_window_closed() -> void:
+	_set_hud_dimmed(false)
+	if _reaction_prompt_open():
+		_reaction_prompt.close()
+	_refresh_student_panel()
+
+
+## Resposta recusada pelo controlador não pode travar a luta (o prompt já
+## fechou): aceitar recusado vira recusa; se nem a recusa vale, a janela já não
+## está aberta e a HUD volta ao normal.
+func _on_reaction_accepted(skill_id: StringName) -> void:
+	if not controller.submit(CombatController.reaction_command(TEAM_PLAYER, skill_id, true)):
+		_on_reaction_declined()
+
+
+func _on_reaction_declined() -> void:
+	if not controller.submit(CombatController.reaction_command(TEAM_PLAYER, &"", false)):
+		_on_reaction_window_closed()
+
+
+## Opções do prompt: nome, custo, efeito e o motivo do gatilho, por chave.
+func _reaction_prompt_options(ctx: Dictionary) -> Array:
+	var options: Array = []
+	var ids: Array = ctx.get("options", [])
+	var triggers: Array = ctx.get("triggers", [])
+	for i in ids.size():
+		var skill: StudentSkillData = ContentDB.student_skill(ids[i])
+		var trigger: Dictionary = triggers[i] if i < triggers.size() else {}
+		options.append({
+			"skill_id": ids[i],
+			"name": tr(skill.name_key),
+			"cost": _student_cost_text(skill),
+			"effect": tr(skill.effect_key),
+			"reason": _reaction_reason_text(trigger),
+		})
+	return options
+
+
+func _reaction_reason_text(trigger: Dictionary) -> String:
+	var trigger_ctx: Dictionary = trigger.get("ctx", {})
+	var attacker := trigger_ctx.get("attacker") as CombatUnit
+	var enemy := attacker.creature.creature_name if attacker != null else ""
+	match trigger.get("trigger", &""):
+		ReactionSystem.TRIGGER_ATTACK_MISSED:
+			return tr("COMBAT.REACTION.REASON_MISSED").format({"enemy": enemy})
+		ReactionSystem.TRIGGER_TECHNIQUE_USED:
+			var attack := trigger_ctx.get("attack") as AttackData
+			return tr("COMBAT.REACTION.REASON_TECHNIQUE").format({"enemy": enemy, "attack": attack.attack_name if attack != null else ""})
+		ReactionSystem.TRIGGER_HIT_STREAK_2:
+			return tr("COMBAT.REACTION.REASON_STREAK").format({"enemy": enemy})
+	return ""
+
+
+## HUD que escurece com a janela aberta; a grade (grid_viewport) fica de fora.
+func _reaction_dimmed_nodes() -> Array[CanvasItem]:
+	var nodes: Array[CanvasItem] = []
+	for node: CanvasItem in [turn_label, hp_bar_label, hp_bar, action_panel, inspect_label, log_label, log_minimize_btn, _action_bar_bg, main_action_menu, _student_panel]:
+		if node != null:
+			nodes.append(node)
+	return nodes
+
+
+## Guarda o modulate de cada nó ao escurecer e devolve o mesmo ao clarear.
+func _set_hud_dimmed(dimmed: bool) -> void:
+	if dimmed == not _hud_modulate_before_dim.is_empty():
+		return
+	for node in _reaction_dimmed_nodes():
+		if dimmed:
+			_hud_modulate_before_dim[node] = node.modulate
+			node.modulate = node.modulate * REACTION_HUD_DIM
+		elif _hud_modulate_before_dim.has(node):
+			node.modulate = _hud_modulate_before_dim[node]
+	if not dimmed:
+		_hud_modulate_before_dim.clear()
+
+
 ## O passo da IA que chegou com o menu aberto (turno inimigo) volta agora.
 func _on_student_menu_closed() -> void:
 	if not _ai_waiting_for_menu:
@@ -780,7 +916,7 @@ func _on_student_menu_closed() -> void:
 ## painel, que só avisa com a ação livre e com _intervene_open(); o aviso abre
 ## o menu do aluno (Story 2.4).
 func _unhandled_input(event: InputEvent) -> void:
-	if _student_panel == null or not event.is_action_pressed("student_intervene"):
+	if _student_panel == null or _reaction_prompt_open() or not event.is_action_pressed("student_intervene"):
 		return
 	_student_panel.request_intervene()
 	get_viewport().set_input_as_handled()
@@ -867,6 +1003,9 @@ func _process(delta: float) -> void:
 		return
 	## Setas/D-pad navegam no menu do Intervir aberto, não na câmera.
 	if _student_menu != null and _student_menu.is_open():
+		return
+	## Story 2.5: o direcional escolhe a reação, não move a câmera.
+	if _reaction_prompt_open():
 		return
 	var pan := Vector2.ZERO
 	if Input.is_action_pressed("ui_left"):
@@ -1207,6 +1346,8 @@ func _connect_controller() -> void:
 	controller.turn_gate = _turn_gate
 	events.item_consumed.connect(_on_item_consumed)
 	events.round_started.connect(_refresh_student_panel)
+	controller.reaction_window_opened.connect(_on_reaction_window_opened)
+	controller.reaction_window_closed.connect(_on_reaction_window_closed)
 
 ## Pilha de item vazia sai do inventário (o controlador só desconta).
 func _on_item_consumed(stack: ItemStackData) -> void:

@@ -38,7 +38,8 @@ static func format(roll: Dictionary) -> String:
 			var defense: Dictionary = roll.get("against", {})
 			return _t("ROLL.OPPOSED").format({
 				"actor": actor, "expr": expr, "total": total,
-				"defender": _name_of(defense.get("actor")),
+				## Story 2.5: a Defesa Rápida é do aluno (sem CombatUnit).
+				"defender": defense.get("actor_name", "") if defense.get("actor") == null else _name_of(defense.get("actor")),
 				"def_expr": expression(defense.get("natural", 0), defense.get("terms", [])),
 				"def_total": defense.get("total", 0),
 				"result": _result_text(outcome),
@@ -73,6 +74,8 @@ static func term_label(label: StringName) -> String:
 			return _t("ROLL.TERM_HEIGHT")
 		&"BLESSING":
 			return _t("ROLL.TERM_BLESSING")
+		&"HINDER":
+			return _t("ROLL.TERM_HINDER")
 	return _t("ATTR." + String(label))
 
 
@@ -91,6 +94,8 @@ static func _result_text(outcome: StringName) -> String:
 			return _t("ROLL.RESULT_DEFENSE_FUMBLE")
 		&"perfect_block":
 			return _t("ROLL.RESULT_PERFECT_BLOCK")
+		&"nullified":
+			return _t("ROLL.RESULT_NULLIFIED")
 	return _t("ROLL.RESULT_MISS")
 
 

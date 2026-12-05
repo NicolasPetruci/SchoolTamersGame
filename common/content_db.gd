@@ -162,7 +162,7 @@ func validate_kind(dir: String, type_name: String) -> PackedStringArray:
 	return errors
 
 
-## Skill: reação precisa de gatilho; ativa precisa de efeito; dado de dano só
+## Skill: reação precisa de gatilho; ativa e reação precisam de efeito; dado de dano só
 ## dos reais.
 func _skill_errors(id: String, skill: StudentSkillData) -> PackedStringArray:
 	var errors := PackedStringArray()
@@ -172,8 +172,26 @@ func _skill_errors(id: String, skill: StudentSkillData) -> PackedStringArray:
 		errors.append("skill '%s' ativa sem efeito" % id)
 	if skill.damage_die != 0 and not VALID_DICE.has(skill.damage_die):
 		errors.append("skill '%s' com dado de dano %d (use d2, d4, d6, d8, d10, d12 ou d20)" % [id, skill.damage_die])
-	if skill.effect == StudentSkillData.Effect.ATAQUE and not CombatAttributes.AttributeType.values().has(skill.attack_attribute):
+	var uses_attribute := skill.effect == StudentSkillData.Effect.ATAQUE or skill.effect == StudentSkillData.Effect.DEFESA_OPOSTA
+	if uses_attribute and not CombatAttributes.AttributeType.values().has(skill.attack_attribute):
 		errors.append("skill '%s' com atributo de ataque invalido %d" % [id, skill.attack_attribute])
+	## Story 2.5: a penalidade de acerto rola um dado real.
+	if skill.effect == StudentSkillData.Effect.PENALIDADE_ACERTO and not VALID_DICE.has(skill.penalty_die):
+		errors.append("skill '%s' de penalidade com dado %d (use d2, d4, d6, d8, d10, d12 ou d20)" % [id, skill.penalty_die])
+	if skill.kind == StudentSkillData.Kind.REACAO and skill.effect == StudentSkillData.Effect.NENHUM:
+		errors.append("skill '%s' de reacao sem efeito" % id)
+	## Efeito que só faz sentido com o gatilho certo (revisão da 2.5): o ataque
+	## de reação mira quem errou; a defesa precisa abrir antes do golpe; a
+	## penalidade e a defesa não saem pelo Intervir.
+	var reaction_only := skill.effect == StudentSkillData.Effect.DEFESA_OPOSTA or skill.effect == StudentSkillData.Effect.PENALIDADE_ACERTO
+	if reaction_only and skill.kind != StudentSkillData.Kind.REACAO:
+		errors.append("skill '%s' com efeito de reacao numa skill ativa" % id)
+	if skill.kind == StudentSkillData.Kind.REACAO and skill.effect == StudentSkillData.Effect.ATAQUE and skill.trigger != &"attack_missed":
+		errors.append("skill '%s' de ataque de reacao exige o gatilho attack_missed" % id)
+	if skill.kind == StudentSkillData.Kind.REACAO and skill.effect == StudentSkillData.Effect.DEFESA_OPOSTA and skill.trigger != &"technique_used":
+		errors.append("skill '%s' de defesa de reacao exige o gatilho technique_used" % id)
+	if skill.kind == StudentSkillData.Kind.REACAO and skill.effect == StudentSkillData.Effect.CURA_PERCENTUAL:
+		errors.append("skill '%s' de cura como reacao (nao implementado)" % id)
 	if skill.effect == StudentSkillData.Effect.CURA_PERCENTUAL and skill.heal_percent <= 0.0:
 		errors.append("skill '%s' de cura sem heal_percent positivo" % id)
 	if skill.cost_amount < 0:

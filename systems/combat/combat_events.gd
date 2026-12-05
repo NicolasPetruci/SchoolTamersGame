@@ -2,8 +2,8 @@ class_name CombatEvents
 extends RefCounted
 ## Eventos de um combate (uma instância por luta, não é autoload).
 ##
-## O controlador emite; a cena (log, grade, HUD) e, no Epic 4, o
-## ReactionSystem do aluno escutam. `ctx` é um Dictionary para poder crescer
+## O controlador emite; a cena (log, grade, HUD) e o ReactionSystem do aluno
+## (Story 2.5) escutam. `ctx` é um Dictionary para poder crescer
 ## sem mudar a assinatura (ver Dev Notes da Story 1.4 para as chaves).
 
 ## Começo de uma rodada, inclusive a 1ª: {round}. A ação do aluno já foi
@@ -11,7 +11,9 @@ extends RefCounted
 signal round_started(ctx: Dictionary)
 ## Começo do turno de uma unidade: {unit, round}.
 signal turn_started(ctx: Dictionary)
-## Golpe que errou: {attacker, target, natural, kind} (kind: basic, technique, area).
+## Golpe que errou: {attacker, target, natural, kind} (kind: basic, technique,
+## area). `blocked` = true quando a Defesa Rápida do aluno anulou o golpe que
+## acertaria (Story 2.5; conta como erro para a sequência do Atrapalhar).
 signal attack_missed(ctx: Dictionary)
 ## Golpe que acertou: {attacker, target, damage, critical, kind} (kind: basic,
 ## counter, technique, area, tree_fall).
@@ -22,9 +24,10 @@ signal technique_used(ctx: Dictionary)
 ## árvore e efeitos).
 signal unit_fell(ctx: Dictionary)
 
-## O aluno agiu pelo Intervir (Story 2.4): {side, action, skill_id, target}
-## (action: &"attack", &"skill", &"item"; target = CombatUnit ou null). A ação
-## da rodada já foi gasta quando ele chega. O ReactionSystem (2.5) escuta.
+## O aluno agiu pelo Intervir (Story 2.4) ou por reação (Story 2.5): {side,
+## action, skill_id, target} (action: &"attack", &"skill", &"item",
+## &"reaction"; target = CombatUnit ou null; na reação, a criatura do gatilho).
+## A ação da rodada já foi gasta quando ele chega.
 signal student_acted(ctx: Dictionary)
 
 ## Linha de log pedida pelo controlador (o texto é o mesmo do protótipo; a
@@ -45,5 +48,6 @@ signal item_consumed(stack: ItemStackData)
 ## actor_name (só quando o ator não é CombatUnit: o aluno, Story 2.4) e
 ## outcome (&"hit", &"miss", &"critical", &"fumble", &"no_dodges",
 ## &"auto_hit", &"perfect_block", &"defense_fumble", &"fled", &"flee_failed",
-## &"initiative").
+## &"initiative", &"nullified" — Defesa Rápida do aluno venceu, Story 2.5).
+## No oposto, `against.actor_name` substitui o ator quando a defesa é do aluno.
 signal roll_made(roll: Dictionary)

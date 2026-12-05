@@ -72,6 +72,18 @@ static func resolve_hit(natural: int, attack_bonus: int, dodges_remaining: int, 
 	return {"hit": atk_roll >= dodge_class, "dodge_used": true, "reason": &"dodge_class"}
 
 
+
+## Defesa Rápida do aluno (Story 2.5, GDD M1): teste oposto 1d20 + atributo do
+## aluno contra o acerto total do inimigo. 20 natural sempre vence e 1 sempre
+## perde (como a defesa das criaturas); fora isso o aluno precisa de total
+## MAIOR: o empate é do atacante, como no resolve_hit (>=).
+static func quick_defense_wins(defense_natural: int, defense_total: int, attack_total: int) -> bool:
+	if is_critical(defense_natural):
+		return true
+	if is_fumble(defense_natural):
+		return false
+	return defense_total > attack_total
+
 # --- Dano (Story 1.3, FR5/FR6) ---
 
 ## Dano do ataque básico: o atributo, no mínimo 1.

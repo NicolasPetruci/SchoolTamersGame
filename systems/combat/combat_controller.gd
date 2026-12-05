@@ -13,17 +13,26 @@ extends RefCounted
 ## por sinais (turn_ready, turn_ending); as reversões dos efeitos expirados
 ## vão direto para o CombatEffects.
 
-enum Phase { TURN_START, AWAITING_COMMAND, RESOLVING, TURN_END, FINISHED }
+## REACTION_WINDOW (Story 2.5, arquitetura P1): a janela de reação do aluno
+## está aberta e o combate espera a resposta (no fim: valor novo, enum por int).
+enum Phase { TURN_START, AWAITING_COMMAND, RESOLVING, TURN_END, FINISHED, REACTION_WINDOW }
 
 ## Transições permitidas. TURN_START -> TURN_END cobre o turno perdido
 ## (atordoado ou caído por veneno); RESOLVING -> AWAITING_COMMAND cobre as
 ## ações que não encerram o turno (mover, bolsa).
+## Janela de reação (Story 2.5): AWAITING_COMMAND -> REACTION_WINDOW abre antes
+## do comando (a Defesa Rápida precisa anular o dano antes de ele entrar);
+## RESOLVING -> REACTION_WINDOW abre depois do comando, no ponto de
+## interrupção (Ataque Rápido, Atrapalhar); REACTION_WINDOW -> RESOLVING
+## resolve a resposta (a única saída: a luta não acaba com a janela aberta,
+## o fim vem pelo portão depois da resposta).
 const ALLOWED := {
 	Phase.TURN_START: [Phase.AWAITING_COMMAND, Phase.TURN_END, Phase.FINISHED],
-	Phase.AWAITING_COMMAND: [Phase.RESOLVING, Phase.FINISHED],
-	Phase.RESOLVING: [Phase.AWAITING_COMMAND, Phase.TURN_END, Phase.FINISHED],
+	Phase.AWAITING_COMMAND: [Phase.RESOLVING, Phase.FINISHED, Phase.REACTION_WINDOW],
+	Phase.RESOLVING: [Phase.AWAITING_COMMAND, Phase.TURN_END, Phase.FINISHED, Phase.REACTION_WINDOW],
 	Phase.TURN_END: [Phase.TURN_START, Phase.FINISHED],
 	Phase.FINISHED: [],
+	Phase.REACTION_WINDOW: [Phase.RESOLVING],
 }
 
 ## Comando da ação do aluno (Story 2.4, arquitetura P1): Intervir.
@@ -32,6 +41,13 @@ const STUDENT_ACTION := &"student_action"
 const STUDENT_ATTACK := &"attack"
 const STUDENT_SKILL := &"skill"
 const STUDENT_ITEM := &"item"
+## Resposta à janela de reação (Story 2.5): {type, actor = -1, side, skill_id, accept}.
+const STUDENT_REACTION := &"student_reaction"
+## Valor de `action` no student_acted quando a ação foi uma reação.
+const STUDENT_REACTED := &"reaction"
+## A janela abre antes do comando guardado ou depois do comando resolvido.
+const WINDOW_BEFORE := &"before"
+const WINDOW_AFTER := &"after"
 
 ## Mudez/Inutilização: silenciado, só ataque básico, defender e fugir.
 const SILENCE_NEGATIVE_KINDS: Array = [EffectCatalog.Kind.MUDEZ, EffectCatalog.Kind.INUTILIZACAO]
@@ -50,6 +66,12 @@ signal phase_changed(phase: Phase)
 signal turn_ready(unit: CombatUnit, first: bool)
 ## O turno de `unit` vai acabar (antes dos tiques de fim de turno).
 signal turn_ending(unit: CombatUnit)
+## Janela de reação aberta (Story 2.5): {side, options: Array[StringName],
+## triggers: Array[{trigger, ctx}]} (um gatilho por opção, na mesma ordem). A
+## cena mostra o prompt e responde com reaction_command().
+signal reaction_window_opened(ctx: Dictionary)
+## A janela fechou (resposta resolvida); o fluxo do combate já continuou.
+signal reaction_window_closed
 
 var state: CombatState
 var events: CombatEvents
@@ -60,6 +82,8 @@ var turn_gate: Callable = func() -> StringName: return GATE_CONTINUE
 var effects: CombatEffects
 ## Decisão dos inimigos (Story 1.9): devolve comandos para o submit().
 var ai: CombatAI
+## Gatilhos das skills de reação do aluno (Story 2.5).
+var reactions: ReactionSystem
 
 var _phase: Phase = Phase.TURN_END
 var _handlers: Dictionary = {}
@@ -71,6 +95,12 @@ var _student_acting := false
 ## command_resolved, para os ouvintes verem o comando terminar antes do
 ## próximo turno começar.
 var _end_requested := false
+## Janela de reação aberta (Story 2.5): {kind, side, options, triggers,
+## command (WINDOW_BEFORE), unit e end_turn (WINDOW_AFTER)}. Vazio = fechada.
+var _window: Dictionary = {}
+## Defesa Rápida aceita para o comando que vai rodar: {skill, attacker}. Vale
+## para um golpe na aliada; limpa no fim do comando.
+var _pending_defense: Dictionary = {}
 
 
 func _init(p_state: CombatState, p_events: CombatEvents) -> void:
@@ -78,6 +108,7 @@ func _init(p_state: CombatState, p_events: CombatEvents) -> void:
 	events = p_events
 	effects = CombatEffects.new(self)
 	ai = CombatAI.new(self)
+	reactions = ReactionSystem.new(self)
 	register_handler(&"basic_attack", _handle_basic_attack)
 	register_handler(&"technique", _handle_technique)
 	register_handler(&"area_attack", _handle_area_attack)
@@ -160,6 +191,8 @@ func submit(cmd: Dictionary) -> bool:
 func _rejection_reason(cmd: Dictionary, at_execution: bool = false) -> String:
 	if is_student_command(cmd):
 		return _student_rejection_reason(cmd, at_execution)
+	if is_reaction_command(cmd):
+		return _reaction_rejection_reason(cmd)
 	if _phase != Phase.AWAITING_COMMAND:
 		return "fase %s" % Phase.keys()[_phase]
 	if not _handlers.has(cmd.get("type", &"")):
@@ -173,15 +206,45 @@ func _execute(cmd: Dictionary) -> void:
 	if is_student_command(cmd):
 		_execute_student(cmd)
 		return
+	if is_reaction_command(cmd):
+		_execute_reaction(cmd)
+		return
+	## Story 2.5: Técnica/Magia inimiga que vai atingir a aliada abre a janela
+	## ANTES do d20 (Defesa Rápida); o comando fica guardado até a resposta.
+	var before := reactions.pre_command_options(cmd)
+	if not before.options.is_empty():
+		_open_reaction_window(WINDOW_BEFORE, before, {"command": cmd})
+		return
+	_run_command(cmd)
+
+
+func _run_command(cmd: Dictionary) -> void:
 	var unit := state.current_unit
 	_end_requested = false
 	_set_phase(Phase.RESOLVING)
 	_handlers[cmd.type].call(cmd)
+	## Defesa Rápida aceita que o golpe não exigiu (erro, 1 natural): o gasto
+	## fica (decisão da revisão: aceitou, consumiu), mas o log explica.
+	if not _pending_defense.is_empty():
+		_say(tr("COMBAT.REACTION.LOG_DEFENSE_UNUSED").format({"student": state.student.student_name, "action": tr(_pending_defense.skill.name_key)}))
+		_pending_defense = {}
 	events.command_resolved.emit(cmd)
-	## O handler pede o fim do turno com end_turn(); se não pediu, a mesma
-	## unidade continua escolhendo.
-	if _end_requested:
-		_end_requested = false
+	var end := _end_requested
+	_end_requested = false
+	## Story 2.5: ponto de interrupção depois do comando. Gatilhos anotados
+	## durante a resolução (erro, 2 acertos seguidos) abrem a janela antes do
+	## fim do turno; a resposta continua daqui.
+	var after := reactions.take_post_command_options()
+	if not after.options.is_empty():
+		_open_reaction_window(WINDOW_AFTER, after, {"unit": unit, "end_turn": end})
+		return
+	_continue_after_command(unit, end)
+
+
+## O handler pede o fim do turno com end_turn(); se não pediu, a mesma
+## unidade continua escolhendo.
+func _continue_after_command(unit: CombatUnit, end: bool) -> void:
+	if end:
 		_finish_turn()
 	else:
 		_set_phase(Phase.AWAITING_COMMAND)
@@ -330,6 +393,10 @@ func _student_rejection_reason(cmd: Dictionary, at_execution: bool = false) -> S
 		return "fase %s" % Phase.keys()[_phase]
 	if _student_acting:
 		return "acao do aluno resolvendo"
+	## Com a janela de reação aberta o combate está pausado: um Intervir que
+	## saia da fila agora é descartado sem gastar a ação (como fora de fase).
+	if _phase == Phase.REACTION_WINDOW:
+		return "janela de reacao aberta"
 	if not state.has_student():
 		return "sem aluno"
 	if state.network_mode != "local":
@@ -595,6 +662,191 @@ func _say_no_resource(skill: StudentSkillData) -> void:
 	_say(tr("COMBAT.STUDENT.LOG_NO_RESOURCE").format({"student": state.student.student_name, "resource": tr(stat_key), "action": tr(skill.name_key)}))
 
 
+# --- Janela de reação (Story 2.5, FR18/FR21, arquitetura P1) ---
+
+static func reaction_command(side: int, skill_id: StringName, accept: bool) -> Dictionary:
+	return {"type": STUDENT_REACTION, "actor": -1, "side": side, "skill_id": skill_id, "accept": accept}
+
+
+static func is_reaction_command(cmd: Dictionary) -> bool:
+	return cmd.get("type", &"") == STUDENT_REACTION
+
+
+func is_reaction_window_open() -> bool:
+	return _phase == Phase.REACTION_WINDOW
+
+
+## Opções da janela aberta (cópia; vazia com ela fechada).
+func reaction_options() -> Array[StringName]:
+	var options: Array[StringName] = []
+	options.assign(_window.get("options", []))
+	return options
+
+
+## Resposta só com a janela aberta, do lado dela e, aceitando, com uma skill
+## que está entre as opções.
+func _reaction_rejection_reason(cmd: Dictionary) -> String:
+	if _phase != Phase.REACTION_WINDOW or _window.is_empty():
+		return "sem janela de reacao aberta"
+	if not state.has_student():
+		return "sem aluno"
+	if state.network_mode != "local":
+		return "aluno so' no solo"
+	if int(cmd.get("side", -1)) != int(_window.side):
+		return "lado errado"
+	if bool(cmd.get("accept", false)) and not _window.options.has(StringName(cmd.get("skill_id", &""))):
+		return "skill fora das opcoes"
+	return ""
+
+
+## Abre a janela: guarda o que fazer depois e pausa (fase REACTION_WINDOW).
+## No solo a janela espera sem limite (o timer do PvP é da Story 8.5).
+func _open_reaction_window(kind: StringName, found: Dictionary, extra: Dictionary) -> void:
+	_window = {"kind": kind, "side": CombatState.TEAM_PLAYER, "options": found.options, "triggers": found.triggers}
+	_window.merge(extra)
+	_set_phase(Phase.REACTION_WINDOW)
+	reaction_window_opened.emit({"side": _window.side, "options": reaction_options(), "triggers": _window.triggers.duplicate()})
+
+
+## Resolve a resposta e continua o fluxo de onde parou: antes do comando
+## guardado (roda o comando) ou depois do comando (fim do turno ou a mesma
+## unidade continua). Se a reação acabou a luta ou derrubou a criatura da vez,
+## o turno fecha pelo portão (o comando guardado, se houver, é descartado).
+func _execute_reaction(cmd: Dictionary) -> void:
+	var window := _window
+	_window = {}
+	_set_phase(Phase.RESOLVING)
+	var side := int(window.side)
+	var skill_id := StringName(cmd.get("skill_id", &""))
+	var acted := false
+	var target: CombatUnit = null
+	if bool(cmd.get("accept", false)):
+		var trigger: Dictionary = window.triggers[window.options.find(skill_id)]
+		target = trigger.ctx.get("attacker") as CombatUnit
+		_student_acting = true
+		acted = _resolve_reaction(skill_id, trigger, side)
+		_student_acting = false
+		if acted:
+			state.student_action_available[side] = false
+			events.student_acted.emit({"side": side, "action": STUDENT_REACTED, "skill_id": skill_id, "target": target})
+		else:
+			_say(tr("COMBAT.STUDENT.LOG_NOT_DONE"))
+	else:
+		_say(tr("COMBAT.REACTION.LOG_DECLINED").format({"student": state.student.student_name}))
+	events.command_resolved.emit(cmd)
+	_changed()
+	reaction_window_closed.emit()
+
+	var unit: CombatUnit = state.current_unit if window.kind == WINDOW_BEFORE else window.get("unit")
+	if state.battle_outcome() != &"ongoing" or unit == null or not unit.is_alive():
+		if window.kind == WINDOW_BEFORE:
+			Log.warn("combat", "Comando guardado descartado: a luta acabou ou o atacante caiu na reacao")
+		_pending_defense = {}
+		_finish_turn()
+		return
+	if window.kind == WINDOW_BEFORE:
+		_set_phase(Phase.AWAITING_COMMAND)
+		_run_command(window.command)
+	else:
+		_continue_after_command(unit, bool(window.end_turn))
+
+
+## Efeito da skill de reação aceita (custo conferido antes; nada gasto se não
+## der). `trigger` = {trigger, ctx}; ctx.attacker = a criatura inimiga do gatilho.
+func _resolve_reaction(skill_id: StringName, trigger: Dictionary, side: int) -> bool:
+	var student := state.student
+	if not state.student_action_ready(side):
+		Log.warn("combat", "Reacao recusada: acao do aluno ja' gasta")
+		return false
+	if not ContentDB.has_student_skill(skill_id):
+		Log.warn("combat", "Reacao com skill desconhecida: %s" % skill_id)
+		return false
+	var skill: StudentSkillData = ContentDB.student_skill(skill_id)
+	if not student_can_pay(student, skill):
+		_say_no_resource(skill)
+		return false
+	var enemy := trigger.ctx.get("attacker") as CombatUnit
+	if not _is_student_enemy_target(enemy):
+		Log.warn("combat", "Reacao sem criatura inimiga viva no gatilho")
+		return false
+	var texts := {"student": student.student_name, "action": tr(skill.name_key), "enemy": enemy.creature.creature_name}
+	match skill.effect:
+		StudentSkillData.Effect.ATAQUE:
+			_say(tr("COMBAT.REACTION.LOG_ATTACK").format(texts))
+			return resolve_student_attack(Dice.roll(20), enemy, skill.attack_attribute, skill.damage_die, skill)
+		StudentSkillData.Effect.DEFESA_OPOSTA:
+			_student_spend(skill)
+			_pending_defense = {"skill": skill, "attacker": enemy}
+			_say(tr("COMBAT.REACTION.LOG_DEFENSE_READY").format(texts))
+			return true
+		StudentSkillData.Effect.PENALIDADE_ACERTO:
+			_student_spend(skill)
+			var amount := Dice.roll(skill.penalty_die)
+			## Não acumula (decisão da revisão): fica a maior penalidade.
+			enemy.hit_penalty = maxi(enemy.hit_penalty, amount)
+			texts["amount"] = amount
+			_say(tr("COMBAT.REACTION.LOG_HINDER").format(texts))
+			return true
+	Log.warn("combat", "Reacao sem efeito implementado: %s" % skill_id)
+	return false
+
+
+## Técnica/Magia que o inimigo da vez declarou e que vai resolver e atingir a
+## criatura do jogador em campo (as mesmas checagens do handler: silêncio,
+## ataque, recurso, alcance/área). Puro: não rola dado nem muda estado.
+func enemy_technique_hits_player(cmd: Dictionary) -> bool:
+	var unit := state.current_unit
+	var ally := state.player_unit()
+	if unit == null or unit.team == CombatState.TEAM_PLAYER or ally == null or not ally.is_alive():
+		return false
+	var idx: int = cmd.get("attack_index", -1)
+	if is_silenced(unit) or idx < 0 or idx >= unit.creature.attacks.size():
+		return false
+	var attack := unit.creature.attacks[idx]
+	if not has_enough_resource(unit, attack.cost_type, attack.cost_amount):
+		return false
+	match cmd.get("type", &""):
+		&"technique":
+			var target := state.unit_at(cmd.get("cell", Vector2i(-1, -1)))
+			return not attack.is_area_effect and target == ally and CombatState.grid_distance(unit.grid_pos, ally.grid_pos) <= attack.range_squares
+		&"area_attack":
+			return attack.is_area_effect and state.area_targets(unit, attack.range_squares).has(ally)
+	return false
+
+
+## Defesa Rápida (GDD M1): o golpe ia acertar a aliada; o aluno faz o teste
+## oposto 1d20 + atributo da skill (Resistência) contra o acerto total do
+## inimigo. true = dano anulado. Vale uma vez, só para o atacante e a aliada
+## da reação. A conta vai para o popup/log de rolagens com o nome do aluno.
+func _quick_defense_blocks(attacker: CombatUnit, target: CombatUnit, natural: int, attack_attribute: CombatAttributes.AttributeType) -> bool:
+	if _pending_defense.is_empty() or _pending_defense.attacker != attacker or target != state.player_unit():
+		return false
+	var skill: StudentSkillData = _pending_defense.skill
+	_pending_defense = {}
+	var terms := hit_terms(attacker, target, attack_attribute)
+	var attack_total := natural
+	for term in terms:
+		attack_total += int(term.value)
+	var def_natural := Dice.roll(20)
+	var attr := state.student.attributes.get_value(skill.attack_attribute)
+	var def_total := def_natural + attr
+	var blocked := CombatRules.quick_defense_wins(def_natural, def_total, attack_total)
+	events.roll_made.emit({
+		"kind": &"opposed", "actor": attacker, "target": target, "natural": natural, "terms": terms, "total": attack_total,
+		"against": {"label": &"defense", "actor": null, "actor_name": state.student.student_name, "natural": def_natural,
+			"terms": [{"label": StringName(CombatAttributes.AttributeType.keys()[skill.attack_attribute]), "value": attr}], "total": def_total},
+		"outcome": &"nullified" if blocked else &"hit",
+	})
+	var texts := {"student": state.student.student_name, "action": tr(skill.name_key), "enemy": attacker.creature.creature_name, "target": target.creature.creature_name}
+	_say(tr("COMBAT.REACTION.LOG_DEFENSE_WIN" if blocked else "COMBAT.REACTION.LOG_DEFENSE_LOSE").format(texts))
+	return blocked
+
+
+## Atrapalhar: a penalidade vale para um golpe com d20 (qualquer resultado).
+static func consume_hit_penalty(attacker: CombatUnit) -> void:
+	attacker.hit_penalty = 0
+
+
 # --- Ataque básico ---
 
 func _handle_basic_attack(cmd: Dictionary) -> void:
@@ -613,6 +865,7 @@ func basic_attack(attacker: CombatUnit, target: CombatUnit) -> void:
 	if CombatRules.is_fumble(natural):
 		_emit_natural_roll(attacker, target, natural)
 		_say("%s tira 1 no ataque basico — falha critica!" % attacker.creature.creature_name)
+		consume_hit_penalty(attacker)
 		events.attack_missed.emit({"attacker": attacker, "target": target, "natural": natural, "kind": &"basic"})
 		guaranteed_counter_attack(target, attacker)
 		end_turn()
@@ -626,11 +879,14 @@ func basic_attack(attacker: CombatUnit, target: CombatUnit) -> void:
 		_say("%s tira 20 — acerto critico garantido no ataque basico em %s (%d de dano)%s%s!" % [attacker.creature.creature_name, target.creature.creature_name, dmg, format_notes(result["notes"]), terrain_note(attacker, target, dmg > 0)])
 		events.hit_landed.emit({"attacker": attacker, "target": target, "damage": applied, "critical": true, "kind": &"basic"})
 		_on_basic_attack_hit(attacker, target)
+		consume_hit_penalty(attacker)
 		_changed()
 		end_turn()
 		return
 
-	if resolve_attack_hit(natural, attacker, target, CombatAttributes.AttributeType.COMBATE):
+	var hit := resolve_attack_hit(natural, attacker, target, CombatAttributes.AttributeType.COMBATE)
+	consume_hit_penalty(attacker)
+	if hit:
 		var result := resolve_damage(attacker, target, null, CombatRules.basic_damage(attr_value), false)
 		var dmg: int = result["damage"]
 		var applied := deal_damage(target, dmg, attacker)
@@ -706,6 +962,7 @@ func use_attack(attacker: CombatUnit, attack: AttackData, target: CombatUnit) ->
 		_emit_natural_roll(attacker, target, natural)
 		spend_resource(attacker, attack.cost_type, attack.cost_amount)
 		_say("%s tira 1 usando %s — falha critica!" % [attacker.creature.creature_name, attack.attack_name])
+		consume_hit_penalty(attacker)
 		events.technique_used.emit({"attacker": attacker, "attack": attack, "targets": [target]})
 		events.attack_missed.emit({"attacker": attacker, "target": target, "natural": natural, "kind": &"technique"})
 		guaranteed_counter_attack(target, attacker)
@@ -714,6 +971,14 @@ func use_attack(attacker: CombatUnit, attack: AttackData, target: CombatUnit) ->
 
 	if CombatRules.is_critical(natural):
 		_emit_natural_roll(attacker, target, natural)
+		if _quick_defense_blocks(attacker, target, natural, attack.attribute_used):
+			consume_hit_penalty(attacker)
+			events.technique_used.emit({"attacker": attacker, "attack": attack, "targets": [target]})
+			events.attack_missed.emit({"attacker": attacker, "target": target, "natural": natural, "kind": &"technique", "blocked": true})
+			_changed()
+			end_turn()
+			return
+		consume_hit_penalty(attacker)
 		var base_dmg := CombatRules.technique_damage(Dice.roll(attack.damage_dice), attacker.get_attribute(attack.attribute_used))
 		var result := resolve_damage(attacker, target, attack, base_dmg, true)
 		var dmg: int = result["damage"]
@@ -732,7 +997,12 @@ func use_attack(attacker: CombatUnit, attack: AttackData, target: CombatUnit) ->
 	spend_resource(attacker, attack.cost_type, attack.cost_amount)
 	events.technique_used.emit({"attacker": attacker, "attack": attack, "targets": [target]})
 
-	if resolve_attack_hit(natural, attacker, target, attack.attribute_used):
+	var hit := resolve_attack_hit(natural, attacker, target, attack.attribute_used)
+	var blocked := hit and _quick_defense_blocks(attacker, target, natural, attack.attribute_used)
+	consume_hit_penalty(attacker)
+	if blocked:
+		events.attack_missed.emit({"attacker": attacker, "target": target, "natural": natural, "kind": &"technique", "blocked": true})
+	elif hit:
 		var base_dmg := CombatRules.technique_damage(Dice.roll(attack.damage_dice), attacker.get_attribute(attack.attribute_used))
 		var result := resolve_damage(attacker, target, attack, base_dmg, false)
 		var dmg: int = result["damage"]
@@ -793,8 +1063,13 @@ func use_area_attack(attacker: CombatUnit, attack: AttackData) -> void:
 		## Um d20 para o feitiço inteiro: um registro só (sem alvo).
 		_emit_natural_roll(attacker, null, natural)
 		spend_resource(attacker, attack.cost_type, attack.cost_amount)
+		consume_hit_penalty(attacker)
 		_say("%s tira 1 conjurando %s — o feitico fraqueja e nao causa dano!" % [attacker.creature.creature_name, attack.attack_name])
 		events.technique_used.emit({"attacker": attacker, "attack": attack, "targets": targets})
+		## O 1 natural é erro em todos os alvos (Story 2.5: o Ataque Rápido vale
+		## também para o 1 da área, como no básico e na Técnica).
+		for target in targets:
+			events.attack_missed.emit({"attacker": attacker, "target": target, "natural": natural, "kind": &"area"})
 		_changed()
 		end_turn()
 		return
@@ -817,6 +1092,9 @@ func use_area_attack(attacker: CombatUnit, attack: AttackData) -> void:
 			_say("  %s desvia de %s." % [target.creature.creature_name, attack.attack_name])
 			events.attack_missed.emit({"attacker": attacker, "target": target, "natural": natural, "kind": &"area"})
 			continue
+		if _quick_defense_blocks(attacker, target, natural, attack.attribute_used):
+			events.attack_missed.emit({"attacker": attacker, "target": target, "natural": natural, "kind": &"area", "blocked": true})
+			continue
 
 		var result := resolve_damage(attacker, target, attack, base_dmg, critical)
 		var dmg: int = result["damage"]
@@ -830,6 +1108,9 @@ func use_area_attack(attacker: CombatUnit, attack: AttackData) -> void:
 			apply_attack_bonus_effect(attacker, target, attack)
 		apply_reflect_damage(int(result["reflect"]), attacker, target)
 
+	## Um d20 para o feitiço inteiro: a penalidade do Atrapalhar valeu para
+	## todos os alvos e acaba aqui.
+	consume_hit_penalty(attacker)
 	_changed()
 	end_turn()
 
@@ -1485,7 +1766,8 @@ func _emit_roll(kind: StringName, actor: CombatUnit, target: CombatUnit, natural
 	})
 
 
-## Termos do acerto: atributo usado, altura (±5, se houver) e Abençoar.
+## Termos do acerto: atributo usado, altura (±5, se houver), Abençoar e a
+## penalidade do Atrapalhar.
 func hit_terms(attacker: CombatUnit, target: CombatUnit, attack_attribute: CombatAttributes.AttributeType) -> Array:
 	var terms: Array = [{"label": StringName(CombatAttributes.AttributeType.keys()[attack_attribute]), "value": attacker.get_attribute(attack_attribute)}]
 	var height := state.height_to_hit_modifier(attacker, target)
@@ -1494,6 +1776,9 @@ func hit_terms(attacker: CombatUnit, target: CombatUnit, attack_attribute: Comba
 	var blessing := attacker.guard_magnitude_sum(EffectCatalog.Kind.ABENCOAR)
 	if blessing != 0:
 		terms.append({"label": &"BLESSING", "value": blessing})
+	## Atrapalhar do aluno (Story 2.5): −1d4 já rolado, no próximo golpe.
+	if attacker.hit_penalty > 0:
+		terms.append({"label": &"HINDER", "value": -attacker.hit_penalty})
 	return terms
 
 

@@ -90,3 +90,7 @@ Achados reais que já existiam antes da mudança que os revelou. Cada item cita 
 ## Deferred from: code review of 2-3-o-aluno-fora-da-grade (2026-12-03)
 
 - O painel do aluno no combate não segue o DESIGN.md no botão (estilos normal/hover/pressed `night-700`, deslocamento de 1px no foco) nem nas fontes (rótulo 9px, número 11px mono). O resto da HUD de combate também não segue; resolver na HUD final (Story 9.5).
+
+## Deferred from: code review of 2-5-janela-de-reacao-e-as-4-skills-iniciais.md (2026-12-03)
+
+- Ciclo de referência forte `CombatController` ↔ `ReactionSystem` (ambos `RefCounted`): o controlador/estado de cada luta não é liberado. Mesmo padrão já existente de `CombatAI`/`CombatEffects`; resolver junto (weakref ou `free` explícito no fim da luta).
