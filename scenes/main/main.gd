@@ -65,6 +65,7 @@ var _notice_overlay: CanvasLayer = null
 const MONSTER_COOLDOWN_SECONDS := 5.0
 ## Próxima espécie do ovo de debug (tecla G, Story 3.2).
 var _debug_egg_index := 0
+var _debug_adornment_index := 0
 ## Tela da incubadora (Story 3.2), criada com a estação, só no solo.
 var incubator_ui: CanvasLayer
 
@@ -120,6 +121,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			_debug_egg_index += 1
 			if egg != null:
 				Log.info("eggs", "Ovo de debug: %s" % egg.species_id)
+		elif event.is_action_pressed("debug_give_adornment"):
+			## Story 3.3: adorno de debug (a loja é da Story 4.9).
+			var adornment := DayDriver.give_adornment(GameState.player, _debug_adornment_index)
+			_debug_adornment_index += 1
+			if adornment != null:
+				Log.info("eggs", "Adorno de debug: %s" % adornment.id)
 
 
 ## Story 3.2: a incubadora fica numa estação fixa até o hub da escola (4.3),

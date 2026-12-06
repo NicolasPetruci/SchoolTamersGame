@@ -3,15 +3,15 @@ extends CanvasLayer
 ## Passos: LIST (os ovos e os dias) → INCUBATOR (as 11 incubadoras: alugar,
 ## pôr o ovo, tirar) e, com o ovo pronto, HATCHING (a casca racha em 3 tempos
 ## e o banner "OVO CHOCOU!") → NAME (o nome da criatura). A regra fica no
-## Hatchery; esta tela só mostra e encaminha. Adornos (Story 3.3) entram entre
-## a incubadora e a contagem.
+## Hatchery; esta tela só mostra e encaminha. Story 3.3: depois de pôr o ovo,
+## ADORNMENT (o adorno opcional da bolsa que serve no ovo) → contagem.
 ##
 ## Foco e entrada seguem o guia do project-context: foco guardado e devolvido,
 ## anel só entre os controles do passo, mouse = foco (sem tirar o foco do campo
 ## do nome), ui_cancel volta um passo e fecha na lista, grupo
 ## blocks_player_movement enquanto aberta, largura relida a cada abertura.
 
-enum Step { LIST, INCUBATOR, HATCHING, NAME }
+enum Step { LIST, INCUBATOR, HATCHING, NAME, ADORNMENT }
 
 ## Camada das telas do mapa (tabela do project-context: Caderno 12).
 const LAYER := 12
@@ -51,6 +51,7 @@ var _name_box: VBoxContainer
 var _name_edit: LineEdit
 var _confirm: Button
 var _remove: Button
+var _adorn: Button
 var _back: Button
 var _banner: CanvasLayer
 var _banner_label: Label
@@ -166,6 +167,14 @@ func remove_button() -> Button:
 	return _remove
 
 
+func adornment_button() -> Button:
+	return _adorn
+
+
+func is_choosing_adornment() -> bool:
+	return step == Step.ADORNMENT
+
+
 func name_edit() -> LineEdit:
 	return _name_edit
 
@@ -246,7 +255,39 @@ func choose_incubator(type: int) -> void:
 		return
 	var key := "INCUBATOR.PLACED_ONE" if _egg.days_left == 1 else "INCUBATOR.PLACED"
 	_message.text = tr(key).format({"species": _species_name(_egg.species_id), "type": _type_name(type), "days": _egg.days_left})
+	## UX: ovo → incubadora → adorno opcional → contagem (Story 3.3).
+	if _can_adorn():
+		_go(Step.ADORNMENT)
+	else:
+		_go(Step.LIST, _data.hatchery.eggs.find(_egg))
+
+
+## Botão "Adorno" do passo da incubadora: abre a escolha do adorno.
+func open_adornments() -> void:
+	if step != Step.INCUBATOR or not _can_adorn():
+		return
+	_message.text = ""
+	_go(Step.ADORNMENT)
+
+
+## Aplica o adorno escolhido no ovo (recusa com o motivo e fica no passo).
+func choose_adornment(adornment: AdornmentData) -> void:
+	if step != Step.ADORNMENT or _egg == null:
+		return
+	var problem := Hatchery.apply_adornment(_data.hatchery, _egg, adornment, _data.inventory)
+	if problem != "":
+		_message.text = tr(problem)
+		_go(Step.ADORNMENT, maxi(0, Hatchery.adornments_for(_egg, _data.inventory).find(adornment)))
+		return
+	_message.text = tr("INCUBATOR.ADORN_APPLIED").format({"name": adornment.item_name, "species": _species_name(_egg.species_id)})
 	_go(Step.LIST, _data.hatchery.eggs.find(_egg))
+
+
+## "Sem adorno": volta à lista sem aplicar nada.
+func skip_adornment() -> void:
+	if step != Step.ADORNMENT:
+		return
+	_go(Step.LIST, _data.hatchery.eggs.find(_egg) if _egg != null else 0)
 
 
 func remove_from_incubator() -> void:
@@ -361,6 +402,7 @@ func _go(next: Step, focus_index: int = 0) -> void:
 	_name_box.visible = step == Step.NAME
 	_confirm.visible = step == Step.NAME
 	_remove.visible = step == Step.INCUBATOR and _egg != null and _egg.incubator_type != EggState.NO_INCUBATOR
+	_adorn.visible = step == Step.INCUBATOR and _can_adorn()
 	_back.visible = step != Step.HATCHING
 	_back.text = tr("INCUBATOR.CLOSE") if step == Step.LIST else tr("INCUBATOR.BACK")
 	var day := _data.calendar.day if _data != null and _data.calendar != null else 1
@@ -370,6 +412,8 @@ func _go(next: Step, focus_index: int = 0) -> void:
 			_build_list()
 		Step.INCUBATOR:
 			_build_incubators()
+		Step.ADORNMENT:
+			_build_adornments()
 		Step.NAME:
 			_name_edit.text = creature_name
 			_refresh_confirm()
@@ -393,7 +437,47 @@ func _build_incubators() -> void:
 		_rows_box.add_child(row)
 
 
+## Adornos que servem no ovo (nome, quantidade e efeito curto) e "Sem adorno".
+func _build_adornments() -> void:
+	_rows_box.add_child(_label(tr("INCUBATOR.ADORN_CHOOSE").format({"species": _species_name(_egg.species_id)}), 14))
+	for adornment in Hatchery.adornments_for(_egg, _data.inventory):
+		var text := tr("INCUBATOR.ADORN_ROW").format({
+			"name": adornment.item_name,
+			"count": _data.inventory.count_of(adornment),
+			"effect": _adornment_effect(adornment),
+		})
+		_rows_box.add_child(_button(text, func() -> void: choose_adornment(adornment)))
+	_rows_box.add_child(_button(tr("INCUBATOR.ADORN_NONE"), skip_adornment))
+
+
+func _adornment_effect(adornment: AdornmentData) -> String:
+	match adornment.kind:
+		AdornmentData.Kind.ATRIBUTO:
+			var attr_key: String = CombatAttributes.AttributeType.keys()[adornment.attribute]
+			return tr("INCUBATOR.ADORN_EFFECT_ATTR").format({"bonus": adornment.attribute_bonus, "attribute": tr("ATTR." + attr_key)})
+		AdornmentData.Kind.SKILL:
+			var ability_name := adornment.ability.ability_name if adornment.ability != null else ""
+			return tr("INCUBATOR.ADORN_EFFECT_SKILL").format({"ability": ability_name})
+		AdornmentData.Kind.CHOCAR:
+			var key := "INCUBATOR.ADORN_EFFECT_HATCH_ONE" if adornment.hatch_days_cut == 1 else "INCUBATOR.ADORN_EFFECT_HATCH"
+			return tr(key).format({"days": adornment.hatch_days_cut})
+	return ""
+
+
+## O ovo escolhido pode receber adorno agora e há um na bolsa que serve.
+func _can_adorn() -> bool:
+	return _data != null and _egg != null and not Hatchery.is_ready(_egg) and _egg.adornment_id == &"" \
+			and not Hatchery.adornments_for(_egg, _data.inventory).is_empty()
+
+
 func _egg_text(egg: EggState) -> String:
+	var text := _egg_base_text(egg)
+	if egg.adornment_id != &"" and ContentDB.has_adornment(egg.adornment_id):
+		text = tr("INCUBATOR.EGG_ADORNED").format({"text": text, "adornment": ContentDB.adornment(egg.adornment_id).item_name})
+	return text
+
+
+func _egg_base_text(egg: EggState) -> String:
 	var species := _species_name(egg.species_id)
 	if Hatchery.is_ready(egg):
 		return tr("INCUBATOR.EGG_READY_FULL" if _team_full() else "INCUBATOR.EGG_READY").format({"species": species})
@@ -438,6 +522,8 @@ func _link_focus() -> void:
 			ring.append(row)
 		if _remove.visible:
 			ring.append(_remove)
+		if _adorn.visible:
+			ring.append(_adorn)
 	if _back.visible:
 		ring.append(_back)
 	var count := ring.size()
@@ -540,6 +626,8 @@ func _build_ui() -> void:
 	column.add_child(nav)
 	_remove = _button(tr("INCUBATOR.REMOVE"), remove_from_incubator)
 	nav.add_child(_remove)
+	_adorn = _button(tr("INCUBATOR.ADORN_BUTTON"), open_adornments)
+	nav.add_child(_adorn)
 	_back = _button(tr("INCUBATOR.BACK"), go_back)
 	nav.add_child(_back)
 	_confirm = _button(tr("INCUBATOR.CONFIRM"), func() -> void: confirm_name())

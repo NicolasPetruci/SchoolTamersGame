@@ -29,6 +29,32 @@ func add_item(item: ItemData, quantity: int = 1) -> void:
 	else:
 		_add_to_stack(general_items, item, quantity)
 
+## Tira `quantity` do item (a pilha vazia sai). false se não houver o bastante.
+func remove_item(item: ItemData, quantity: int = 1) -> bool:
+	if item == null or quantity <= 0:
+		return false
+	for list in [healing_items, general_items, key_items]:
+		for stack in list:
+			if stack.item == item:
+				if stack.quantity < quantity:
+					return false
+				stack.quantity -= quantity
+				if stack.quantity <= 0:
+					list.erase(stack)
+				return true
+	return false
+
+## Quantos do item há na bolsa (0 se nenhum).
+func count_of(item: ItemData) -> int:
+	if item == null:
+		return 0
+	var total := 0
+	for list in [healing_items, general_items, key_items]:
+		for stack in list:
+			if stack.item == item:
+				total += stack.quantity
+	return total
+
 func _add_to_stack(list: Array[ItemStackData], item: ItemData, quantity: int) -> void:
 	for stack in list:
 		if stack.item == item:

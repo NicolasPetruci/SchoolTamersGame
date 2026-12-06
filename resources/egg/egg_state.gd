@@ -11,3 +11,5 @@ const NO_INCUBATOR := -1
 @export var days_left: int = 0
 ## CreatureType.Type da incubadora onde está, ou NO_INCUBATOR.
 @export var incubator_type: int = NO_INCUBATOR
+## Adorno aplicado (Story 3.3), por id do ContentDB; vazio = sem adorno.
+@export var adornment_id: StringName = &""

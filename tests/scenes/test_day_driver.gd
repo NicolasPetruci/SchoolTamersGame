@@ -56,3 +56,14 @@ func test_debug_actions_exist() -> void:
 	assert_bool(InputMap.has_action("debug_day_next")).is_true()
 	assert_bool(InputMap.has_action("debug_give_egg")).is_true()
 	assert_bool(InputMap.has_action("interact")).is_true()
+
+
+## Story 3.3: adorno de debug (tecla H) em ciclo pelos adornos do ContentDB.
+func test_give_adornment_cycles_and_goes_to_the_bag() -> void:
+	var ids := ContentDB.adornment_ids()
+	var first: AdornmentData = DayDriver.give_adornment(data, 0)
+	assert_str(first.id).is_equal(ids[0])
+	assert_str(DayDriver.give_adornment(data, ids.size()).id).is_equal(ids[0])
+	assert_str(DayDriver.give_adornment(data, 1).id).is_equal(ids[1])
+	assert_int(data.inventory.count_of(first)).is_equal(2)
+	assert_object(DayDriver.give_adornment(null, 0)).is_null()

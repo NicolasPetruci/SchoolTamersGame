@@ -173,3 +173,132 @@ func test_egg_of_removed_species_is_refused_with_reason() -> void:
 	orphan.days_left = 0
 	Hatchery.add_egg(state, orphan)
 	assert_str(Hatchery.hatch_error(state, orphan, "X", InventoryData.new())).is_equal(Hatchery.ERR_NO_SPECIES)
+
+
+# --- Adornos (Story 3.3, FR29) ---
+
+func _adorn(id: StringName) -> AdornmentData:
+	return ContentDB.adornment(id)
+
+
+func _bag(ids: Array = []) -> InventoryData:
+	var inventory := InventoryData.new()
+	for id in ids:
+		inventory.add_item(_adorn(id))
+	return inventory
+
+
+func test_inventory_remove_and_count() -> void:
+	var inventory := _bag([&"entalhe_de_bestas", &"entalhe_de_bestas"])
+	var entalhe := _adorn(&"entalhe_de_bestas")
+	assert_int(inventory.count_of(entalhe)).is_equal(2)
+	assert_bool(inventory.remove_item(entalhe)).is_true()
+	assert_int(inventory.count_of(entalhe)).is_equal(1)
+	assert_bool(inventory.remove_item(entalhe)).is_true()
+	assert_array(inventory.general_items).is_empty()
+	assert_bool(inventory.remove_item(entalhe)).is_false()
+	assert_bool(inventory.remove_item(null)).is_false()
+
+
+func test_adornment_fits_any_type_of_the_species() -> void:
+	var lobo := _egg()
+	assert_bool(Hatchery.fits(lobo, _adorn(&"entalhe_de_bestas"))).is_true()
+	assert_bool(Hatchery.fits(lobo, _adorn(&"pena_espiritual"))).is_true()
+	assert_bool(Hatchery.fits(lobo, _adorn(&"ninho_de_palha_de_golens"))).is_false()
+	assert_bool(Hatchery.fits(lobo, null)).is_false()
+
+
+func test_adornments_for_lists_only_fitting_ones_by_id() -> void:
+	var inventory := _bag([&"pena_espiritual", &"ninho_de_palha_de_golens", &"entalhe_de_bestas"])
+	## Item que não é adorno fica de fora.
+	inventory.add_item(ItemData.new())
+	var ids := Hatchery.adornments_for(_egg(), inventory).map(func(a: AdornmentData) -> StringName: return a.id)
+	assert_array(ids).is_equal([&"entalhe_de_bestas", &"pena_espiritual"])
+
+
+func test_apply_adornment_consumes_and_records() -> void:
+	var lobo := _egg()
+	var inventory := _bag([&"entalhe_de_bestas"])
+	assert_str(Hatchery.apply_adornment(state, lobo, _adorn(&"entalhe_de_bestas"), inventory)).is_empty()
+	assert_str(lobo.adornment_id).is_equal("entalhe_de_bestas")
+	assert_array(inventory.general_items).is_empty()
+	assert_int(lobo.days_left).is_equal(5)
+
+
+func test_apply_adornment_refusals() -> void:
+	var lobo := _egg()
+	var entalhe := _adorn(&"entalhe_de_bestas")
+	var inventory := _bag([&"entalhe_de_bestas", &"pena_espiritual", &"ninho_de_palha_de_golens"])
+	assert_str(Hatchery.apply_adornment(state, EggState.new(), entalhe, inventory)).is_equal(Hatchery.ERR_NO_EGG)
+	assert_str(Hatchery.apply_adornment(state, lobo, _adorn(&"ninho_de_palha_de_golens"), inventory)).is_equal(Hatchery.ERR_ADORNMENT_TYPE)
+	assert_str(Hatchery.apply_adornment(state, lobo, _adorn(&"amuleto_draconico"), inventory)).is_equal(Hatchery.ERR_NO_ADORNMENT)
+	assert_str(Hatchery.apply_adornment(state, lobo, null, inventory)).is_equal(Hatchery.ERR_NO_ADORNMENT)
+	assert_str(Hatchery.apply_adornment(state, lobo, entalhe, inventory)).is_empty()
+	assert_str(Hatchery.apply_adornment(state, lobo, _adorn(&"pena_espiritual"), inventory)).is_equal(Hatchery.ERR_HAS_ADORNMENT)
+	assert_int(inventory.count_of(_adorn(&"pena_espiritual"))).is_equal(1)
+	var pronto := _egg()
+	pronto.days_left = 0
+	assert_str(Hatchery.apply_adornment(state, pronto, _adorn(&"pena_espiritual"), inventory)).is_equal(Hatchery.ERR_EGG_READY)
+
+
+func test_hatch_adornment_cuts_days_but_never_below_one() -> void:
+	var tartaruga := _egg(&"tartaruga_de_cristal")
+	var inventory := _bag([&"ninho_de_palha_de_golens", &"ninho_de_palha_de_golens"])
+	assert_str(Hatchery.apply_adornment(state, tartaruga, _adorn(&"ninho_de_palha_de_golens"), inventory)).is_empty()
+	assert_int(tartaruga.days_left).is_equal(4)
+	var outra := _egg(&"tartaruga_de_cristal")
+	outra.days_left = 1
+	assert_str(Hatchery.apply_adornment(state, outra, _adorn(&"ninho_de_palha_de_golens"), inventory)).is_equal(Hatchery.ERR_LAST_DAY)
+	assert_int(inventory.count_of(_adorn(&"ninho_de_palha_de_golens"))).is_equal(1)
+	## Corte maior que os dias: para em 1.
+	var corte := _adorn(&"ninho_de_palha_de_golens").duplicate() as AdornmentData
+	corte.hatch_days_cut = 9
+	inventory.add_item(corte)
+	var terceira := _egg(&"tartaruga_de_cristal")
+	assert_str(Hatchery.apply_adornment(state, terceira, corte, inventory)).is_empty()
+	assert_int(terceira.days_left).is_equal(1)
+
+
+func _hatch_with(adornment_id: StringName, species: StringName = &"lobo_negro_do_mar") -> CreatureData:
+	var egg := _egg(species)
+	egg.adornment_id = adornment_id
+	egg.days_left = 0
+	return Hatchery.hatch(state, egg, "Nome", InventoryData.new())
+
+
+func test_attribute_adornment_gives_bonus_at_birth() -> void:
+	var plain := CreatureFactory.from_species(&"lobo_negro_do_mar")
+	var creature := _hatch_with(&"entalhe_de_bestas")
+	assert_int(creature.attributes.combate).is_equal(plain.attributes.combate + 1)
+	assert_int(ContentDB.species(&"lobo_negro_do_mar").attributes.combate).is_equal(plain.attributes.combate)
+
+
+func test_attribute_adornment_respects_cap() -> void:
+	var species := ContentDB.species(&"lobo_negro_do_mar")
+	var backup := species.attributes.combate
+	species.attributes.combate = CombatAttributes.MAX_VALUE
+	var creature := _hatch_with(&"entalhe_de_bestas")
+	species.attributes.combate = backup
+	assert_int(creature.attributes.combate).is_equal(CombatAttributes.MAX_VALUE)
+
+
+func test_skill_adornment_gives_a_copy_of_the_ability() -> void:
+	var creature := _hatch_with(&"amuleto_draconico", &"dragao_do_fim_filhote")
+	var ability := _adorn(&"amuleto_draconico").ability
+	assert_object(creature.special_ability).is_not_null()
+	assert_str(creature.special_ability.ability_name).is_equal("Sopro Quente")
+	assert_object(creature.special_ability).is_not_same(ability)
+
+
+func test_no_adornment_hatches_like_the_species() -> void:
+	var plain := CreatureFactory.from_species(&"lobo_negro_do_mar")
+	var creature := _hatch_with(&"")
+	assert_int(creature.attributes.combate).is_equal(plain.attributes.combate)
+	assert_object(creature.special_ability).is_null()
+
+
+func test_missing_adornment_hatches_without_effect() -> void:
+	var plain := CreatureFactory.from_species(&"lobo_negro_do_mar")
+	var creature := _hatch_with(&"adorno_que_saiu")
+	assert_object(creature).is_not_null()
+	assert_int(creature.attributes.combate).is_equal(plain.attributes.combate)

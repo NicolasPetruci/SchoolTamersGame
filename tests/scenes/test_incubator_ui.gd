@@ -310,3 +310,116 @@ func test_egg_of_removed_species_shows_reason_and_does_not_hatch() -> void:
 	ui.rows()[0].pressed.emit()
 	assert_bool(ui.is_naming()).is_false()
 	assert_str(ui.message_text()).is_equal("Este ovo não existe mais no jogo.")
+
+
+# --- Adornos (Story 3.3, UX: ovo → incubadora → adorno opcional → contagem) ---
+
+func _bag(ids: Array) -> void:
+	for id in ids:
+		data.inventory.add_item(ContentDB.adornment(id))
+
+
+func _place_lobo() -> EggState:
+	var egg := _give(&"lobo_negro_do_mar")
+	ui.open(data)
+	ui.rows()[0].pressed.emit()
+	ui.rows()[T.BESTAS].pressed.emit()  ## aluga
+	ui.rows()[T.BESTAS].pressed.emit()  ## põe o ovo
+	return egg
+
+
+func test_placing_egg_with_fitting_adornment_opens_the_step() -> void:
+	_bag([&"pena_espiritual", &"entalhe_de_bestas", &"entalhe_de_bestas", &"ninho_de_palha_de_golens"])
+	_place_lobo()
+	assert_bool(ui.is_choosing_adornment()).is_true()
+	assert_array(_texts(ui.rows())).is_equal([
+		"Entalhe de Bestas ×2 — +1 em Combate",
+		"Pena Espiritual ×1 — +1 em Sentidos",
+		"Sem adorno",
+	])
+	assert_object(_focus()).is_same(ui.rows()[0])
+	assert_str(ui.message_text()).is_equal("Lobo Negro do Mar na incubadora de Bestas: 5 dias.")
+
+
+func test_placing_egg_without_fitting_adornment_goes_back_to_list() -> void:
+	_bag([&"ninho_de_palha_de_golens"])
+	_place_lobo()
+	assert_bool(ui.is_choosing_adornment()).is_false()
+	assert_array(_texts(ui.rows())).is_equal(["Lobo Negro do Mar — 5 dias, incubadora de Bestas"])
+
+
+func test_adornment_step_focus_ring_wraps() -> void:
+	_bag([&"entalhe_de_bestas"])
+	_place_lobo()
+	var first: Button = ui.rows()[0]
+	var back: Button = ui.back_button()
+	assert_object(first.get_node(first.focus_neighbor_top)).is_same(back)
+	assert_object(back.get_node(back.focus_neighbor_bottom)).is_same(first)
+
+
+func test_choosing_adornment_applies_and_shows_on_the_egg_row() -> void:
+	_bag([&"entalhe_de_bestas"])
+	var egg := _place_lobo()
+	ui.rows()[0].pressed.emit()
+	assert_str(egg.adornment_id).is_equal("entalhe_de_bestas")
+	assert_bool(ui.is_choosing_adornment()).is_false()
+	assert_str(ui.message_text()).is_equal("Entalhe de Bestas aplicado no ovo de Lobo Negro do Mar.")
+	assert_array(_texts(ui.rows())).is_equal(["Lobo Negro do Mar — 5 dias, incubadora de Bestas · Entalhe de Bestas"])
+	assert_array(data.inventory.general_items).is_empty()
+
+
+func test_no_adornment_row_and_escape_skip_without_applying() -> void:
+	_bag([&"entalhe_de_bestas"])
+	var egg := _place_lobo()
+	ui.rows()[ui.rows().size() - 1].pressed.emit()
+	assert_bool(ui.is_choosing_adornment()).is_false()
+	assert_str(egg.adornment_id).is_empty()
+	## Pelo botão "Adorno" de novo, e o Esc de verdade volta sem aplicar.
+	ui.rows()[0].pressed.emit()
+	ui.adornment_button().pressed.emit()
+	assert_bool(ui.is_choosing_adornment()).is_true()
+	_escape()
+	await get_tree().process_frame
+	assert_bool(ui.is_choosing_adornment()).is_false()
+	assert_str(egg.adornment_id).is_empty()
+	assert_int(data.inventory.count_of(ContentDB.adornment(&"entalhe_de_bestas"))).is_equal(1)
+
+
+func test_adornment_button_only_when_it_fits() -> void:
+	_give(&"lobo_negro_do_mar")
+	ui.open(data)
+	ui.rows()[0].pressed.emit()
+	assert_bool(ui.adornment_button().visible).is_false()
+	ui.go_back()
+	_bag([&"entalhe_de_bestas"])
+	ui.rows()[0].pressed.emit()
+	assert_bool(ui.adornment_button().visible).is_true()
+	ui.adornment_button().pressed.emit()
+	ui.rows()[0].pressed.emit()
+	## Já tem adorno: o botão some.
+	_bag([&"pena_espiritual"])
+	ui.rows()[0].pressed.emit()
+	assert_bool(ui.adornment_button().visible).is_false()
+
+
+func test_adornment_refusal_shows_reason() -> void:
+	var egg := _give(&"tartaruga_de_cristal")
+	egg.days_left = 1
+	_bag([&"ninho_de_palha_de_golens"])
+	ui.open(data)
+	ui.rows()[0].pressed.emit()
+	ui.adornment_button().pressed.emit()
+	assert_array(_texts(ui.rows())).is_equal(["Ninho de Palha de Golens ×1 — Choca 1 dia antes", "Sem adorno"])
+	ui.rows()[0].pressed.emit()
+	assert_bool(ui.is_choosing_adornment()).is_true()
+	assert_str(ui.message_text()).is_equal("O ovo já está no último dia.")
+	assert_int(egg.days_left).is_equal(1)
+
+
+func test_skill_adornment_row_text() -> void:
+	_give(&"dragao_do_fim_filhote")
+	_bag([&"amuleto_draconico"])
+	ui.open(data)
+	ui.rows()[0].pressed.emit()
+	ui.adornment_button().pressed.emit()
+	assert_str(ui.rows()[0].text).is_equal("Amuleto Dracônico ×1 — Nasce com Sopro Quente")

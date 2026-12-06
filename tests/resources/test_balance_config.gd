@@ -137,3 +137,9 @@ func test_script_default_has_all_starter_egg_rows() -> void:
 	for species_id in gdd:
 		for i in classes.size():
 			assert_int(b.synergy_bonus(species_id, classes[i])).override_failure_message("%s x %s" % [species_id, classes[i]]).is_equal(gdd[species_id][i])
+
+
+## Story 3.3: preço do adorno no BalanceConfig (a Story 4.9 cobra).
+func test_adornment_price_lives_in_balance() -> void:
+	assert_int(BalanceConfig.current().adornment_price).is_equal(30)
+	assert_str(FileAccess.get_file_as_string(BalanceConfig.DEFAULT_PATH)).contains("adornment_price = 30")

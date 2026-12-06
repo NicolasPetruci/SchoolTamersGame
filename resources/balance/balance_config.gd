@@ -74,6 +74,9 @@ const SYNERGY_MAX := 3
 ## Aluguel de uma incubadora (FR28; [ASSUMPTION] de valor). Story 3.2: ainda
 ## não existe Economy (Story 4.9), então o aluguel não cobra; a 4.9 cobra.
 @export var incubator_rent_cost: int = 50
+## Preço de um adorno de ovo (FR29; [ASSUMPTION] de valor). Story 3.3: sem
+## Economy, o adorno vem pela tecla de debug H; a Story 4.9 vende e cobra.
+@export var adornment_price: int = 30
 
 @export_group("Sinergia")
 ## Bônus de acerto da criatura do jogador pela classe do aluno (FR22; GDD M2,

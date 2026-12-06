@@ -8,6 +8,7 @@ extends Node
 ##   raças do aluno (Story 2.1):   res://data/races/   → RaceData
 ##   classes do aluno (Story 2.1): res://data/classes/ → StudentClassData
 ##   skills do aluno (Story 2.4):  res://data/skills/  → StudentSkillData
+##   adornos de ovo (Story 3.3):   res://data/adornments/ → AdornmentData
 ##
 ## Sem class_name de propósito: o nome do autoload já é global.
 
@@ -17,6 +18,7 @@ const MAX_HATCH_DAYS := 10
 const RACES_DIR := "res://data/races/"
 const CLASSES_DIR := "res://data/classes/"
 const SKILLS_DIR := "res://data/skills/"
+const ADORNMENTS_DIR := "res://data/adornments/"
 ## Dados reais do jogo (nunca 1d3): dado de dano de skill.
 const VALID_DICE: Array[int] = [2, 4, 6, 8, 10, 12, 20]
 ## snake_case ASCII: começa com letra, só minúsculas, dígitos e "_".
@@ -29,6 +31,7 @@ var _species: Dictionary = {}  ## StringName -> CreatureData
 var _races: Dictionary = {}  ## StringName -> RaceData
 var _classes: Dictionary = {}  ## StringName -> StudentClassData
 var _skills: Dictionary = {}  ## StringName -> StudentSkillData
+var _adornments: Dictionary = {}  ## StringName -> AdornmentData
 
 
 func _ready() -> void:
@@ -45,6 +48,7 @@ func load_all() -> void:
 	_races = _load_kind(RACES_DIR, "RaceData")
 	_classes = _load_kind(CLASSES_DIR, "StudentClassData")
 	_skills = _load_kind(SKILLS_DIR, "StudentSkillData")
+	_adornments = _load_kind(ADORNMENTS_DIR, "AdornmentData")
 
 
 ## (Re)carrega as espécies de `dir` (busca recursiva). Arquivo que não é
@@ -102,6 +106,22 @@ func student_skill_ids() -> Array[StringName]:
 	return _sorted_ids(_skills)
 
 
+# --- Adornos de ovo (Story 3.3) ---
+
+## O adorno do ContentDB (a mesma instância sempre: a bolsa empilha por
+## referência). Id desconhecido: null com erro no log.
+func adornment(id: StringName) -> AdornmentData:
+	return _lookup(_adornments, id, "Adorno")
+
+
+func has_adornment(id: StringName) -> bool:
+	return _adornments.has(id)
+
+
+func adornment_ids() -> Array[StringName]:
+	return _sorted_ids(_adornments)
+
+
 # --- Validação ---
 
 ## Erros do conteúdo. Sem `dir`: valida as pastas (espécies, raças, classes,
@@ -116,6 +136,7 @@ func validate(dir: String = "") -> PackedStringArray:
 	errors.append_array(validate_kind(RACES_DIR, "RaceData"))
 	errors.append_array(validate_kind(CLASSES_DIR, "StudentClassData"))
 	errors.append_array(validate_kind(SKILLS_DIR, "StudentSkillData"))
+	errors.append_array(validate_kind(ADORNMENTS_DIR, "AdornmentData"))
 	errors.append_array(validate_class_skills(CLASSES_DIR))
 	return errors
 
@@ -147,7 +168,7 @@ func validate_kind(dir: String, type_name: String) -> PackedStringArray:
 		if not _is_type(res, type_name):
 			errors.append("'%s' nao e' %s (%s)" % [path, _kind_label(type_name), type_name])
 			continue
-		if (res is RaceData or res is StudentClassData or res is StudentSkillData) and res.id != StringName(id):
+		if (res is RaceData or res is StudentClassData or res is StudentSkillData or res is AdornmentData) and res.id != StringName(id):
 			errors.append("'%s' tem id '%s' diferente do nome do arquivo" % [path, res.id])
 		if res is CreatureData and (res.hatch_days < 0 or res.hatch_days > MAX_HATCH_DAYS):
 			errors.append("especie '%s' com hatch_days %d fora de 0..%d" % [id, res.hatch_days, MAX_HATCH_DAYS])
@@ -166,6 +187,30 @@ func validate_kind(dir: String, type_name: String) -> PackedStringArray:
 				errors.append("classe '%s' com sugestao de atributos vazia ou invalida" % id)
 		elif res is StudentSkillData:
 			errors.append_array(_skill_errors(id, res))
+		elif res is AdornmentData:
+			errors.append_array(_adornment_errors(id, res))
+	return errors
+
+
+## Adorno: tipo de criatura válido e o campo do efeito preenchido.
+func _adornment_errors(id: String, adornment: AdornmentData) -> PackedStringArray:
+	var errors := PackedStringArray()
+	if not CreatureType.Type.values().has(adornment.creature_type):
+		errors.append("adorno '%s' com tipo de criatura invalido %d" % [id, adornment.creature_type])
+	match adornment.kind:
+		AdornmentData.Kind.ATRIBUTO:
+			if not CombatAttributes.AttributeType.values().has(adornment.attribute):
+				errors.append("adorno '%s' com atributo invalido %d" % [id, adornment.attribute])
+			if adornment.attribute_bonus < 1:
+				errors.append("adorno '%s' de atributo sem bonus positivo" % id)
+		AdornmentData.Kind.SKILL:
+			if adornment.ability == null:
+				errors.append("adorno '%s' de skill sem habilidade" % id)
+		AdornmentData.Kind.CHOCAR:
+			if adornment.hatch_days_cut < 1:
+				errors.append("adorno '%s' de chocar sem dias de corte" % id)
+		_:
+			errors.append("adorno '%s' com tipo de efeito invalido %d" % [id, adornment.kind])
 	return errors
 
 
@@ -267,6 +312,7 @@ static func _is_type(res: Resource, type_name: String) -> bool:
 		"RaceData": return res is RaceData
 		"StudentClassData": return res is StudentClassData
 		"StudentSkillData": return res is StudentSkillData
+		"AdornmentData": return res is AdornmentData
 	return false
 
 
@@ -276,6 +322,7 @@ static func _kind_label(type_name: String) -> String:
 		"RaceData": return "uma raca"
 		"StudentClassData": return "uma classe"
 		"StudentSkillData": return "uma skill"
+		"AdornmentData": return "um adorno"
 	return "do tipo esperado"
 
 

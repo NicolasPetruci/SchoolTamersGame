@@ -198,3 +198,37 @@ func test_validator_refuses_hatch_climate_without_climate_system() -> void:
 	var errors := ContentDB.validate("res://tests/fixtures/content/species_climate/")
 	assert_int(errors.size()).is_equal(1)
 	assert_str("\n".join(errors)).contains("clima_inexistente")
+
+
+## Story 3.3: os adornos do conteúdo (um por tipo de criatura, FR29).
+func test_adornments_are_registered() -> void:
+	assert_array(ContentDB.adornment_ids()).is_equal([&"amuleto_draconico", &"entalhe_de_bestas", &"ninho_de_palha_de_golens", &"pena_espiritual"])
+	var entalhe: AdornmentData = ContentDB.adornment(&"entalhe_de_bestas")
+	assert_int(entalhe.kind).is_equal(AdornmentData.Kind.ATRIBUTO)
+	assert_int(entalhe.creature_type).is_equal(CreatureType.Type.BESTAS)
+	assert_int(entalhe.attribute).is_equal(CombatAttributes.AttributeType.COMBATE)
+	assert_int(entalhe.attribute_bonus).is_equal(1)
+	var ninho: AdornmentData = ContentDB.adornment(&"ninho_de_palha_de_golens")
+	assert_int(ninho.kind).is_equal(AdornmentData.Kind.CHOCAR)
+	assert_int(ninho.hatch_days_cut).is_equal(1)
+	var amuleto: AdornmentData = ContentDB.adornment(&"amuleto_draconico")
+	assert_int(amuleto.kind).is_equal(AdornmentData.Kind.SKILL)
+	assert_str(amuleto.ability.ability_name).is_equal("Sopro Quente")
+	assert_int(ContentDB.adornment(&"pena_espiritual").creature_type).is_equal(CreatureType.Type.ESPIRITUAIS)
+	assert_bool(ContentDB.has_adornment(&"entalhe_de_bestas")).is_true()
+	assert_bool(ContentDB.has_adornment(&"nao_existe")).is_false()
+	## Adorno é item da bolsa (aba Gerais).
+	var as_item: Resource = entalhe
+	assert_bool(as_item is ItemData and not as_item is HealingItemData and not as_item is KeyItemData).is_true()
+
+
+func test_validator_checks_adornments() -> void:
+	var errors := ContentDB.validate_kind("res://tests/fixtures/content/adornments_bad/", "AdornmentData")
+	var text := "\n".join(errors)
+	assert_str(text).contains("tem id 'outro_id' diferente do nome do arquivo")
+	assert_str(text).contains("adorno 'tipo_invalido' com tipo de criatura invalido 99")
+	assert_str(text).contains("adorno 'atributo_invalido' com atributo invalido 42")
+	assert_str(text).contains("adorno 'bonus_zero' de atributo sem bonus positivo")
+	assert_str(text).contains("adorno 'skill_sem_habilidade' de skill sem habilidade")
+	assert_str(text).contains("adorno 'corte_zero' de chocar sem dias de corte")
+	assert_int(errors.size()).is_equal(6)

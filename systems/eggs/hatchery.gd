@@ -29,6 +29,11 @@ const ERR_NOT_READY := "HATCHERY.ERR_NOT_READY"
 const ERR_TEAM_FULL := "HATCHERY.ERR_TEAM_FULL"
 ## A espécie do ovo saiu do conteúdo (save antigo): não choca, com motivo.
 const ERR_NO_SPECIES := "HATCHERY.ERR_NO_SPECIES"
+## Adornos (Story 3.3).
+const ERR_NO_ADORNMENT := "HATCHERY.ERR_NO_ADORNMENT"
+const ERR_ADORNMENT_TYPE := "HATCHERY.ERR_ADORNMENT_TYPE"
+const ERR_HAS_ADORNMENT := "HATCHERY.ERR_HAS_ADORNMENT"
+const ERR_LAST_DAY := "HATCHERY.ERR_LAST_DAY"
 
 
 static func is_valid_type(type: int) -> bool:
@@ -139,7 +144,75 @@ static func hatch(state: HatcheryState, egg: EggState, creature_name: String, in
 	if creature == null:
 		return null
 	creature.creature_name = creature_name.strip_edges()
+	_apply_birth_effect(creature, egg.adornment_id)
 	if not inventory.add_creature(creature):
 		return null
 	state.eggs.erase(egg)
 	return creature
+
+
+# --- Adornos (Story 3.3, FR29) ---
+
+## O adorno serve no ovo se o tipo dele for qualquer um dos tipos da espécie.
+static func fits(egg: EggState, adornment: AdornmentData) -> bool:
+	if egg == null or adornment == null or not ContentDB.has_species(egg.species_id):
+		return false
+	return ContentDB.species(egg.species_id).types.has(adornment.creature_type)
+
+
+## Os adornos da bolsa que servem no ovo, sem repetir, em ordem de id.
+static func adornments_for(egg: EggState, inventory: InventoryData) -> Array[AdornmentData]:
+	var found: Array[AdornmentData] = []
+	for stack in inventory.general_items:
+		var adornment := stack.item as AdornmentData
+		if adornment != null and stack.quantity > 0 and fits(egg, adornment) and not found.has(adornment):
+			found.append(adornment)
+	found.sort_custom(func(a: AdornmentData, b: AdornmentData) -> bool: return String(a.id) < String(b.id))
+	return found
+
+
+## "" se o adorno pode ir no ovo agora; senão, a chave do motivo.
+static func adornment_error(state: HatcheryState, egg: EggState, adornment: AdornmentData, inventory: InventoryData) -> String:
+	if egg == null or not state.eggs.has(egg):
+		return ERR_NO_EGG
+	if is_ready(egg):
+		return ERR_EGG_READY
+	if egg.adornment_id != &"":
+		return ERR_HAS_ADORNMENT
+	if adornment == null or inventory.count_of(adornment) <= 0:
+		return ERR_NO_ADORNMENT
+	if not fits(egg, adornment):
+		return ERR_ADORNMENT_TYPE
+	if adornment.kind == AdornmentData.Kind.CHOCAR and egg.days_left <= 1:
+		return ERR_LAST_DAY
+	return ""
+
+
+## Aplica o adorno: tira 1 da bolsa e grava no ovo. Chocar corta os dias já
+## (nunca abaixo de 1); atributo e skill entram no nascimento.
+static func apply_adornment(state: HatcheryState, egg: EggState, adornment: AdornmentData, inventory: InventoryData) -> String:
+	var problem := adornment_error(state, egg, adornment, inventory)
+	if problem != "":
+		return problem
+	inventory.remove_item(adornment)
+	egg.adornment_id = adornment.id
+	if adornment.kind == AdornmentData.Kind.CHOCAR:
+		egg.days_left = maxi(1, egg.days_left - adornment.hatch_days_cut)
+	return ""
+
+
+## Efeito do adorno na criatura que nasce. Adorno que saiu do conteúdo: nasce
+## sem o efeito, com aviso (o nascimento não falha).
+static func _apply_birth_effect(creature: CreatureData, adornment_id: StringName) -> void:
+	if adornment_id == &"":
+		return
+	if not ContentDB.has_adornment(adornment_id):
+		Log.warn("eggs", "Adorno '%s' nao existe mais: '%s' nasce sem o efeito" % [adornment_id, creature.creature_name])
+		return
+	var adornment := ContentDB.adornment(adornment_id)
+	match adornment.kind:
+		AdornmentData.Kind.ATRIBUTO:
+			creature.attributes.add_value(adornment.attribute, adornment.attribute_bonus)
+		AdornmentData.Kind.SKILL:
+			if adornment.ability != null:
+				creature.special_ability = adornment.ability.duplicate(true)

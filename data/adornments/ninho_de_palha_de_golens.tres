@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="AdornmentData" format=3]
+
+[ext_resource type="Script" path="res://resources/egg/adornment_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+item_name = "Ninho de Palha de Golens"
+description = "Ninho trançado para ovos de Golens. O ovo choca 1 dia antes."
+id = &"ninho_de_palha_de_golens"
+kind = 2
+creature_type = 8
+hatch_days_cut = 1

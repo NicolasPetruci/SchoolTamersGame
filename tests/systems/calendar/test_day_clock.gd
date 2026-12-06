@@ -58,3 +58,33 @@ func test_real_old_save_loads_with_day_1_and_no_eggs() -> void:
 	assert_int(loaded.calendar.day).is_equal(1)
 	assert_array(loaded.hatchery.eggs).is_empty()
 	assert_array(loaded.hatchery.rented_incubators).is_empty()
+
+
+## Story 3.3: save de antes do adorno (ovo sem adornment_id) abre sem adorno.
+func test_egg_saved_before_3_3_has_no_adornment() -> void:
+	var loaded := ResourceLoader.load("res://tests/fixtures/saves/player_ovo_antes_da_3_3.tres", "", ResourceLoader.CACHE_MODE_IGNORE) as PlayerData
+	assert_int(loaded.hatchery.eggs.size()).is_equal(1)
+	assert_str(String(loaded.hatchery.eggs[0].adornment_id)).is_empty()
+	assert_int(loaded.hatchery.eggs[0].days_left).is_equal(3)
+
+
+## Story 3.3: ida e volta pelo save (como o SaveManager) mantém o adorno no
+## ovo e o da bolsa como o mesmo do ContentDB (a bolsa empilha por referência).
+func test_save_round_trip_keeps_adornments() -> void:
+	var data := PlayerData.new()
+	Hatchery.ensure_state(data)
+	var entalhe: AdornmentData = ContentDB.adornment(&"entalhe_de_bestas")
+	data.inventory.add_item(entalhe, 2)
+	var egg := EggFactory.from_species(&"lobo_negro_do_mar")
+	Hatchery.add_egg(data.hatchery, egg)
+	assert_str(Hatchery.apply_adornment(data.hatchery, egg, entalhe, data.inventory)).is_empty()
+	var path := "user://test_adornment_roundtrip.tres"
+	assert_int(ResourceSaver.save(data.duplicate(true), path)).is_equal(OK)
+	var loaded := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as PlayerData
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	assert_str(String(loaded.hatchery.eggs[0].adornment_id)).is_equal("entalhe_de_bestas")
+	assert_object(loaded.inventory.general_items[0].item).is_same(entalhe)
+	assert_int(loaded.inventory.count_of(entalhe)).is_equal(1)
+	## Depois do load, ganhar outro empilha na mesma pilha.
+	loaded.inventory.add_item(ContentDB.adornment(&"entalhe_de_bestas"))
+	assert_int(loaded.inventory.general_items.size()).is_equal(1)
