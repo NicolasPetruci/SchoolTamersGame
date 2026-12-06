@@ -44,18 +44,21 @@ func _on_new_game_pressed() -> void:
 	NetworkManager.disconnect_game()
 	SaveManager.pending_load_data = null
 	GameState.pending_student = null
+	GameState.pending_starter = null
 	## Story 2.1: o Novo Jogo passa pela criação do aluno antes do overworld.
 	get_tree().change_scene_to_file("res://scenes/character_creation/character_creation.tscn")
 
 func _on_continue_pressed() -> void:
 	NetworkManager.disconnect_game()
 	GameState.pending_student = null
+	GameState.pending_starter = null
 	var slots: SaveSlotsUI = save_slots_scene.instantiate()
 	add_child(slots)
 	slots.open_for_load()
 
 func _on_multiplayer_pressed() -> void:
 	GameState.pending_student = null
+	GameState.pending_starter = null
 	get_tree().change_scene_to_file("res://scenes/multiplayer_menu/multiplayer_menu.tscn")
 
 func _on_options_pressed() -> void:

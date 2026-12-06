@@ -94,3 +94,4 @@ attacks = Array[ExtResource("7")]([SubResource("Resource_attack_garra"), SubReso
 passive_trait = ExtResource("4")
 evolution_line = ExtResource("5")
 evolution_stage_index = 0
+hatch_days = 5

@@ -8,6 +8,12 @@ extends Resource
 ## Vazio em criaturas antigas do save.
 @export var species_id: StringName = &""
 @export_range(1, 30) var level: int = 1
+## Dias para o ovo da espécie chocar (Story 3.1; FR28: 1 a 10). 0 = espécie
+## sem ovo (as selvagens atuais). A contagem é do Hatchery (Story 3.2).
+@export_range(0, 10) var hatch_days: int = 0
+## Clima em que o ovo choca fora da incubadora (Story 3.2, FR28). -1 = só na
+## incubadora. Ainda não há sistema de clima: só -1 é válido no conteúdo.
+@export var hatch_climate: int = -1
 @export var portrait: Texture2D
 
 @export var attributes: CombatAttributes = CombatAttributes.new()

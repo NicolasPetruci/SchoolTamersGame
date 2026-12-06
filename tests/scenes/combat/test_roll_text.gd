@@ -113,3 +113,17 @@ func test_student_roll_uses_actor_name() -> void:
 	var text := RollText.format({"kind": &"hit", "actor": null, "actor_name": "Aluna Bia", "target": _unit("Lobo"), "natural": 14,
 		"terms": [{"label": &"COMBATE", "value": 3}], "total": 17, "against": {"label": &"dodge_class", "value": 15}, "outcome": &"hit"})
 	assert_str(text).is_equal("Aluna Bia: d20 (14) + Combate 3 = 17 vs CE 15: acerto!")
+
+
+## Story 2.5: Defesa Rápida — a defesa é do aluno (actor_name) e, vencendo,
+## o resultado é "dano anulado"; o Atrapalhar aparece como termo negativo.
+func test_student_quick_defense_uses_actor_name_and_nullified() -> void:
+	var text := RollText.format({"kind": &"opposed", "actor": _unit("Lobo"), "target": _unit("Slime"), "natural": 12,
+		"terms": [{"label": &"COMBATE", "value": 2}, {"label": &"HINDER", "value": -3}], "total": 11, "outcome": &"nullified",
+		"against": {"label": &"defense", "actor": null, "actor_name": "Lia", "natural": 15, "terms": [{"label": &"RESISTENCIA", "value": 1}], "total": 16}})
+	assert_str(text).is_equal("Lobo: d20 (12) + Combate 2 − Atrapalhar 3 = 11 vs Lia: d20 (15) + Resistência 1 = 16: dano anulado!")
+
+
+func test_synergy_term_in_expression() -> void:
+	var terms := [{"label": &"COMBATE", "value": 2}, {"label": &"SYNERGY", "value": 3}]
+	assert_str(RollText.expression(14, terms)).is_equal("d20 (14) + Combate 2 + Sinergia 3")

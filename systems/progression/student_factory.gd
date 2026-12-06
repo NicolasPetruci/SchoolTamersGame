@@ -2,7 +2,7 @@ class_name StudentFactory
 extends RefCounted
 ## Cria o StudentData da criação do aluno: raça e classe pelo ContentDB, bônus
 ## de raça pelo RaceBonus (2.1), pontos rolados distribuídos e recursos da
-## classe (2.2), skill inicial da classe.
+## classe (2.2), skill inicial da classe (já ativa, 2.6).
 
 
 ## O aluno pronto, ou null (com erro no log) se algo for inválido.
@@ -42,5 +42,8 @@ static func create(student_name: String, appearance_index: int, race_id: StringN
 		return null
 	StudentProgression.apply_distribution(student.attributes, distribution)
 	StudentProgression.apply_class_resources(student, student_class)
-	student.known_skills.append(student_class.initial_skill)
+	## Aprende pela regra do repertório: a skill inicial já sai ativa (2.6).
+	if not student.learn_skill(student_class.initial_skill):
+		Log.error("content", "Skill inicial invalida na classe '%s': '%s'" % [class_id, student_class.initial_skill])
+		return null
 	return student

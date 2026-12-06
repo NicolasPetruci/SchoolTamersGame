@@ -43,7 +43,7 @@ Em qualquer conflito, `game-architecture.md` prevalece.
   o modo de rede entre `add_child()` e `start_combat()`.
 - O combate é um overlay (CanvasLayer 20) sobre o overworld, não uma troca de cena. Ao entrar, pausar o
   avatar, os monstros e os timers; ao sair, restaurar.
-- Camadas de CanvasLayer (o valor é GLOBAL): bolsa 10 · [ALVO] Caderno 12 · diálogo 15 · combate 20 ·
+- Camadas de CanvasLayer (o valor é GLOBAL): bolsa 10 · [ALVO] Caderno 12 (e telas do mapa: incubadora) · diálogo 15 · combate 20 ·
   [ALVO] prompt de reação 22 · [ALVO] popup do dado 23 · bolsa em combate 25 · [ALVO] banners 28 ·
   save slots 30 · [ALVO] debug 40 (tabela na arquitetura). `CanvasLayer` não tem `visibility_changed`.
 - A arte desenhada em `_draw()` chama `queue_redraw()` depois de mudar o estado visual.
@@ -79,6 +79,20 @@ Em qualquer conflito, `game-architecture.md` prevalece.
   `IsoCellButton` com input cru (nunca o `pressed` nativo).
 - O movimento do overworld é convertido para iso com `Vector2(x - y, (x + y) * 0.5)` e preso por
   `IsoGrid.clamp_to_bounds()`.
+
+**Foco e entrada em tela/menu novo (retro do Epic 2: problema em 5 de 7 stories)**
+Toda tela ou menu novo segue esta lista. A revisão confere cada item.
+Modelos: `scenes/repertoire/repertoire_ui.gd`, `scenes/combat/student_action_menu.gd` e `scenes/combat/reaction_prompt.gd`.
+- **Abrir:** guardar o foco anterior (`get_viewport().gui_get_focus_owner()`) e dar foco ao primeiro item habilitado. Se não houver item, dar foco ao Cancelar.
+- **Anel de foco:** ligar `focus_neighbor_top/bottom/left/right` e `focus_previous/next` em anel, só entre os controles da tela (veja o `_link_focus`). O foco nunca escapa para a tela de baixo (bolsa, barra de ações, grade).
+- **Mouse:** `mouse_entered.connect(button.grab_focus)`, porque o mouse sobre um item equivale ao foco (EXPERIENCE.md). Os botões usam `focus_mode = FOCUS_ALL`.
+- **Fechar:** `ui_cancel` no `_unhandled_input` com `set_input_as_handled()`. Devolver o foco ao controle guardado só se ele ainda for válido, estiver na árvore, estiver visível, não estiver na fila de liberação e tiver `focus_mode != FOCUS_NONE`.
+- **Redesenho:** ao reconstruir as linhas, manter o foco no mesmo índice em vez de voltar ao topo.
+- **Direcional:** com a tela aberta, as setas e o D-pad não movem a câmera do combate nem o avatar. No overworld, entrar no grupo `blocks_player_movement` ao abrir e sair ao fechar. No combate, o `_process` da câmera confere se há menu aberto.
+- **Botão que abriu a tela:** depois do clique, o foco não fica nele, para o `ui_accept` (Espaço) não disparar de novo. Atenção: Espaço também é `toggle_bag` (item adiado).
+- **Ciclo de vida:** a tela fecha sozinha quando a luta começa ou termina, e quando outra tela de prioridade maior abre (troca obrigatória, bolsa).
+- **Camada e largura:** respeitar a tabela de camadas acima e recalcular a largura a cada abertura, nunca uma vez só.
+- **Testes:** cobrir foco inicial, anel (o primeiro e o último dão a volta), `ui_cancel` e devolução do foco. Comparar textos com literais em pt_BR, nunca `tr(chave)` com `tr(chave)`.
 
 ### Performance Rules
 

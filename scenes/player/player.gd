@@ -1,6 +1,9 @@
 extends CharacterBody2D
 
 const LitReceiver := preload("res://common/lit_receiver.gd")
+## Grupo dos menus abertos que usam o direcional (ex.: repertório, Story 2.6):
+## com algum nó nele, o avatar não anda.
+const MOVEMENT_BLOCKER_GROUP := &"blocks_player_movement"
 
 ## Dados do personagem (nome + bolsa). Atributos de combate proprios
 ## do personagem ainda serao definidos e entram aqui futuramente.
@@ -8,7 +11,12 @@ const LitReceiver := preload("res://common/lit_receiver.gd")
 
 @export var speed: float = 160.0
 
+## Espécie da criatura inicial (Story 2.7): criada pela CreatureFactory para
+## vir com species_id, que a sinergia espécie × classe usa.
+const STARTER_SPECIES := &"dragao_do_fim_filhote"
+
 ## Monstro com que o jogador comeca o jogo (so entra em combate, nao aparece no mapa).
+## Só usado se o ContentDB não tiver a STARTER_SPECIES.
 @export var starter_creature: CreatureData = preload("res://data/species/dragao_do_fim_filhote.tres")
 
 ## Item de cura com que o jogador comeca a bolsa.
@@ -54,6 +62,11 @@ func _ready() -> void:
 		SaveManager.pending_load_data = null
 		## Save da 2.1: aluno sem Vida/Vigor/Energia ganha os da classe (Story 2.3).
 		StudentProgression.ensure_resources(data.student)
+		## Save de antes da 2.7: criatura sem species_id não ganha sinergia.
+		for creature in data.inventory.tamed_creatures:
+			CreatureFactory.backfill_species_id(creature)
+		## Save de antes da 3.2: sem dia nem incubadora (dia 1, sem ovos).
+		Hatchery.ensure_state(data)
 	else:
 		## Jogo novo vindo da criação do aluno (Story 2.1).
 		if GameState.pending_student != null:
@@ -61,11 +74,12 @@ func _ready() -> void:
 			data.player_name = GameState.pending_student.student_name
 			GameState.pending_student = null
 		if data.inventory.tamed_creatures.is_empty():
-			data.inventory.add_creature(starter_creature.duplicate(true))
+			data.inventory.add_creature(_take_starter())
 		if data.inventory.healing_items.is_empty():
 			data.inventory.add_item(starter_healing_item, starter_healing_item_amount)
 		if data.inventory.key_items.is_empty():
 			data.inventory.add_item(starter_torch)
+		Hatchery.ensure_state(data)
 	GameState.register_player(data)
 
 	if _has_torch():
@@ -116,6 +130,10 @@ func _physics_process(delta: float) -> void:
 		return
 
 	var input_dir := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+	## Menu navegável pelo direcional aberto (repertório, Story 2.6): o mesmo
+	## input anda nas linhas, então o avatar fica parado.
+	if get_tree().get_first_node_in_group(MOVEMENT_BLOCKER_GROUP) != null:
+		input_dir = Vector2.ZERO
 	var iso_dir := Vector2(input_dir.x - input_dir.y, (input_dir.x + input_dir.y) * 0.5)
 
 	if iso_dir.length() > 0.0:
@@ -165,3 +183,26 @@ func _draw_ellipse(center: Vector2, radii: Vector2, color: Color) -> void:
 		var angle := (TAU / segments) * i
 		points.append(center + Vector2(cos(angle) * radii.x, sin(angle) * radii.y))
 	draw_colored_polygon(points, color)
+
+
+## A criatura do ovo escolhido (Story 3.1), consumida do GameState; sem
+## escolha (fumaças, multiplayer, teste), a Fagulha de _new_starter.
+func _take_starter() -> CreatureData:
+	var chosen := GameState.pending_starter
+	if chosen != null:
+		GameState.pending_starter = null
+		return chosen
+	return _new_starter()
+
+
+## Criatura inicial do jogo novo: cópia da espécie pelo ContentDB (com
+## species_id). Sem a espécie, cai na cópia do starter_creature, com aviso e
+## com o mesmo species_id, para a sinergia valer igual.
+func _new_starter(species_id: StringName = STARTER_SPECIES) -> CreatureData:
+	var creature := CreatureFactory.from_species(species_id)
+	if creature != null:
+		return creature
+	Log.warn("content", "Especie inicial '%s' nao encontrada; usando starter_creature" % species_id)
+	var fallback: CreatureData = starter_creature.duplicate(true)
+	fallback.species_id = species_id
+	return fallback

@@ -668,8 +668,9 @@ So that o laço comece desde o ovo.
 
 **Given** os 3 ovos novos
 **When** o conteúdo é criado
-**Then** Lobo Negro do Mar, Serpente Basilisco e Tartaruga de Cristal existem como `SpeciesData` no `ContentDB` com linha de evolução
-**And** o ovo inicial substitui a Fagulha como criatura de partida e choca em 5 dias
+**Then** Lobo Negro do Mar, Serpente Basilisco e Tartaruga de Cristal existem como espécies no `ContentDB` (`CreatureData` em `data/species/<id>.tres`, que é o "SpeciesData" da arquitetura) com linha de evolução
+**And** o ovo inicial substitui a Fagulha como criatura de partida e choca em 5 dias (a contagem de dias vem do `Hatchery` da Story 3.2)
+**And** as 3 linhas novas da tabela de sinergia (GDD M2) entram no `BalanceConfig.species_class_synergy` com os ids das espécies (Story 2.7)
 
 ### Story 3.2: Chocagem por dias, clima e incubadora
 
@@ -679,9 +680,13 @@ So that eu ganhe criaturas novas.
 
 **Acceptance Criteria:**
 
-**Given** o autoload `GameEvents` com o sinal `day_advanced`
+**Given** o autoload `GameEvents` com o sinal `day_advanced`, criado nesta story junto com um contador de dia mínimo (só o número do dia, no save)
 **When** um dia passa (ou o comando de debug `day next` é usado)
 **Then** o `Hatchery` avança a contagem de cada ovo incubado
+**And** o calendário completo (períodos, semanas) é da Story 4.2, que passa a emitir o mesmo `day_advanced` sem mudar o `Hatchery` (retro do Epic 2)
+
+> Pergunta aberta para a criação da 3.2: ainda não existe sistema de clima. Decidir se o clima
+> mínimo é um valor fixo/de debug ou se, até existir clima, só a incubadora choca.
 
 **Given** um ovo de espécie com 1–10 dias de chocagem
 **When** colocado

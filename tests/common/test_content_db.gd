@@ -30,6 +30,12 @@ func test_real_content_is_valid() -> void:
 	errors.append_array(ContentDB.validate_ids(config.wild_species_pool, "wild_species_pool"))
 	errors.append_array(ContentDB.validate_ids([config.debug_player_species, config.debug_enemy_species], "debug"))
 	errors.append_array(ContentDB.validate_ids(config.coop_player_species, "coop_player_species"))
+	## Tabela de sinergia (Story 2.7): espécies e classes têm de existir.
+	errors.append_array(ContentDB.validate_ids(config.species_class_synergy.keys(), "species_class_synergy"))
+	for species_id in config.species_class_synergy:
+		for class_id in config.species_class_synergy[species_id]:
+			if not ContentDB.student_class_ids().has(StringName(class_id)):
+				errors.append("classe '%s' nao existe (species_class_synergy.%s)" % [class_id, species_id])
 	assert_array(Array(errors)).is_empty()
 
 
@@ -93,6 +99,19 @@ func test_student_skills_are_registered_with_gdd_values() -> void:
 	assert_int(ataque.attack_attribute).is_equal(CombatAttributes.AttributeType.COMBATE)
 	assert_int(ataque.damage_die).is_equal(6)
 	assert_int(ataque.cost_resource).is_equal(StudentSkillData.CostResource.VIGOR)
+	## Story 2.5: as reações com efeito em dados.
+	var defesa: StudentSkillData = ContentDB.student_skill(&"defesa_rapida")
+	assert_str(String(defesa.trigger)).is_equal("technique_used")
+	assert_int(defesa.effect).is_equal(StudentSkillData.Effect.DEFESA_OPOSTA)
+	assert_int(defesa.attack_attribute).is_equal(CombatAttributes.AttributeType.RESISTENCIA)
+	assert_int(defesa.cost_resource).is_equal(StudentSkillData.CostResource.VIGOR)
+	assert_int(defesa.cost_amount).is_equal(10)
+	var atrapalhar: StudentSkillData = ContentDB.student_skill(&"atrapalhar")
+	assert_str(String(atrapalhar.trigger)).is_equal("hit_streak_2")
+	assert_int(atrapalhar.effect).is_equal(StudentSkillData.Effect.PENALIDADE_ACERTO)
+	assert_int(atrapalhar.penalty_die).is_equal(4)
+	assert_int(atrapalhar.cost_resource).is_equal(StudentSkillData.CostResource.ENERGIA)
+	assert_int(atrapalhar.cost_amount).is_equal(10)
 	assert_bool(ContentDB.has_student_skill(&"nao_existe")).is_false()
 	assert_object(ContentDB.student_skill(&"nao_existe")).is_null()
 
@@ -111,9 +130,105 @@ func test_validator_checks_skills() -> void:
 	assert_str(text).contains("skill 'atributo_ruim' com atributo de ataque invalido 99")
 	assert_str(text).contains("skill 'cura_zero' de cura sem heal_percent positivo")
 	assert_str(text).contains("skill 'custo_negativo' com custo negativo -5")
-	assert_int(errors.size()).is_equal(6)
+	## Story 2.5: reação sem efeito e penalidade com dado que não existe.
+	assert_str(text).contains("skill 'reacao_sem_gatilho' de reacao sem efeito")
+	assert_str(text).contains("skill 'penalidade_dado_ruim' de penalidade com dado 3")
+	## Revisão da 2.5: efeito amarrado ao gatilho e ao tipo.
+	assert_str(text).contains("skill 'ataque_reacao_gatilho_ruim' de ataque de reacao exige o gatilho attack_missed")
+	assert_str(text).contains("skill 'defesa_ativa' com efeito de reacao numa skill ativa")
+	assert_int(errors.size()).is_equal(10)
 
 
 func test_validator_checks_class_skill_references() -> void:
 	var errors := ContentDB.validate_class_skills("res://tests/fixtures/content/class_skill_refs/")
 	assert_array(Array(errors)).is_equal(["classe 'skill_inexistente' usa a skill inicial 'nao_existe', que nao existe"])
+
+
+# --- Ovos iniciais (Story 3.1) ---
+
+const EGG_SPECIES := [&"dragao_do_fim_filhote", &"lobo_negro_do_mar", &"serpente_basilisco", &"tartaruga_de_cristal"]
+
+
+func test_the_four_starter_eggs_exist_and_hatch_in_5_days() -> void:
+	for id in EGG_SPECIES:
+		assert_bool(ContentDB.has_species(id)).override_failure_message("falta a especie %s" % id).is_true()
+		if not ContentDB.has_species(id):
+			continue
+		## Ovo precisa chocar (FR28: 1 a 10); 0 é só para espécie sem ovo.
+		assert_int(ContentDB.species(id).hatch_days).is_between(1, ContentDB.MAX_HATCH_DAYS)
+		assert_int(ContentDB.species(id).hatch_days).is_equal(5)
+
+
+func test_new_species_have_3_stage_evolution_lines() -> void:
+	for id in [&"lobo_negro_do_mar", &"serpente_basilisco", &"tartaruga_de_cristal"]:
+		var line: EvolutionLineData = ContentDB.species(id).evolution_line
+		assert_object(line).is_not_null()
+		var levels: Array = line.stages.map(func(s: EvolutionStageData) -> int: return s.min_level)
+		assert_array(levels).is_equal([1, 9, 16])
+		## Sub-recurso embutido não pode ser escrito por engano: a linha mora em
+		## arquivo próprio (resources/evolution/), como a do Dragão.
+		assert_str(line.resource_path).starts_with("res://resources/evolution/")
+
+
+func test_new_species_profiles() -> void:
+	var lobo: CreatureData = ContentDB.species(&"lobo_negro_do_mar")
+	assert_array(lobo.types).is_equal([CreatureType.Type.BESTAS, CreatureType.Type.ESPIRITUAIS])
+	assert_int(lobo.attacks.size()).is_equal(2)
+	var serpente: CreatureData = ContentDB.species(&"serpente_basilisco")
+	assert_array(serpente.types).is_equal([CreatureType.Type.BESTAS, CreatureType.Type.MORTOS_VIVOS])
+	assert_int(serpente.attacks.size()).is_equal(2)
+	## Efeitos da tabela dos Dev Notes (revisão da 3.1: estavam trocados).
+	assert_int(serpente.attacks[0].bonus_effect).is_equal(EffectCatalog.Kind.ENVENENADO)
+	assert_int(serpente.attacks[1].bonus_effect).is_equal(EffectCatalog.Kind.LENTIDAO)
+	var tartaruga: CreatureData = ContentDB.species(&"tartaruga_de_cristal")
+	assert_array(tartaruga.types).is_equal([CreatureType.Type.GOLENS, CreatureType.Type.ELEMENTAIS])
+	assert_int(tartaruga.attacks.size()).is_equal(2)
+	## Estilhaço de Cristal rola com Resistência, o atributo forte dela (revisão da 3.1).
+	assert_int(tartaruga.attacks[1].attribute_used).is_equal(CombatAttributes.AttributeType.RESISTENCIA)
+
+
+func test_validator_refuses_hatch_days_out_of_range() -> void:
+	var errors := ContentDB.validate("res://tests/fixtures/content/species_hatch/")
+	assert_int(errors.size()).is_equal(1)
+	assert_str("\n".join(errors)).contains("chocagem_longa")
+
+
+## Story 3.2: sem sistema de clima, só -1 (só incubadora) é válido.
+func test_validator_refuses_hatch_climate_without_climate_system() -> void:
+	var errors := ContentDB.validate("res://tests/fixtures/content/species_climate/")
+	assert_int(errors.size()).is_equal(1)
+	assert_str("\n".join(errors)).contains("clima_inexistente")
+
+
+## Story 3.3: os adornos do conteúdo (um por tipo de criatura, FR29).
+func test_adornments_are_registered() -> void:
+	assert_array(ContentDB.adornment_ids()).is_equal([&"amuleto_draconico", &"entalhe_de_bestas", &"ninho_de_palha_de_golens", &"pena_espiritual"])
+	var entalhe: AdornmentData = ContentDB.adornment(&"entalhe_de_bestas")
+	assert_int(entalhe.kind).is_equal(AdornmentData.Kind.ATRIBUTO)
+	assert_int(entalhe.creature_type).is_equal(CreatureType.Type.BESTAS)
+	assert_int(entalhe.attribute).is_equal(CombatAttributes.AttributeType.COMBATE)
+	assert_int(entalhe.attribute_bonus).is_equal(1)
+	var ninho: AdornmentData = ContentDB.adornment(&"ninho_de_palha_de_golens")
+	assert_int(ninho.kind).is_equal(AdornmentData.Kind.CHOCAR)
+	assert_int(ninho.hatch_days_cut).is_equal(1)
+	var amuleto: AdornmentData = ContentDB.adornment(&"amuleto_draconico")
+	assert_int(amuleto.kind).is_equal(AdornmentData.Kind.SKILL)
+	assert_str(amuleto.ability.ability_name).is_equal("Sopro Quente")
+	assert_int(ContentDB.adornment(&"pena_espiritual").creature_type).is_equal(CreatureType.Type.ESPIRITUAIS)
+	assert_bool(ContentDB.has_adornment(&"entalhe_de_bestas")).is_true()
+	assert_bool(ContentDB.has_adornment(&"nao_existe")).is_false()
+	## Adorno é item da bolsa (aba Gerais).
+	var as_item: Resource = entalhe
+	assert_bool(as_item is ItemData and not as_item is HealingItemData and not as_item is KeyItemData).is_true()
+
+
+func test_validator_checks_adornments() -> void:
+	var errors := ContentDB.validate_kind("res://tests/fixtures/content/adornments_bad/", "AdornmentData")
+	var text := "\n".join(errors)
+	assert_str(text).contains("tem id 'outro_id' diferente do nome do arquivo")
+	assert_str(text).contains("adorno 'tipo_invalido' com tipo de criatura invalido 99")
+	assert_str(text).contains("adorno 'atributo_invalido' com atributo invalido 42")
+	assert_str(text).contains("adorno 'bonus_zero' de atributo sem bonus positivo")
+	assert_str(text).contains("adorno 'skill_sem_habilidade' de skill sem habilidade")
+	assert_str(text).contains("adorno 'corte_zero' de chocar sem dias de corte")
+	assert_int(errors.size()).is_equal(6)

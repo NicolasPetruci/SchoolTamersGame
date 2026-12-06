@@ -24,6 +24,10 @@ var dodges_remaining: int = 0
 ## Ativo apos escolher "Defender"; some quando a unidade age de novo.
 var is_defending: bool = false
 
+## Atrapalhar do aluno (Story 2.5): valor já rolado (1d4) que sai do acerto do
+## próximo golpe com d20 desta unidade; zerado nesse golpe. Estado da luta.
+var hit_penalty: int = 0
+
 ## Acumulo de dano extra (Rei do Fim): sobe quando apanha de um tipo que virou
 ## imunidade. Dura o combate inteiro (nao reseta por turno/rodada).
 var rage_bonus_percent: float = 0.0
@@ -179,6 +183,7 @@ func reset_battle_state() -> void:
 	regen_turns = 0
 	regen_amount = 0
 	rage_bonus_percent = 0.0
+	hit_penalty = 0
 	_modifiers.clear()
 	dodges_remaining = effective_max_dodges()
 

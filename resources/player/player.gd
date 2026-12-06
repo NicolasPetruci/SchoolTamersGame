@@ -6,3 +6,9 @@ extends Resource
 @export var inventory: InventoryData = InventoryData.new()
 ## O aluno criado no Novo Jogo; nulo em save antigo e no multiplayer.
 @export var student: StudentData
+## O dia (Story 3.2; a 4.2 estende). Save antigo (.tres sem o campo) abre com
+## o padrão (dia 1); um nulo explícito o Hatchery.ensure_state recria.
+@export var calendar: CalendarState = CalendarState.new()
+## Ovos e incubadoras alugadas (Story 3.2). Save antigo abre com o padrão
+## (vazio); nulo, o Hatchery.ensure_state recria.
+@export var hatchery: HatcheryState = HatcheryState.new()

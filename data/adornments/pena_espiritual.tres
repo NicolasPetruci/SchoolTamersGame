@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AdornmentData" format=3]
+
+[ext_resource type="Script" path="res://resources/egg/adornment_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+item_name = "Pena Espiritual"
+description = "Adorno para ovos Espirituais. A criatura nasce com +1 em Sentidos."
+id = &"pena_espiritual"
+kind = 0
+creature_type = 9
+attribute = 7
+attribute_bonus = 1

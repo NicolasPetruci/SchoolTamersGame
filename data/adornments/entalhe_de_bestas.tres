@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AdornmentData" format=3]
+
+[ext_resource type="Script" path="res://resources/egg/adornment_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+item_name = "Entalhe de Bestas"
+description = "Adorno entalhado para ovos de Bestas. A criatura nasce com +1 em Combate."
+id = &"entalhe_de_bestas"
+kind = 0
+creature_type = 0
+attribute = 0
+attribute_bonus = 1

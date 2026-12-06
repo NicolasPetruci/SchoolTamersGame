@@ -90,3 +90,49 @@ Achados reais que já existiam antes da mudança que os revelou. Cada item cita 
 ## Deferred from: code review of 2-3-o-aluno-fora-da-grade (2026-12-03)
 
 - O painel do aluno no combate não segue o DESIGN.md no botão (estilos normal/hover/pressed `night-700`, deslocamento de 1px no foco) nem nas fontes (rótulo 9px, número 11px mono). O resto da HUD de combate também não segue; resolver na HUD final (Story 9.5).
+
+## Deferred from: code review of 2-5-janela-de-reacao-e-as-4-skills-iniciais.md (2026-12-03)
+
+- Ciclo de referência forte `CombatController` ↔ `ReactionSystem` (ambos `RefCounted`): o controlador/estado de cada luta não é liberado. Mesmo padrão já existente de `CombatAI`/`CombatEffects`; resolver junto (weakref ou `free` explícito no fim da luta).
+
+## Deferred from: code review of 2-6-repertorio-de-10-skills-e-4-ativas (2026-12-03)
+
+- Espaço é `ui_accept` e `toggle_bag` ao mesmo tempo: com foco num botão da bolsa (ou do repertório), Espaço aperta o botão em vez de fechar a bolsa; ao fechar o repertório o foco volta ao botão "Repertório" e Espaço o reabre. Conflito do Input Map anterior à 2.6 (revisar no remapeamento, Story 9.x).
+- Skill conhecida que sumiu do `ContentDB` (id renomeado/removido) aparece como "skill desconhecida", pode ser marcada e ocupa uma vaga ativa. Tratar na migração do save (Story 4.1).
+
+## Deferred from: dev da Story 2.7 (2026-12-03)
+
+- ~~**Fagulha de save antigo sem `species_id`:** a criatura inicial salva antes da 2.7 veio de `duplicate(true)` do `.tres` e tem `species_id` vazio, então não recebe a sinergia espécie × classe. Preencher o id na migração do save (Story 4.1).~~ **Resolvido na revisão da 2.7** (`CreatureFactory.backfill_species_id` no load).
+
+## Regras de save antigo — entrada da Story 4.1 (retro do Epic 2, 2026-12-05)
+
+Lista única do que o load do `.tres` remenda hoje, ou deixa de remendar. A migração `migrate_vN_to_vN+1` da 4.1 precisa cobrir cada item, com teste, e depois tirar os remendos espalhados.
+
+| Save de antes de | O que falta no save | Remendo de hoje | Onde |
+|---|---|---|---|
+| 2.1 | `PlayerData.student` nulo | Tudo trata o nulo: sem aluno, sem painel, sem reação, sem sinergia. Multiplayer e fumaças também vêm sem aluno | `combat.gd` (`state.student`), `bag_ui.gd`, `player.gd` |
+| 2.2 | Pontos de atributo da criação | Nenhum: os pontos ficam perdidos | (sem remendo) |
+| 2.3 | Vida/Vigor/Energia do aluno em 0/0 | `StudentProgression.ensure_resources` aplica os recursos da classe; classe desconhecida gera aviso e mantém 0 | `player.gd` no load |
+| 2.6 | `active_skills` vazio | `active_skill_ids()` cai nas 4 primeiras conhecidas, também quando todas as ativas salvas sumiram | `student_data.gd` |
+| 2.6 | Skill conhecida que sumiu do `ContentDB` | Nenhum: aparece como "skill desconhecida" e ocupa uma vaga ativa | (sem remendo) |
+| 2.7 | `CreatureData.species_id` vazio (Fagulha de `duplicate(true)`) | `CreatureFactory.backfill_species_id` procura pela `evolution_line` (ou pelo nome da espécie, sem linha) | `player.gd` no load |
+| 3.2 | `PlayerData.calendar` e `PlayerData.hatchery` (sem dia, ovos nem aluguéis). O `.tres` antigo pode vir sem os campos (fica o padrão do script) ou com nulo | `Hatchery.ensure_state` cria dia 1, sem ovos e sem aluguéis | `player.gd` no load e no jogo novo |
+| 3.2 | `CreatureData.hatch_climate` (−1) e `hatch_days` gravados em cada criatura do time | Nenhum: são valores da espécie copiados pela `CreatureFactory`; não usar para saber se algo é ovo | (sem remendo) |
+| 3.3 | `EggState.adornment_id` (ovo sem adorno). Adorno que saiu do `ContentDB`: o id fica no ovo, e a pilha da bolsa aponta para um `.tres` que não existe | O ovo sem o campo carrega vazio (sem adorno); no nascimento, adorno sumido não dá efeito (`Log.warn`). A pilha órfã na bolsa não tem remendo | `Hatchery._apply_birth_effect`; bolsa (sem remendo) |
+| — | Bônus de raça e sugestão de classe por número do `AttributeType` | Regra "valor novo no fim do enum" | `data/races`, `data/classes` |
+
+Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa continuar válido. O `STARTER_SPECIES` só vale para jogo novo.
+
+## Deferred from: code review of 3-1-escolher-o-ovo-inicial (2026-12-05)
+
+- `hatch_days` é copiado pela `CreatureFactory` para a criatura do time e vai para o save (ResourceSaver grava todo `@export`). A Story 3.2 não deve usar "`hatch_days > 0`" para saber se algo é ovo; o ovo da incubadora deve ser estado próprio. Save antigo carrega 0.
+- Os glifos ★ ☆ ▶ da tela do ovo dependem do fallback de fonte do sistema: o projeto não tem fonte nem tema. Conferir quando entrar a fonte do jogo (export Web sem fallback mostraria quadrados).
+- O campo do nome da criação do aluno (Story 2.1) tem o mesmo problema que a revisão da 3.1 achou no ovo: o LineEdit em edição come o `ui_cancel` e o primeiro Esc só sai da edição. Corrigir como no `egg_choice.gd` (`gui_input` do campo chama o voltar).
+
+## Deferred from: code review of 3-2-chocagem-por-dias-clima-e-incubadora (2026-12-05)
+
+- `GameEvents` sem o histórico dos últimos 100 eventos em build de debug (game-architecture.md, Event System). Entra com o overlay F3 / console F1.
+- A contagem dos ovos só acontece com o `main.tscn` carregado: o `main.gd` é o único ouvinte do `day_advanced`. A Story 4.2 (Calendar) deve mover o `DayDriver.apply_day` para um ouvinte fora da cena.
+- Ovo órfão (espécie que saiu do conteúdo) fica no save, sem contar e ocupando a incubadora. A migração da 4.1 deve descartá-lo com log.
+- A ligação do `main.gd` (`day_advanced` → `apply_day`, guardas de multiplayer e debug, estação só no solo) não tem teste automatizado: falta um harness do overworld além das fumaças.
+- Diálogo do curandeiro e avisos (camada 15) não entram no grupo `blocks_player_movement`: o avatar anda com eles abertos (pré-existente).

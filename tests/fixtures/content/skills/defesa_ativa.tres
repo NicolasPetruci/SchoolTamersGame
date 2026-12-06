@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="StudentSkillData" format=3]
+
+[ext_resource type="Script" path="res://resources/student/student_skill_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"defesa_ativa"
+name_key = "X"
+effect_key = "X"
+kind = 0
+trigger = &""
+cost_resource = 1
+cost_amount = 10
+effect = 3
+heal_percent = 0.0
+attack_attribute = 4
+damage_die = 0
+penalty_die = 0
