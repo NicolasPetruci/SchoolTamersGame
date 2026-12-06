@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="EvolutionLineData" format=3]
+
+[ext_resource type="Script" path="res://resources/evolution/evolution_line.gd" id="1"]
+[ext_resource type="Script" path="res://resources/evolution/evolution_stage.gd" id="2"]
+
+[sub_resource type="Resource" id="Resource_stage0"]
+script = ExtResource("2")
+stage_label = "Filhote"
+min_level = 1
+species_name = "Lobo Negro do Mar (Filhote)"
+types = Array[int]([0, 9])
+
+[sub_resource type="Resource" id="Resource_stage1"]
+script = ExtResource("2")
+stage_label = "Desenvolvido"
+min_level = 9
+species_name = "Lobo Negro do Mar (Desenvolvido)"
+attribute_bonuses = Array[int]([0, 7])
+
+[sub_resource type="Resource" id="Resource_stage2"]
+script = ExtResource("2")
+stage_label = "Alfa"
+min_level = 16
+species_name = "Lobo Negro do Mar (Alfa)"
+attribute_bonuses = Array[int]([0, 7])
+
+[resource]
+script = ExtResource("1")
+line_name = "Lobo Negro do Mar"
+stages = Array[ExtResource("2")]([SubResource("Resource_stage0"), SubResource("Resource_stage1"), SubResource("Resource_stage2")])

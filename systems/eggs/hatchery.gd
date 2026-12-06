@@ -1,0 +1,145 @@
+class_name Hatchery
+extends RefCounted
+## Chocagem (Story 3.2, FR28). Funções puras sobre o HatcheryState: alugar a
+## incubadora, pôr o ovo, contar os dias e chocar. Quem liga ao
+## GameEvents.day_advanced é a cena (main.gd), não este sistema.
+
+
+## Save de antes da 3.2 (ou jogo novo): sem calendário ou sem incubadora,
+## cria os dois (dia 1, sem ovos). true se mudou algo.
+static func ensure_state(data: PlayerData) -> bool:
+	var changed := false
+	if data.calendar == null:
+		data.calendar = CalendarState.new()
+		changed = true
+	if data.hatchery == null:
+		data.hatchery = HatcheryState.new()
+		changed = true
+	return changed
+
+
+const ERR_BAD_TYPE := "HATCHERY.ERR_BAD_TYPE"
+const ERR_ALREADY_RENTED := "HATCHERY.ERR_ALREADY_RENTED"
+const ERR_NO_EGG := "HATCHERY.ERR_NO_EGG"
+const ERR_NOT_RENTED := "HATCHERY.ERR_NOT_RENTED"
+const ERR_WRONG_TYPE := "HATCHERY.ERR_WRONG_TYPE"
+const ERR_OCCUPIED := "HATCHERY.ERR_OCCUPIED"
+const ERR_EGG_READY := "HATCHERY.ERR_EGG_READY"
+const ERR_NOT_READY := "HATCHERY.ERR_NOT_READY"
+const ERR_TEAM_FULL := "HATCHERY.ERR_TEAM_FULL"
+## A espécie do ovo saiu do conteúdo (save antigo): não choca, com motivo.
+const ERR_NO_SPECIES := "HATCHERY.ERR_NO_SPECIES"
+
+
+static func is_valid_type(type: int) -> bool:
+	return CreatureType.Type.values().has(type)
+
+
+## Guarda um ovo novo do jogador (fora da incubadora). Ignora nulo e repetido.
+static func add_egg(state: HatcheryState, egg: EggState) -> void:
+	if egg != null and not state.eggs.has(egg):
+		state.eggs.append(egg)
+
+
+## Aluga a incubadora do tipo. Story 3.2: sem Economy, não cobra (o custo
+## fica no BalanceConfig.incubator_rent_cost para a Story 4.9).
+static func rent(state: HatcheryState, type: int) -> String:
+	if not is_valid_type(type):
+		return ERR_BAD_TYPE
+	if state.rented_incubators.has(type):
+		return ERR_ALREADY_RENTED
+	state.rented_incubators.append(type)
+	return ""
+
+
+## O ovo que ocupa a incubadora do tipo, ou null.
+static func occupant(state: HatcheryState, type: int) -> EggState:
+	for egg in state.eggs:
+		if egg.incubator_type == type:
+			return egg
+	return null
+
+
+## Põe o ovo na incubadora (alugada, livre e do tipo da espécie). Um ovo que
+## já está noutra incubadora muda de lugar; ovo pronto não sai mais.
+static func place(state: HatcheryState, egg: EggState, type: int) -> String:
+	if egg == null or not state.eggs.has(egg):
+		return ERR_NO_EGG
+	if is_ready(egg):
+		return ERR_EGG_READY
+	if not is_valid_type(type):
+		return ERR_BAD_TYPE
+	if not state.rented_incubators.has(type):
+		return ERR_NOT_RENTED
+	if EggFactory.incubator_type_for(egg.species_id) != type:
+		return ERR_WRONG_TYPE
+	var current := occupant(state, type)
+	if current != null and current != egg:
+		return ERR_OCCUPIED
+	egg.incubator_type = type
+	return ""
+
+
+## Tira o ovo da incubadora (ele fica com o jogador e para de contar). Um ovo
+## pronto também sai e espera na mão: com o time cheio, ele não pode travar a
+## incubadora do tipo (Lobo e Serpente dividem a de Bestas — revisão da 3.2).
+static func remove(_state: HatcheryState, egg: EggState) -> void:
+	if egg != null:
+		egg.incubator_type = EggState.NO_INCUBATOR
+
+
+static func is_ready(egg: EggState) -> bool:
+	return egg != null and egg.days_left <= 0
+
+
+## O ovo está num lugar que conta dias: na incubadora alugada do tipo dele, ou
+## no clima dele (climate -1 = sem clima no jogo, Story 3.2).
+static func is_counting(state: HatcheryState, egg: EggState, climate: int = -1) -> bool:
+	if egg.incubator_type != EggState.NO_INCUBATOR:
+		return state.rented_incubators.has(egg.incubator_type) and egg.incubator_type == EggFactory.incubator_type_for(egg.species_id)
+	if climate < 0:
+		return false
+	var template: CreatureData = ContentDB.species(egg.species_id)
+	return template != null and template.hatch_climate == climate
+
+
+## Um dia passou: tira 1 dia de cada ovo em lugar válido. Devolve os ovos
+## que ficaram prontos agora (dias nunca negativos).
+static func on_day_advanced(state: HatcheryState, climate: int = -1) -> Array[EggState]:
+	var ready: Array[EggState] = []
+	for egg in state.eggs:
+		if is_ready(egg) or not is_counting(state, egg, climate):
+			continue
+		egg.days_left -= 1
+		if is_ready(egg):
+			ready.append(egg)
+	return ready
+
+
+## "" se o ovo pode chocar agora com esse nome; senão, a chave do motivo.
+static func hatch_error(state: HatcheryState, egg: EggState, creature_name: String, inventory: InventoryData) -> String:
+	if egg == null or not state.eggs.has(egg):
+		return ERR_NO_EGG
+	if not ContentDB.has_species(egg.species_id):
+		return ERR_NO_SPECIES
+	if not is_ready(egg):
+		return ERR_NOT_READY
+	if inventory.tamed_creatures.size() >= InventoryData.MAX_TAMED_CREATURES:
+		return ERR_TEAM_FULL
+	return StarterEggs.name_error(creature_name)
+
+
+## Choca o ovo pronto: a criatura nasce pela CreatureFactory com o nome e entra
+## no time; o ovo sai e a incubadora fica livre. null se hatch_error recusa.
+## Quem chama emite GameEvents.egg_hatched.
+static func hatch(state: HatcheryState, egg: EggState, creature_name: String, inventory: InventoryData) -> CreatureData:
+	if hatch_error(state, egg, creature_name, inventory) != "":
+		return null
+	var creature := CreatureFactory.from_species(egg.species_id)
+	if creature == null:
+		return null
+	creature.creature_name = creature_name.strip_edges()
+	if not inventory.add_creature(creature):
+		return null
+	state.eggs.erase(egg)
+	return creature

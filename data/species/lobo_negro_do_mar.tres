@@ -1,0 +1,72 @@
+[gd_resource type="Resource" script_class="CreatureData" format=3]
+
+[ext_resource type="Script" path="res://resources/creature/creature.gd" id="1"]
+[ext_resource type="Script" path="res://resources/combat_attributes/combat_attributes.gd" id="2"]
+[ext_resource type="Script" path="res://resources/stat/stat.gd" id="3"]
+[ext_resource type="Script" path="res://resources/energy_pool/energy_pool.gd" id="4"]
+[ext_resource type="Script" path="res://resources/attack/attack.gd" id="5"]
+[ext_resource type="Resource" path="res://resources/evolution/lobo_negro_do_mar.tres" id="6"]
+
+[sub_resource type="Resource" id="Resource_atk0"]
+script = ExtResource("5")
+attack_name = "Mordida das Marés"
+description = "Uma mordida que puxa o alvo como a ressaca."
+kind = 1
+attribute_used = 0
+cost_type = 1
+cost_amount = 5
+damage_dice = 8
+
+[sub_resource type="Resource" id="Resource_atk1"]
+script = ExtResource("5")
+attack_name = "Uivo Abissal"
+description = "Um uivo que ecoa do fundo do mar e atinge quem está por perto."
+kind = 1
+attribute_used = 0
+cost_type = 3
+cost_amount = 10
+damage_dice = 6
+range_squares = 2
+is_area_effect = true
+
+[sub_resource type="Resource" id="Resource_attrs"]
+script = ExtResource("2")
+combate = 2
+pericia = 1
+fortuna = 1
+sentidos = 2
+
+[sub_resource type="Resource" id="Resource_energy_stat"]
+script = ExtResource("3")
+max_value = 20
+current_value = 20
+
+[sub_resource type="Resource" id="Resource_energia"]
+script = ExtResource("4")
+ki = SubResource("Resource_energy_stat")
+
+[sub_resource type="Resource" id="Resource_vida"]
+script = ExtResource("3")
+max_value = 22
+current_value = 22
+
+[sub_resource type="Resource" id="Resource_vigor"]
+script = ExtResource("3")
+max_value = 14
+current_value = 14
+
+[resource]
+script = ExtResource("1")
+creature_name = "Maré"
+species = "Lobo Negro do Mar (Filhote)"
+attributes = SubResource("Resource_attrs")
+types = Array[int]([0, 9])
+vida = SubResource("Resource_vida")
+vigor = SubResource("Resource_vigor")
+energia = SubResource("Resource_energia")
+dodge_class = 11
+max_dodges = 2
+attacks = Array[ExtResource("5")]([SubResource("Resource_atk0"), SubResource("Resource_atk1")])
+evolution_line = ExtResource("6")
+evolution_stage_index = 0
+hatch_days = 5

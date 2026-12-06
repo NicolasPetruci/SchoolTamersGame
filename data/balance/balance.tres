@@ -34,12 +34,31 @@ coop_player_species = Array[StringName]([&"slime", &"lobo_sombrio"])
 coop_client_enemy_placeholder = &"slime"
 student_attribute_die = 4
 student_max_level = 15
+incubator_rent_cost = 50
 species_class_synergy = {
 &"dragao_do_fim_filhote": {
 &"curandeiro": 0,
 &"defensor": 1,
 &"espadachim": 2,
 &"mago": 3
+},
+&"lobo_negro_do_mar": {
+&"curandeiro": 1,
+&"defensor": 2,
+&"espadachim": 3,
+&"mago": 0
+},
+&"serpente_basilisco": {
+&"curandeiro": 3,
+&"defensor": 1,
+&"espadachim": 0,
+&"mago": 2
+},
+&"tartaruga_de_cristal": {
+&"curandeiro": 2,
+&"defensor": 3,
+&"espadachim": 0,
+&"mago": 1
 }
 }
 enemy_step_delay_sec = 0.6

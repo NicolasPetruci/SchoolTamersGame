@@ -17,6 +17,8 @@ const STEP_TITLES := ["CREATION.STEP_NAME", "CREATION.STEP_RACE", "CREATION.STEP
 const MAX_NAME_LENGTH := 16
 ## Cores dos presets de aparência (compartilhadas com o painel do combate).
 const StudentLook := preload("res://scenes/common/student_look.gd")
+## Escolha do ovo inicial (Story 3.1), aberta por cima ao confirmar o aluno.
+const EggChoiceScene := preload("res://scenes/egg_choice/egg_choice.tscn")
 const AMBITION_KEYS := ["AMBITION.MAIOR_DOMADOR", "AMBITION.MILITAR", "AMBITION.ESTUDANTE_COMUM"]
 const ATTR_KEYS := ["ATTR.COMBATE", "ATTR.MAGIA", "ATTR.CONHECIMENTO", "ATTR.PERICIA", "ATTR.RESISTENCIA", "ATTR.CARISMA", "ATTR.FORTUNA", "ATTR.SENTIDOS"]
 ## Cores da DESIGN.md: night-900 (fundo), text-light (texto), star-gold (foco).
@@ -59,6 +61,7 @@ var _next: Button
 ## Controle a focar depois do próximo _render (meta "focus_key").
 var _focus_key: String = ""
 var _confirmed := false
+var _egg_choice: Control
 
 
 func _ready() -> void:
@@ -265,12 +268,43 @@ func hand_off(student: StudentData) -> void:
 	GameState.pending_student = student
 
 
+## Story 3.1: o aluno fica pendente e a escolha do ovo abre por cima desta
+## tela (a criação continua viva para o Voltar). Confirmar o ovo leva ao
+## overworld (egg_choice.gd).
 func _go_to_overworld(student: StudentData) -> void:
 	hand_off(student)
-	get_tree().change_scene_to_file("res://scenes/main/main.tscn")
+	open_egg_choice(student)
+
+
+## A tela do ovo aberta agora (null se nenhuma).
+func egg_choice() -> Control:
+	return _egg_choice if is_instance_valid(_egg_choice) and not _egg_choice.is_queued_for_deletion() else null
+
+
+func open_egg_choice(student: StudentData) -> Control:
+	if egg_choice() != null:
+		return _egg_choice
+	_egg_choice = EggChoiceScene.instantiate()
+	_egg_choice.student_class = student.student_class_id
+	_egg_choice.on_cancel = _on_egg_choice_cancelled
+	add_child(_egg_choice)
+	return _egg_choice
+
+
+## Voltar dos cartões: fecha a tela do ovo e devolve à confirmação, com o
+## aluno de novo pendente de confirmar (nada se perde).
+func _on_egg_choice_cancelled() -> void:
+	if _egg_choice != null:
+		_egg_choice.queue_free()
+		_egg_choice = null
+	GameState.pending_student = null
+	_confirmed = false
+	_focus_key = ""
+	_render()
 
 
 func _go_to_title() -> void:
+	GameState.pending_starter = null
 	get_tree().change_scene_to_file("res://scenes/main_menu/main_menu.tscn")
 
 

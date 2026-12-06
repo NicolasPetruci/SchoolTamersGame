@@ -65,6 +65,8 @@ func _ready() -> void:
 		## Save de antes da 2.7: criatura sem species_id não ganha sinergia.
 		for creature in data.inventory.tamed_creatures:
 			CreatureFactory.backfill_species_id(creature)
+		## Save de antes da 3.2: sem dia nem incubadora (dia 1, sem ovos).
+		Hatchery.ensure_state(data)
 	else:
 		## Jogo novo vindo da criação do aluno (Story 2.1).
 		if GameState.pending_student != null:
@@ -72,11 +74,12 @@ func _ready() -> void:
 			data.player_name = GameState.pending_student.student_name
 			GameState.pending_student = null
 		if data.inventory.tamed_creatures.is_empty():
-			data.inventory.add_creature(_new_starter())
+			data.inventory.add_creature(_take_starter())
 		if data.inventory.healing_items.is_empty():
 			data.inventory.add_item(starter_healing_item, starter_healing_item_amount)
 		if data.inventory.key_items.is_empty():
 			data.inventory.add_item(starter_torch)
+		Hatchery.ensure_state(data)
 	GameState.register_player(data)
 
 	if _has_torch():
@@ -180,6 +183,16 @@ func _draw_ellipse(center: Vector2, radii: Vector2, color: Color) -> void:
 		var angle := (TAU / segments) * i
 		points.append(center + Vector2(cos(angle) * radii.x, sin(angle) * radii.y))
 	draw_colored_polygon(points, color)
+
+
+## A criatura do ovo escolhido (Story 3.1), consumida do GameState; sem
+## escolha (fumaças, multiplayer, teste), a Fagulha de _new_starter.
+func _take_starter() -> CreatureData:
+	var chosen := GameState.pending_starter
+	if chosen != null:
+		GameState.pending_starter = null
+		return chosen
+	return _new_starter()
 
 
 ## Criatura inicial do jogo novo: cópia da espécie pelo ContentDB (com

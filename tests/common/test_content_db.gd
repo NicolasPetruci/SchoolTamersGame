@@ -142,3 +142,59 @@ func test_validator_checks_skills() -> void:
 func test_validator_checks_class_skill_references() -> void:
 	var errors := ContentDB.validate_class_skills("res://tests/fixtures/content/class_skill_refs/")
 	assert_array(Array(errors)).is_equal(["classe 'skill_inexistente' usa a skill inicial 'nao_existe', que nao existe"])
+
+
+# --- Ovos iniciais (Story 3.1) ---
+
+const EGG_SPECIES := [&"dragao_do_fim_filhote", &"lobo_negro_do_mar", &"serpente_basilisco", &"tartaruga_de_cristal"]
+
+
+func test_the_four_starter_eggs_exist_and_hatch_in_5_days() -> void:
+	for id in EGG_SPECIES:
+		assert_bool(ContentDB.has_species(id)).override_failure_message("falta a especie %s" % id).is_true()
+		if not ContentDB.has_species(id):
+			continue
+		## Ovo precisa chocar (FR28: 1 a 10); 0 é só para espécie sem ovo.
+		assert_int(ContentDB.species(id).hatch_days).is_between(1, ContentDB.MAX_HATCH_DAYS)
+		assert_int(ContentDB.species(id).hatch_days).is_equal(5)
+
+
+func test_new_species_have_3_stage_evolution_lines() -> void:
+	for id in [&"lobo_negro_do_mar", &"serpente_basilisco", &"tartaruga_de_cristal"]:
+		var line: EvolutionLineData = ContentDB.species(id).evolution_line
+		assert_object(line).is_not_null()
+		var levels: Array = line.stages.map(func(s: EvolutionStageData) -> int: return s.min_level)
+		assert_array(levels).is_equal([1, 9, 16])
+		## Sub-recurso embutido não pode ser escrito por engano: a linha mora em
+		## arquivo próprio (resources/evolution/), como a do Dragão.
+		assert_str(line.resource_path).starts_with("res://resources/evolution/")
+
+
+func test_new_species_profiles() -> void:
+	var lobo: CreatureData = ContentDB.species(&"lobo_negro_do_mar")
+	assert_array(lobo.types).is_equal([CreatureType.Type.BESTAS, CreatureType.Type.ESPIRITUAIS])
+	assert_int(lobo.attacks.size()).is_equal(2)
+	var serpente: CreatureData = ContentDB.species(&"serpente_basilisco")
+	assert_array(serpente.types).is_equal([CreatureType.Type.BESTAS, CreatureType.Type.MORTOS_VIVOS])
+	assert_int(serpente.attacks.size()).is_equal(2)
+	## Efeitos da tabela dos Dev Notes (revisão da 3.1: estavam trocados).
+	assert_int(serpente.attacks[0].bonus_effect).is_equal(EffectCatalog.Kind.ENVENENADO)
+	assert_int(serpente.attacks[1].bonus_effect).is_equal(EffectCatalog.Kind.LENTIDAO)
+	var tartaruga: CreatureData = ContentDB.species(&"tartaruga_de_cristal")
+	assert_array(tartaruga.types).is_equal([CreatureType.Type.GOLENS, CreatureType.Type.ELEMENTAIS])
+	assert_int(tartaruga.attacks.size()).is_equal(2)
+	## Estilhaço de Cristal rola com Resistência, o atributo forte dela (revisão da 3.1).
+	assert_int(tartaruga.attacks[1].attribute_used).is_equal(CombatAttributes.AttributeType.RESISTENCIA)
+
+
+func test_validator_refuses_hatch_days_out_of_range() -> void:
+	var errors := ContentDB.validate("res://tests/fixtures/content/species_hatch/")
+	assert_int(errors.size()).is_equal(1)
+	assert_str("\n".join(errors)).contains("chocagem_longa")
+
+
+## Story 3.2: sem sistema de clima, só -1 (só incubadora) é válido.
+func test_validator_refuses_hatch_climate_without_climate_system() -> void:
+	var errors := ContentDB.validate("res://tests/fixtures/content/species_climate/")
+	assert_int(errors.size()).is_equal(1)
+	assert_str("\n".join(errors)).contains("clima_inexistente")

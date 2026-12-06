@@ -1,0 +1,312 @@
+extends GdUnitTestSuite
+## Tela da incubadora (Story 3.2, UX "Incubadora"): lista dos ovos, aluguel,
+## pôr o ovo na incubadora certa (recusas com motivo), nascimento com
+## rachadura, banner e nome; foco, anel, mouse e ui_cancel (guia de foco).
+
+const Scene := preload("res://scenes/incubator/incubator_ui.tscn")
+const T := CreatureType.Type
+
+var ui
+var data: PlayerData
+var hatched: Array = []
+
+
+func before_test() -> void:
+	data = PlayerData.new()
+	hatched = []
+	GameEvents.egg_hatched.connect(_on_hatched)
+	ui = auto_free(Scene.instantiate())
+	ui.animate = false
+	add_child(ui)
+
+
+func after_test() -> void:
+	GameEvents.egg_hatched.disconnect(_on_hatched)
+
+
+func _on_hatched(egg: EggState, creature: CreatureData) -> void:
+	hatched.append([egg, creature])
+
+
+func _focus() -> Control:
+	return get_viewport().gui_get_focus_owner()
+
+
+func _give(id: StringName) -> EggState:
+	var egg := EggFactory.from_species(id)
+	Hatchery.add_egg(data.hatchery, egg)
+	return egg
+
+
+func _escape() -> void:
+	var key := InputEventKey.new()
+	key.keycode = KEY_ESCAPE
+	key.physical_keycode = KEY_ESCAPE
+	key.pressed = true
+	get_viewport().push_input(key)
+
+
+func _texts(buttons: Array) -> Array:
+	return buttons.map(func(b: Button) -> String: return b.text)
+
+
+func test_layer_and_open_close() -> void:
+	assert_int(ui.layer).is_equal(12)
+	assert_bool(ui.is_open()).is_false()
+	ui.open(data)
+	assert_bool(ui.is_open()).is_true()
+	assert_bool(ui.is_in_group(&"blocks_player_movement")).is_true()
+	ui.close()
+	assert_bool(ui.is_open()).is_false()
+	assert_bool(ui.is_in_group(&"blocks_player_movement")).is_false()
+
+
+func test_empty_list_focuses_close() -> void:
+	ui.open(data)
+	assert_array(ui.rows()).is_empty()
+	assert_str(ui.message_text()).is_equal("Nenhum ovo.")
+	assert_object(_focus()).is_same(ui.back_button())
+
+
+func test_list_shows_eggs_with_days() -> void:
+	_give(&"lobo_negro_do_mar")
+	ui.open(data)
+	assert_array(_texts(ui.rows())).is_equal(["Lobo Negro do Mar — 5 dias, fora da incubadora"])
+	assert_object(_focus()).is_same(ui.rows()[0])
+	assert_str(ui.title_text()).is_equal("Incubadora · Dia 1")
+
+
+func test_rent_then_place_in_the_right_incubator() -> void:
+	var lobo := _give(&"lobo_negro_do_mar")
+	ui.open(data)
+	ui.rows()[0].pressed.emit()
+	assert_bool(ui.is_choosing_incubator()).is_true()
+	var rows: Array = ui.rows()
+	assert_int(rows.size()).is_equal(11)
+	assert_str(rows[T.BESTAS].text).is_equal("Bestas — Alugar")
+	assert_object(_focus()).is_same(rows[T.BESTAS])
+	rows[T.BESTAS].pressed.emit()
+	assert_array(data.hatchery.rented_incubators).is_equal([T.BESTAS])
+	assert_str(ui.rows()[T.BESTAS].text).is_equal("Bestas — Livre")
+	assert_object(_focus()).is_same(ui.rows()[T.BESTAS])
+	ui.rows()[T.BESTAS].pressed.emit()
+	assert_int(lobo.incubator_type).is_equal(T.BESTAS)
+	assert_bool(ui.is_choosing_incubator()).is_false()
+	assert_str(ui.message_text()).is_equal("Lobo Negro do Mar na incubadora de Bestas: 5 dias.")
+	assert_array(_texts(ui.rows())).is_equal(["Lobo Negro do Mar — 5 dias, incubadora de Bestas"])
+
+
+func test_wrong_type_is_refused_with_reason() -> void:
+	_give(&"tartaruga_de_cristal")
+	Hatchery.rent(data.hatchery, T.BESTAS)
+	ui.open(data)
+	ui.rows()[0].pressed.emit()
+	ui.rows()[T.BESTAS].pressed.emit()
+	assert_str(ui.message_text()).is_equal("Este ovo não choca nessa incubadora.")
+	assert_bool(ui.is_choosing_incubator()).is_true()
+
+
+func test_occupied_incubator_shows_the_egg() -> void:
+	var lobo := _give(&"lobo_negro_do_mar")
+	_give(&"serpente_basilisco")
+	Hatchery.rent(data.hatchery, T.BESTAS)
+	Hatchery.place(data.hatchery, lobo, T.BESTAS)
+	ui.open(data)
+	ui.rows()[1].pressed.emit()
+	assert_str(ui.rows()[T.BESTAS].text).is_equal("Bestas — Ocupada: Lobo Negro do Mar")
+
+
+func test_ready_egg_hatches_with_banner_and_name() -> void:
+	var lobo := _give(&"lobo_negro_do_mar")
+	Hatchery.rent(data.hatchery, T.BESTAS)
+	Hatchery.place(data.hatchery, lobo, T.BESTAS)
+	for i in 5:
+		Hatchery.on_day_advanced(data.hatchery)
+	ui.open(data)
+	assert_array(_texts(ui.rows())).is_equal(["Lobo Negro do Mar — Pronto!"])
+	ui.rows()[0].pressed.emit()
+	assert_bool(ui.is_naming()).is_true()
+	assert_bool(ui.banner_shown()).is_true()
+	assert_str(ui.banner_text()).is_equal("OVO CHOCOU!")
+	assert_object(_focus()).is_same(ui.name_edit())
+	assert_str(ui.name_edit().text).is_equal("Maré")
+	ui.set_creature_name("Breu")
+	var creature: CreatureData = ui.confirm_name()
+	assert_object(creature).is_not_null()
+	assert_str(creature.creature_name).is_equal("Breu")
+	assert_array(data.inventory.tamed_creatures).contains([creature])
+	assert_array(data.hatchery.eggs).is_empty()
+	assert_int(hatched.size()).is_equal(1)
+	assert_object(hatched[0][1]).is_same(creature)
+	assert_bool(ui.is_naming()).is_false()
+	assert_str(ui.message_text()).is_equal("Breu nasceu!")
+
+
+func test_empty_name_is_refused() -> void:
+	var lobo := _give(&"lobo_negro_do_mar")
+	lobo.days_left = 0
+	ui.open(data)
+	ui.rows()[0].pressed.emit()
+	ui.set_creature_name("  ")
+	assert_object(ui.confirm_name()).is_null()
+	assert_str(ui.message_text()).is_equal("Dê um nome à criatura.")
+	assert_int(hatched.size()).is_equal(0)
+
+
+func test_full_team_keeps_ready_egg_waiting() -> void:
+	for i in InventoryData.MAX_TAMED_CREATURES:
+		data.inventory.add_creature(CreatureFactory.from_species(&"slime"))
+	var lobo := _give(&"lobo_negro_do_mar")
+	lobo.days_left = 0
+	ui.open(data)
+	assert_array(_texts(ui.rows())).is_equal(["Lobo Negro do Mar — Pronto! (time cheio)"])
+	ui.rows()[0].pressed.emit()
+	assert_bool(ui.is_naming()).is_false()
+	assert_str(ui.message_text()).is_equal("Time cheio: o ovo espera até ter lugar.")
+	assert_array(data.hatchery.eggs).is_equal([lobo])
+
+
+func test_focus_ring_wraps_on_list() -> void:
+	_give(&"lobo_negro_do_mar")
+	_give(&"serpente_basilisco")
+	ui.open(data)
+	var rows: Array = ui.rows()
+	var back: Control = ui.back_button()
+	assert_object(rows[0].get_node(rows[0].focus_previous)).is_same(back)
+	assert_object(back.get_node(back.focus_next)).is_same(rows[0])
+	assert_object(rows[1].get_node(rows[1].focus_next)).is_same(back)
+
+
+func test_mouse_gives_focus_but_not_over_the_name_field() -> void:
+	_give(&"lobo_negro_do_mar")
+	_give(&"serpente_basilisco")
+	ui.open(data)
+	ui.rows()[1].mouse_entered.emit()
+	assert_object(_focus()).is_same(ui.rows()[1])
+	data.hatchery.eggs[0].days_left = 0
+	ui.open(data)
+	ui.rows()[0].pressed.emit()
+	ui.back_button().mouse_entered.emit()
+	assert_object(_focus()).is_same(ui.name_edit())
+
+
+func test_escape_steps_back_then_closes_and_restores_focus() -> void:
+	var before: Button = auto_free(Button.new())
+	add_child(before)
+	before.grab_focus()
+	_give(&"lobo_negro_do_mar")
+	ui.open(data)
+	ui.rows()[0].pressed.emit()
+	assert_bool(ui.is_choosing_incubator()).is_true()
+	_escape()
+	assert_bool(ui.is_choosing_incubator()).is_false()
+	assert_bool(ui.is_open()).is_true()
+	assert_object(_focus()).is_same(ui.rows()[0])
+	_escape()
+	assert_bool(ui.is_open()).is_false()
+	assert_object(_focus()).is_same(before)
+
+
+func test_escape_on_the_name_field_returns_to_list() -> void:
+	var lobo := _give(&"lobo_negro_do_mar")
+	lobo.days_left = 0
+	ui.open(data)
+	ui.rows()[0].pressed.emit()
+	assert_object(_focus()).is_same(ui.name_edit())
+	_escape()
+	assert_bool(ui.is_naming()).is_false()
+	assert_bool(ui.is_open()).is_true()
+	assert_array(data.hatchery.eggs).is_equal([lobo])
+
+
+func test_remove_from_incubator() -> void:
+	var lobo := _give(&"lobo_negro_do_mar")
+	Hatchery.rent(data.hatchery, T.BESTAS)
+	Hatchery.place(data.hatchery, lobo, T.BESTAS)
+	ui.open(data)
+	ui.rows()[0].pressed.emit()
+	ui.remove_button().pressed.emit()
+	assert_int(lobo.incubator_type).is_equal(EggState.NO_INCUBATOR)
+	assert_bool(ui.is_choosing_incubator()).is_false()
+
+
+func _ready_in_bestas(id: StringName = &"lobo_negro_do_mar") -> EggState:
+	var egg := _give(id)
+	Hatchery.rent(data.hatchery, T.BESTAS)
+	Hatchery.place(data.hatchery, egg, T.BESTAS)
+	egg.days_left = 0
+	return egg
+
+
+## Caminho animado de verdade: 3 rachaduras, banner na camada 28, depois o nome.
+func test_animated_hatching_cracks_then_banner_then_name() -> void:
+	ui.animate = true
+	ui.crack_seconds = 0.01
+	ui.banner_seconds = 0.05
+	_ready_in_bestas()
+	ui.open(data)
+	ui.rows()[0].pressed.emit()
+	assert_bool(ui.is_hatching()).is_true()
+	assert_int(ui.crack_count()).is_equal(0)
+	## Esc na rachadura não faz nada.
+	_escape()
+	assert_bool(ui.is_hatching()).is_true()
+	await get_tree().create_timer(0.4).timeout
+	assert_int(ui.crack_count()).is_equal(3)
+	assert_bool(ui.banner_shown()).is_true()
+	assert_int(ui.banner_layer()).is_equal(28)
+	assert_bool(ui.is_naming()).is_true()
+	assert_object(_focus()).is_same(ui.name_edit())
+
+
+## Fechar no meio da rachadura (ex.: começou um combate) mata a animação: o
+## banner não aparece por cima e reabrir volta à lista.
+func test_close_during_hatching_stops_the_animation() -> void:
+	ui.animate = true
+	ui.crack_seconds = 0.05
+	ui.banner_seconds = 0.05
+	_ready_in_bestas()
+	ui.open(data)
+	ui.rows()[0].pressed.emit()
+	ui.close()
+	await get_tree().create_timer(0.4).timeout
+	assert_bool(ui.banner_visible()).is_false()
+	assert_bool(ui.banner_shown()).is_false()
+	ui.open(data)
+	assert_bool(ui.is_hatching()).is_false()
+	assert_bool(ui.is_naming()).is_false()
+
+
+func test_rent_of_wrong_type_is_refused_before_renting() -> void:
+	_give(&"tartaruga_de_cristal")
+	ui.open(data)
+	ui.rows()[0].pressed.emit()
+	ui.rows()[T.BESTAS].pressed.emit()
+	assert_str(ui.message_text()).is_equal("Este ovo não choca nessa incubadora.")
+	assert_array(data.hatchery.rented_incubators).is_empty()
+
+
+## Time cheio: o ovo pronto abre o passo da incubadora para poder sair dela.
+func test_full_team_ready_egg_can_be_taken_out() -> void:
+	for i in InventoryData.MAX_TAMED_CREATURES:
+		data.inventory.add_creature(CreatureFactory.from_species(&"slime"))
+	var lobo := _ready_in_bestas()
+	ui.open(data)
+	ui.rows()[0].pressed.emit()
+	assert_bool(ui.is_choosing_incubator()).is_true()
+	assert_str(ui.message_text()).is_equal("Time cheio: o ovo espera até ter lugar.")
+	assert_bool(ui.remove_button().visible).is_true()
+	ui.remove_button().pressed.emit()
+	assert_int(lobo.incubator_type).is_equal(EggState.NO_INCUBATOR)
+	assert_bool(Hatchery.is_ready(lobo)).is_true()
+
+
+func test_egg_of_removed_species_shows_reason_and_does_not_hatch() -> void:
+	var orphan := EggState.new()
+	orphan.species_id = &"especie_que_saiu"
+	orphan.days_left = 0
+	Hatchery.add_egg(data.hatchery, orphan)
+	ui.open(data)
+	ui.rows()[0].pressed.emit()
+	assert_bool(ui.is_naming()).is_false()
+	assert_str(ui.message_text()).is_equal("Este ovo não existe mais no jogo.")

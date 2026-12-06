@@ -12,6 +12,8 @@ extends Node
 ## Sem class_name de propósito: o nome do autoload já é global.
 
 const SPECIES_DIR := "res://data/species/"
+## Chocagem de 1 a 10 dias (FR28); 0 = espécie sem ovo.
+const MAX_HATCH_DAYS := 10
 const RACES_DIR := "res://data/races/"
 const CLASSES_DIR := "res://data/classes/"
 const SKILLS_DIR := "res://data/skills/"
@@ -147,6 +149,11 @@ func validate_kind(dir: String, type_name: String) -> PackedStringArray:
 			continue
 		if (res is RaceData or res is StudentClassData or res is StudentSkillData) and res.id != StringName(id):
 			errors.append("'%s' tem id '%s' diferente do nome do arquivo" % [path, res.id])
+		if res is CreatureData and (res.hatch_days < 0 or res.hatch_days > MAX_HATCH_DAYS):
+			errors.append("especie '%s' com hatch_days %d fora de 0..%d" % [id, res.hatch_days, MAX_HATCH_DAYS])
+		## Story 3.2: ainda não existe clima; até existir, só -1 (só incubadora).
+		if res is CreatureData and res.hatch_climate != -1:
+			errors.append("especie '%s' com hatch_climate %d, mas o jogo ainda nao tem clima" % [id, res.hatch_climate])
 		if res is RaceData:
 			errors.append_array(_race_errors(id, res))
 		elif res is StudentClassData:

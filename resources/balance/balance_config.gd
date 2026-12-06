@@ -70,14 +70,22 @@ const SYNERGY_MAX := 3
 ## para o jogador poder Intervir no turno inimigo. Sem aluno a IA não espera.
 @export var enemy_step_delay_sec: float = 0.6
 
+@export_group("Ovos")
+## Aluguel de uma incubadora (FR28; [ASSUMPTION] de valor). Story 3.2: ainda
+## não existe Economy (Story 4.9), então o aluguel não cobra; a 4.9 cobra.
+@export var incubator_rent_cost: int = 50
+
 @export_group("Sinergia")
 ## Bônus de acerto da criatura do jogador pela classe do aluno (FR22; GDD M2,
 ## valores [ASSUMPTION] a validar no balanceamento). Formato:
 ## {&"<id da espécie>": {&"<id da classe>": bônus}}. A chave é o species_id do
 ## ContentDB, que não muda na evolução. Espécie ou classe fora da tabela = 0.
-## As outras espécies de ovo entram com elas (Story 3.1).
+## As 4 espécies de ovo inicial estão aqui (Story 3.1).
 @export var species_class_synergy: Dictionary = {
 	&"dragao_do_fim_filhote": {&"mago": 3, &"espadachim": 2, &"curandeiro": 0, &"defensor": 1},
+	&"lobo_negro_do_mar": {&"mago": 0, &"espadachim": 3, &"curandeiro": 1, &"defensor": 2},
+	&"serpente_basilisco": {&"mago": 2, &"espadachim": 0, &"curandeiro": 3, &"defensor": 1},
+	&"tartaruga_de_cristal": {&"mago": 1, &"espadachim": 0, &"curandeiro": 2, &"defensor": 3},
 }
 
 @export_group("Debug")

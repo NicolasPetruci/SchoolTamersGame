@@ -1,0 +1,67 @@
+class_name IncubatorStation
+extends StaticBody2D
+
+const LitReceiver := preload("res://common/lit_receiver.gd")
+
+## Estação da incubadora no overworld (Story 3.2), no molde do HealerNpc:
+## parada, posição fixa, só no solo (sem RPC). Até o hub da escola (Story 4.3)
+## é aqui que se alugam incubadoras e se chocam os ovos. Abre com o clique de
+## perto ou com a ação `interact` (E / botão do controle) de perto — jogável
+## só com o controle.
+signal open_requested
+
+const INTERACT_DISTANCE := 80.0
+const MOVEMENT_BLOCKER_GROUP := &"blocks_player_movement"
+
+## Quem monta a estação (main.gd) diz se pode abrir agora: sem combate, sem a
+## bolsa, o curandeiro ou um aviso na tela (revisão da 3.2). Vazio = pode.
+var can_open: Callable
+
+
+func _ready() -> void:
+	material = LitReceiver.shared_material()
+	var collision := CollisionShape2D.new()
+	var shape := CircleShape2D.new()
+	shape.radius = 16.0
+	collision.shape = shape
+	add_child(collision)
+	input_pickable = true
+	input_event.connect(_on_input_event)
+	queue_redraw()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not event.is_action_pressed("interact"):
+		return
+	if _allowed() and _player_near():
+		get_viewport().set_input_as_handled()
+		open_requested.emit()
+
+
+func _on_input_event(_viewport: Node, event: InputEvent, _shape_idx: int) -> void:
+	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+		return
+	if _allowed() and _player_near():
+		if is_inside_tree():
+			get_viewport().set_input_as_handled()
+		open_requested.emit()
+
+
+## Com um menu aberto (bolsa, repertório, a própria incubadora) ou o main
+## recusando (combate, curandeiro, aviso), não abre — nem a tecla nem o clique.
+func _allowed() -> bool:
+	if not is_inside_tree() or get_tree().get_first_node_in_group(MOVEMENT_BLOCKER_GROUP) != null:
+		return false
+	return not can_open.is_valid() or bool(can_open.call())
+
+
+func _player_near() -> bool:
+	var player_node := get_tree().get_first_node_in_group("player") as Node2D
+	return player_node != null and global_position.distance_to(player_node.global_position) <= INTERACT_DISTANCE
+
+
+func _draw() -> void:
+	## Base, cúpula de vidro e o ovo dentro (sem arte ainda).
+	draw_rect(Rect2(-16, -6, 32, 10), Color("#6b4f3a"))
+	draw_circle(Vector2(0, -18), 14.0, Color(0.75, 0.9, 1.0, 0.55))
+	draw_circle(Vector2(0, -16), 6.0, Color("#efe4c8"))

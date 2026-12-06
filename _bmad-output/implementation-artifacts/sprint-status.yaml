@@ -35,7 +35,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 
 generated: 2026-11-29
-last_updated: 2026-12-03
+last_updated: 2026-12-05
 project: School Tamers
 project_key: NOKEY
 tracking_system: file-system
@@ -55,7 +55,7 @@ development_status:
   1-10-fim-de-luta-troca-obrigatoria-fuga-e-portal-do-fim: done
   1-11-encontros-selvagens-pelo-contentdb: done
   epic-1-retrospective: done
-  epic-2: in-progress
+  epic-2: done
   2-1-criar-o-aluno: done
   2-2-atributos-e-recursos-do-aluno: done
   2-3-o-aluno-fora-da-grade: done
@@ -63,10 +63,10 @@ development_status:
   2-5-janela-de-reacao-e-as-4-skills-iniciais: done
   2-6-repertorio-de-10-skills-e-4-ativas: done
   2-7-sinergia-especie-classe: done
-  epic-2-retrospective: optional
-  epic-3: backlog
-  3-1-escolher-o-ovo-inicial: backlog
-  3-2-chocagem-por-dias-clima-e-incubadora: backlog
+  epic-2-retrospective: done
+  epic-3: in-progress
+  3-1-escolher-o-ovo-inicial: done
+  3-2-chocagem-por-dias-clima-e-incubadora: done
   3-3-adornos-de-ovo: backlog
   3-4-time-de-3-e-estabulo: backlog
   3-5-xp-niveis-e-evolucao: backlog
