@@ -14,6 +14,8 @@ const healer_npc_script := preload("res://scenes/main/healer_npc.gd")
 ## Story 3.2: estação e tela da incubadora (só no solo).
 const IncubatorStationScript := preload("res://scenes/main/incubator_station.gd")
 const IncubatorUIScene := preload("res://scenes/incubator/incubator_ui.tscn")
+const StableStationScript := preload("res://scenes/main/stable_station.gd")
+const StableUIScene := preload("res://scenes/stable/stable_ui.tscn")
 ## Grupo do dialog do curandeiro e do aviso: a incubadora não abre por cima.
 const OVERWORLD_DIALOG_GROUP := &"overworld_dialog"
 ## So' pra' ler o enum Outcome de combat.gd (ver _on_combat_finished).
@@ -68,6 +70,8 @@ var _debug_egg_index := 0
 var _debug_adornment_index := 0
 ## Tela da incubadora (Story 3.2), criada com a estação, só no solo.
 var incubator_ui: CanvasLayer
+## Tela do estábulo (Story 3.4), criada com a estação, só no solo.
+var stable_ui: CanvasLayer
 
 ## --- Multiplayer (Fase 1, MVP) ---
 ## Se ha' uma sessao de rede ativa quando o overworld carrega (chegou aqui
@@ -98,6 +102,7 @@ func _ready() -> void:
 	if not _is_multiplayer_active():
 		GameEvents.day_advanced.connect(_on_day_advanced)
 		_spawn_incubator_station()
+		_spawn_stable_station()
 
 	if not _is_multiplayer_active() or multiplayer.is_server():
 		_spawn_wild_monster(BalanceConfig.current().initial_wild_species, _grid_to_iso(2, grid_size - 2))
@@ -106,7 +111,8 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	## Com a incubadora aberta o Espaço é ui_accept dela, não a bolsa (Story 3.2).
-	if event.is_action_pressed("toggle_bag") and not (incubator_ui != null and incubator_ui.is_open()):
+	## Idem com o estábulo (Story 3.4).
+	if event.is_action_pressed("toggle_bag") and not _station_ui_open():
 		bag_ui.toggle()
 	if event.is_action_pressed("debug_combat") and not _is_multiplayer_active():
 		_start_debug_combat()
@@ -138,10 +144,27 @@ func _spawn_incubator_station() -> void:
 	var cell := _incubator_cell()
 	station.position = _grid_to_iso(cell.x, cell.y)
 	station.z_index = int(station.position.y)
-	station.can_open = _can_open_incubator
+	station.can_open = _can_open_station
 	station.open_requested.connect(func() -> void:
-		if _can_open_incubator():
+		if _can_open_station():
 			incubator_ui.open(GameState.player))
+	add_child(station)
+
+
+## Story 3.4: o estábulo fica numa estação fixa ao lado da incubadora até o
+## hub da escola (4.3), com as mesmas guardas — posição determinística, sem
+## RPC, só no solo.
+func _spawn_stable_station() -> void:
+	stable_ui = StableUIScene.instantiate()
+	add_child(stable_ui)
+	var station: StaticBody2D = StableStationScript.new()
+	var cell := _stable_cell()
+	station.position = _grid_to_iso(cell.x, cell.y)
+	station.z_index = int(station.position.y)
+	station.can_open = _can_open_station
+	station.open_requested.connect(func() -> void:
+		if _can_open_station():
+			stable_ui.open(GameState.player))
 	add_child(station)
 
 
@@ -156,12 +179,22 @@ func _incubator_cell() -> Vector2i:
 	return Vector2i(grid_size - 3, 6)
 
 
-## A incubadora só abre sem combate e sem outro menu do mapa na tela (bolsa,
-## curandeiro, aviso) — revisão da 3.2.
-func _can_open_incubator() -> bool:
+## Célula da estação do estábulo (Story 3.4; sem pedra/árvore nem selvagem nela).
+func _stable_cell() -> Vector2i:
+	return Vector2i(grid_size - 3, 9)
+
+
+## Uma das telas das estações (incubadora ou estábulo) está aberta.
+func _station_ui_open() -> bool:
+	return (incubator_ui != null and incubator_ui.is_open()) or (stable_ui != null and stable_ui.is_open())
+
+
+## A incubadora e o estábulo (3.4) só abrem sem combate e sem outro menu do mapa (bolsa,
+## curandeiro, aviso, a outra estação) — revisão da 3.2.
+func _can_open_station() -> bool:
 	if in_combat or GameState.player == null:
 		return false
-	if incubator_ui != null and incubator_ui.is_open():
+	if _station_ui_open():
 		return false
 	if bag_ui != null and bag_ui.visible:
 		return false
@@ -245,17 +278,12 @@ func _on_heal_confirmed(overlay: CanvasLayer) -> void:
 	_heal_team()
 
 ## Mesma cura do curandeiro, separada pra' o desmaio (derrota total — ver
-## _faint) curar exatamente igual sem duplicar o codigo.
+## _faint) curar exatamente igual sem duplicar o codigo. Story 3.4: cura o
+## time e o estábulo (regra pura em Stable.heal_all).
 func _heal_team() -> void:
 	if GameState.player == null:
 		return
-	for creature: CreatureData in GameState.player.inventory.tamed_creatures:
-		creature.vida.current_value = creature.vida.max_value
-		creature.vigor.current_value = creature.vigor.max_value
-		for pool_name in ["mana", "ki", "usos", "runas", "bruxarias", "feiticarias"]:
-			var stat: Stat = creature.energia.get(pool_name)
-			if stat != null:
-				stat.current_value = stat.max_value
+	Stable.heal_all(GameState.player.inventory)
 
 ## Aviso modal simples (texto + OK), mesmo padrao/layer do dialog do curandeiro
 ## (_show_heal_confirmation). Um aviso novo substitui o anterior em vez de empilhar.
@@ -265,6 +293,8 @@ func _show_notice(text: String) -> void:
 	## Revisão da 3.2: o aviso não fica por cima da incubadora.
 	if incubator_ui != null:
 		incubator_ui.close()
+	if stable_ui != null:
+		stable_ui.close()
 	var overlay := CanvasLayer.new()
 	overlay.layer = 15
 	overlay.add_to_group(OVERWORLD_DIALOG_GROUP)
@@ -530,6 +560,8 @@ func _close_bag_for_combat() -> void:
 		bag_ui.close()
 	if incubator_ui != null:
 		incubator_ui.close()
+	if stable_ui != null:
+		stable_ui.close()
 
 ## A luz do addon Lit e' global (nao respeita CanvasLayer — ver
 ## light_packer.gd), entao a tocha de QUALQUER avatar (o nosso ou, em
@@ -630,7 +662,7 @@ func _find_wild_spawn_position() -> Vector2:
 	for attempt in 20:
 		var cell := Vector2i(Dice.world.randi_range(0, grid_size - 1), Dice.world.randi_range(0, grid_size - 1))
 		var candidate_pos := _grid_to_iso(cell.x, cell.y)
-		if cell == _incubator_cell():
+		if cell == _incubator_cell() or cell == _stable_cell():
 			continue
 		if candidate_pos.distance_to(player.position) >= MIN_SPAWN_DISTANCE_FROM_PLAYER:
 			return candidate_pos
@@ -653,6 +685,8 @@ func _spawn_scenery() -> void:
 	occupied[Vector2i(grid_size - 4, 3)] = true
 	## Estação da incubadora (Story 3.2).
 	occupied[_incubator_cell()] = true
+	## Estação do estábulo (Story 3.4).
+	occupied[_stable_cell()] = true
 
 	var prop_count := Dice.world.randi_range(SCENERY_MIN_PROPS, SCENERY_MAX_PROPS)
 	var attempts := 0

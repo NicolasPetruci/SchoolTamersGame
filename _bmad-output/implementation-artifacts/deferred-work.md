@@ -119,6 +119,7 @@ Lista única do que o load do `.tres` remenda hoje, ou deixa de remendar. A migr
 | 3.2 | `PlayerData.calendar` e `PlayerData.hatchery` (sem dia, ovos nem aluguéis). O `.tres` antigo pode vir sem os campos (fica o padrão do script) ou com nulo | `Hatchery.ensure_state` cria dia 1, sem ovos e sem aluguéis | `player.gd` no load e no jogo novo |
 | 3.2 | `CreatureData.hatch_climate` (−1) e `hatch_days` gravados em cada criatura do time | Nenhum: são valores da espécie copiados pela `CreatureFactory`; não usar para saber se algo é ovo | (sem remendo) |
 | 3.3 | `EggState.adornment_id` (ovo sem adorno). Adorno que saiu do `ContentDB`: o id fica no ovo, e a pilha da bolsa aponta para um `.tres` que não existe | O ovo sem o campo carrega vazio (sem adorno); no nascimento, adorno sumido não dá efeito (`Log.warn`). A pilha órfã na bolsa não tem remendo | `Hatchery._apply_birth_effect`; bolsa (sem remendo) |
+| 3.4 | `InventoryData.stable_creatures` (sem estábulo) | O `.tres` sem o campo carrega com o estábulo vazio; as guardadas passam pelo `backfill_species_id` no load, como o time | `player.gd` no load |
 | — | Bônus de raça e sugestão de classe por número do `AttributeType` | Regra "valor novo no fim do enum" | `data/races`, `data/classes` |
 
 Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa continuar válido. O `STARTER_SPECIES` só vale para jogo novo.
@@ -136,3 +137,9 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 - Ovo órfão (espécie que saiu do conteúdo) fica no save, sem contar e ocupando a incubadora. A migração da 4.1 deve descartá-lo com log.
 - A ligação do `main.gd` (`day_advanced` → `apply_day`, guardas de multiplayer e debug, estação só no solo) não tem teste automatizado: falta um harness do overworld além das fumaças.
 - Diálogo do curandeiro e avisos (camada 15) não entram no grupo `blocks_player_movement`: o avatar anda com eles abertos (pré-existente).
+
+## Deferred from: code review of 3-3-adornos-de-ovo (2026-12-05)
+
+- A bolsa (`InventoryData`) empilha, conta e tira itens por referência do objeto, não por id. Uma segunda instância do mesmo adorno (load com cache ignorado em profundidade, `duplicate()`) vira outra pilha, e `count_of(ContentDB.adornment(id))` não a enxerga. Hoje o save reaproveita o `.tres` externo (testado). Dar id a todo `ItemData` na 4.1/4.9 e comparar por id.
+- O ovo guarda só o `adornment_id`; o efeito de atributo e de skill é relido do `ContentDB` no nascimento. Mudar o `.tres` de um adorno no balanceamento muda o efeito de um adorno já aplicado. Decidir na migração do save (4.1) se o ovo grava o efeito.
+- O `ContentDB` registra conteúdo que falhou na validação (o boot só loga os erros), para todos os tipos. Quem usa o conteúdo precisa se proteger de valores fora do enum.

@@ -56,6 +56,7 @@ func test_debug_actions_exist() -> void:
 	assert_bool(InputMap.has_action("debug_day_next")).is_true()
 	assert_bool(InputMap.has_action("debug_give_egg")).is_true()
 	assert_bool(InputMap.has_action("interact")).is_true()
+	assert_bool(InputMap.has_action("debug_give_adornment")).is_true()
 
 
 ## Story 3.3: adorno de debug (tecla H) em ciclo pelos adornos do ContentDB.
@@ -67,3 +68,9 @@ func test_give_adornment_cycles_and_goes_to_the_bag() -> void:
 	assert_str(DayDriver.give_adornment(data, 1).id).is_equal(ids[1])
 	assert_int(data.inventory.count_of(first)).is_equal(2)
 	assert_object(DayDriver.give_adornment(null, 0)).is_null()
+
+
+## Revisão da 3.3: os logs de ovos e adornos usam a categoria "eggs", que
+## precisa estar na lista fixa do Log (senão cada linha vira aviso).
+func test_eggs_is_a_log_category() -> void:
+	assert_bool(Log.is_valid_category("eggs")).is_true()

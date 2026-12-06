@@ -77,6 +77,7 @@ func test_save_round_trip_keeps_adornments() -> void:
 	data.inventory.add_item(entalhe, 2)
 	var egg := EggFactory.from_species(&"lobo_negro_do_mar")
 	Hatchery.add_egg(data.hatchery, egg)
+	egg.incubator_type = CreatureType.Type.BESTAS
 	assert_str(Hatchery.apply_adornment(data.hatchery, egg, entalhe, data.inventory)).is_empty()
 	var path := "user://test_adornment_roundtrip.tres"
 	assert_int(ResourceSaver.save(data.duplicate(true), path)).is_equal(OK)

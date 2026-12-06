@@ -52,6 +52,9 @@ var _name_edit: LineEdit
 var _confirm: Button
 var _remove: Button
 var _adorn: Button
+## Para onde o Esc do passo do adorno volta: LIST depois de pôr o ovo (mantém
+## o "N dias"), INCUBATOR quando veio do botão "Adorno" (revisão da 3.3).
+var _adorn_return: Step = Step.LIST
 var _back: Button
 var _banner: CanvasLayer
 var _banner_label: Label
@@ -209,9 +212,8 @@ func set_creature_name(value: String) -> void:
 		_name_edit.text = value
 
 
-## Escolhe o ovo da lista: pronto → nascimento (se houver lugar no time);
-## senão → escolher a incubadora. Pronto com o time cheio: se está numa
-## incubadora, abre o passo dela para poder tirá-lo (e liberar o tipo).
+## Escolhe o ovo da lista: pronto → nascimento (com o time cheio, a criatura
+## vai para o estábulo, Story 3.4); senão → escolher a incubadora.
 func select_egg(egg: EggState) -> void:
 	if _data == null or not _data.hatchery.eggs.has(egg):
 		return
@@ -220,13 +222,6 @@ func select_egg(egg: EggState) -> void:
 		if not ContentDB.has_species(egg.species_id):
 			_message.text = tr(Hatchery.ERR_NO_SPECIES)
 			_go(Step.LIST, _data.hatchery.eggs.find(egg))
-			return
-		if _team_full():
-			_message.text = tr(Hatchery.ERR_TEAM_FULL)
-			if egg.incubator_type != EggState.NO_INCUBATOR:
-				_go(Step.INCUBATOR, egg.incubator_type)
-			else:
-				_go(Step.LIST, _data.hatchery.eggs.find(egg))
 			return
 		_start_hatching()
 		return
@@ -257,6 +252,7 @@ func choose_incubator(type: int) -> void:
 	_message.text = tr(key).format({"species": _species_name(_egg.species_id), "type": _type_name(type), "days": _egg.days_left})
 	## UX: ovo → incubadora → adorno opcional → contagem (Story 3.3).
 	if _can_adorn():
+		_adorn_return = Step.LIST
 		_go(Step.ADORNMENT)
 	else:
 		_go(Step.LIST, _data.hatchery.eggs.find(_egg))
@@ -267,6 +263,7 @@ func open_adornments() -> void:
 	if step != Step.INCUBATOR or not _can_adorn():
 		return
 	_message.text = ""
+	_adorn_return = Step.INCUBATOR
 	_go(Step.ADORNMENT)
 
 
@@ -277,7 +274,7 @@ func choose_adornment(adornment: AdornmentData) -> void:
 	var problem := Hatchery.apply_adornment(_data.hatchery, _egg, adornment, _data.inventory)
 	if problem != "":
 		_message.text = tr(problem)
-		_go(Step.ADORNMENT, maxi(0, Hatchery.adornments_for(_egg, _data.inventory).find(adornment)))
+		_go(Step.ADORNMENT, maxi(0, _usable().find(adornment)))
 		return
 	_message.text = tr("INCUBATOR.ADORN_APPLIED").format({"name": adornment.item_name, "species": _species_name(_egg.species_id)})
 	_go(Step.LIST, _data.hatchery.eggs.find(_egg))
@@ -313,7 +310,8 @@ func confirm_name() -> CreatureData:
 		_message.text = tr("INCUBATOR.HATCH_FAILED")
 		return null
 	_egg = null
-	_message.text = tr("INCUBATOR.HATCHED").format({"name": creature.creature_name})
+	var hatched_key := "INCUBATOR.HATCHED_TO_STABLE" if _data.inventory.stable_creatures.has(creature) else "INCUBATOR.HATCHED"
+	_message.text = tr(hatched_key).format({"name": creature.creature_name})
 	GameEvents.egg_hatched.emit(egg, creature)
 	_go(Step.LIST)
 	return creature
@@ -326,6 +324,12 @@ func go_back() -> void:
 			return
 		Step.LIST:
 			close()
+		Step.ADORNMENT:
+			if _adorn_return == Step.INCUBATOR and _egg != null:
+				_message.text = ""
+				_go(Step.INCUBATOR, _egg.incubator_type)
+			else:
+				skip_adornment()
 		_:
 			var index := _data.hatchery.eggs.find(_egg) if _egg != null else 0
 			_message.text = ""
@@ -440,7 +444,7 @@ func _build_incubators() -> void:
 ## Adornos que servem no ovo (nome, quantidade e efeito curto) e "Sem adorno".
 func _build_adornments() -> void:
 	_rows_box.add_child(_label(tr("INCUBATOR.ADORN_CHOOSE").format({"species": _species_name(_egg.species_id)}), 14))
-	for adornment in Hatchery.adornments_for(_egg, _data.inventory):
+	for adornment in _usable():
 		var text := tr("INCUBATOR.ADORN_ROW").format({
 			"name": adornment.item_name,
 			"count": _data.inventory.count_of(adornment),
@@ -453,7 +457,10 @@ func _build_adornments() -> void:
 func _adornment_effect(adornment: AdornmentData) -> String:
 	match adornment.kind:
 		AdornmentData.Kind.ATRIBUTO:
-			var attr_key: String = CombatAttributes.AttributeType.keys()[adornment.attribute]
+			## Conteúdo inválido (atributo fora do enum) não quebra o passo.
+			var attr_key = CombatAttributes.AttributeType.find_key(adornment.attribute)
+			if attr_key == null:
+				return ""
 			return tr("INCUBATOR.ADORN_EFFECT_ATTR").format({"bonus": adornment.attribute_bonus, "attribute": tr("ATTR." + attr_key)})
 		AdornmentData.Kind.SKILL:
 			var ability_name := adornment.ability.ability_name if adornment.ability != null else ""
@@ -464,10 +471,16 @@ func _adornment_effect(adornment: AdornmentData) -> String:
 	return ""
 
 
-## O ovo escolhido pode receber adorno agora e há um na bolsa que serve.
+## O ovo escolhido (na incubadora, sem adorno, não pronto) tem um adorno da
+## bolsa que dá para aplicar agora.
 func _can_adorn() -> bool:
-	return _data != null and _egg != null and not Hatchery.is_ready(_egg) and _egg.adornment_id == &"" \
-			and not Hatchery.adornments_for(_egg, _data.inventory).is_empty()
+	return _data != null and _egg != null and not _usable().is_empty()
+
+
+func _usable() -> Array[AdornmentData]:
+	if _data == null or _egg == null:
+		return []
+	return Hatchery.usable_adornments(_data.hatchery, _egg, _data.inventory)
 
 
 func _egg_text(egg: EggState) -> String:
@@ -480,7 +493,7 @@ func _egg_text(egg: EggState) -> String:
 func _egg_base_text(egg: EggState) -> String:
 	var species := _species_name(egg.species_id)
 	if Hatchery.is_ready(egg):
-		return tr("INCUBATOR.EGG_READY_FULL" if _team_full() else "INCUBATOR.EGG_READY").format({"species": species})
+		return tr("INCUBATOR.EGG_READY").format({"species": species})
 	var inside := egg.incubator_type != EggState.NO_INCUBATOR
 	var key := "INCUBATOR.EGG_IN" if inside else "INCUBATOR.EGG_OUT"
 	if egg.days_left == 1:
@@ -541,10 +554,6 @@ func _link_focus() -> void:
 
 func _refresh_confirm() -> void:
 	_confirm.disabled = StarterEggs.name_error(creature_name) != ""
-
-
-func _team_full() -> bool:
-	return _data != null and _data.inventory.tamed_creatures.size() >= InventoryData.MAX_TAMED_CREATURES
 
 
 func _species_name(species_id: StringName) -> String:

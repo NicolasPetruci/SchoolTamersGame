@@ -1,0 +1,233 @@
+extends GdUnitTestSuite
+## Tela do estábulo (Story 3.4, FR30): o time (até 3) e as guardadas; pôr na
+## frente, guardar, levar e trocar, com o motivo de cada recusa; foco, anel,
+## mouse e ui_cancel (guia de foco do project-context).
+
+const Scene := preload("res://scenes/stable/stable_ui.tscn")
+
+var ui
+var data: PlayerData
+
+
+func before_test() -> void:
+	data = PlayerData.new()
+	ui = auto_free(Scene.instantiate())
+	add_child(ui)
+
+
+func _creature(name: String, species: String = "Slime", vida: int = 10) -> CreatureData:
+	var c := CreatureData.new()
+	c.creature_name = name
+	c.species = species
+	c.vida = Stat.new(vida)
+	return c
+
+
+func _team(names: Array) -> Array[CreatureData]:
+	var out: Array[CreatureData] = []
+	for n in names:
+		var c := _creature(n)
+		data.inventory.tamed_creatures.append(c)
+		out.append(c)
+	return out
+
+
+func _stable(names: Array) -> Array[CreatureData]:
+	var out: Array[CreatureData] = []
+	for n in names:
+		var c := _creature(n)
+		data.inventory.stable_creatures.append(c)
+		out.append(c)
+	return out
+
+
+func _focus() -> Control:
+	return get_viewport().gui_get_focus_owner()
+
+
+func _escape() -> void:
+	var key := InputEventKey.new()
+	key.keycode = KEY_ESCAPE
+	key.physical_keycode = KEY_ESCAPE
+	key.pressed = true
+	get_viewport().push_input(key)
+
+
+func _texts(buttons: Array) -> Array:
+	return buttons.map(func(b: Button) -> String: return b.text)
+
+
+func _names(list: Array[CreatureData]) -> Array:
+	return list.map(func(c: CreatureData) -> String: return c.creature_name)
+
+
+func test_layer_and_open_close() -> void:
+	assert_int(ui.layer).is_equal(12)
+	assert_bool(ui.is_open()).is_false()
+	ui.open(data)
+	assert_bool(ui.is_open()).is_true()
+	assert_bool(ui.visible).is_true()
+	assert_bool(ui.is_in_group(&"blocks_player_movement")).is_true()
+	ui.close()
+	assert_bool(ui.is_open()).is_false()
+	assert_bool(ui.visible).is_false()
+	assert_bool(ui.is_in_group(&"blocks_player_movement")).is_false()
+
+
+func test_list_shows_team_and_stored() -> void:
+	_team(["Breu", "Maré"])
+	_stable(["Pedra"])
+	data.inventory.tamed_creatures[1].vida.current_value = 0
+	ui.open(data)
+	assert_str(ui.title_text()).is_equal("Estábulo")
+	assert_array(ui.section_texts()).is_equal(["Time (2/3)", "Guardadas (1)"])
+	assert_array(_texts(ui.rows())).is_equal([
+		"1. Breu — Slime · Nv 1 · Vida 10/10",
+		"2. Maré — Slime · Nv 1 · Vida 0/10 · caída",
+		"Pedra — Slime · Nv 1 · Vida 10/10",
+	])
+	assert_object(_focus()).is_same(ui.rows()[0])
+
+
+func test_species_name_comes_from_the_translation() -> void:
+	var lobo := _creature("Breu", "lobo")
+	lobo.species_id = &"lobo_negro_do_mar"
+	data.inventory.tamed_creatures.append(lobo)
+	ui.open(data)
+	assert_str(ui.rows()[0].text).is_equal("1. Breu — Lobo Negro do Mar · Nv 1 · Vida 10/10")
+
+
+func test_empty_stable_shows_a_line() -> void:
+	_team(["Breu"])
+	ui.open(data)
+	assert_array(ui.section_texts()).is_equal(["Time (1/3)", "Guardadas (0)", "Nenhuma criatura guardada."])
+	assert_int(ui.rows().size()).is_equal(1)
+
+
+func test_team_creature_actions() -> void:
+	var team := _team(["Breu", "Maré"])
+	ui.open(data)
+	ui.rows()[1].pressed.emit()
+	assert_bool(ui.is_choosing()).is_true()
+	assert_array(_texts(ui.rows())).is_equal(["Pôr na frente", "Guardar no estábulo"])
+	assert_object(_focus()).is_same(ui.rows()[0])
+	ui.select_creature(team[0])
+	assert_array(_texts(ui.rows())).is_equal(["Guardar no estábulo"])
+
+
+func test_move_to_front() -> void:
+	var team := _team(["Breu", "Maré", "Pedra"])
+	ui.open(data)
+	ui.select_creature(team[2])
+	ui.rows()[0].pressed.emit()
+	assert_array(_names(data.inventory.tamed_creatures)).is_equal(["Pedra", "Breu", "Maré"])
+	assert_bool(ui.is_choosing()).is_false()
+	assert_str(ui.message_text()).is_equal("Pedra vai na frente.")
+	assert_object(_focus()).is_same(ui.rows()[0])
+
+
+func test_store_moves_to_the_stable() -> void:
+	var team := _team(["Breu", "Maré"])
+	ui.open(data)
+	ui.select_creature(team[1])
+	ui.rows()[1].pressed.emit()
+	assert_array(_names(data.inventory.tamed_creatures)).is_equal(["Breu"])
+	assert_array(_names(data.inventory.stable_creatures)).is_equal(["Maré"])
+	assert_str(ui.message_text()).is_equal("Maré foi guardada no estábulo.")
+	assert_object(_focus()).is_same(ui.rows()[1])
+
+
+func test_last_creature_cannot_be_stored() -> void:
+	var team := _team(["Breu"])
+	ui.open(data)
+	ui.select_creature(team[0])
+	var store: Button = ui.rows()[0]
+	assert_str(store.text).is_equal("Guardar no estábulo")
+	assert_bool(store.disabled).is_true()
+	assert_str(ui.message_text()).is_equal("O time precisa de pelo menos uma criatura.")
+	assert_object(_focus()).is_same(ui.back_button())
+	ui.store_chosen()
+	assert_array(_names(data.inventory.tamed_creatures)).is_equal(["Breu"])
+
+
+func test_take_from_stable_with_room() -> void:
+	_team(["Breu"])
+	var stored := _stable(["Pedra"])
+	ui.open(data)
+	ui.select_creature(stored[0])
+	assert_array(_texts(ui.rows())).is_equal(["Levar para o time"])
+	ui.rows()[0].pressed.emit()
+	assert_array(_names(data.inventory.tamed_creatures)).is_equal(["Breu", "Pedra"])
+	assert_array(data.inventory.stable_creatures).is_empty()
+	assert_str(ui.message_text()).is_equal("Pedra entrou no time.")
+	assert_object(_focus()).is_same(ui.rows()[1])
+
+
+func test_swap_when_the_team_is_full() -> void:
+	_team(["Breu", "Maré", "Pedra"])
+	var stored := _stable(["Brisa"])
+	ui.open(data)
+	ui.rows()[3].pressed.emit()
+	assert_str(ui.message_text()).is_equal("Time cheio: escolha quem sai.")
+	assert_array(_texts(ui.rows())).is_equal(["Trocar por Breu", "Trocar por Maré", "Trocar por Pedra"])
+	ui.rows()[1].pressed.emit()
+	assert_array(_names(data.inventory.tamed_creatures)).is_equal(["Breu", "Brisa", "Pedra"])
+	assert_array(_names(data.inventory.stable_creatures)).is_equal(["Maré"])
+	assert_str(ui.message_text()).is_equal("Brisa entrou no time no lugar de Maré.")
+	assert_object(_focus()).is_same(ui.rows()[1])
+	assert_object(stored[0]).is_same(data.inventory.tamed_creatures[1])
+
+
+func test_cancel_goes_back_then_closes() -> void:
+	var team := _team(["Breu", "Maré"])
+	ui.open(data)
+	ui.select_creature(team[1])
+	_escape()
+	await await_idle_frame()
+	assert_bool(ui.is_open()).is_true()
+	assert_bool(ui.is_choosing()).is_false()
+	assert_object(_focus()).is_same(ui.rows()[1])
+	_escape()
+	await await_idle_frame()
+	assert_bool(ui.is_open()).is_false()
+
+
+func test_focus_ring_wraps() -> void:
+	_team(["Breu", "Maré"])
+	ui.open(data)
+	var rows: Array = ui.rows()
+	var back: Control = ui.back_button()
+	assert_object(rows[0].get_node(rows[0].focus_previous)).is_same(back)
+	assert_object(back.get_node(back.focus_next)).is_same(rows[0])
+	assert_object(rows[0].get_node(rows[0].focus_neighbor_bottom)).is_same(rows[1])
+	assert_object(rows[1].get_node(rows[1].focus_neighbor_bottom)).is_same(back)
+
+
+func test_mouse_gives_focus() -> void:
+	_team(["Breu", "Maré"])
+	ui.open(data)
+	ui.rows()[1].mouse_entered.emit()
+	assert_object(_focus()).is_same(ui.rows()[1])
+
+
+func test_previous_focus_is_restored() -> void:
+	var outside := Button.new()
+	outside.focus_mode = Control.FOCUS_ALL
+	add_child(outside)
+	auto_free(outside)
+	outside.grab_focus()
+	_team(["Breu"])
+	ui.open(data)
+	assert_object(_focus()).is_not_same(outside)
+	ui.close()
+	assert_object(_focus()).is_same(outside)
+
+
+func test_reopen_refreshes_after_outside_change() -> void:
+	_team(["Breu"])
+	ui.open(data)
+	ui.close()
+	_stable(["Pedra"])
+	ui.open(data)
+	assert_int(ui.rows().size()).is_equal(2)
+	assert_str(ui.message_text()).is_empty()

@@ -63,7 +63,8 @@ func _ready() -> void:
 		## Save da 2.1: aluno sem Vida/Vigor/Energia ganha os da classe (Story 2.3).
 		StudentProgression.ensure_resources(data.student)
 		## Save de antes da 2.7: criatura sem species_id não ganha sinergia.
-		for creature in data.inventory.tamed_creatures:
+		## Story 3.4: as guardadas no estábulo também.
+		for creature in data.inventory.tamed_creatures + data.inventory.stable_creatures:
 			CreatureFactory.backfill_species_id(creature)
 		## Save de antes da 3.2: sem dia nem incubadora (dia 1, sem ovos).
 		Hatchery.ensure_state(data)
