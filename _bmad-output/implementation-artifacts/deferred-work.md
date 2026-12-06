@@ -143,3 +143,13 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 - A bolsa (`InventoryData`) empilha, conta e tira itens por referência do objeto, não por id. Uma segunda instância do mesmo adorno (load com cache ignorado em profundidade, `duplicate()`) vira outra pilha, e `count_of(ContentDB.adornment(id))` não a enxerga. Hoje o save reaproveita o `.tres` externo (testado). Dar id a todo `ItemData` na 4.1/4.9 e comparar por id.
 - O ovo guarda só o `adornment_id`; o efeito de atributo e de skill é relido do `ContentDB` no nascimento. Mudar o `.tres` de um adorno no balanceamento muda o efeito de um adorno já aplicado. Decidir na migração do save (4.1) se o ovo grava o efeito.
 - O `ContentDB` registra conteúdo que falhou na validação (o boot só loga os erros), para todos os tipos. Quem usa o conteúdo precisa se proteger de valores fora do enum.
+
+## Deferred from: code review of 3-4-time-de-3-e-estabulo (2026-12-06)
+
+- Nome de criatura com `{…}` é substituído pelo `String.format` nas mensagens (`STABLE.*`, `INCUBATOR.HATCHED`): um nome `{other}` troca o texto. Padrão de `tr().format` do projeto; resolver junto com a validação de nome.
+- Esbarrão de selvagem com o estábulo (ou a incubadora) aberto: o aviso fecha a tela, ou o combate começa no meio da edição do time. O mundo não pausa com menu do mapa aberto.
+- Pontos de atributo pendentes de criatura guardada não aparecem (a bolsa só mostra o time). Aba "Criaturas" do Caderno (Epic 4) / Story 3.5.
+- Nada impede a mesma criatura nas duas listas (save editado ou corrompido): `store`/`heal_all` a tratam em dobro. Validação de save da 4.1.
+- A ligação no `main.gd` da 3.4 (time e não estábulo no combate, fechar o estábulo na luta e no aviso, backfill das guardadas no load) não tem teste automatizado: falta harness do overworld (mesmo adiado da 3.2).
+- "Trocar por {nome}" não distingue criaturas do time com o mesmo nome. Mostrar a posição se virar problema.
+- Ovo pronto de espécie que saiu do `ContentDB` (`ERR_NO_SPECIES`) não choca nem sai da incubadora pela tela (ovo pronto sempre choca, decisão da revisão da 3.4) e trava o tipo dela. Conteúdo removido é caso de save da 4.1.

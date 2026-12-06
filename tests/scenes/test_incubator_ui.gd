@@ -302,7 +302,10 @@ func test_full_team_ready_egg_in_incubator_hatches_and_frees_it() -> void:
 	ui.rows()[0].pressed.emit()
 	assert_bool(ui.is_naming()).is_true()
 	ui.set_creature_name("Breu")
-	assert_object(ui.confirm_name()).is_not_null()
+	var creature: CreatureData = ui.confirm_name()
+	assert_object(creature).is_not_null()
+	assert_array(data.inventory.stable_creatures).is_equal([creature])
+	assert_int(data.inventory.tamed_creatures.size()).is_equal(InventoryData.MAX_TAMED_CREATURES)
 	assert_object(Hatchery.occupant(data.hatchery, T.BESTAS)).is_null()
 
 
