@@ -4,7 +4,7 @@ baseline_commit: 3cfabca88acc018787b9303dbdcf30755ed9ea13
 
 # Story 3.3: Adornos de ovo
 
-Status: review
+Status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -101,6 +101,18 @@ so that eu molde a criatura.
   - [x] Reimportar, rodar a suíte inteira e as fumaças. O hash não muda.
   - [x] Teste vermelho antes de cada código, com a falha anotada no Debug Log (retro do Epic 2, item 1).
 
+### Review Findings
+
+- [x] [Review][Decision] Adorno antes da incubadora — o botão "Adorno" aparece para um ovo fora da incubadora (o `_adorn.visible` não confere `incubator_type`, ao contrário do `_remove`). O jogador aplica o adorno antes de pôr o ovo, um `CHOCAR` corta os dias de um ovo que não conta, e depois o passo do adorno é pulado. O UX pede ovo → incubadora → adorno → contagem. Resolvido — Project Lead: exigir a incubadora (`HATCHERY.ERR_NOT_IN_INCUBATOR`; botão só com o ovo na incubadora).
+- [x] [Review][Patch] O passo ADORNMENT abre (e o botão aparece) quando nenhum adorno pode ser aplicado: `_can_adorn` só confere o tipo, não o `adornment_error` (ex.: só um `CHOCAR` e o ovo com 1 dia; a única saída é "Sem adorno") [scenes/incubator/incubator_ui.gd `_can_adorn`, `_build_adornments`]
+- [x] [Review][Patch] Esc no passo ADORNMENT volta dois passos: aberto pelo botão "Adorno", o `go_back` cai na lista em vez do passo da incubadora; e o Esc apaga a mensagem "N dias" que o "Sem adorno" mantém [scenes/incubator/incubator_ui.gd `go_back`]
+- [x] [Review][Patch] Atributo fora do enum quebra o passo: `AttributeType.keys()[adornment.attribute]` estoura com um `.tres` inválido (o `ContentDB` só loga o erro e registra o adorno assim mesmo) [scenes/incubator/incubator_ui.gd `_adornment_effect`]
+- [x] [Review][Patch] `apply_adornment` ignora o retorno do `remove_item`: se a contagem e a remoção divergirem, o adorno vai para o ovo sem sair da bolsa [systems/eggs/hatchery.gd `apply_adornment`]
+- [x] [Review][Patch] Testes: o teste do teto muda a espécie real e só a devolve na linha seguinte (vai para o `after_test`); a checagem "a espécie não mudou" compara com um valor lido depois; o teste do adorno sumido não confere o aviso; faltam a fixture de id fora do padrão e a de `kind` inválido; `test_debug_actions_exist` não confere `debug_give_adornment` [tests/systems/eggs/test_hatchery.gd, tests/common/test_content_db.gd, tests/scenes/test_day_driver.gd]
+- [x] [Review][Defer] A bolsa empilha, conta e tira por referência do objeto, não por id: uma segunda instância do mesmo adorno (cache ignorado no load, `duplicate()`) vira outra pilha [resources/inventory/inventory.gd] — deferred, pre-existing (o `ItemData` não tem id; a 4.1/4.9 dá id a todo item)
+- [x] [Review][Defer] O ovo guarda só o id do adorno; o efeito de atributo/skill é relido do `ContentDB` no nascimento, então mudar o `.tres` no balanceamento muda o efeito de um adorno já pago [systems/eggs/hatchery.gd `_apply_birth_effect`] — deferred, decisão de save da 4.1
+- [x] [Review][Defer] O `ContentDB` registra conteúdo que falhou na validação (só loga no boot); vale para todos os tipos [common/content_db.gd `_load_kind`] — deferred, pre-existing
+
 ## Dev Notes
 
 ### Decisões do Project Lead (2026-12-05, todas aprovadas como recomendado)
@@ -191,6 +203,16 @@ Claude Opus 5.5 (claude-opus-5-5)
 - **Debug:** tecla H (`debug_give_adornment`, 72) no mesmo bloco guardado de N e G; lógica em `DayDriver.give_adornment`, testada. A ligação no `main.gd` segue sem teste automatizado (mesmo adiado da 3.2: falta harness do overworld).
 - **Save antigo:** linha da 3.3 na tabela do `deferred-work.md`.
 - 699 testes passando; hash das fumaças inalterado (`6dbc93124bba5bb80fe9ffd2192308f3`).
+- **Revisão de código (2026-12-05):** 1 decisão, 5 correções, 3 adiados (no `deferred-work.md`), 3 descartados. Corrigido:
+  - adorno só com o ovo na incubadora (decisão do Project Lead): `HATCHERY.ERR_NOT_IN_INCUBATOR` no `Hatchery` e o botão "Adorno" só aparece com o ovo incubado;
+  - o passo do adorno só abre, e o botão só aparece, com um adorno que dá para aplicar agora (`Hatchery.usable_adornments`); a recusa na tela continua tratada;
+  - o Esc volta um passo: para a incubadora quando o passo veio do botão; para a lista, mantendo o "N dias", quando veio de pôr o ovo;
+  - atributo fora do enum não quebra o passo (`find_key`);
+  - `remove_item` procura a pilha que tem o item e o `apply_adornment` confere o retorno antes de gravar no ovo;
+  - testes: teto com o valor devolvido no `after_test`, a espécie comparada com o valor lido antes, o aviso do adorno sumido conferido no log, fixtures de id fora do padrão e de tipo de efeito inválido, a ação da tecla H no Input Map;
+  - achado na correção: a categoria `"eggs"` não estava na lista fixa do `Log`, e cada log de ovo (desde a 3.2) virava aviso de categoria desconhecida. Entrou na lista, com teste.
+  - Os testes das fixtures, da ação da H e do aviso passaram de primeira: cobrem código que já existia.
+  705 testes, hash das fumaças inalterado.
 
 ### File List
 
@@ -210,11 +232,14 @@ Claude Opus 5.5 (claude-opus-5-5)
 - `project.godot` (M): ação `debug_give_adornment`
 - `data/localization/ui.csv` (M) e `ui.pt_BR.translation` (regenerado): `INCUBATOR.ADORN_*`, `INCUBATOR.EGG_ADORNED`, `HATCHERY.ERR_*` dos adornos
 - `tests/common/test_content_db.gd` (M), `tests/resources/test_balance_config.gd` (M), `tests/systems/eggs/test_hatchery.gd` (M), `tests/scenes/test_incubator_ui.gd` (M), `tests/scenes/test_day_driver.gd` (M), `tests/systems/calendar/test_day_clock.gd` (M)
-- `tests/fixtures/content/adornments_bad/*.tres` (A, 6 arquivos)
+- `tests/fixtures/content/adornments_bad/*.tres` (A, 6 arquivos na dev, mais 2 na revisão)
 - `tests/fixtures/saves/player_ovo_antes_da_3_3.tres` (A)
 - `_bmad-output/implementation-artifacts/deferred-work.md` (M): regra de save antigo da 3.3
+- `common/log.gd` (M): categoria `eggs` (revisão)
+- `tests/fixtures/content/adornments_bad/Id_Ruim.tres`, `kind_invalido.tres` (A, revisão)
 
 ### Change Log
 
 - 2026-12-05: Story 3.3 criada, com as 4 decisões do Project Lead. Status: ready-for-dev.
 - 2026-12-05: Story 3.3 implementada: adornos como item e conteúdo, regras no `Hatchery`, passo de adorno na incubadora, tecla de debug H e regra de save antigo. 699 testes, hash das fumaças inalterado. Status: review.
+- 2026-12-05: Revisão de código: adorno só com o ovo na incubadora (decisão), 5 correções aplicadas, 3 adiados. 705 testes, hash das fumaças inalterado. Status: done.

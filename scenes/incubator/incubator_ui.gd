@@ -52,6 +52,9 @@ var _name_edit: LineEdit
 var _confirm: Button
 var _remove: Button
 var _adorn: Button
+## Para onde o Esc do passo do adorno volta: LIST depois de pôr o ovo (mantém
+## o "N dias"), INCUBATOR quando veio do botão "Adorno" (revisão da 3.3).
+var _adorn_return: Step = Step.LIST
 var _back: Button
 var _banner: CanvasLayer
 var _banner_label: Label
@@ -257,6 +260,7 @@ func choose_incubator(type: int) -> void:
 	_message.text = tr(key).format({"species": _species_name(_egg.species_id), "type": _type_name(type), "days": _egg.days_left})
 	## UX: ovo → incubadora → adorno opcional → contagem (Story 3.3).
 	if _can_adorn():
+		_adorn_return = Step.LIST
 		_go(Step.ADORNMENT)
 	else:
 		_go(Step.LIST, _data.hatchery.eggs.find(_egg))
@@ -267,6 +271,7 @@ func open_adornments() -> void:
 	if step != Step.INCUBATOR or not _can_adorn():
 		return
 	_message.text = ""
+	_adorn_return = Step.INCUBATOR
 	_go(Step.ADORNMENT)
 
 
@@ -277,7 +282,7 @@ func choose_adornment(adornment: AdornmentData) -> void:
 	var problem := Hatchery.apply_adornment(_data.hatchery, _egg, adornment, _data.inventory)
 	if problem != "":
 		_message.text = tr(problem)
-		_go(Step.ADORNMENT, maxi(0, Hatchery.adornments_for(_egg, _data.inventory).find(adornment)))
+		_go(Step.ADORNMENT, maxi(0, _usable().find(adornment)))
 		return
 	_message.text = tr("INCUBATOR.ADORN_APPLIED").format({"name": adornment.item_name, "species": _species_name(_egg.species_id)})
 	_go(Step.LIST, _data.hatchery.eggs.find(_egg))
@@ -326,6 +331,12 @@ func go_back() -> void:
 			return
 		Step.LIST:
 			close()
+		Step.ADORNMENT:
+			if _adorn_return == Step.INCUBATOR and _egg != null:
+				_message.text = ""
+				_go(Step.INCUBATOR, _egg.incubator_type)
+			else:
+				skip_adornment()
 		_:
 			var index := _data.hatchery.eggs.find(_egg) if _egg != null else 0
 			_message.text = ""
@@ -440,7 +451,7 @@ func _build_incubators() -> void:
 ## Adornos que servem no ovo (nome, quantidade e efeito curto) e "Sem adorno".
 func _build_adornments() -> void:
 	_rows_box.add_child(_label(tr("INCUBATOR.ADORN_CHOOSE").format({"species": _species_name(_egg.species_id)}), 14))
-	for adornment in Hatchery.adornments_for(_egg, _data.inventory):
+	for adornment in _usable():
 		var text := tr("INCUBATOR.ADORN_ROW").format({
 			"name": adornment.item_name,
 			"count": _data.inventory.count_of(adornment),
@@ -453,7 +464,10 @@ func _build_adornments() -> void:
 func _adornment_effect(adornment: AdornmentData) -> String:
 	match adornment.kind:
 		AdornmentData.Kind.ATRIBUTO:
-			var attr_key: String = CombatAttributes.AttributeType.keys()[adornment.attribute]
+			## Conteúdo inválido (atributo fora do enum) não quebra o passo.
+			var attr_key = CombatAttributes.AttributeType.find_key(adornment.attribute)
+			if attr_key == null:
+				return ""
 			return tr("INCUBATOR.ADORN_EFFECT_ATTR").format({"bonus": adornment.attribute_bonus, "attribute": tr("ATTR." + attr_key)})
 		AdornmentData.Kind.SKILL:
 			var ability_name := adornment.ability.ability_name if adornment.ability != null else ""
@@ -464,10 +478,16 @@ func _adornment_effect(adornment: AdornmentData) -> String:
 	return ""
 
 
-## O ovo escolhido pode receber adorno agora e há um na bolsa que serve.
+## O ovo escolhido (na incubadora, sem adorno, não pronto) tem um adorno da
+## bolsa que dá para aplicar agora.
 func _can_adorn() -> bool:
-	return _data != null and _egg != null and not Hatchery.is_ready(_egg) and _egg.adornment_id == &"" \
-			and not Hatchery.adornments_for(_egg, _data.inventory).is_empty()
+	return _data != null and _egg != null and not _usable().is_empty()
+
+
+func _usable() -> Array[AdornmentData]:
+	if _data == null or _egg == null:
+		return []
+	return Hatchery.usable_adornments(_data.hatchery, _egg, _data.inventory)
 
 
 func _egg_text(egg: EggState) -> String:

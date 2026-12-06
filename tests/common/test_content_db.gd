@@ -231,4 +231,7 @@ func test_validator_checks_adornments() -> void:
 	assert_str(text).contains("adorno 'bonus_zero' de atributo sem bonus positivo")
 	assert_str(text).contains("adorno 'skill_sem_habilidade' de skill sem habilidade")
 	assert_str(text).contains("adorno 'corte_zero' de chocar sem dias de corte")
-	assert_int(errors.size()).is_equal(6)
+	## Revisão da 3.3: id fora do padrão e tipo de efeito que não existe.
+	assert_str(text).contains("id invalido 'Id_Ruim'")
+	assert_str(text).contains("adorno 'kind_invalido' com tipo de efeito invalido 9")
+	assert_int(errors.size()).is_equal(8)

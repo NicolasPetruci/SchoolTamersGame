@@ -12,7 +12,8 @@ extends Node
 ## O Log é o PRIMEIRO autoload do project.godot e abre o arquivo em
 ## _enter_tree, para que os outros autoloads já consigam registrar no _ready.
 
-const CATEGORIES: Array[String] = ["combat", "net", "save", "story", "calendar", "content", "ui", "audio"]
+## "eggs": chocagem e adornos (Story 3.2/3.3).
+const CATEGORIES: Array[String] = ["combat", "net", "save", "story", "calendar", "content", "ui", "audio", "eggs"]
 ## Subpasta própria: o Godot grava os logs dele (godot*.log) em user://logs,
 ## e o limite de 5 arquivos vale só para os nossos.
 const LOG_DIR := "user://logs/game"

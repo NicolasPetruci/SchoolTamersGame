@@ -35,9 +35,9 @@ func remove_item(item: ItemData, quantity: int = 1) -> bool:
 		return false
 	for list in [healing_items, general_items, key_items]:
 		for stack in list:
-			if stack.item == item:
-				if stack.quantity < quantity:
-					return false
+			## Pilha do item sem o bastante (ex.: vazia num save antigo): tenta a
+			## próxima, para a remoção bater com o count_of (revisão da 3.3).
+			if stack.item == item and stack.quantity >= quantity:
 				stack.quantity -= quantity
 				if stack.quantity <= 0:
 					list.erase(stack)

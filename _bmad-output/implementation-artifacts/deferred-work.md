@@ -136,3 +136,9 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 - Ovo órfão (espécie que saiu do conteúdo) fica no save, sem contar e ocupando a incubadora. A migração da 4.1 deve descartá-lo com log.
 - A ligação do `main.gd` (`day_advanced` → `apply_day`, guardas de multiplayer e debug, estação só no solo) não tem teste automatizado: falta um harness do overworld além das fumaças.
 - Diálogo do curandeiro e avisos (camada 15) não entram no grupo `blocks_player_movement`: o avatar anda com eles abertos (pré-existente).
+
+## Deferred from: code review of 3-3-adornos-de-ovo (2026-12-05)
+
+- A bolsa (`InventoryData`) empilha, conta e tira itens por referência do objeto, não por id. Uma segunda instância do mesmo adorno (load com cache ignorado em profundidade, `duplicate()`) vira outra pilha, e `count_of(ContentDB.adornment(id))` não a enxerga. Hoje o save reaproveita o `.tres` externo (testado). Dar id a todo `ItemData` na 4.1/4.9 e comparar por id.
+- O ovo guarda só o `adornment_id`; o efeito de atributo e de skill é relido do `ContentDB` no nascimento. Mudar o `.tres` de um adorno no balanceamento muda o efeito de um adorno já aplicado. Decidir na migração do save (4.1) se o ovo grava o efeito.
+- O `ContentDB` registra conteúdo que falhou na validação (o boot só loga os erros), para todos os tipos. Quem usa o conteúdo precisa se proteger de valores fora do enum.

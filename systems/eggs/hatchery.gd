@@ -34,6 +34,7 @@ const ERR_NO_ADORNMENT := "HATCHERY.ERR_NO_ADORNMENT"
 const ERR_ADORNMENT_TYPE := "HATCHERY.ERR_ADORNMENT_TYPE"
 const ERR_HAS_ADORNMENT := "HATCHERY.ERR_HAS_ADORNMENT"
 const ERR_LAST_DAY := "HATCHERY.ERR_LAST_DAY"
+const ERR_NOT_IN_INCUBATOR := "HATCHERY.ERR_NOT_IN_INCUBATOR"
 
 
 static func is_valid_type(type: int) -> bool:
@@ -160,7 +161,7 @@ static func fits(egg: EggState, adornment: AdornmentData) -> bool:
 	return ContentDB.species(egg.species_id).types.has(adornment.creature_type)
 
 
-## Os adornos da bolsa que servem no ovo, sem repetir, em ordem de id.
+## Os adornos da bolsa que servem no ovo (pelo tipo), sem repetir, em ordem de id.
 static func adornments_for(egg: EggState, inventory: InventoryData) -> Array[AdornmentData]:
 	var found: Array[AdornmentData] = []
 	for stack in inventory.general_items:
@@ -171,12 +172,21 @@ static func adornments_for(egg: EggState, inventory: InventoryData) -> Array[Ado
 	return found
 
 
+## Os adornos da bolsa que dá para aplicar no ovo agora (servem e passam no
+## adornment_error). A tela só abre o passo com algum (revisão da 3.3).
+static func usable_adornments(state: HatcheryState, egg: EggState, inventory: InventoryData) -> Array[AdornmentData]:
+	return adornments_for(egg, inventory).filter(func(a: AdornmentData) -> bool: return adornment_error(state, egg, a, inventory) == "")
+
+
 ## "" se o adorno pode ir no ovo agora; senão, a chave do motivo.
 static func adornment_error(state: HatcheryState, egg: EggState, adornment: AdornmentData, inventory: InventoryData) -> String:
 	if egg == null or not state.eggs.has(egg):
 		return ERR_NO_EGG
 	if is_ready(egg):
 		return ERR_EGG_READY
+	## Ordem do UX: ovo → incubadora → adorno (decisão da revisão da 3.3).
+	if egg.incubator_type == EggState.NO_INCUBATOR:
+		return ERR_NOT_IN_INCUBATOR
 	if egg.adornment_id != &"":
 		return ERR_HAS_ADORNMENT
 	if adornment == null or inventory.count_of(adornment) <= 0:
@@ -194,7 +204,8 @@ static func apply_adornment(state: HatcheryState, egg: EggState, adornment: Ador
 	var problem := adornment_error(state, egg, adornment, inventory)
 	if problem != "":
 		return problem
-	inventory.remove_item(adornment)
+	if not inventory.remove_item(adornment):
+		return ERR_NO_ADORNMENT
 	egg.adornment_id = adornment.id
 	if adornment.kind == AdornmentData.Kind.CHOCAR:
 		egg.days_left = maxi(1, egg.days_left - adornment.hatch_days_cut)

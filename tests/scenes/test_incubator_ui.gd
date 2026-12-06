@@ -381,13 +381,14 @@ func test_no_adornment_row_and_escape_skip_without_applying() -> void:
 	_escape()
 	await get_tree().process_frame
 	assert_bool(ui.is_choosing_adornment()).is_false()
+	## Revisão da 3.3: aberto pelo botão, o Esc volta um passo (a incubadora).
+	assert_bool(ui.is_choosing_incubator()).is_true()
 	assert_str(egg.adornment_id).is_empty()
 	assert_int(data.inventory.count_of(ContentDB.adornment(&"entalhe_de_bestas"))).is_equal(1)
 
 
 func test_adornment_button_only_when_it_fits() -> void:
-	_give(&"lobo_negro_do_mar")
-	ui.open(data)
+	_place_lobo()
 	ui.rows()[0].pressed.emit()
 	assert_bool(ui.adornment_button().visible).is_false()
 	ui.go_back()
@@ -402,18 +403,55 @@ func test_adornment_button_only_when_it_fits() -> void:
 	assert_bool(ui.adornment_button().visible).is_false()
 
 
-func test_adornment_refusal_shows_reason() -> void:
+## Revisão da 3.3: o passo só abre com um adorno que dá para aplicar (um
+## Ninho num ovo de 1 dia não conta), e o botão segue a mesma regra.
+func test_unusable_adornment_does_not_open_the_step() -> void:
 	var egg := _give(&"tartaruga_de_cristal")
 	egg.days_left = 1
 	_bag([&"ninho_de_palha_de_golens"])
 	ui.open(data)
 	ui.rows()[0].pressed.emit()
-	ui.adornment_button().pressed.emit()
-	assert_array(_texts(ui.rows())).is_equal(["Ninho de Palha de Golens ×1 — Choca 1 dia antes", "Sem adorno"])
+	ui.rows()[T.GOLENS].pressed.emit()  ## aluga
+	ui.rows()[T.GOLENS].pressed.emit()  ## põe o ovo
+	assert_bool(ui.is_choosing_adornment()).is_false()
+	assert_str(ui.message_text()).is_equal("Tartaruga de Cristal na incubadora de Golens: 1 dia.")
 	ui.rows()[0].pressed.emit()
-	assert_bool(ui.is_choosing_adornment()).is_true()
-	assert_str(ui.message_text()).is_equal("O ovo já está no último dia.")
+	assert_bool(ui.adornment_button().visible).is_false()
 	assert_int(egg.days_left).is_equal(1)
+
+
+## Decisão da revisão: ovo fora da incubadora não mostra o botão "Adorno".
+func test_egg_outside_incubator_has_no_adornment_button() -> void:
+	_give(&"lobo_negro_do_mar")
+	_bag([&"entalhe_de_bestas"])
+	ui.open(data)
+	ui.rows()[0].pressed.emit()
+	assert_bool(ui.is_choosing_incubator()).is_true()
+	assert_bool(ui.adornment_button().visible).is_false()
+
+
+## Revisão da 3.3: o Esc depois de pôr o ovo volta à lista mantendo o "N dias",
+## como o "Sem adorno".
+func test_escape_after_placing_keeps_the_days_message() -> void:
+	_bag([&"entalhe_de_bestas"])
+	_place_lobo()
+	assert_bool(ui.is_choosing_adornment()).is_true()
+	_escape()
+	await get_tree().process_frame
+	assert_bool(ui.is_choosing_adornment()).is_false()
+	assert_bool(ui.is_choosing_incubator()).is_false()
+	assert_str(ui.message_text()).is_equal("Lobo Negro do Mar na incubadora de Bestas: 5 dias.")
+
+
+## Revisão da 3.3: atributo fora do enum (conteúdo inválido que o ContentDB
+## carregou mesmo assim) não quebra o passo.
+func test_invalid_attribute_does_not_break_the_step() -> void:
+	var broken := ContentDB.adornment(&"entalhe_de_bestas").duplicate() as AdornmentData
+	broken.attribute = 42
+	data.inventory.add_item(broken)
+	_place_lobo()
+	assert_bool(ui.is_choosing_adornment()).is_true()
+	assert_array(_texts(ui.rows())).is_equal(["Entalhe de Bestas ×1 — ", "Sem adorno"])
 
 
 func test_skill_adornment_row_text() -> void:
@@ -421,5 +459,6 @@ func test_skill_adornment_row_text() -> void:
 	_bag([&"amuleto_draconico"])
 	ui.open(data)
 	ui.rows()[0].pressed.emit()
-	ui.adornment_button().pressed.emit()
+	ui.rows()[T.DRACONICOS].pressed.emit()  ## aluga
+	ui.rows()[T.DRACONICOS].pressed.emit()  ## põe o ovo: abre o passo do adorno
 	assert_str(ui.rows()[0].text).is_equal("Amuleto Dracônico ×1 — Nasce com Sopro Quente")
