@@ -23,7 +23,7 @@ func test_level_up_applies_growth() -> void:
 	var vida_before := template.vida.max_value
 	var copy := CreatureFactory.from_species(&"slime", level_before + 2)
 	assert_int(copy.level).is_equal(level_before + 2)
-	assert_int(copy.vida.max_value).is_equal(vida_before + 2 * template.growth.vida_per_level)
+	assert_int(copy.vida.max_value).is_equal(vida_before + 2 * BalanceConfig.current().creature_vida_per_level)
 	# o modelo não subiu junto
 	assert_int(template.level).is_equal(level_before)
 	assert_int(template.vida.max_value).is_equal(vida_before)
@@ -78,3 +78,13 @@ func test_backfill_keeps_existing_id_and_ignores_unknown() -> void:
 	unknown.species = "Especie que nao existe"
 	assert_bool(CreatureFactory.backfill_species_id(unknown)).is_false()
 	assert_str(String(unknown.species_id)).is_empty()
+
+
+# --- XP coerente com o nível (Story 3.5) ---
+
+func test_new_creature_starts_with_the_xp_of_its_level() -> void:
+	assert_int(CreatureFactory.from_species(&"lobo_negro_do_mar", 5).current_xp).is_equal(1000)
+	assert_int(CreatureFactory.from_species(&"lobo_negro_do_mar").current_xp).is_equal(0)
+	## O modelo do slime já nasce no Nv 3.
+	var slime := CreatureFactory.from_species(&"slime")
+	assert_int(slime.current_xp).is_equal(XpCurve.total_for_level(slime.level))

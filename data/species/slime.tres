@@ -49,7 +49,6 @@ mana = SubResource("Resource_mana")
 
 [sub_resource type="Resource" id="Resource_growth"]
 script = ExtResource("7")
-vida_per_level = 3
 mana_per_level = 2
 
 [sub_resource type="Resource" id="Resource_ability_regen"]

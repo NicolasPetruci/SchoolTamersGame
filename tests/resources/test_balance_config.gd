@@ -36,6 +36,14 @@ func test_values_match_previous_constants() -> void:
 	assert_float(b.litter_chance).is_equal_approx(0.3, 0.0001)
 
 
+func test_progression_values_story_3_5() -> void:
+	var b := BalanceConfig.current()
+	assert_int(b.creature_xp_curve_factor).is_equal(50)
+	assert_int(b.enemy_xp_level_factor).is_equal(100)
+	assert_int(b.creature_vida_per_level).is_equal(2)
+	assert_int(b.creature_vigor_per_level).is_equal(1)
+
+
 func test_current_is_cached() -> void:
 	assert_object(BalanceConfig.current()).is_same(BalanceConfig.current())
 
