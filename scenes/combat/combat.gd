@@ -128,6 +128,11 @@ var player_bench: Array[CreatureData]:
 var _player_creatures_used: Dictionary:
 	get: return state.player_creatures_used
 	set(value): state.player_creatures_used = value
+## Quem subiu/evoluiu na última vitória (Story 3.5), para o banner:
+## [{"name", "level", "evolutions": [{"species", "stage"}]}].
+var _level_up_events: Array = []
+## Banner aberto no fim da vitória (null sem subida/evolução).
+var level_up_banner: LevelUpBanner
 var turn_order: Array[CombatUnit]:
 	get: return state.turn_order
 	set(value): state.turn_order = value
@@ -1535,7 +1540,12 @@ func _check_victory() -> bool:
 			child.queue_free()
 		if network_mode == "host":
 			_broadcast_state_to_client()
-		finished.emit(true)
+		## Subiu ou evoluiu (Story 3.5): o banner segura o fim da luta até o
+		## jogador fechar. Só no modo local; o coop segue só com o log.
+		if network_mode == "local" and not _level_up_events.is_empty():
+			_show_level_up_banner()
+		else:
+			finished.emit(true)
 		return true
 
 	if result == &"fled" or result == &"defeat":
@@ -1553,18 +1563,19 @@ func _check_victory() -> bool:
 
 	return false
 
-## Um inimigo de nivel N vale BalanceConfig.xp_percent_of_enemy_level (10%) do XP que o nivel N exige (ex: nivel 1 =
-## 10% de 100 = 10 XP), somado entre todos os inimigos da luta. Em modo local,
+## Um inimigo de nivel N vale XpCurve.victory_xp(N) = 10% de (N x 100) (FR31; ex:
+## nivel 1 = 10 XP), somado entre todos os inimigos da luta. Em modo local,
 ## esse total e' DIVIDIDO entre toda criatura NOSSA que participou em algum
 ## momento (a que comecou + qualquer uma trocada pra' dentro pela bolsa — ver
 ## _player_creatures_used/CombatController._handle_swap): 1 = xp cheio, 2 = metade,
 ## 3 = um terco. Fora do modo local (coop em rede), cada unidade sobrevivente
 ## ganha o total cheio, como sempre foi (nao ha' troca de criatura nesse modo).
 func _apply_victory_xp() -> void:
+	_level_up_events.clear()
 	var total_xp := 0
 	for u in units:
 		if u.team == TEAM_ENEMY:
-			total_xp += int(round(CreatureData.xp_required_for_level(u.creature.level) * BalanceConfig.current().xp_percent_of_enemy_level))
+			total_xp += XpCurve.victory_xp(u.creature.level)
 
 	if total_xp <= 0:
 		return
@@ -1588,10 +1599,38 @@ func _award_xp(creature: CreatureData, amount: int) -> void:
 		if creature.pending_attribute_points > 0:
 			msg += " Tem ponto(s) de atributo pra distribuir!"
 		_log(msg)
-		for stage_label in creature.last_evolutions:
-			_log("%s evolui para %s (%s)!" % [creature.creature_name, creature.species, stage_label])
+		var evolutions := _evolutions_of(creature)
+		for evo in evolutions:
+			_log("%s evolui para %s (%s)!" % [creature.creature_name, evo["species"], evo["stage"]])
+		if creature.last_revived:
+			_log("%s se levanta com 1 de Vida!" % creature.creature_name)
+		_level_up_events.append({"name": creature.creature_name, "level": creature.level, "evolutions": evolutions})
 	else:
 		_log("%s ganha %d XP." % [creature.creature_name, amount])
+
+
+## Estágios aplicados no último add_xp, com o nome de espécie de CADA estágio
+## (pular do 8 ao 16 aplica Desenvolvido e Alfa; o creature.species já é o do
+## último). São os últimos N estágios da linha até o atual.
+func _evolutions_of(creature: CreatureData) -> Array:
+	var out: Array = []
+	var count := creature.last_evolutions.size()
+	var line := creature.evolution_line
+	for i in count:
+		var stage_index := creature.evolution_stage_index - count + 1 + i
+		var species_name := creature.species
+		if line != null and stage_index >= 0 and stage_index < line.stages.size():
+			species_name = line.stages[stage_index].species_name
+		out.append({"species": species_name, "stage": creature.last_evolutions[i]})
+	return out
+
+
+## Mostra o banner de subida/evolução e só emite o fim da luta quando fecha.
+func _show_level_up_banner() -> void:
+	level_up_banner = LevelUpBanner.new()
+	add_child(level_up_banner)
+	level_up_banner.setup(_level_up_events)
+	level_up_banner.closed.connect(func() -> void: finished.emit(true), CONNECT_ONE_SHOT)
 
 ## Mistura a cor "de base" de uma celula com a cor do destaque atual (se
 ## houver) — assim uma pedra/arvore/unidade dentro do alcance continua

@@ -17,8 +17,11 @@ const SYNERGY_MAX := 3
 @export var effect_duration_turns: int = 3
 ## Ações bônus da bolsa (item ou troca) por combate.
 @export var bonus_actions_per_combat: int = 3
-## Fração do XP do nível do inimigo que vira XP de vitória.
+## Fração de (nível do inimigo × enemy_xp_level_factor) que vira XP de vitória
+## (FR31: 10% de nível × 100). Ver XpCurve.victory_xp.
 @export var xp_percent_of_enemy_level: float = 0.1
+## Multiplicador do nível do inimigo no XP de vitória (Story 3.5).
+@export var enemy_xp_level_factor: int = 100
 ## Multiplicador da "Fraqueza de categoria" do protótipo (vulnerabilidade).
 @export var category_weakness_multiplier: float = 1.5
 ## Fuga tem sucesso com 1d20 > este valor (ou 20 natural).
@@ -59,6 +62,15 @@ const SYNERGY_MAX := 3
 @export var wild_species_pool: Array[StringName] = [&"slime", &"lobo_sombrio", &"fera_vermelha"]
 ## Monstro que já começa no mapa (solo/host).
 @export var initial_wild_species: StringName = &"fera_vermelha"
+
+@export_group("Progressão")
+## Curva de XP das criaturas (Story 3.5, A10): chegar ao nível N custa
+## fator × N × (N − 1) de XP acumulada. Ver XpCurve.
+@export var creature_xp_curve_factor: int = 50
+## Vida e Vigor máximos ganhos a cada nível, iguais para toda espécie (GDD;
+## decisão do Project Lead, 2026-12-06). As energias seguem o GrowthData.
+@export var creature_vida_per_level: int = 2
+@export var creature_vigor_per_level: int = 1
 
 @export_group("Aluno")
 ## Dado dos pontos de atributo do aluno, na criação e a cada nível (1dN; FR25).

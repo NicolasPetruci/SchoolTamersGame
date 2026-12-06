@@ -7,7 +7,8 @@ extends RefCounted
 
 ## Cópia da espécie `id`, no nível `level` (0 ou não maior que o do modelo =
 ## nível do modelo). Subir de nível passa pelo level_up(): crescimento de
-## vida/vigor/energias, pontos de atributo e evolução. Id desconhecido → null.
+## vida/vigor/energias, pontos de atributo e evolução. O XP fica no piso do
+## nível (XpCurve). Id desconhecido → null.
 static func from_species(id: StringName, level: int = 0) -> CreatureData:
 	var template: CreatureData = ContentDB.species(id)
 	if template == null:
@@ -16,6 +17,9 @@ static func from_species(id: StringName, level: int = 0) -> CreatureData:
 	creature.species_id = id
 	while creature.level < level and creature.level_up():
 		pass
+	## XP do começo do nível (Story 3.5): não refaz o XP desde 0. O level_up
+	## já põe no piso; isto cobre o modelo que nasce acima do Nv 1 (slime Nv 3).
+	XpCurve.floor_xp(creature)
 	return creature
 
 

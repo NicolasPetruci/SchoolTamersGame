@@ -28,7 +28,8 @@ const ATTRIBUTE_BONUS_LEVELS := [5, 10, 15, 20, 25, 30]
 ## nao distribuidos. Aplicar com apply_attribute_point().
 @export var pending_attribute_points: int = 0
 
-## XP acumulado. Necessario para o nivel N: N * 100 (nivel 2 = 200, nivel 3 = 300...).
+## XP acumulado. Para o nivel N: 50 * N * (N - 1) (nivel 2 = 100, nivel 3 = 300,
+## nivel 5 = 1000); curva no BalanceConfig, conta no XpCurve (Story 3.5).
 @export var current_xp: int = 0
 
 const MAX_TYPES := 2
@@ -87,6 +88,9 @@ const MAX_ATTACKS := 6
 ## Preenchido durante o ultimo add_xp()/level_up() com os rotulos dos estagios
 ## de evolucao alcancados (o chamador usa isso pra logar). Efemero.
 var last_evolutions: Array[String] = []
+## true se o ultimo add_xp() levantou uma criatura caida (Story 3.5): ela
+## estava sem Vida, subiu de nivel e voltou com 1. Lido pelo log do combate.
+var last_revived: bool = false
 
 func is_alive() -> bool:
 	return not vida.is_empty()
@@ -103,35 +107,47 @@ func add_type(t: CreatureType.Type) -> bool:
 	types.append(t)
 	return true
 
-## XP total necessario (acumulado) para alcancar o nivel indicado.
-## Nivel 2 = 200, nivel 3 = 300, ... nivel N = N*100.
+## XP total necessario (acumulado) para alcancar o nivel indicado. Repasse
+## para o XpCurve, mantido para a bolsa e o add_xp nao mudarem de chamada.
 static func xp_required_for_level(target_level: int) -> int:
-	return target_level * 100
+	return XpCurve.total_for_level(target_level)
 
-## Sobe 1 nivel direto, ignorando XP (uso manual/debug). Ver add_xp() para o
-## fluxo normal do jogo.
+## Sobe 1 nivel direto, sem ganhar XP de luta (uso manual/debug e fabrica).
+## Ver add_xp() para o fluxo normal do jogo. O XP vai ao piso do nivel novo,
+## senao o proximo add_xp gastaria XP so' para cobrir o buraco (revisao 3.5).
 func level_up() -> bool:
 	if level >= MAX_LEVEL:
 		return false
 	level += 1
 	_apply_level_growth()
+	current_xp = maxi(current_xp, xp_required_for_level(level))
 	return true
 
 ## Adiciona XP e sobe quantos niveis o total acumulado permitir (pode subir
 ## mais de um nivel de uma vez). Retorna quantos niveis foram ganhos.
 func add_xp(amount: int) -> int:
 	last_evolutions.clear()
+	last_revived = false
+	var was_down := vida.is_empty()
 	current_xp += amount
 	var levels_gained := 0
 	while level < MAX_LEVEL and current_xp >= xp_required_for_level(level + 1):
 		level += 1
 		_apply_level_growth()
 		levels_gained += 1
+	## Caida que sobe volta com 1 de Vida (GDD), nao com o ganho de Vida maxima
+	## que o increase_max soma no atual.
+	if was_down and levels_gained > 0:
+		vida.current_value = 1
+		last_revived = true
 	return levels_gained
 
 func _apply_level_growth() -> void:
-	vida.increase_max(growth.vida_per_level)
-	vigor.increase_max(growth.vigor_per_level)
+	## Vida e Vigor iguais para toda especie (Story 3.5, decisao do Project
+	## Lead); as energias seguem o GrowthData da especie.
+	var balance := BalanceConfig.current()
+	vida.increase_max(balance.creature_vida_per_level)
+	vigor.increase_max(balance.creature_vigor_per_level)
 	energia.mana.increase_max(growth.mana_per_level)
 	energia.ki.increase_max(growth.ki_per_level)
 	energia.usos.increase_max(growth.usos_per_level)

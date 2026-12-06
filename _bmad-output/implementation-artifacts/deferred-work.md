@@ -120,6 +120,7 @@ Lista única do que o load do `.tres` remenda hoje, ou deixa de remendar. A migr
 | 3.2 | `CreatureData.hatch_climate` (−1) e `hatch_days` gravados em cada criatura do time | Nenhum: são valores da espécie copiados pela `CreatureFactory`; não usar para saber se algo é ovo | (sem remendo) |
 | 3.3 | `EggState.adornment_id` (ovo sem adorno). Adorno que saiu do `ContentDB`: o id fica no ovo, e a pilha da bolsa aponta para um `.tres` que não existe | O ovo sem o campo carrega vazio (sem adorno); no nascimento, adorno sumido não dá efeito (`Log.warn`). A pilha órfã na bolsa não tem remendo | `Hatchery._apply_birth_effect`; bolsa (sem remendo) |
 | 3.4 | `InventoryData.stable_creatures` (sem estábulo) | O `.tres` sem o campo carrega com o estábulo vazio; as guardadas passam pelo `backfill_species_id` no load, como o time | `player.gd` no load |
+| 3.5 | XP da curva linear velha (N × 100), abaixo do piso da curva nova; `GrowthData.vida_per_level`/`vigor_per_level` (campos removidos) | `XpCurve.floor_xp` no load sobe o XP ao piso do nível salvo (time + estábulo), sem baixar nível; os campos velhos do `GrowthData` são ignorados no load | `player.gd` no load |
 | — | Bônus de raça e sugestão de classe por número do `AttributeType` | Regra "valor novo no fim do enum" | `data/races`, `data/classes` |
 
 Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa continuar válido. O `STARTER_SPECIES` só vale para jogo novo.
@@ -153,3 +154,8 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 - A ligação no `main.gd` da 3.4 (time e não estábulo no combate, fechar o estábulo na luta e no aviso, backfill das guardadas no load) não tem teste automatizado: falta harness do overworld (mesmo adiado da 3.2).
 - "Trocar por {nome}" não distingue criaturas do time com o mesmo nome. Mostrar a posição se virar problema.
 - Ovo pronto de espécie que saiu do `ContentDB` (`ERR_NO_SPECIES`) não choca nem sai da incubadora pela tela (ovo pronto sempre choca, decisão da revisão da 3.4) e trava o tipo dela. Conteúdo removido é caso de save da 4.1.
+
+## Deferred from: code review of 3-5-xp-niveis-e-evolucao (2026-12-06)
+
+- O banner de subida/evolução espera clique ou tecla e não tem proteção headless: hoje nenhuma fumaça vence com subida (slime Nv 3 com 300 XP ganha 50 do lobo Nv 5), mas mudar o balanceamento ou os dados do smoke pode travar a corrida esperando o banner.
+- O piso de XP no load do `player.gd` (time + estábulo) não tem teste automatizado; só o `XpCurve.floor_xp` puro é testado. Falta harness do overworld (mesmo adiado da 3.2/3.4).

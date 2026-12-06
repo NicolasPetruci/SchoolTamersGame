@@ -64,8 +64,11 @@ func _ready() -> void:
 		StudentProgression.ensure_resources(data.student)
 		## Save de antes da 2.7: criatura sem species_id não ganha sinergia.
 		## Story 3.4: as guardadas no estábulo também.
+		## Story 3.5: XP da curva velha vai ao piso do nível e, se já paga
+		## níveis da curva nova, a criatura sobe no load.
 		for creature in data.inventory.tamed_creatures + data.inventory.stable_creatures:
 			CreatureFactory.backfill_species_id(creature)
+			XpCurve.settle(creature)
 		## Save de antes da 3.2: sem dia nem incubadora (dia 1, sem ovos).
 		Hatchery.ensure_state(data)
 	else:

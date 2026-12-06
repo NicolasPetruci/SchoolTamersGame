@@ -71,7 +71,7 @@ Métodos: `add_xp(amount) → níveis ganhos`, `level_up()`, `apply_attribute_po
 Seis `Stat`: mana, ki, usos, runas, bruxarias, feitiçarias. Cada criatura costuma usar uma ou duas.
 
 ### GrowthData
-Ganho por nível: `vida_per_level` (2), `vigor_per_level` (1) e um campo por energia (0).
+Ganho por nível de cada energia (um campo por energia, padrão 0). Vida e Vigor por nível são iguais para toda espécie e ficam no `BalanceConfig` (`creature_vida_per_level` = 2, `creature_vigor_per_level` = 1; Story 3.5).
 
 ### AttackData — `resources/attack/attack.gd` (`@tool`)
 
