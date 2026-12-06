@@ -153,3 +153,42 @@ func test_save_before_3_4_has_an_empty_stable() -> void:
 	var loaded := ResourceLoader.load("res://tests/fixtures/saves/player_ovo_antes_da_3_3.tres", "", ResourceLoader.CACHE_MODE_IGNORE) as PlayerData
 	assert_object(loaded).is_not_null()
 	assert_array(loaded.inventory.stable_creatures).is_empty()
+
+
+## Revisão da 3.4: guardar não deixa o time só com caídas.
+func test_store_refuses_the_last_creature_standing() -> void:
+	var c := _setup(["A", "B"], [])
+	c["B"].vida.current_value = 0
+	assert_str(Stable.store_error(inv, c["A"])).is_equal(Stable.ERR_LAST_ALIVE)
+	assert_str(Stable.store(inv, c["A"])).is_equal(Stable.ERR_LAST_ALIVE)
+	assert_array(_names(inv.tamed_creatures)).is_equal(["A", "B"])
+	assert_str(Stable.store(inv, c["B"])).is_empty()
+
+
+func test_swap_refuses_last_standing_for_a_fallen_one() -> void:
+	var c := _setup(["A", "B"], ["X", "Y"])
+	c["B"].vida.current_value = 0
+	c["X"].vida.current_value = 0
+	assert_str(Stable.swap(inv, c["A"], c["X"])).is_equal(Stable.ERR_LAST_ALIVE)
+	assert_array(_names(inv.tamed_creatures)).is_equal(["A", "B"])
+	## Trocar a de pé por outra de pé, ou uma caída por qualquer uma, pode.
+	assert_str(Stable.swap(inv, c["A"], c["Y"])).is_empty()
+	assert_str(Stable.swap(inv, c["B"], c["X"])).is_empty()
+
+
+func test_all_fallen_team_can_still_move() -> void:
+	var c := _setup(["A", "B"], ["X"])
+	c["A"].vida.current_value = 0
+	c["B"].vida.current_value = 0
+	c["X"].vida.current_value = 0
+	assert_str(Stable.store(inv, c["A"])).is_empty()
+	assert_str(Stable.swap(inv, c["B"], c["X"])).is_empty()
+
+
+func test_receive_ignores_null_and_owned_creatures() -> void:
+	var c := _setup(["A"], ["X"])
+	assert_bool(Stable.receive(inv, null)).is_false()
+	assert_bool(Stable.receive(inv, c["A"])).is_false()
+	assert_bool(Stable.receive(inv, c["X"])).is_false()
+	assert_array(_names(inv.tamed_creatures)).is_equal(["A"])
+	assert_array(_names(inv.stable_creatures)).is_equal(["X"])

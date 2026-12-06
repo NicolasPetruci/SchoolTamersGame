@@ -59,4 +59,7 @@ func test_team_order_decides_who_enters() -> void:
 func test_fallen_front_creature_gives_way_to_the_next_alive() -> void:
 	inv.tamed_creatures[0].vida.current_value = 0
 	var combat := _combat()
+	assert_int(_player_units(combat).size()).is_equal(1)
 	assert_str(_player_units(combat)[0].creature.creature_name).is_equal("Maré")
+	## A caída fica na reserva (só aparece na bolsa; a troca a recusa).
+	assert_array(_names(combat.state.player_bench)).is_equal(["Breu", "Pedra"])

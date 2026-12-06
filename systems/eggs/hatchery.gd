@@ -85,9 +85,9 @@ static func place(state: HatcheryState, egg: EggState, type: int) -> String:
 	return ""
 
 
-## Tira o ovo da incubadora (ele fica com o jogador e para de contar). Um ovo
-## pronto também sai (revisão da 3.2; desde a 3.4 ele choca mesmo com o time
-## cheio, então isso só serve para liberar o tipo sem chocar).
+## Tira o ovo da incubadora (ele fica com o jogador e para de contar). A regra
+## aceita ovo pronto (revisão da 3.2), mas desde a 3.4 a tela não oferece:
+## ovo pronto sempre choca (decisão da revisão da 3.4).
 static func remove(_state: HatcheryState, egg: EggState) -> void:
 	if egg != null:
 		egg.incubator_type = EggState.NO_INCUBATOR
@@ -122,7 +122,9 @@ static func on_day_advanced(state: HatcheryState, climate: int = -1) -> Array[Eg
 
 
 ## "" se o ovo pode chocar agora com esse nome; senão, a chave do motivo.
-static func hatch_error(state: HatcheryState, egg: EggState, creature_name: String, inventory: InventoryData) -> String:
+## O `_inventory` fica na assinatura: desde a 3.4 o time cheio não recusa (a
+## criatura vai para o estábulo), mas os chamadores continuam iguais.
+static func hatch_error(state: HatcheryState, egg: EggState, creature_name: String, _inventory: InventoryData) -> String:
 	if egg == null or not state.eggs.has(egg):
 		return ERR_NO_EGG
 	if not ContentDB.has_species(egg.species_id):

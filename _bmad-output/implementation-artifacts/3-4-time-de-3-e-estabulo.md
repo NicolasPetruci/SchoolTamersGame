@@ -4,7 +4,7 @@ baseline_commit: 87962299aad0053c2b2b889d4da881663c90cc58
 
 # Story 3.4: Time de 3 e estábulo
 
-Status: review
+Status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -109,6 +109,24 @@ so that eu monte o meu time.
   - [x] Teste de cena de combate (molde do `test_combat_student_scene.gd`): 3 no time + 1 no estábulo → 1 em campo, 2 na reserva; `move_to_front` muda quem entra.
   - [x] Save: ida e volta pelo `ResourceSaver` com criaturas no estábulo; o fixture pré-3.4 (`tests/fixtures/saves/player_ovo_antes_da_3_3.tres`) carrega com o estábulo vazio. Linha da 3.4 na tabela de save antigo do `deferred-work.md`.
   - [x] Suíte inteira, fumaças (hash), sem teste vermelho esquecido; registrar no Debug Log os testes que passaram de primeira.
+
+### Review Findings
+
+- [x] [Review][Decision] Ovo pronto não sai mais da incubadora pela tela — o `select_egg` leva todo ovo pronto ao nascimento; o caminho para o passo INCUBATOR (e o botão "Tirar") com ovo pronto só existia no ramo de time cheio, que saiu. A AC 3 diz "continua possível pelo botão de sempre", e o comentário do `Hatchery.remove` ainda fala disso. Com a espécie removida do `ContentDB` (`ERR_NO_SPECIES`, de antes), o ovo trava o tipo da incubadora para sempre (Lobo e Serpente dividem Bestas). Resolvido — Project Lead: ovo pronto sempre choca (comentário do `Hatchery.remove` corrigido; o ovo órfão foi adiado).
+- [x] [Review][Decision] O time pode ficar só com caídas — `Stable.store`/`swap` só impedem o time vazio; com [A viva, B caída], guardar A deixa o time sem ninguém de pé, e o esbarrão mostra "Seus monstros estao sem forcas. Procure o curandeiro." (o curandeiro cura também o estábulo, então não trava). Resolvido — Project Lead: recusar com motivo (`STABLE.ERR_LAST_ALIVE`, "O time precisa de pelo menos uma criatura de pé."; `Stable.store_error`/`swap_error`; trocar uma caída continua livre).
+- [x] [Review][Patch] Ação recusada fica no passo CREATURE, sem voltar ao LIST (AC 4: "toda ação … volta ao LIST"); com a criatura fora das duas listas, "Levar para o time" vira um botão morto [scenes/stable/stable_ui.gd `_finish`, `_build_actions`]
+- [x] [Review][Patch] As ações da tela e o `Stable.receive` não protegem contra nulo (`_data` nulo antes do `open`; `receive(inv, null)` põe nulo na lista e quebra `heal_all` e as linhas) [scenes/stable/stable_ui.gd ações; systems/eggs/stable.gd `receive`]
+- [x] [Review][Patch] Botão desabilitado ("Guardar no estábulo" com 1 criatura) entra no anel de foco: as setas param num botão que não faz nada [scenes/stable/stable_ui.gd `_link_focus`]
+- [x] [Review][Patch] Parâmetro `inventory` do `Hatchery.hatch_error` ficou sem uso (aviso UNUSED_PARAMETER) [systems/eggs/hatchery.gd `hatch_error`]
+- [x] [Review][Patch] As duas estações ficam a menos de 2×80 px: perto da incubadora, o E abre o estábulo (entra depois na árvore e recebe o input primeiro) [scenes/main/main.gd `_stable_cell`]
+- [x] [Review][Patch] Testes: os textos pt-BR das recusas `ERR_TEAM_FULL`/`ERR_NOT_IN_TEAM`/`ERR_NOT_IN_STABLE` pela tela; o anel do passo CREATURE; o teste da incubadora não confere o estábulo; o teste da caída na frente não confere a reserva [tests/scenes/test_stable_ui.gd, tests/scenes/test_incubator_ui.gd, tests/scenes/combat/test_combat_team_scene.gd]
+- [x] [Review][Defer] Nome de criatura com `{…}` é trocado pelo `String.format` (ex.: um nome `{other}` no "entrou no time no lugar de") [scenes/stable/stable_ui.gd; vale também para `INCUBATOR.HATCHED`] — deferred, pre-existing (padrão de `tr().format` do projeto; resolver junto com a validação de nome)
+- [x] [Review][Defer] Esbarrão de selvagem com o estábulo aberto: o aviso fecha a tela, ou o combate começa com o time no meio da edição [scenes/main/main.gd `_show_notice`] — deferred, pre-existing (mesmo comportamento da incubadora; o mundo não pausa com menu do mapa aberto)
+- [x] [Review][Defer] Pontos de atributo pendentes de uma criatura guardada não aparecem em lugar nenhum (a bolsa só mostra o time) [scenes/stable/stable_ui.gd, scenes/bag_ui/bag_ui.gd] — deferred, aba "Criaturas" do Caderno (Epic 4) / Story 3.5
+- [x] [Review][Defer] Nada impede a mesma criatura nas duas listas (só por save editado ou corrompido); `store`/`heal_all` passam a tratá-la em dobro [systems/eggs/stable.gd; scenes/player/player.gd] — deferred, validação de save da 4.1
+- [x] [Review][Defer] A ligação no `main.gd` (passar o time e não o estábulo ao combate, fechar o estábulo na luta e no aviso, backfill das guardadas no load) não tem teste: o teste de combate recebe o time direto e não falha se o main mandar a lista errada [scenes/main/main.gd, scenes/player/player.gd] — deferred, falta harness do overworld (mesmo adiado da 3.2)
+- [x] [Review][Defer] Ovo pronto de espécie que saiu do `ContentDB` (`ERR_NO_SPECIES`) não choca nem sai da incubadora pela tela e trava o tipo dela [scenes/incubator/incubator_ui.gd `select_egg`] — deferred, pre-existing (decisão "ovo pronto sempre choca"; conteúdo removido é caso de save da 4.1)
+- [x] [Review][Defer] "Trocar por {nome}" não distingue criaturas do time com o mesmo nome [scenes/stable/stable_ui.gd `_build_actions`] — deferred, baixo; mostrar a posição se virar problema
 
 ## Dev Notes
 
@@ -239,6 +257,10 @@ Claude Opus 5.5 (claude-opus-5-5)
 - **`player.gd`:** o `backfill_species_id` também roda nas guardadas.
 - **Save antigo:** linha da 3.4 na tabela do `deferred-work.md`.
 - **Resultado:** 742 testes passando (eram 705). O hash das fumaças não mudou (`6dbc93124bba5bb80fe9ffd2192308f3`): a célula nova do cenário não alterou as rolagens das fumaças.
+- **Revisão de código (2026-12-06):** 2 decisões, 6 correções, 7 adiados (no `deferred-work.md`), 13 descartados.
+  - Decisões: ovo pronto sempre choca (comentário do `Hatchery.remove` corrigido); guardar ou trocar não deixa o time só com caídas (`Stable.store_error`/`swap_error`, `STABLE.ERR_LAST_ALIVE`), com o botão desabilitado e o motivo na mensagem.
+  - Correções: recusa volta à lista com o motivo; guardas de nulo nas ações da tela e no `Stable.receive` (que também ignora criatura já do jogador); botão desabilitado fora do anel de foco; `_inventory` no `hatch_error`; estábulo na célula `(grid_size - 6, grid_size - 2)`, a mais de 2 × 80 px da incubadora e do curandeiro (teste novo `test_station_cells`); testes dos textos das recusas, do anel do passo CREATURE, do estábulo no teste da incubadora e da reserva com a caída na frente.
+  - Os testes da revisão foram escritos depois das correções (sem fase vermelha registrada); passaram de primeira. 756 testes; hash das fumaças inalterado.
 - **Sem teste automatizado:** a ligação no `main.gd` (estação no mapa, guardas e cura pelo curandeiro), por falta de harness do overworld, o mesmo adiado da 3.2. Fica no teste manual do fim do Epic 3.
 
 ### File List
@@ -256,6 +278,7 @@ Claude Opus 5.5 (claude-opus-5-5)
 - `tests/scenes/test_stable_ui.gd` (A), `.uid` (A)
 - `tests/scenes/test_stable_station.gd` (A), `.uid` (A)
 - `tests/scenes/combat/test_combat_team_scene.gd` (A), `.uid` (A)
+- `tests/scenes/test_station_cells.gd` (A), `.uid` (A) (revisão)
 - `tests/systems/eggs/test_hatchery.gd` (M)
 - `tests/scenes/test_incubator_ui.gd` (M)
 - `_bmad-output/implementation-artifacts/deferred-work.md` (M)
@@ -265,3 +288,4 @@ Claude Opus 5.5 (claude-opus-5-5)
 ## Change Log
 
 - 2026-12-06: Story 3.4 implementada (estábulo, time de 3 com ordem, ovo pronto com time cheio vai para o estábulo, tela e estação no mapa, cura do estábulo). 742 testes; hash das fumaças inalterado. Status: review.
+- 2026-12-06: Code review: 2 decisões resolvidas, 6 correções aplicadas, 7 adiados. 756 testes; hash inalterado. Status: done.

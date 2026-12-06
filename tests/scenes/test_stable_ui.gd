@@ -231,3 +231,91 @@ func test_reopen_refreshes_after_outside_change() -> void:
 	ui.open(data)
 	assert_int(ui.rows().size()).is_equal(2)
 	assert_str(ui.message_text()).is_empty()
+
+
+## Revisão da 3.4: a recusa também volta à lista, com o motivo em pt-BR.
+func test_refused_take_returns_to_list_with_reason() -> void:
+	_team(["Breu"])
+	var stored := _stable(["Pedra"])
+	ui.open(data)
+	ui.select_creature(stored[0])
+	## O time enche por fora (ex.: outra tela) enquanto o passo está aberto.
+	_team(["Maré", "Sal"])
+	ui.rows()[0].pressed.emit()
+	assert_bool(ui.is_choosing()).is_false()
+	assert_str(ui.message_text()).is_equal("Time cheio: troque uma do time.")
+	assert_object(_focus()).is_same(ui.rows()[3])
+
+
+func test_refused_take_of_missing_creature() -> void:
+	_team(["Breu"])
+	var stored := _stable(["Pedra"])
+	ui.open(data)
+	ui.select_creature(stored[0])
+	data.inventory.stable_creatures.clear()
+	ui.rows()[0].pressed.emit()
+	assert_bool(ui.is_choosing()).is_false()
+	assert_str(ui.message_text()).is_equal("Essa criatura não está no estábulo.")
+
+
+func test_refused_front_of_creature_no_longer_in_team() -> void:
+	var team := _team(["Breu", "Maré"])
+	ui.open(data)
+	ui.select_creature(team[1])
+	data.inventory.tamed_creatures.erase(team[1])
+	ui.move_chosen_to_front()
+	assert_bool(ui.is_choosing()).is_false()
+	assert_str(ui.message_text()).is_equal("Essa criatura não está no time.")
+
+
+func test_last_creature_standing_cannot_be_stored() -> void:
+	var team := _team(["Breu", "Maré"])
+	team[1].vida.current_value = 0
+	ui.open(data)
+	ui.select_creature(team[0])
+	assert_str(ui.message_text()).is_equal("O time precisa de pelo menos uma criatura de pé.")
+	var store: Button = ui.rows()[0]
+	assert_str(store.text).is_equal("Guardar no estábulo")
+	assert_bool(store.disabled).is_true()
+
+
+func test_swap_of_last_standing_for_fallen_is_disabled() -> void:
+	var team := _team(["Breu", "Maré", "Sal"])
+	team[1].vida.current_value = 0
+	team[2].vida.current_value = 0
+	var stored := _stable(["Pedra"])
+	stored[0].vida.current_value = 0
+	ui.open(data)
+	ui.select_creature(stored[0])
+	var rows: Array = ui.rows()
+	assert_bool(rows[0].disabled).is_true()
+	assert_bool(rows[1].disabled).is_false()
+	assert_object(_focus()).is_same(rows[1])
+
+
+func test_creature_step_ring_skips_disabled_buttons() -> void:
+	var team := _team(["Breu"])
+	ui.open(data)
+	ui.select_creature(team[0])
+	var back: Button = ui.back_button()
+	assert_object(back.get_node(back.focus_next)).is_same(back)
+	assert_object(back.get_node(back.focus_previous)).is_same(back)
+
+
+func test_creature_step_ring_wraps() -> void:
+	var team := _team(["Breu", "Maré"])
+	ui.open(data)
+	ui.select_creature(team[1])
+	var rows: Array = ui.rows()
+	var back: Button = ui.back_button()
+	assert_object(rows[0].get_node(rows[0].focus_previous)).is_same(back)
+	assert_object(rows[1].get_node(rows[1].focus_next)).is_same(back)
+	assert_object(back.get_node(back.focus_next)).is_same(rows[0])
+
+
+func test_actions_before_open_do_nothing() -> void:
+	ui.store_chosen()
+	ui.take_chosen()
+	ui.move_chosen_to_front()
+	ui.swap_chosen_with(null)
+	assert_bool(ui.is_open()).is_false()

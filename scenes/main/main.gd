@@ -180,8 +180,10 @@ func _incubator_cell() -> Vector2i:
 
 
 ## Célula da estação do estábulo (Story 3.4; sem pedra/árvore nem selvagem nela).
+## Revisão da 3.4: longe da incubadora e do curandeiro (mais de 2 × 80 px), para
+## o E perto de uma estação não abrir a outra.
 func _stable_cell() -> Vector2i:
-	return Vector2i(grid_size - 3, 9)
+	return Vector2i(grid_size - 6, grid_size - 2)
 
 
 ## Uma das telas das estações (incubadora ou estábulo) está aberta.

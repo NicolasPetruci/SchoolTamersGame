@@ -126,30 +126,38 @@ func select_creature(creature: CreatureData) -> void:
 		return
 	_chosen = creature
 	_message.text = ""
-	if _team().has(creature) and _team().size() <= 1:
-		_message.text = tr(Stable.ERR_LAST_IN_TEAM)
+	if _team().has(creature) and Stable.store_error(_data.inventory, creature) != "":
+		_message.text = tr(Stable.store_error(_data.inventory, creature))
 	elif _stored().has(creature) and _team_full():
 		_message.text = tr("STABLE.TEAM_FULL_HINT")
 	_go(Step.CREATURE)
 
 
 func move_chosen_to_front() -> void:
+	if _data == null or _chosen == null:
+		return
 	var creature := _chosen
 	_finish(creature, Stable.move_to_front(_data.inventory, creature), "STABLE.DONE_FRONT", {})
 
 
 func store_chosen() -> void:
+	if _data == null or _chosen == null:
+		return
 	var creature := _chosen
 	_finish(creature, Stable.store(_data.inventory, creature), "STABLE.DONE_STORE", {})
 
 
 func take_chosen() -> void:
+	if _data == null or _chosen == null:
+		return
 	var creature := _chosen
 	_finish(creature, Stable.take(_data.inventory, creature), "STABLE.DONE_TAKE", {})
 
 
 ## Troca a escolhida (do estábulo) por `team_creature`, que vai para o lugar dela.
 func swap_chosen_with(team_creature: CreatureData) -> void:
+	if _data == null or _chosen == null:
+		return
 	var creature := _chosen
 	var problem := Stable.swap(_data.inventory, team_creature, creature)
 	_finish(creature, problem, "STABLE.DONE_SWAP", {"other": team_creature.creature_name if team_creature != null else ""})
@@ -177,16 +185,17 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 ## Resultado de uma ação: a mensagem (sucesso ou motivo) e a volta à lista,
-## com o foco na criatura que mudou de lugar.
+## com o foco na criatura. A recusa também volta (revisão da 3.4: senão os
+## botões do passo podiam ficar mortos, com a lista mudada por fora).
 func _finish(creature: CreatureData, problem: String, done_key: String, extra: Dictionary) -> void:
 	if creature == null:
 		return
 	if problem != "":
 		_message.text = tr(problem)
-		return
-	var values := {"name": creature.creature_name}
-	values.merge(extra)
-	_message.text = tr(done_key).format(values)
+	else:
+		var values := {"name": creature.creature_name}
+		values.merge(extra)
+		_message.text = tr(done_key).format(values)
 	_chosen = null
 	_go(Step.LIST, _row_index(creature))
 
@@ -228,14 +237,17 @@ func _build_actions() -> void:
 		if team.find(_chosen) > 0:
 			_rows_box.add_child(_button(tr("STABLE.FRONT"), move_chosen_to_front))
 		var store := _button(tr("STABLE.STORE"), store_chosen)
-		## A última do time não sai (o motivo já está na mensagem).
-		store.disabled = team.size() <= 1
+		## A última do time (ou a última de pé) não sai; o motivo já está na mensagem.
+		store.disabled = Stable.store_error(_data.inventory, _chosen) != ""
 		_rows_box.add_child(store)
 	elif not _team_full():
 		_rows_box.add_child(_button(tr("STABLE.TAKE"), take_chosen))
 	else:
 		for member in team:
-			_rows_box.add_child(_button(tr("STABLE.SWAP").format({"name": member.creature_name}), func() -> void: swap_chosen_with(member)))
+			var swap := _button(tr("STABLE.SWAP").format({"name": member.creature_name}), func() -> void: swap_chosen_with(member))
+			## Trocar a última de pé por uma caída é recusado (revisão da 3.4).
+			swap.disabled = Stable.swap_error(_data.inventory, member, _chosen) != ""
+			_rows_box.add_child(swap)
 
 
 ## "Nome — Espécie · Nv N · Vida a/b" (+ "· caída" sem vida).
@@ -301,11 +313,13 @@ func _focus_step(index: int) -> void:
 		enabled[0].grab_focus()
 
 
-## Anel de foco só entre os controles do passo (o primeiro e o último dão a volta).
+## Anel de foco só entre os controles do passo (o primeiro e o último dão a
+## volta). Botão desabilitado fica fora (revisão da 3.4: as setas não param nele).
 func _link_focus() -> void:
 	var ring: Array[Control] = []
 	for row in rows():
-		ring.append(row)
+		if not row.disabled:
+			ring.append(row)
 	ring.append(_back)
 	var count := ring.size()
 	for i in count:

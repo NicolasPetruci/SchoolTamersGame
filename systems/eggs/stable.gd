@@ -8,18 +8,31 @@ const ERR_NOT_IN_TEAM := "STABLE.ERR_NOT_IN_TEAM"
 const ERR_NOT_IN_STABLE := "STABLE.ERR_NOT_IN_STABLE"
 const ERR_LAST_IN_TEAM := "STABLE.ERR_LAST_IN_TEAM"
 const ERR_TEAM_FULL := "STABLE.ERR_TEAM_FULL"
+## Revisão da 3.4: guardar ou trocar não deixa o time só com caídas.
+const ERR_LAST_ALIVE := "STABLE.ERR_LAST_ALIVE"
 
 ## As energias curadas junto com Vida e Vigor (os campos do EnergyPool).
 const ENERGY_POOLS: Array[String] = ["mana", "ki", "usos", "runas", "bruxarias", "feiticarias"]
 
 
-## Guarda a criatura do time no fim do estábulo. O time nunca fica vazio:
-## sem ninguém, não há quem entre em campo.
-static func store(inventory: InventoryData, creature: CreatureData) -> String:
+## "" se a criatura do time pode ser guardada; senão, o motivo. O time nunca
+## fica vazio (sem ninguém, não há quem entre em campo) nem perde a última
+## criatura de pé (revisão da 3.4: senão o esbarrão manda ao curandeiro).
+static func store_error(inventory: InventoryData, creature: CreatureData) -> String:
 	if creature == null or not inventory.tamed_creatures.has(creature):
 		return ERR_NOT_IN_TEAM
 	if inventory.tamed_creatures.size() <= 1:
 		return ERR_LAST_IN_TEAM
+	if _is_last_alive(inventory, creature):
+		return ERR_LAST_ALIVE
+	return ""
+
+
+## Guarda a criatura do time no fim do estábulo (regras no store_error).
+static func store(inventory: InventoryData, creature: CreatureData) -> String:
+	var problem := store_error(inventory, creature)
+	if problem != "":
+		return problem
 	inventory.tamed_creatures.erase(creature)
 	inventory.stable_creatures.append(creature)
 	return ""
@@ -39,14 +52,25 @@ static func take(inventory: InventoryData, creature: CreatureData) -> String:
 ## Troca uma do time por uma do estábulo, cada uma no lugar da outra: a ordem
 ## do time (quem entra em campo primeiro) não muda com a troca.
 static func swap(inventory: InventoryData, team_creature: CreatureData, stable_creature: CreatureData) -> String:
-	var team_index := inventory.tamed_creatures.find(team_creature) if team_creature != null else -1
-	if team_index < 0:
-		return ERR_NOT_IN_TEAM
-	var stable_index := inventory.stable_creatures.find(stable_creature) if stable_creature != null else -1
-	if stable_index < 0:
-		return ERR_NOT_IN_STABLE
+	var problem := swap_error(inventory, team_creature, stable_creature)
+	if problem != "":
+		return problem
+	var team_index := inventory.tamed_creatures.find(team_creature)
+	var stable_index := inventory.stable_creatures.find(stable_creature)
 	inventory.tamed_creatures[team_index] = stable_creature
 	inventory.stable_creatures[stable_index] = team_creature
+	return ""
+
+
+## "" se a troca pode ser feita; senão, o motivo. Trocar a última de pé por
+## uma caída é recusado; trocar uma caída por qualquer uma, não.
+static func swap_error(inventory: InventoryData, team_creature: CreatureData, stable_creature: CreatureData) -> String:
+	if team_creature == null or not inventory.tamed_creatures.has(team_creature):
+		return ERR_NOT_IN_TEAM
+	if stable_creature == null or not inventory.stable_creatures.has(stable_creature):
+		return ERR_NOT_IN_STABLE
+	if not stable_creature.is_alive() and _is_last_alive(inventory, team_creature):
+		return ERR_LAST_ALIVE
 	return ""
 
 
@@ -62,6 +86,10 @@ static func move_to_front(inventory: InventoryData, creature: CreatureData) -> S
 ## Criatura nova (nascimento): vai para o time se houver lugar; senão, para o
 ## estábulo. true se foi para o time.
 static func receive(inventory: InventoryData, creature: CreatureData) -> bool:
+	## Revisão da 3.4: nulo ou criatura que já é do jogador não entra (um nulo
+	## numa lista quebra a cura e as telas).
+	if creature == null or inventory.tamed_creatures.has(creature) or inventory.stable_creatures.has(creature):
+		return false
 	if inventory.add_creature(creature):
 		return true
 	inventory.stable_creatures.append(creature)
@@ -74,6 +102,16 @@ static func heal_all(inventory: InventoryData) -> void:
 	for list in [inventory.tamed_creatures, inventory.stable_creatures]:
 		for creature: CreatureData in list:
 			_heal(creature)
+
+
+## A criatura está de pé e é a única de pé no time.
+static func _is_last_alive(inventory: InventoryData, creature: CreatureData) -> bool:
+	if not creature.is_alive():
+		return false
+	for other in inventory.tamed_creatures:
+		if other != creature and other.is_alive():
+			return false
+	return true
 
 
 static func _heal(creature: CreatureData) -> void:
