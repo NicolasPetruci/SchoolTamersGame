@@ -3,8 +3,11 @@ extends Resource
 
 const MAX_TAMED_CREATURES := 3
 
-## 1. Monstros domados (ate 3)
+## 1. Monstros domados: o time (ate 3)
 @export var tamed_creatures: Array[CreatureData] = []
+## Criaturas guardadas no estábulo (Story 3.4), na ordem em que entraram. Sem
+## limite por enquanto. Save antigo (sem o campo) abre com o estábulo vazio.
+@export var stable_creatures: Array[CreatureData] = []
 ## 2. Itens de cura
 @export var healing_items: Array[ItemStackData] = []
 ## 3. Itens gerais

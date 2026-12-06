@@ -153,17 +153,23 @@ func test_empty_name_is_refused() -> void:
 	assert_int(hatched.size()).is_equal(0)
 
 
-func test_full_team_keeps_ready_egg_waiting() -> void:
+## Story 3.4: o ovo pronto choca mesmo com o time cheio, e a criatura vai
+## para o estábulo, com a mensagem dizendo isso.
+func test_full_team_hatches_to_the_stable() -> void:
 	for i in InventoryData.MAX_TAMED_CREATURES:
 		data.inventory.add_creature(CreatureFactory.from_species(&"slime"))
 	var lobo := _give(&"lobo_negro_do_mar")
 	lobo.days_left = 0
 	ui.open(data)
-	assert_array(_texts(ui.rows())).is_equal(["Lobo Negro do Mar — Pronto! (time cheio)"])
+	assert_array(_texts(ui.rows())).is_equal(["Lobo Negro do Mar — Pronto!"])
 	ui.rows()[0].pressed.emit()
-	assert_bool(ui.is_naming()).is_false()
-	assert_str(ui.message_text()).is_equal("Time cheio: o ovo espera até ter lugar.")
-	assert_array(data.hatchery.eggs).is_equal([lobo])
+	assert_bool(ui.is_naming()).is_true()
+	ui.set_creature_name("Breu")
+	var creature: CreatureData = ui.confirm_name()
+	assert_object(creature).is_not_null()
+	assert_array(data.inventory.stable_creatures).is_equal([creature])
+	assert_int(data.inventory.tamed_creatures.size()).is_equal(InventoryData.MAX_TAMED_CREATURES)
+	assert_str(ui.message_text()).is_equal("Breu nasceu e foi para o estábulo.")
 
 
 func test_focus_ring_wraps_on_list() -> void:
@@ -286,19 +292,18 @@ func test_rent_of_wrong_type_is_refused_before_renting() -> void:
 	assert_array(data.hatchery.rented_incubators).is_empty()
 
 
-## Time cheio: o ovo pronto abre o passo da incubadora para poder sair dela.
-func test_full_team_ready_egg_can_be_taken_out() -> void:
+## Story 3.4: o ovo pronto numa incubadora, com o time cheio, choca e libera
+## a incubadora (antes ele precisava sair dela para não travá-la).
+func test_full_team_ready_egg_in_incubator_hatches_and_frees_it() -> void:
 	for i in InventoryData.MAX_TAMED_CREATURES:
 		data.inventory.add_creature(CreatureFactory.from_species(&"slime"))
-	var lobo := _ready_in_bestas()
+	_ready_in_bestas()
 	ui.open(data)
 	ui.rows()[0].pressed.emit()
-	assert_bool(ui.is_choosing_incubator()).is_true()
-	assert_str(ui.message_text()).is_equal("Time cheio: o ovo espera até ter lugar.")
-	assert_bool(ui.remove_button().visible).is_true()
-	ui.remove_button().pressed.emit()
-	assert_int(lobo.incubator_type).is_equal(EggState.NO_INCUBATOR)
-	assert_bool(Hatchery.is_ready(lobo)).is_true()
+	assert_bool(ui.is_naming()).is_true()
+	ui.set_creature_name("Breu")
+	assert_object(ui.confirm_name()).is_not_null()
+	assert_object(Hatchery.occupant(data.hatchery, T.BESTAS)).is_null()
 
 
 func test_egg_of_removed_species_shows_reason_and_does_not_hatch() -> void:

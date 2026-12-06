@@ -132,18 +132,23 @@ func test_hatch_gives_named_creature_to_the_team() -> void:
 	assert_array(state.rented_incubators).is_equal([T.BESTAS])
 
 
-func test_full_team_keeps_the_egg_waiting() -> void:
+## Story 3.4: com o time cheio, a criatura nasce e vai para o estábulo.
+func test_full_team_sends_the_newborn_to_the_stable() -> void:
 	var inventory := InventoryData.new()
 	for i in InventoryData.MAX_TAMED_CREATURES:
 		inventory.add_creature(CreatureFactory.from_species(&"slime"))
+	var team_before := inventory.tamed_creatures.duplicate()
 	var lobo := _egg()
 	Hatchery.rent(state, T.BESTAS)
 	Hatchery.place(state, lobo, T.BESTAS)
 	_days(5)
-	assert_str(Hatchery.hatch_error(state, lobo, "Breu", inventory)).is_equal(Hatchery.ERR_TEAM_FULL)
-	assert_object(Hatchery.hatch(state, lobo, "Breu", inventory)).is_null()
-	assert_array(state.eggs).is_equal([lobo])
-	assert_bool(Hatchery.is_ready(lobo)).is_true()
+	assert_str(Hatchery.hatch_error(state, lobo, "Breu", inventory)).is_empty()
+	var creature := Hatchery.hatch(state, lobo, "Breu", inventory)
+	assert_object(creature).is_not_null()
+	assert_array(inventory.tamed_creatures).is_equal(team_before)
+	assert_array(inventory.stable_creatures).is_equal([creature])
+	assert_array(state.eggs).is_empty()
+	assert_object(Hatchery.occupant(state, T.BESTAS)).is_null()
 
 
 func test_add_egg_ignores_null_and_duplicates() -> void:

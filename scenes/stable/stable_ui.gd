@@ -1,0 +1,392 @@
+extends CanvasLayer
+## Tela do estábulo (Story 3.4, FR30): o time de 3 e as criaturas guardadas.
+## Passos: LIST (o time em ordem e as guardadas) → CREATURE (o que fazer com a
+## escolhida: pôr na frente, guardar, levar para o time ou trocar por uma do
+## time). A regra fica no Stable; esta tela só mostra e encaminha. Até o hub
+## da escola (4.3) abre pela estação do estábulo no mapa.
+##
+## Foco e entrada seguem o guia do project-context: foco guardado e devolvido,
+## anel só entre os controles do passo, mouse = foco, ui_cancel volta um passo
+## e fecha na lista, grupo blocks_player_movement enquanto aberta, largura
+## relida a cada abertura.
+
+enum Step { LIST, CREATURE }
+
+## Camada das telas do mapa (tabela do project-context: Caderno 12).
+const LAYER := 12
+const COLOR_BACKGROUND := Color("#141a2e")
+const COLOR_TEXT := Color("#f2ecdd")
+const COLOR_MUTED := Color("#9aa3bf")
+const COLOR_FOCUS := Color("#f2c14e")
+const WIDTH_FRACTION := 0.6
+const MOVEMENT_BLOCKER_GROUP := &"blocks_player_movement"
+
+var step: Step = Step.LIST
+
+var _data: PlayerData
+var _chosen: CreatureData
+var _open := false
+var _built := false
+var _previous_focus: Control
+var _panel: PanelContainer
+var _title: Label
+var _message: Label
+var _rows_box: VBoxContainer
+var _back: Button
+
+
+func _ready() -> void:
+	layer = LAYER
+	if not _built:
+		_build_ui()
+	visible = _open
+
+
+# --- Abrir e fechar ---
+
+func open(data: PlayerData) -> void:
+	if not _built:
+		_build_ui()
+	_data = data
+	if not _open and is_inside_tree():
+		var owner_focus := get_viewport().gui_get_focus_owner()
+		var keep := owner_focus != null and not _panel.is_ancestor_of(owner_focus) and not owner_focus.is_queued_for_deletion()
+		_previous_focus = owner_focus if keep else null
+	_open = true
+	visible = true
+	add_to_group(MOVEMENT_BLOCKER_GROUP)
+	_panel.custom_minimum_size = Vector2(_viewport_width() * WIDTH_FRACTION, 0)
+	_chosen = null
+	_message.text = ""
+	_go(Step.LIST)
+
+
+func close() -> void:
+	if not _open:
+		return
+	_open = false
+	visible = false
+	step = Step.LIST
+	_chosen = null
+	remove_from_group(MOVEMENT_BLOCKER_GROUP)
+	if is_instance_valid(_previous_focus) and not _previous_focus.is_queued_for_deletion() and _previous_focus.is_inside_tree() and _previous_focus.is_visible_in_tree() and _previous_focus.focus_mode != Control.FOCUS_NONE:
+		_previous_focus.grab_focus()
+	_previous_focus = null
+
+
+func is_open() -> bool:
+	return _open
+
+
+# --- API (UI e teste) ---
+
+## Os botões do passo (criaturas na lista; ações no passo da criatura).
+func rows() -> Array[Button]:
+	var buttons: Array[Button] = []
+	if _rows_box != null:
+		for child in _rows_box.get_children():
+			if child is Button and not child.is_queued_for_deletion():
+				buttons.append(child)
+	return buttons
+
+
+## Os textos que não são botão (cabeçalhos das seções e a linha do estábulo vazio).
+func section_texts() -> Array[String]:
+	var texts: Array[String] = []
+	if _rows_box != null:
+		for child in _rows_box.get_children():
+			if child is Label and not child.is_queued_for_deletion():
+				texts.append(child.text)
+	return texts
+
+
+func is_choosing() -> bool:
+	return step == Step.CREATURE
+
+
+func chosen() -> CreatureData:
+	return _chosen
+
+
+func message_text() -> String:
+	return _message.text
+
+
+func title_text() -> String:
+	return _title.text
+
+
+func back_button() -> Button:
+	return _back
+
+
+## Escolhe uma criatura (do time ou do estábulo) e abre as ações dela.
+func select_creature(creature: CreatureData) -> void:
+	if _data == null or not (_team().has(creature) or _stored().has(creature)):
+		return
+	_chosen = creature
+	_message.text = ""
+	if _team().has(creature) and _team().size() <= 1:
+		_message.text = tr(Stable.ERR_LAST_IN_TEAM)
+	elif _stored().has(creature) and _team_full():
+		_message.text = tr("STABLE.TEAM_FULL_HINT")
+	_go(Step.CREATURE)
+
+
+func move_chosen_to_front() -> void:
+	var creature := _chosen
+	_finish(creature, Stable.move_to_front(_data.inventory, creature), "STABLE.DONE_FRONT", {})
+
+
+func store_chosen() -> void:
+	var creature := _chosen
+	_finish(creature, Stable.store(_data.inventory, creature), "STABLE.DONE_STORE", {})
+
+
+func take_chosen() -> void:
+	var creature := _chosen
+	_finish(creature, Stable.take(_data.inventory, creature), "STABLE.DONE_TAKE", {})
+
+
+## Troca a escolhida (do estábulo) por `team_creature`, que vai para o lugar dela.
+func swap_chosen_with(team_creature: CreatureData) -> void:
+	var creature := _chosen
+	var problem := Stable.swap(_data.inventory, team_creature, creature)
+	_finish(creature, problem, "STABLE.DONE_SWAP", {"other": team_creature.creature_name if team_creature != null else ""})
+
+
+## Volta um passo; na lista, fecha.
+func go_back() -> void:
+	match step:
+		Step.LIST:
+			close()
+		_:
+			var creature := _chosen
+			_chosen = null
+			_message.text = ""
+			_go(Step.LIST, _row_index(creature))
+
+
+# --- Desenho ---
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _open or not event.is_action_pressed("ui_cancel"):
+		return
+	get_viewport().set_input_as_handled()
+	go_back()
+
+
+## Resultado de uma ação: a mensagem (sucesso ou motivo) e a volta à lista,
+## com o foco na criatura que mudou de lugar.
+func _finish(creature: CreatureData, problem: String, done_key: String, extra: Dictionary) -> void:
+	if creature == null:
+		return
+	if problem != "":
+		_message.text = tr(problem)
+		return
+	var values := {"name": creature.creature_name}
+	values.merge(extra)
+	_message.text = tr(done_key).format(values)
+	_chosen = null
+	_go(Step.LIST, _row_index(creature))
+
+
+func _go(next: Step, focus_index: int = 0) -> void:
+	step = next
+	_clear_rows()
+	_title.text = tr("STABLE.TITLE")
+	_back.text = tr("STABLE.CLOSE") if step == Step.LIST else tr("STABLE.BACK")
+	match step:
+		Step.LIST:
+			_build_list()
+		Step.CREATURE:
+			_build_actions()
+	_link_focus()
+	_focus_step(focus_index)
+
+
+func _build_list() -> void:
+	var team := _team()
+	_rows_box.add_child(_label(tr("STABLE.TEAM_HEADER").format({"count": team.size(), "max": InventoryData.MAX_TAMED_CREATURES}), 14))
+	for i in team.size():
+		var creature := team[i]
+		var text := tr("STABLE.TEAM_ROW").format({"pos": i + 1, "text": _creature_text(creature)})
+		_rows_box.add_child(_button(text, func() -> void: select_creature(creature)))
+	var stored := _stored()
+	_rows_box.add_child(_label(tr("STABLE.STORED_HEADER").format({"count": stored.size()}), 14))
+	if stored.is_empty():
+		var empty := _label(tr("STABLE.EMPTY"), 12)
+		empty.add_theme_color_override("font_color", COLOR_MUTED)
+		_rows_box.add_child(empty)
+	for creature in stored:
+		_rows_box.add_child(_button(_creature_text(creature), func() -> void: select_creature(creature)))
+
+
+func _build_actions() -> void:
+	var team := _team()
+	if team.has(_chosen):
+		if team.find(_chosen) > 0:
+			_rows_box.add_child(_button(tr("STABLE.FRONT"), move_chosen_to_front))
+		var store := _button(tr("STABLE.STORE"), store_chosen)
+		## A última do time não sai (o motivo já está na mensagem).
+		store.disabled = team.size() <= 1
+		_rows_box.add_child(store)
+	elif not _team_full():
+		_rows_box.add_child(_button(tr("STABLE.TAKE"), take_chosen))
+	else:
+		for member in team:
+			_rows_box.add_child(_button(tr("STABLE.SWAP").format({"name": member.creature_name}), func() -> void: swap_chosen_with(member)))
+
+
+## "Nome — Espécie · Nv N · Vida a/b" (+ "· caída" sem vida).
+func _creature_text(creature: CreatureData) -> String:
+	var text := tr("STABLE.ROW").format({
+		"name": creature.creature_name,
+		"species": _species_name(creature),
+		"level": creature.level,
+		"vida": creature.vida.current_value,
+		"max": creature.vida.max_value,
+	})
+	if not creature.is_alive():
+		text = tr("STABLE.ROW_FALLEN").format({"text": text})
+	return text
+
+
+func _species_name(creature: CreatureData) -> String:
+	if creature.species_id != &"":
+		var key := "EGG.SPECIES_" + String(creature.species_id).to_upper()
+		var text := tr(key)
+		if text != key:
+			return text
+	return creature.species
+
+
+## Índice da criatura na lista (time, depois as guardadas), para o foco.
+func _row_index(creature: CreatureData) -> int:
+	var team := _team()
+	if team.has(creature):
+		return team.find(creature)
+	var stored_index := _stored().find(creature)
+	return team.size() + stored_index if stored_index >= 0 else 0
+
+
+func _team() -> Array[CreatureData]:
+	return _data.inventory.tamed_creatures if _data != null else ([] as Array[CreatureData])
+
+
+func _stored() -> Array[CreatureData]:
+	return _data.inventory.stable_creatures if _data != null else ([] as Array[CreatureData])
+
+
+func _team_full() -> bool:
+	return _team().size() >= InventoryData.MAX_TAMED_CREATURES
+
+
+## Foco no item do índice pedido; se ele estiver desabilitado, no primeiro
+## habilitado; sem nenhum, no Voltar/Fechar.
+func _focus_step(index: int) -> void:
+	var enabled: Array[Button] = []
+	for row in rows():
+		if not row.disabled:
+			enabled.append(row)
+	var buttons := rows()
+	if not buttons.is_empty():
+		var wanted := buttons[clampi(index, 0, buttons.size() - 1)]
+		if not wanted.disabled:
+			wanted.grab_focus()
+			return
+	if enabled.is_empty():
+		_back.grab_focus()
+	else:
+		enabled[0].grab_focus()
+
+
+## Anel de foco só entre os controles do passo (o primeiro e o último dão a volta).
+func _link_focus() -> void:
+	var ring: Array[Control] = []
+	for row in rows():
+		ring.append(row)
+	ring.append(_back)
+	var count := ring.size()
+	for i in count:
+		var control := ring[i]
+		var prev := control.get_path_to(ring[(i - 1 + count) % count])
+		var next := control.get_path_to(ring[(i + 1) % count])
+		control.focus_neighbor_top = prev
+		control.focus_neighbor_bottom = next
+		control.focus_neighbor_left = prev
+		control.focus_neighbor_right = next
+		control.focus_previous = prev
+		control.focus_next = next
+
+
+func _clear_rows() -> void:
+	for child in _rows_box.get_children():
+		_rows_box.remove_child(child)
+		child.queue_free()
+
+
+func _viewport_width() -> float:
+	return get_viewport().get_visible_rect().size.x if is_inside_tree() else 1280.0
+
+
+func _build_ui() -> void:
+	_built = true
+	var shade := ColorRect.new()
+	shade.color = Color(0, 0, 0, 0.5)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(shade)
+
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+	_panel = PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = COLOR_BACKGROUND
+	style.set_corner_radius_all(6)
+	style.set_content_margin_all(16)
+	_panel.add_theme_stylebox_override("panel", style)
+	center.add_child(_panel)
+
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	_panel.add_child(column)
+	_title = _label("", 20)
+	_title.add_theme_color_override("font_color", COLOR_FOCUS)
+	column.add_child(_title)
+	_rows_box = VBoxContainer.new()
+	_rows_box.add_theme_constant_override("separation", 4)
+	column.add_child(_rows_box)
+
+	_message = _label("", 12)
+	_message.add_theme_color_override("font_color", COLOR_MUTED)
+	column.add_child(_message)
+
+	var nav := HBoxContainer.new()
+	nav.add_theme_constant_override("separation", 12)
+	column.add_child(nav)
+	_back = _button(tr("STABLE.BACK"), go_back)
+	nav.add_child(_back)
+
+
+func _label(text: String, size: int) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_color_override("font_color", COLOR_TEXT)
+	return label
+
+
+func _button(text: String, callback: Callable) -> Button:
+	var btn := Button.new()
+	btn.text = text
+	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	btn.custom_minimum_size = Vector2(120, 30)
+	btn.focus_mode = Control.FOCUS_ALL
+	btn.add_theme_color_override("font_focus_color", COLOR_FOCUS)
+	btn.add_theme_color_override("font_hover_color", COLOR_FOCUS)
+	btn.mouse_entered.connect(func() -> void:
+		if btn.is_visible_in_tree() and not btn.disabled:
+			btn.grab_focus())
+	btn.pressed.connect(callback)
+	return btn

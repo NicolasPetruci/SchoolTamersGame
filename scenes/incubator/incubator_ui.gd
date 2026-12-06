@@ -212,9 +212,8 @@ func set_creature_name(value: String) -> void:
 		_name_edit.text = value
 
 
-## Escolhe o ovo da lista: pronto → nascimento (se houver lugar no time);
-## senão → escolher a incubadora. Pronto com o time cheio: se está numa
-## incubadora, abre o passo dela para poder tirá-lo (e liberar o tipo).
+## Escolhe o ovo da lista: pronto → nascimento (com o time cheio, a criatura
+## vai para o estábulo, Story 3.4); senão → escolher a incubadora.
 func select_egg(egg: EggState) -> void:
 	if _data == null or not _data.hatchery.eggs.has(egg):
 		return
@@ -223,13 +222,6 @@ func select_egg(egg: EggState) -> void:
 		if not ContentDB.has_species(egg.species_id):
 			_message.text = tr(Hatchery.ERR_NO_SPECIES)
 			_go(Step.LIST, _data.hatchery.eggs.find(egg))
-			return
-		if _team_full():
-			_message.text = tr(Hatchery.ERR_TEAM_FULL)
-			if egg.incubator_type != EggState.NO_INCUBATOR:
-				_go(Step.INCUBATOR, egg.incubator_type)
-			else:
-				_go(Step.LIST, _data.hatchery.eggs.find(egg))
 			return
 		_start_hatching()
 		return
@@ -318,7 +310,8 @@ func confirm_name() -> CreatureData:
 		_message.text = tr("INCUBATOR.HATCH_FAILED")
 		return null
 	_egg = null
-	_message.text = tr("INCUBATOR.HATCHED").format({"name": creature.creature_name})
+	var hatched_key := "INCUBATOR.HATCHED_TO_STABLE" if _data.inventory.stable_creatures.has(creature) else "INCUBATOR.HATCHED"
+	_message.text = tr(hatched_key).format({"name": creature.creature_name})
 	GameEvents.egg_hatched.emit(egg, creature)
 	_go(Step.LIST)
 	return creature
@@ -500,7 +493,7 @@ func _egg_text(egg: EggState) -> String:
 func _egg_base_text(egg: EggState) -> String:
 	var species := _species_name(egg.species_id)
 	if Hatchery.is_ready(egg):
-		return tr("INCUBATOR.EGG_READY_FULL" if _team_full() else "INCUBATOR.EGG_READY").format({"species": species})
+		return tr("INCUBATOR.EGG_READY").format({"species": species})
 	var inside := egg.incubator_type != EggState.NO_INCUBATOR
 	var key := "INCUBATOR.EGG_IN" if inside else "INCUBATOR.EGG_OUT"
 	if egg.days_left == 1:
@@ -561,10 +554,6 @@ func _link_focus() -> void:
 
 func _refresh_confirm() -> void:
 	_confirm.disabled = StarterEggs.name_error(creature_name) != ""
-
-
-func _team_full() -> bool:
-	return _data != null and _data.inventory.tamed_creatures.size() >= InventoryData.MAX_TAMED_CREATURES
 
 
 func _species_name(species_id: StringName) -> String:

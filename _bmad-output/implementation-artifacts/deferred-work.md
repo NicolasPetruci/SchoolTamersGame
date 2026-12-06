@@ -119,6 +119,7 @@ Lista única do que o load do `.tres` remenda hoje, ou deixa de remendar. A migr
 | 3.2 | `PlayerData.calendar` e `PlayerData.hatchery` (sem dia, ovos nem aluguéis). O `.tres` antigo pode vir sem os campos (fica o padrão do script) ou com nulo | `Hatchery.ensure_state` cria dia 1, sem ovos e sem aluguéis | `player.gd` no load e no jogo novo |
 | 3.2 | `CreatureData.hatch_climate` (−1) e `hatch_days` gravados em cada criatura do time | Nenhum: são valores da espécie copiados pela `CreatureFactory`; não usar para saber se algo é ovo | (sem remendo) |
 | 3.3 | `EggState.adornment_id` (ovo sem adorno). Adorno que saiu do `ContentDB`: o id fica no ovo, e a pilha da bolsa aponta para um `.tres` que não existe | O ovo sem o campo carrega vazio (sem adorno); no nascimento, adorno sumido não dá efeito (`Log.warn`). A pilha órfã na bolsa não tem remendo | `Hatchery._apply_birth_effect`; bolsa (sem remendo) |
+| 3.4 | `InventoryData.stable_creatures` (sem estábulo) | O `.tres` sem o campo carrega com o estábulo vazio; as guardadas passam pelo `backfill_species_id` no load, como o time | `player.gd` no load |
 | — | Bônus de raça e sugestão de classe por número do `AttributeType` | Regra "valor novo no fim do enum" | `data/races`, `data/classes` |
 
 Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa continuar válido. O `STARTER_SPECIES` só vale para jogo novo.

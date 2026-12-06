@@ -35,7 +35,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 
 generated: 2026-11-29
-last_updated: 2026-12-05
+last_updated: 2026-12-06
 project: School Tamers
 project_key: NOKEY
 tracking_system: file-system
@@ -68,7 +68,7 @@ development_status:
   3-1-escolher-o-ovo-inicial: done
   3-2-chocagem-por-dias-clima-e-incubadora: done
   3-3-adornos-de-ovo: done
-  3-4-time-de-3-e-estabulo: backlog
+  3-4-time-de-3-e-estabulo: review
   3-5-xp-niveis-e-evolucao: backlog
   epic-3-retrospective: optional
   epic-4: backlog

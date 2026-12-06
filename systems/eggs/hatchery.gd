@@ -26,7 +26,6 @@ const ERR_WRONG_TYPE := "HATCHERY.ERR_WRONG_TYPE"
 const ERR_OCCUPIED := "HATCHERY.ERR_OCCUPIED"
 const ERR_EGG_READY := "HATCHERY.ERR_EGG_READY"
 const ERR_NOT_READY := "HATCHERY.ERR_NOT_READY"
-const ERR_TEAM_FULL := "HATCHERY.ERR_TEAM_FULL"
 ## A espécie do ovo saiu do conteúdo (save antigo): não choca, com motivo.
 const ERR_NO_SPECIES := "HATCHERY.ERR_NO_SPECIES"
 ## Adornos (Story 3.3).
@@ -87,8 +86,8 @@ static func place(state: HatcheryState, egg: EggState, type: int) -> String:
 
 
 ## Tira o ovo da incubadora (ele fica com o jogador e para de contar). Um ovo
-## pronto também sai e espera na mão: com o time cheio, ele não pode travar a
-## incubadora do tipo (Lobo e Serpente dividem a de Bestas — revisão da 3.2).
+## pronto também sai (revisão da 3.2; desde a 3.4 ele choca mesmo com o time
+## cheio, então isso só serve para liberar o tipo sem chocar).
 static func remove(_state: HatcheryState, egg: EggState) -> void:
 	if egg != null:
 		egg.incubator_type = EggState.NO_INCUBATOR
@@ -130,13 +129,12 @@ static func hatch_error(state: HatcheryState, egg: EggState, creature_name: Stri
 		return ERR_NO_SPECIES
 	if not is_ready(egg):
 		return ERR_NOT_READY
-	if inventory.tamed_creatures.size() >= InventoryData.MAX_TAMED_CREATURES:
-		return ERR_TEAM_FULL
 	return StarterEggs.name_error(creature_name)
 
 
 ## Choca o ovo pronto: a criatura nasce pela CreatureFactory com o nome e entra
-## no time; o ovo sai e a incubadora fica livre. null se hatch_error recusa.
+## no time, ou no estábulo com o time cheio (Story 3.4); o ovo sai e a
+## incubadora fica livre. null se hatch_error recusa.
 ## Quem chama emite GameEvents.egg_hatched.
 static func hatch(state: HatcheryState, egg: EggState, creature_name: String, inventory: InventoryData) -> CreatureData:
 	if hatch_error(state, egg, creature_name, inventory) != "":
@@ -146,8 +144,7 @@ static func hatch(state: HatcheryState, egg: EggState, creature_name: String, in
 		return null
 	creature.creature_name = creature_name.strip_edges()
 	_apply_birth_effect(creature, egg.adornment_id)
-	if not inventory.add_creature(creature):
-		return null
+	Stable.receive(inventory, creature)
 	state.eggs.erase(egg)
 	return creature
 
