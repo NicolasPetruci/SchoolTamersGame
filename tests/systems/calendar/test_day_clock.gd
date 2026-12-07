@@ -68,7 +68,8 @@ func test_egg_saved_before_3_3_has_no_adornment() -> void:
 	assert_int(loaded.hatchery.eggs[0].days_left).is_equal(3)
 
 
-## Story 3.3: ida e volta pelo save (como o SaveManager) mantém o adorno no
+## Story 3.3: ida e volta pelo .tres do protótipo (o caminho da importação
+## da 4.1; o JSON tem o seu teste no test_save_serializer) mantém o adorno no
 ## ovo e o da bolsa como o mesmo do ContentDB (a bolsa empilha por referência).
 func test_save_round_trip_keeps_adornments() -> void:
 	var data := PlayerData.new()

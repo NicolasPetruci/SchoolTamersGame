@@ -35,7 +35,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 
 generated: 2026-11-29
-last_updated: 2026-12-06
+last_updated: 2026-12-07
 project: School Tamers
 project_key: NOKEY
 tracking_system: file-system
@@ -64,15 +64,15 @@ development_status:
   2-6-repertorio-de-10-skills-e-4-ativas: done
   2-7-sinergia-especie-classe: done
   epic-2-retrospective: done
-  epic-3: in-progress
+  epic-3: done
   3-1-escolher-o-ovo-inicial: done
   3-2-chocagem-por-dias-clima-e-incubadora: done
   3-3-adornos-de-ovo: done
   3-4-time-de-3-e-estabulo: done
   3-5-xp-niveis-e-evolucao: done
-  epic-3-retrospective: optional
-  epic-4: backlog
-  4-1-save-em-json-versionado: backlog
+  epic-3-retrospective: done
+  epic-4: in-progress
+  4-1-save-em-json-versionado: done
   4-2-calendario-com-dias-periodos-e-semanas: backlog
   4-3-hub-da-escola-saida-e-volta: backlog
   4-4-agendador-de-beats-da-historia: backlog

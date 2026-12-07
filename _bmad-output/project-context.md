@@ -94,6 +94,15 @@ Modelos: `scenes/repertoire/repertoire_ui.gd`, `scenes/combat/student_action_men
 - **Camada e largura:** respeitar a tabela de camadas acima e recalcular a largura a cada abertura, nunca uma vez só.
 - **Testes:** cobrir foco inicial, anel (o primeiro e o último dão a volta), `ui_cancel` e devolução do foco. Comparar textos com literais em pt_BR, nunca `tr(chave)` com `tr(chave)`.
 
+**Tela por cima de outra (retro do Epic 3: problema em 4 de 5 stories)**
+
+Vale para toda tela, banner ou aviso que abre sobre outra UI (combate, bolsa, estação, mapa).
+- **Mouse:** o fundo da tela de cima é um `Control` com `MOUSE_FILTER_STOP` cobrindo a área toda. Sem isso, o clique cai na grade ou nos botões de baixo e nunca vira `_unhandled_input` (caso do banner da 3.5). O clique que fecha é tratado no `gui_input` desse fundo. A roda do mouse não fecha nada.
+- **Teclado:** a tecla que confirma ou fecha uma tela de cima é lida no `_input`, antes da GUI, com `set_input_as_handled()`. Ao abrir, chamar `get_viewport().gui_release_focus()` (ou dar foco a um item da própria tela), para o Enter não apertar o botão com foco embaixo.
+- **Abrir:** só abrir se nenhuma outra tela estiver aberta. O overworld já confere isso (`_can_open_station`/`_station_ui_open`). Teclas de debug e atalhos (N, G, H, E) também respeitam essa regra.
+- **Base comum:** antes da 4.7 (Caderno) haverá uma base de tela modal com essas regras. Telas novas herdam dela em vez de repetir o código (item de ação da retro do Epic 3).
+- **Testes:** o headless não faz picking de mouse na GUI: `gui_get_hovered_control()` fica nulo com `push_input` e com `Input.parse_input_event`. Testar o filtro STOP e o `gui_input` do fundo, e as teclas pelo `get_viewport().push_input`, nunca chamando o handler direto. O clique de verdade entra no teste manual.
+
 ### Performance Rules
 
 - Meta: **≤ 16,6 ms por frame** no combate de 20×20 com 5 unidades e luzes Lit, e no overworld.

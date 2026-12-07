@@ -21,7 +21,7 @@ A UI é montada inteiramente por código em `_build_ui()`; os `.tscn` só declar
 | Linguagem | GDScript tipado | `class_name` em quase todas as classes |
 | Iluminação | Addon Lit 1.1.2 | `LitCanvasModulate`, `LitPointLight2D`, shader `lit_receiver_fast` |
 | Rede | ENet + `@rpc` | porta 8910, 1 cliente |
-| Save | `ResourceSaver`/`ResourceLoader` | `user://saves/slot_{0..2}.tres` |
+| Save | JSON versionado (`systems/save/`, Story 4.1) | `user://saves/slot_{1..3}.json` (+ `.bak`) |
 | Física | 2D padrão (overworld); Jolt configurado para 3D | colisão por `CharacterBody2D`/`StaticBody2D` |
 | Render Windows | D3D12 | |
 
@@ -90,7 +90,7 @@ Ver [combat-system.md](./combat-system.md) para as regras completas. Arquitetura
 
 ## 9. Persistência
 
-`SaveManager.save_game(slot, posição)` cria um `SaveGameData` com `GameState.player.duplicate(true)`, a posição no overworld e `saved_at_unix`. Load usa `CACHE_MODE_IGNORE`. O resumo do slot mostra a criatura líder, nível e data/hora. Opções (volume/tela cheia) **não** são persistidas.
+Desde a Story 4.1 o save é JSON por id em `user://saves/slot_{1..3}.json` = `{save_version, saved_at, player, overworld_position}`. O autoload `SaveManager` repassa para o `SaveService` (`systems/save/`): grava num `.tmp`, guarda o anterior em `.bak` e mostra o slot ilegível como "Página rasgada" (com "Usar o backup" quando o `.bak` é bom). O `SaveSerializer` converte o `PlayerData` (conteúdo só por id; criatura refeita pela espécie no nível) e o `SaveMigrator` leva saves velhos à versão atual. Os `slot_{0..2}.tres` do protótipo são importados uma vez (viram `.tres.old`). O resumo do slot mostra a criatura líder, nível e data/hora. Opções (volume/tela cheia) **não** são persistidas.
 
 ## 10. Testes, build e deploy
 

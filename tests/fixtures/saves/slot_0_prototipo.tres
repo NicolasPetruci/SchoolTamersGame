@@ -1,0 +1,188 @@
+[gd_resource type="Resource" script_class="SaveGameData" format=3]
+
+[ext_resource type="Script" path="res://resources/calendar/calendar_state.gd" id="1_hg0t8"]
+[ext_resource type="Script" path="res://resources/egg/egg_state.gd" id="2_31ow7"]
+[ext_resource type="Script" path="res://resources/egg/hatchery_state.gd" id="3_aog08"]
+[ext_resource type="Script" path="res://resources/item_stack/item_stack.gd" id="4_kl2lw"]
+[ext_resource type="Resource" path="res://resources/healing_item/exemplo_pocao_pequena.tres" id="5_nyhsm"]
+[ext_resource type="Resource" path="res://resources/key_item/tocha.tres" id="6_07aoq"]
+[ext_resource type="Resource" path="res://resources/key_item/exemplo_chave_antiga.tres" id="7_7cux4"]
+[ext_resource type="Script" path="res://resources/inventory/inventory.gd" id="8_8ywqm"]
+[ext_resource type="Script" path="res://resources/creature/creature.gd" id="9_1v7y5"]
+[ext_resource type="Script" path="res://resources/attack/attack.gd" id="10_hv78j"]
+[ext_resource type="Script" path="res://resources/combat_attributes/combat_attributes.gd" id="11_uty28"]
+[ext_resource type="Script" path="res://resources/defense/defense.gd" id="12_qlq2v"]
+[ext_resource type="Script" path="res://resources/stat/stat.gd" id="13_qtjn2"]
+[ext_resource type="Script" path="res://resources/energy_pool/energy_pool.gd" id="14_50ssl"]
+[ext_resource type="Resource" path="res://resources/evolution/exemplo_dragao_do_fim.tres" id="15_1s53a"]
+[ext_resource type="Script" path="res://resources/growth/growth.gd" id="16_km4dq"]
+[ext_resource type="Resource" path="res://resources/passive_trait/portal_do_fim.tres" id="17_hd5v7"]
+[ext_resource type="Script" path="res://resources/ability/ability.gd" id="18_ppeop"]
+[ext_resource type="Script" path="res://resources/player/player.gd" id="19_dgwu0"]
+[ext_resource type="Script" path="res://resources/save/save_game_data.gd" id="20_2fknh"]
+
+[sub_resource type="Resource" id="Resource_4cet7"]
+script = ExtResource("1_hg0t8")
+
+[sub_resource type="Resource" id="Resource_hh3p7"]
+script = ExtResource("3_aog08")
+
+[sub_resource type="Resource" id="Resource_6xayy"]
+script = ExtResource("4_kl2lw")
+item = ExtResource("5_nyhsm")
+quantity = 3
+
+[sub_resource type="Resource" id="Resource_24ppu"]
+script = ExtResource("4_kl2lw")
+item = ExtResource("6_07aoq")
+
+[sub_resource type="Resource" id="Resource_hegnu"]
+script = ExtResource("4_kl2lw")
+item = ExtResource("7_7cux4")
+
+[sub_resource type="Resource" id="Resource_2hexd"]
+script = ExtResource("10_hv78j")
+attack_name = "Garra Draconica"
+description = "Um golpe de garras afiadas que suga a vitalidade do alvo."
+cost_amount = 5
+damage_dice = 8
+has_damage_type = true
+damage_type = 1
+damage_category_reference = "Fisico (ignora armadura magica)"
+has_bonus_effect = true
+bonus_effect = 34
+bonus_effect_magnitude = 3
+bonus_effect_description = "Roubo de Vida (Controle de Grupo)
+Tipo: Fisico
+Duracao: Ataque Direto
+CD: Nao Possui
+Teste de Resistencia: Necessario Protecao
+Negativo: no maximo 1 aplicado por alvo ao mesmo tempo (regra geral do sistema)."
+
+[sub_resource type="Resource" id="Resource_mnpwl"]
+script = ExtResource("10_hv78j")
+attack_name = "Fogo Draconico"
+description = "Uma explosao de fogo ancestral num raio ao redor do conjurador, queimando tudo que estiver por perto."
+kind = 0
+attribute_used = 1
+cost_type = 2
+cost_amount = 10
+damage_dice = 10
+range_squares = 5
+is_area_effect = true
+has_damage_type = true
+damage_type = 14
+damage_category_reference = "Arcano (ignora armadura magica; usa a matriz arcana pedra-papel-tesoura)"
+has_bonus_effect = true
+bonus_effect = 26
+bonus_effect_magnitude = 2
+bonus_effect_description = "Queimadura (Controle de Grupo)
+Tipo: Fisico
+Duracao: 1d4 rodadas
+CD: 5+Nivel
+Teste de Resistencia: Magia+Conhecimento
+Negativo: no maximo 1 aplicado por alvo ao mesmo tempo (regra geral do sistema)."
+
+[sub_resource type="Resource" id="Resource_vrknn"]
+script = ExtResource("11_uty28")
+combate = 1
+pericia = 1
+carisma = 2
+fortuna = 1
+sentidos = 1
+
+[sub_resource type="Resource" id="Resource_c1eos"]
+script = ExtResource("13_qtjn2")
+
+[sub_resource type="Resource" id="Resource_wstd7"]
+script = ExtResource("13_qtjn2")
+
+[sub_resource type="Resource" id="Resource_xkns3"]
+script = ExtResource("13_qtjn2")
+
+[sub_resource type="Resource" id="Resource_x0syd"]
+script = ExtResource("13_qtjn2")
+max_value = 30
+current_value = 30
+
+[sub_resource type="Resource" id="Resource_8dbxt"]
+script = ExtResource("13_qtjn2")
+
+[sub_resource type="Resource" id="Resource_ml1rl"]
+script = ExtResource("13_qtjn2")
+
+[sub_resource type="Resource" id="Resource_q2usq"]
+script = ExtResource("14_50ssl")
+mana = SubResource("Resource_x0syd")
+ki = SubResource("Resource_xkns3")
+usos = SubResource("Resource_ml1rl")
+runas = SubResource("Resource_8dbxt")
+bruxarias = SubResource("Resource_c1eos")
+feiticarias = SubResource("Resource_wstd7")
+
+[sub_resource type="Resource" id="Resource_dxb6w"]
+script = ExtResource("16_km4dq")
+
+[sub_resource type="Resource" id="Resource_e21eh"]
+script = ExtResource("18_ppeop")
+ability_name = "Sopro Quente"
+description = "Um sopro morno que fortalece o ataque de um aliado por alguns turnos."
+magnitude = 2
+
+[sub_resource type="Resource" id="Resource_sigwu"]
+script = ExtResource("13_qtjn2")
+max_value = 20
+current_value = 20
+
+[sub_resource type="Resource" id="Resource_nxp2d"]
+script = ExtResource("13_qtjn2")
+max_value = 12
+current_value = 12
+
+[sub_resource type="Resource" id="Resource_jidie"]
+script = ExtResource("9_1v7y5")
+creature_name = "Fagulha"
+species = "Dragao do Fim (Filhote)"
+species_id = &""
+level = 1
+hatch_days = 5
+hatch_climate = -1
+attributes = SubResource("Resource_vrknn")
+growth = SubResource("Resource_dxb6w")
+pending_attribute_points = 0
+current_xp = 0
+types = Array[int]([5, 4])
+arcane_affinities = Array[int]([])
+defenses = Array[ExtResource("12_qlq2v")]([])
+vida = SubResource("Resource_sigwu")
+vigor = SubResource("Resource_nxp2d")
+energia = SubResource("Resource_q2usq")
+movement = 3
+dodge_class = 11
+max_dodges = 2
+attacks = Array[ExtResource("10_hv78j")]([SubResource("Resource_2hexd"), SubResource("Resource_mnpwl")])
+special_ability = SubResource("Resource_e21eh")
+passive_trait = ExtResource("17_hd5v7")
+evolution_line = ExtResource("15_1s53a")
+evolution_stage_index = 0
+
+[sub_resource type="Resource" id="Resource_2qivo"]
+script = ExtResource("8_8ywqm")
+tamed_creatures = Array[ExtResource("9_1v7y5")]([SubResource("Resource_jidie")])
+stable_creatures = Array[ExtResource("9_1v7y5")]([])
+healing_items = Array[ExtResource("4_kl2lw")]([SubResource("Resource_6xayy")])
+general_items = Array[ExtResource("4_kl2lw")]([])
+key_items = Array[ExtResource("4_kl2lw")]([SubResource("Resource_24ppu"), SubResource("Resource_hegnu")])
+
+[sub_resource type="Resource" id="Resource_j75yo"]
+script = ExtResource("19_dgwu0")
+player_name = "Protótipo"
+inventory = SubResource("Resource_2qivo")
+calendar = SubResource("Resource_4cet7")
+hatchery = SubResource("Resource_hh3p7")
+
+[resource]
+script = ExtResource("20_2fknh")
+player_data = SubResource("Resource_j75yo")
+overworld_position = Vector2(64, 32)
+saved_at_unix = 1764000000

@@ -1,56 +1,64 @@
 extends Node
 
-## Persistencia basica em user:// via ResourceSaver/ResourceLoader nativos do
-## Godot. Os dados do jogo (PlayerData, InventoryData, CreatureData e tudo
-## dentro delas — atributos, ataques, evolucao...) ja sao Resource, entao o
-## proprio engine serializa a arvore inteira sozinho; nao precisei escrever
-## nenhum parser JSON/ConfigFile a mao. Sem banco de dados externo por ora.
-const SAVE_DIR := "user://saves"
-const SLOT_COUNT := 3
+## Autoload de save: repasse para o SaveService (systems/save/, Story 4.1).
+## Mesmo nome e mesma API de antes, para a bolsa, o menu e o player.gd não
+## mudarem de chamada. Quem lê e escreve o arquivo é o SaveService; aqui só
+## fica o pacote em memória entre a tela de slots e o player.gd.
+## Slots 1..SLOT_COUNT (o protótipo usava 0..2; ver SaveService.legacy_path).
+const SLOT_COUNT := SaveService.SLOT_COUNT
 
-## Setado pela tela de "Continuar" (ou por quem for carregar um save) antes
-## de trocar de cena pro overworld; consumido por player.gd._ready() pra
-## restaurar o save em vez de comecar um jogo novo.
+## Setado pela tela de slots antes de trocar para o overworld; consumido por
+## player.gd._ready() para restaurar o save em vez de começar um jogo novo.
 var pending_load_data: SaveGameData = null
 
-func _ready() -> void:
-	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
+## Os testes trocam por um SaveService da pasta de teste e devolvem depois.
+var service := SaveService.new()
 
-func slot_path(slot: int) -> String:
-	return "%s/slot_%d.tres" % [SAVE_DIR, slot]
 
 func has_save(slot: int) -> bool:
-	return FileAccess.file_exists(slot_path(slot))
+	return service.slot_info(slot).state == SaveService.STATE_OK
 
-## Salva o estado atual (GameState.player + posicao no overworld) no slot
-## indicado (0..SLOT_COUNT-1). Sobrescreve se ja existir. Retorna sucesso.
+
+## Salva GameState.player e a posição no overworld no slot (1..SLOT_COUNT).
+## false (com log) se não houver jogador ou a gravação falhar.
 func save_game(slot: int, overworld_position: Vector2) -> bool:
 	if GameState.player == null:
+		Log.warn("save", "Salvar sem jogador em jogo")
 		return false
-	var data := SaveGameData.new()
-	data.player_data = GameState.player.duplicate(true)
-	data.overworld_position = overworld_position
-	data.saved_at_unix = Time.get_unix_time_from_system()
-	return ResourceSaver.save(data, slot_path(slot)) == OK
+	return service.write(slot, GameState.player, overworld_position)
 
-## CACHE_MODE_IGNORE pra sempre ler o arquivo do disco, nunca uma copia em
-## cache de uma leitura anterior (importante pra "slot_summary" mostrar
-## sempre o save mais recente apos salvar de novo no mesmo slot).
+
+## O jogo do slot, ou null se vazio ou rasgado.
 func load_slot(slot: int) -> SaveGameData:
-	if not has_save(slot):
+	var result := service.read(slot)
+	if not result.ok:
 		return null
-	return ResourceLoader.load(slot_path(slot), "", ResourceLoader.CACHE_MODE_IGNORE) as SaveGameData
+	Log.info("save", "Slot %d carregado" % slot)
+	return result.value
 
-## Texto curto pra UI de cada slot ("Vazio" ou um resumo + data/hora do save).
+
+## Estado do slot para a tela (ver SaveService.slot_info).
+func slot_info(slot: int) -> Dictionary:
+	return service.slot_info(slot)
+
+
+func restore_backup(slot: int) -> bool:
+	return service.restore_backup(slot)
+
+
+## Texto curto do slot: vazio, página rasgada ou a criatura líder + data.
 func slot_summary(slot: int) -> String:
-	var data := load_slot(slot)
-	if data == null or data.player_data == null:
-		return "Vazio"
+	return summary_text(service.slot_info(slot))
 
-	var creatures := data.player_data.inventory.tamed_creatures
-	var lead := "sem criaturas"
-	if not creatures.is_empty():
-		lead = "%s (Lv %d)" % [creatures[0].creature_name, creatures[0].level]
 
-	var dt := Time.get_datetime_dict_from_unix_time(data.saved_at_unix)
+func summary_text(info: Dictionary) -> String:
+	match info.state:
+		SaveService.STATE_EMPTY:
+			return tr("SAVE.EMPTY")
+		SaveService.STATE_TORN:
+			return tr("SAVE.TORN")
+	var lead := tr("SAVE.NO_CREATURES")
+	if info.lead_name != "":
+		lead = tr("SAVE.LEAD").format({"name": info.lead_name, "level": info.lead_level})
+	var dt := Time.get_datetime_dict_from_unix_time(info.saved_at)
 	return "%s\n%02d/%02d/%04d %02d:%02d" % [lead, dt.day, dt.month, dt.year, dt.hour, dt.minute]

@@ -9,8 +9,7 @@ extends ItemData
 ## Valor novo sempre no fim (o número vai para o .tres).
 enum Kind { ATRIBUTO, SKILL, CHOCAR }
 
-## Igual ao nome do arquivo (o validador confere).
-@export var id: StringName = &""
+## O id (igual ao nome do arquivo) vem do ItemData (Story 4.1).
 @export var kind: Kind = Kind.ATRIBUTO
 ## Tipo de criatura do adorno: serve em ovo de espécie com esse tipo (qualquer
 ## um dos tipos dela — decisão 4 da Story 3.3).

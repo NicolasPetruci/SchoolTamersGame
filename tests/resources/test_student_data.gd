@@ -157,7 +157,8 @@ func test_actives_survive_the_player_save_copy() -> void:
 	var ids: Array[StringName] = [&"b"]
 	player.student.set_active_skills(ids)
 	player.student.active_skills_locked = true
-	## Como o SaveManager.save_game: cópia funda do PlayerData pelo ResourceSaver.
+	## Como o save do protótipo (.tres), que a Story 4.1 importa: cópia funda
+	## pelo ResourceSaver. O JSON tem o seu teste no test_save_serializer.
 	assert_int(ResourceSaver.save(player.duplicate(true), SAVE_PATH)).is_equal(OK)
 	var loaded := ResourceLoader.load(SAVE_PATH, "", ResourceLoader.CACHE_MODE_IGNORE) as PlayerData
 	assert_array(loaded.student.active_skill_ids()).is_equal([&"b"])

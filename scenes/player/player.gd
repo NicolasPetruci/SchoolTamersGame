@@ -19,14 +19,14 @@ const STARTER_SPECIES := &"dragao_do_fim_filhote"
 ## Só usado se o ContentDB não tiver a STARTER_SPECIES.
 @export var starter_creature: CreatureData = preload("res://data/species/dragao_do_fim_filhote.tres")
 
-## Item de cura com que o jogador comeca a bolsa.
-@export var starter_healing_item: ItemData = preload("res://resources/healing_item/exemplo_pocao_pequena.tres")
+## Item de cura com que o jogador comeca a bolsa (id do ContentDB, Story 4.1).
+const STARTER_HEALING_ITEM := &"pocao_pequena"
 @export var starter_healing_item_amount: int = 3
 
 ## Item chave com que o jogador comeca a bolsa — carregar a tocha e' o que faz
 ## o avatar emitir luz (ver _has_torch/_add_torch_glow), pra' dar pra' enxergar
 ## algo no overworld escurecido pelo ambiente do addon Lit.
-@export var starter_torch: KeyItemData = preload("res://resources/key_item/tocha.tres")
+const TORCH_ITEM := &"tocha"
 
 var facing: Vector2 = Vector2(0, 1)
 var walk_time: float = 0.0
@@ -60,17 +60,9 @@ func _ready() -> void:
 		data = SaveManager.pending_load_data.player_data
 		position = SaveManager.pending_load_data.overworld_position
 		SaveManager.pending_load_data = null
-		## Save da 2.1: aluno sem Vida/Vigor/Energia ganha os da classe (Story 2.3).
-		StudentProgression.ensure_resources(data.student)
-		## Save de antes da 2.7: criatura sem species_id não ganha sinergia.
-		## Story 3.4: as guardadas no estábulo também.
-		## Story 3.5: XP da curva velha vai ao piso do nível e, se já paga
-		## níveis da curva nova, a criatura sobe no load.
-		for creature in data.inventory.tamed_creatures + data.inventory.stable_creatures:
-			CreatureFactory.backfill_species_id(creature)
-			XpCurve.settle(creature)
-		## Save de antes da 3.2: sem dia nem incubadora (dia 1, sem ovos).
-		Hatchery.ensure_state(data)
+		## As regras de save antigo (recursos do aluno, species_id, XP no piso,
+		## dia e chocadeira) rodam no SaveSerializer.player_from_dict e na
+		## importação do .tres (Story 4.1).
 	else:
 		## Jogo novo vindo da criação do aluno (Story 2.1).
 		if GameState.pending_student != null:
@@ -79,22 +71,25 @@ func _ready() -> void:
 			GameState.pending_student = null
 		if data.inventory.tamed_creatures.is_empty():
 			data.inventory.add_creature(_take_starter())
-		if data.inventory.healing_items.is_empty():
-			data.inventory.add_item(starter_healing_item, starter_healing_item_amount)
-		if data.inventory.key_items.is_empty():
-			data.inventory.add_item(starter_torch)
+		## Item inicial fora do ContentDB (renomeado?): o jogo começa sem ele,
+		## com erro no log (sem a tocha não há luz).
+		for starter_id in [STARTER_HEALING_ITEM, TORCH_ITEM]:
+			if not ContentDB.has_item(starter_id):
+				Log.error("content", "Item inicial '%s' não está no ContentDB" % starter_id)
+		if data.inventory.healing_items.is_empty() and ContentDB.has_item(STARTER_HEALING_ITEM):
+			data.inventory.add_item(ContentDB.item(STARTER_HEALING_ITEM), starter_healing_item_amount)
+		if data.inventory.key_items.is_empty() and ContentDB.has_item(TORCH_ITEM):
+			data.inventory.add_item(ContentDB.item(TORCH_ITEM))
 		Hatchery.ensure_state(data)
 	GameState.register_player(data)
 
 	if _has_torch():
 		_add_torch_glow()
 
-## Compara por resource_path (nao por referencia direta) pra' sobreviver ao
-## save/load: o item volta desserializado como uma instancia nova, mas ainda
-## apontando pro mesmo arquivo .tres externo.
+## Compara pelo id do item (Story 4.1), que sobrevive ao save/load.
 func _has_torch() -> bool:
 	for stack in data.inventory.key_items:
-		if stack.item != null and stack.item.resource_path == starter_torch.resource_path:
+		if stack.item != null and stack.item.id == TORCH_ITEM:
 			return true
 	return false
 

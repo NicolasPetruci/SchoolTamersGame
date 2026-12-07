@@ -5,6 +5,7 @@
 
 [resource]
 script = ExtResource("1")
+id = &"tocha"
 item_name = "Tocha"
 description = "Uma tocha acesa. Sua luz ilumina uma area ao seu redor no escuro."
 icon = ExtResource("2")

@@ -9,6 +9,7 @@ extends Node
 ##   classes do aluno (Story 2.1): res://data/classes/ → StudentClassData
 ##   skills do aluno (Story 2.4):  res://data/skills/  → StudentSkillData
 ##   adornos de ovo (Story 3.3):   res://data/adornments/ → AdornmentData
+##   itens da bolsa (Story 4.1):   res://data/items/      → ItemData (e filhos)
 ##
 ## Sem class_name de propósito: o nome do autoload já é global.
 
@@ -19,6 +20,7 @@ const RACES_DIR := "res://data/races/"
 const CLASSES_DIR := "res://data/classes/"
 const SKILLS_DIR := "res://data/skills/"
 const ADORNMENTS_DIR := "res://data/adornments/"
+const ITEMS_DIR := "res://data/items/"
 ## Dados reais do jogo (nunca 1d3): dado de dano de skill.
 const VALID_DICE: Array[int] = [2, 4, 6, 8, 10, 12, 20]
 ## snake_case ASCII: começa com letra, só minúsculas, dígitos e "_".
@@ -32,6 +34,7 @@ var _races: Dictionary = {}  ## StringName -> RaceData
 var _classes: Dictionary = {}  ## StringName -> StudentClassData
 var _skills: Dictionary = {}  ## StringName -> StudentSkillData
 var _adornments: Dictionary = {}  ## StringName -> AdornmentData
+var _items: Dictionary = {}  ## StringName -> ItemData (sem os adornos)
 
 
 func _ready() -> void:
@@ -49,6 +52,7 @@ func load_all() -> void:
 	_classes = _load_kind(CLASSES_DIR, "StudentClassData")
 	_skills = _load_kind(SKILLS_DIR, "StudentSkillData")
 	_adornments = _load_kind(ADORNMENTS_DIR, "AdornmentData")
+	_items = _load_kind(ITEMS_DIR, "ItemData")
 
 
 ## (Re)carrega as espécies de `dir` (busca recursiva). Arquivo que não é
@@ -122,6 +126,26 @@ func adornment_ids() -> Array[StringName]:
 	return _sorted_ids(_adornments)
 
 
+# --- Itens da bolsa (Story 4.1) ---
+
+## Item da bolsa pelo id (o save guarda só o id). Procura em data/items/ e
+## nos adornos, que também são itens da bolsa. Sempre a mesma instância: a
+## bolsa empilha por referência. Id desconhecido: null com erro no log.
+func item(id: StringName) -> ItemData:
+	if _adornments.has(id):
+		return _adornments[id]
+	return _lookup(_items, id, "Item")
+
+
+func has_item(id: StringName) -> bool:
+	return _items.has(id) or _adornments.has(id)
+
+
+## Ids de data/items/ (sem os adornos), em ordem alfabética.
+func item_ids() -> Array[StringName]:
+	return _sorted_ids(_items)
+
+
 # --- Validação ---
 
 ## Erros do conteúdo. Sem `dir`: valida as pastas (espécies, raças, classes,
@@ -137,7 +161,23 @@ func validate(dir: String = "") -> PackedStringArray:
 	errors.append_array(validate_kind(CLASSES_DIR, "StudentClassData"))
 	errors.append_array(validate_kind(SKILLS_DIR, "StudentSkillData"))
 	errors.append_array(validate_kind(ADORNMENTS_DIR, "AdornmentData"))
+	errors.append_array(validate_kind(ITEMS_DIR, "ItemData"))
+	errors.append_array(validate_shared_ids(ITEMS_DIR, ADORNMENTS_DIR))
 	errors.append_array(validate_class_skills(CLASSES_DIR))
+	return errors
+
+
+## Itens e adornos dividem o item(id) e o save da bolsa: o mesmo id nas duas
+## pastas faria o adorno esconder o item (revisão da 4.1).
+func validate_shared_ids(items_dir: String, adornments_dir: String) -> PackedStringArray:
+	var errors := PackedStringArray()
+	var adornment_ids := {}
+	for path in _resource_paths(adornments_dir):
+		adornment_ids[_id_of(path)] = path
+	for path in _resource_paths(items_dir):
+		var id := _id_of(path)
+		if adornment_ids.has(id):
+			errors.append("id '%s' e' de item (%s) e de adorno (%s)" % [id, path, adornment_ids[id]])
 	return errors
 
 
@@ -168,7 +208,7 @@ func validate_kind(dir: String, type_name: String) -> PackedStringArray:
 		if not _is_type(res, type_name):
 			errors.append("'%s' nao e' %s (%s)" % [path, _kind_label(type_name), type_name])
 			continue
-		if (res is RaceData or res is StudentClassData or res is StudentSkillData or res is AdornmentData) and res.id != StringName(id):
+		if (res is RaceData or res is StudentClassData or res is StudentSkillData or res is ItemData) and res.id != StringName(id):
 			errors.append("'%s' tem id '%s' diferente do nome do arquivo" % [path, res.id])
 		if res is CreatureData and (res.hatch_days < 0 or res.hatch_days > MAX_HATCH_DAYS):
 			errors.append("especie '%s' com hatch_days %d fora de 0..%d" % [id, res.hatch_days, MAX_HATCH_DAYS])
@@ -313,6 +353,7 @@ static func _is_type(res: Resource, type_name: String) -> bool:
 		"StudentClassData": return res is StudentClassData
 		"StudentSkillData": return res is StudentSkillData
 		"AdornmentData": return res is AdornmentData
+		"ItemData": return res is ItemData
 	return false
 
 
@@ -323,6 +364,7 @@ static func _kind_label(type_name: String) -> String:
 		"StudentClassData": return "uma classe"
 		"StudentSkillData": return "uma skill"
 		"AdornmentData": return "um adorno"
+		"ItemData": return "um item"
 	return "do tipo esperado"
 
 

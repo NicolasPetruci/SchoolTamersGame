@@ -133,7 +133,8 @@ func test_stable_starts_empty() -> void:
 	assert_array(InventoryData.new().stable_creatures).is_empty()
 
 
-## Ida e volta pelo save (como o SaveManager): time, ordem e estábulo iguais.
+## Ida e volta pelo .tres do protótipo (o caminho da importação da 4.1; o
+## JSON tem o seu teste no test_save_serializer): time, ordem e estábulo iguais.
 func test_save_round_trip_keeps_team_and_stable() -> void:
 	var data := PlayerData.new()
 	for n in ["Breu", "Maré"]:

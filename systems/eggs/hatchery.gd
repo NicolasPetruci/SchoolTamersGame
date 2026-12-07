@@ -220,6 +220,7 @@ static func _apply_birth_effect(creature: CreatureData, adornment_id: StringName
 		Log.warn("eggs", "Adorno '%s' nao existe mais: '%s' nasce sem o efeito" % [adornment_id, creature.creature_name])
 		return
 	var adornment := ContentDB.adornment(adornment_id)
+	creature.birth_adornment_id = adornment_id
 	match adornment.kind:
 		AdornmentData.Kind.ATRIBUTO:
 			creature.attributes.add_value(adornment.attribute, adornment.attribute_bonus)

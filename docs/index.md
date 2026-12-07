@@ -11,10 +11,10 @@ RPG 2D isométrico de domar criaturas: overworld com monstros selvagens, combate
 
 ## Referência rápida
 
-- **Stack:** Godot 4.7 · GDScript · addon Lit 1.1.2 · ENet · ResourceSaver
+- **Stack:** Godot 4.7 · GDScript · addon Lit 1.1.2 · ENet · save em JSON
 - **Ponto de entrada:** `scenes/main_menu/main_menu.tscn`; autoloads `GameState`, `SaveManager`, `NetworkManager`, `LitManager`
 - **Núcleo:** `scenes/combat/combat.gd` (combate), `scenes/main/main.gd` (overworld), `resources/creature/creature.gd` (criatura)
-- **Banco de dados:** nenhum — Resources `.tres` em `user://saves`
+- **Banco de dados:** nenhum — JSON versionado em `user://saves`
 - **Deploy:** nenhum preset de export nem CI
 
 ## Documentação gerada
