@@ -123,6 +123,7 @@ Lista única do que o load do `.tres` remenda hoje, ou deixa de remendar. A migr
 | 3.3 | `EggState.adornment_id` (ovo sem adorno). Adorno que saiu do `ContentDB`: o id fica no ovo, e a pilha da bolsa aponta para um `.tres` que não existe | O ovo sem o campo carrega vazio (sem adorno); no nascimento, adorno sumido não dá efeito (`Log.warn`). A pilha órfã na bolsa não tem remendo | `Hatchery._apply_birth_effect`; bolsa (sem remendo) | `hatchery_from_dict` (adorno vazio sem chave); item da bolsa fora do `ContentDB` sai com `Log.warn` (passou a ter remendo); `birth_adornment_id` reaplica a skill |
 | 3.4 | `InventoryData.stable_creatures` (sem estábulo) | O `.tres` sem o campo carrega com o estábulo vazio; as guardadas passam pelo `backfill_species_id` no load, como o time | `player.gd` no load | `inventory_from_dict` (estábulo vazio sem chave); importação faz o backfill nas guardadas |
 | 3.5 | XP da curva linear velha (N × 100), abaixo do piso da curva nova; `GrowthData.vida_per_level`/`vigor_per_level` (campos removidos) | `XpCurve.settle` no load (time + estábulo): sobe o XP ao piso do nível salvo e, se o XP já paga níveis da curva nova, sobe esses níveis (Vida, Vigor, pontos, evolução). O nível nunca cai. Os campos velhos do `GrowthData` são ignorados no load | `player.gd` no load | `creature_from_dict` (`XpCurve.settle`) e a importação; o `GrowthData` não vai para o save |
+| 4.2 | `CalendarState.period` (manhã, tarde, noite) | Save sem `calendar.period` ou com valor fora do enum abre na manhã; sem subir o `save_version` (chave opcional com padrão) | — | `player_from_dict` |
 | — | Bônus de raça e sugestão de classe por número do `AttributeType` | Regra "valor novo no fim do enum" | `data/races`, `data/classes` | Enums salvos como número no JSON: a regra continua |
 
 Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa continuar válido. O `STARTER_SPECIES` só vale para jogo novo.
@@ -136,7 +137,7 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 ## Deferred from: code review of 3-2-chocagem-por-dias-clima-e-incubadora (2026-12-05)
 
 - `GameEvents` sem o histórico dos últimos 100 eventos em build de debug (game-architecture.md, Event System). Entra com o overlay F3 / console F1.
-- A contagem dos ovos só acontece com o `main.tscn` carregado: o `main.gd` é o único ouvinte do `day_advanced`. A Story 4.2 (Calendar) deve mover o `DayDriver.apply_day` para um ouvinte fora da cena.
+- ~~A contagem dos ovos só acontece com o `main.tscn` carregado: o `main.gd` é o único ouvinte do `day_advanced`. A Story 4.2 (Calendar) deve mover o `DayDriver.apply_day` para um ouvinte fora da cena.~~ **Resolvido na 4.2:** o autoload `Calendar` conta os ovos ao virar o dia.
 - Ovo órfão (espécie que saiu do conteúdo) fica no save, sem contar e ocupando a incubadora. A migração da 4.1 deve descartá-lo com log.
 - A ligação do `main.gd` (`day_advanced` → `apply_day`, guardas de multiplayer e debug, estação só no solo) não tem teste automatizado: falta um harness do overworld além das fumaças.
 - Diálogo do curandeiro e avisos (camada 15) não entram no grupo `blocks_player_movement`: o avatar anda com eles abertos (pré-existente).
@@ -167,3 +168,10 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 - Ataques e habilidade especial da criatura não vão para o save JSON: voltam da espécie no nível (`CreatureFactory.from_species`). Hoje nada muda ataques depois da criação. Quando a 7.4 (Pergaminho de Conhecimento) ensinar ataque da alfa, o `creature_to_dict` precisa guardar os ataques aprendidos (e a migração v1 → v2).
 - Se o nível do modelo de uma espécie subir no conteúdo (ex.: slime Nv 3 → Nv 5), a criatura salva abaixo dele carrega no nível novo com a Vida/Vigor do save. Só importa ao mexer no nível dos modelos.
 - A importação do `.tres` do protótipo usa o `ResourceLoader` num arquivo de `user://`, que pode trazer script embutido. Roda uma vez por slot e o arquivo é do próprio jogador (o load antigo já fazia o mesmo).
+
+## Deferred from: code review of 4-2-calendario-com-dias-periodos-e-semanas (2026-12-07)
+
+- `week_started` emitido durante o combate não mostra o banner e se perde (o `main.gd` só faz `return`). Hoje P/N são bloqueados em combate; quando a 4.4 (ou outro chamador) avançar o tempo em combate, guardar a semana e mostrar o banner na volta.
+- A faixa do calendário e o banner montam os textos uma vez e não escutam `NOTIFICATION_TRANSLATION_CHANGED`: trocar de idioma em runtime deixa "Cota" congelado até a cena recarregar. Resolver com a troca de idioma nas Opções.
+- P/N (e o banner na camada 28) funcionam com a bolsa aberta: a `bag_ui` não entra no grupo `blocks_player_movement` (mesma lacuna da 3.2 com o diálogo do curandeiro).
+

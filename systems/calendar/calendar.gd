@@ -1,0 +1,79 @@
+extends Node
+## Autoload Calendar (Story 4.2): serviço do tempo do jogo. Sem estado próprio
+## (D3): tudo opera no CalendarState do PlayerData recebido. `data` omitido
+## (null) usa o GameState.player; sem jogador nenhum, não faz nada. Sem
+## class_name porque o nome do autoload já é `Calendar`.
+
+
+## Avança um período (manhã -> tarde -> noite -> manhã do dia seguinte).
+## Ordem fixa dos sinais: day_advanced (só se o dia virou, depois de contar os
+## ovos) -> week_started (só se a semana começou) -> period_changed (sempre).
+func advance_period(data: PlayerData = null) -> void:
+	data = _resolve(data)
+	if data == null:
+		return
+	Hatchery.ensure_state(data)
+	var result := CalendarRules.advance_period(data.calendar)
+	var new_day := data.calendar.day
+	if result["day_changed"]:
+		## A contagem dos ovos mora aqui (e não na cena) para valer sem o main.tscn.
+		for egg in Hatchery.on_day_advanced(data.hatchery):
+			Log.info("eggs", "Ovo pronto: %s" % egg.species_id)
+		GameEvents.day_advanced.emit(new_day)
+	if result["week_started"]:
+		GameEvents.week_started.emit(CalendarRules.week_of(new_day))
+	Log.info("calendar", "Dia %d, %s" % [new_day, period_name(data)])
+	GameEvents.period_changed.emit(new_day, data.calendar.period)
+
+
+## Avança até a manhã do dia seguinte (da manhã são 3 passos, da noite 1) e
+## devolve o dia novo; 0 sem jogador. Cada passo emite o seu period_changed,
+## para os beats agendados (4.4) não perderem um período pulado.
+func advance_to_next_day(data: PlayerData = null) -> int:
+	data = _resolve(data)
+	if data == null:
+		return 0
+	Hatchery.ensure_state(data)
+	var start_day := data.calendar.day
+	while data.calendar.day == start_day:
+		advance_period(data)
+	return data.calendar.day
+
+
+func day(data: PlayerData = null) -> int:
+	data = _resolve(data)
+	if data == null or data.calendar == null:
+		return 0
+	return data.calendar.day
+
+
+func period(data: PlayerData = null) -> int:
+	data = _resolve(data)
+	if data == null or data.calendar == null:
+		return CalendarState.Period.MANHA
+	return data.calendar.period
+
+
+func week(data: PlayerData = null) -> int:
+	return CalendarRules.week_of(day(data))
+
+
+func weekday(data: PlayerData = null) -> int:
+	return CalendarRules.weekday_of(day(data))
+
+
+func month(data: PlayerData = null) -> int:
+	return CalendarRules.month_of(day(data))
+
+
+func day_of_month(data: PlayerData = null) -> int:
+	return CalendarRules.day_of_month(day(data))
+
+
+## Nome do período atual, traduzido (CALENDAR.PERIOD_0..2).
+func period_name(data: PlayerData = null) -> String:
+	return tr("CALENDAR.PERIOD_%d" % period(data))
+
+
+func _resolve(data: PlayerData) -> PlayerData:
+	return data if data != null else GameState.player
