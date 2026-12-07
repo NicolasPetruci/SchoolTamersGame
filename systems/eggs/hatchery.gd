@@ -1,8 +1,8 @@
 class_name Hatchery
 extends RefCounted
 ## Chocagem (Story 3.2, FR28). Funções puras sobre o HatcheryState: alugar a
-## incubadora, pôr o ovo, contar os dias e chocar. Quem liga ao
-## GameEvents.day_advanced é a cena (main.gd), não este sistema.
+## incubadora, pôr o ovo, contar os dias e chocar. O autoload Calendar
+## (Story 4.2) chama `on_day_advanced` ao virar o dia; este sistema não escuta sinal.
 
 
 ## Save de antes da 3.2 (ou jogo novo): sem calendário ou sem incubadora,

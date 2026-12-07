@@ -1,6 +1,7 @@
 extends GdUnitTestSuite
-## DayDriver (Story 3.2): passar o dia emite GameEvents.day_advanced e conta
-## os ovos; o ovo de debug vem em ciclo pelas espécies com ovo.
+## DayDriver (Story 3.2): passar o dia emite GameEvents.day_advanced (via
+## Calendar, Story 4.2) e conta os ovos uma vez; o ovo de debug vem em ciclo
+## pelas espécies com ovo.
 
 const T := CreatureType.Type
 
@@ -28,20 +29,13 @@ func test_next_day_advances_and_emits_once() -> void:
 	assert_array(days_seen).is_equal([2])
 
 
-func test_apply_day_counts_incubated_eggs() -> void:
+func test_next_day_counts_an_incubated_egg_once() -> void:
 	var egg := EggFactory.from_species(&"lobo_negro_do_mar")
 	Hatchery.add_egg(data.hatchery, egg)
 	Hatchery.rent(data.hatchery, T.BESTAS)
 	Hatchery.place(data.hatchery, egg, T.BESTAS)
-	DayDriver.apply_day(data)
+	DayDriver.next_day(data)
 	assert_int(egg.days_left).is_equal(4)
-
-
-func test_apply_day_without_state_does_nothing() -> void:
-	assert_array(DayDriver.apply_day(null)).is_empty()
-	data.hatchery = null
-	assert_array(DayDriver.apply_day(data)).is_empty()
-	assert_object(data.hatchery).is_null()
 
 
 func test_give_egg_cycles_the_egg_species() -> void:
@@ -57,6 +51,7 @@ func test_debug_actions_exist() -> void:
 	assert_bool(InputMap.has_action("debug_give_egg")).is_true()
 	assert_bool(InputMap.has_action("interact")).is_true()
 	assert_bool(InputMap.has_action("debug_give_adornment")).is_true()
+	assert_bool(InputMap.has_action("debug_period_next")).is_true()
 
 
 ## Story 3.3: adorno de debug (tecla H) em ciclo pelos adornos do ContentDB.

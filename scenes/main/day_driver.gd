@@ -1,25 +1,15 @@
 class_name DayDriver
 extends RefCounted
-## Liga o dia à chocagem no overworld (Story 3.2). O main.gd (só no solo)
-## chama next_day pela tecla de debug N, give_egg pela G, give_adornment
-## pela H (Story 3.3), e apply_day ao
-## receber GameEvents.day_advanced. A Story 4.2 (calendário) passa a emitir o
-## day_advanced; o apply_day continua igual.
+## Comandos de debug do dia e do ovo no overworld (Story 3.2). O main.gd (só no
+## solo) chama next_day pela tecla N, give_egg pela G e give_adornment pela H
+## (Story 3.3). Desde a Story 4.2 o tempo é do autoload Calendar, que também
+## conta os ovos; aqui não há mais contagem.
 
 
-## Passa um dia: avança o CalendarState e emite GameEvents.day_advanced.
+## Passa um dia (manhã do dia seguinte, passando por todos os períodos) e
+## devolve o dia novo. O Calendar emite os sinais e conta os ovos uma vez.
 static func next_day(data: PlayerData) -> int:
-	Hatchery.ensure_state(data)
-	var day := DayClock.advance(data.calendar)
-	GameEvents.day_advanced.emit(day)
-	return day
-
-
-## Conta um dia nos ovos do jogador. climate -1: ainda não há clima no jogo.
-static func apply_day(data: PlayerData, climate: int = -1) -> Array[EggState]:
-	if data == null or data.hatchery == null:
-		return []
-	return Hatchery.on_day_advanced(data.hatchery, climate)
+	return Calendar.advance_to_next_day(data)
 
 
 ## Ovo de debug (fonte de ovos até os ninhos e drops do Epic 5): a espécie

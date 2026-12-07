@@ -1,0 +1,215 @@
+class_name CalendarStrip
+extends CanvasLayer
+## Faixa do calendário no canto superior direito do overworld (Story 4.2):
+## dia, mês e dia da semana, ícone do período, cota (bolinhas vazias por
+## enquanto) e moedas. Montada em código; não pega mouse nem foco. Some em
+## combate (o main esconde) e atualiza a cada `GameEvents.period_changed`.
+
+const LAYER := 5
+const MARGIN := 16.0
+const PANEL_SIZE := Vector2(260, 104)
+const CUT := 24.0
+const QUOTA_DOTS := 4
+## Moedas mostradas na faixa. A Story 4.9 (EconomyState) liga o valor real.
+const RESERVED_COINS := 0
+const COLOR_PANEL := Color("#141a2e")
+const COLOR_ACCENT := Color("#f2c14e")
+const COLOR_TEXT := Color("#f2ecdd")
+const COLOR_MUTED := Color("#9aa3bf")
+const COINS_SIZE := Vector2(150, 30)
+
+var _root: Control
+var _date_label: Label
+var _subtitle_label: Label
+var _coins_label: Label
+var _icon: Control
+var _coins_background: ColorRect
+var _period: int = CalendarState.Period.MANHA
+var _last_period_text := ""
+var _last_date_text := ""
+
+
+func _init() -> void:
+	layer = LAYER
+
+
+## Textos da faixa para um estado de calendário e um saldo de moedas.
+static func texts(calendar: CalendarState, coins: int) -> Dictionary:
+	var day := calendar.day
+	return {
+		"date": TranslationServer.translate("CALENDAR.DATE").format({"day": CalendarRules.day_of_month(day)}),
+		"subtitle": TranslationServer.translate("CALENDAR.SUBTITLE").format({
+			"month": CalendarRules.month_of(day),
+			"weekday": TranslationServer.translate("CALENDAR.WEEKDAY_%d" % CalendarRules.weekday_of(day))}),
+		"period": TranslationServer.translate("CALENDAR.PERIOD_%d" % calendar.period),
+		"coins": TranslationServer.translate("CALENDAR.COINS").format({"coins": coins}),
+	}
+
+
+func _enter_tree() -> void:
+	if not GameEvents.period_changed.is_connected(_on_game_events_period_changed):
+		GameEvents.period_changed.connect(_on_game_events_period_changed)
+
+
+func _ready() -> void:
+	_build_ui()
+
+
+func _exit_tree() -> void:
+	if GameEvents.period_changed.is_connected(_on_game_events_period_changed):
+		GameEvents.period_changed.disconnect(_on_game_events_period_changed)
+
+
+func refresh(data: PlayerData) -> void:
+	var calendar := CalendarState.new()
+	if data != null and data.calendar != null:
+		calendar = data.calendar
+	_show(calendar)
+
+
+func _show(calendar: CalendarState) -> void:
+	var t := texts(calendar, RESERVED_COINS)
+	_period = calendar.period
+	if _date_label != null:
+		_date_label.text = t["date"]
+		_subtitle_label.text = t["subtitle"]
+		_coins_label.text = t["coins"]
+		_icon.queue_redraw()
+	_last_period_text = t["period"]
+	_last_date_text = t["date"]
+
+
+func date_text() -> String:
+	return _last_date_text
+
+
+func period_text() -> String:
+	return _last_period_text
+
+
+func period_index() -> int:
+	return _period
+
+
+func coins_label() -> Label:
+	return _coins_label
+
+
+func coins_background() -> Control:
+	return _coins_background
+
+
+## O sinal já traz o dia e o período novos: não relê o GameState.player.
+func _on_game_events_period_changed(day: int, period: int) -> void:
+	var calendar := CalendarState.new()
+	calendar.day = day
+	calendar.period = period
+	_show(calendar)
+
+
+func _build_ui() -> void:
+	_root = _ignore(Control.new())
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_root)
+
+	## Ancorado ao canto superior direito: o layout segue o tamanho do viewport.
+	var panel := _ignore(Control.new())
+	panel.anchor_left = 1.0
+	panel.anchor_right = 1.0
+	panel.offset_left = -(MARGIN + PANEL_SIZE.x)
+	panel.offset_right = -MARGIN
+	panel.offset_top = MARGIN
+	panel.offset_bottom = MARGIN + PANEL_SIZE.y
+	_root.add_child(panel)
+
+	var shape := _ignore(Control.new())
+	shape.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shape.draw.connect(_on_panel_draw.bind(shape))
+	panel.add_child(shape)
+
+	_date_label = _make_label("", 28, COLOR_TEXT, Vector2(CUT + 12, 4))
+	panel.add_child(_date_label)
+	_subtitle_label = _make_label("", 15, COLOR_MUTED, Vector2(CUT + 12, 42))
+	panel.add_child(_subtitle_label)
+
+	_icon = _ignore(Control.new())
+	_icon.position = Vector2(PANEL_SIZE.x - 56, 8)
+	_icon.size = Vector2(44, 44)
+	_icon.draw.connect(_on_icon_draw)
+	panel.add_child(_icon)
+
+	panel.add_child(_make_label(tr("CALENDAR.QUOTA"), 15, COLOR_TEXT, Vector2(CUT + 12, 72)))
+	var dots := _ignore(Control.new())
+	dots.position = Vector2(CUT + 72, 72)
+	dots.size = Vector2(QUOTA_DOTS * 22, 24)
+	dots.draw.connect(_on_quota_draw.bind(dots))
+	panel.add_child(dots)
+
+	## Moedas num fundo próprio, logo abaixo da faixa e alinhado à direita:
+	## sem ele o texto some em chão claro.
+	_coins_background = ColorRect.new()
+	_coins_background.color = COLOR_PANEL
+	_ignore(_coins_background)
+	_coins_background.position = Vector2(PANEL_SIZE.x - COINS_SIZE.x, PANEL_SIZE.y)
+	_coins_background.size = COINS_SIZE
+	panel.add_child(_coins_background)
+	_coins_label = _make_label("", 16, COLOR_ACCENT, Vector2(12, 3))
+	_coins_background.add_child(_coins_label)
+	refresh(GameState.player)
+
+
+func _on_panel_draw(shape: Control) -> void:
+	var s := shape.size
+	var points := PackedVector2Array([Vector2(CUT, 0), Vector2(s.x, 0), Vector2(s.x, s.y), Vector2(0, s.y)])
+	shape.draw_colored_polygon(points, COLOR_PANEL)
+	shape.draw_polyline(PackedVector2Array([points[3], points[0], points[1]]), COLOR_ACCENT, 2.0)
+
+
+func _on_quota_draw(dots: Control) -> void:
+	for i in QUOTA_DOTS:
+		dots.draw_arc(Vector2(10 + i * 22, 12), 7.0, 0.0, TAU, 20, COLOR_ACCENT, 2.0)
+
+
+func _on_icon_draw() -> void:
+	var c := Vector2(22, 24)
+	match _period:
+		CalendarState.Period.MANHA:
+			## Sol nascente: meio círculo com raios.
+			var pts := PackedVector2Array()
+			for i in 17:
+				var a := PI + PI * i / 16.0
+				pts.append(c + Vector2(cos(a), sin(a)) * 11.0)
+			_icon.draw_colored_polygon(pts, COLOR_ACCENT)
+			_draw_rays(c, 15.0, 20.0, PI, TAU, 5)
+			_icon.draw_line(Vector2(2, 24), Vector2(42, 24), COLOR_ACCENT, 2.0)
+		CalendarState.Period.TARDE:
+			_icon.draw_circle(c, 10.0, COLOR_ACCENT)
+			_draw_rays(c, 14.0, 20.0, 0.0, TAU, 8)
+		_:
+			## Lua crescente: círculo claro menos um círculo deslocado na cor do painel.
+			_icon.draw_circle(c, 12.0, COLOR_ACCENT)
+			_icon.draw_circle(c + Vector2(6, -4), 10.0, COLOR_PANEL)
+
+
+func _draw_rays(center: Vector2, from_r: float, to_r: float, a0: float, a1: float, count: int) -> void:
+	for i in count:
+		var a := a0 + (a1 - a0) * (i + 0.5) / count
+		var dir := Vector2(cos(a), sin(a))
+		_icon.draw_line(center + dir * from_r, center + dir * to_r, COLOR_ACCENT, 2.0)
+
+
+func _make_label(content: String, size: int, color: Color, pos: Vector2) -> Label:
+	var label := Label.new()
+	label.text = content
+	label.position = pos
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.focus_mode = Control.FOCUS_NONE
+	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_color_override("font_color", color)
+	return label
+
+
+func _ignore(control: Control) -> Control:
+	control.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	control.focus_mode = Control.FOCUS_NONE
+	return control

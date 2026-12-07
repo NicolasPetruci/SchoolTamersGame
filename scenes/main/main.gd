@@ -16,6 +16,9 @@ const IncubatorStationScript := preload("res://scenes/main/incubator_station.gd"
 const IncubatorUIScene := preload("res://scenes/incubator/incubator_ui.tscn")
 const StableStationScript := preload("res://scenes/main/stable_station.gd")
 const StableUIScene := preload("res://scenes/stable/stable_ui.tscn")
+## Story 4.2: faixa do calendário e banner "NOVA SEMANA" (só no solo).
+const CalendarStripScript := preload("res://scenes/hud/calendar_strip.gd")
+const WeekBannerScript := preload("res://scenes/hud/week_banner.gd")
 ## Grupo do dialog do curandeiro e do aviso: a incubadora não abre por cima.
 const OVERWORLD_DIALOG_GROUP := &"overworld_dialog"
 ## So' pra' ler o enum Outcome de combat.gd (ver _on_combat_finished).
@@ -72,6 +75,9 @@ var _debug_adornment_index := 0
 var incubator_ui: CanvasLayer
 ## Tela do estábulo (Story 3.4), criada com a estação, só no solo.
 var stable_ui: CanvasLayer
+## Faixa do calendário e banner de semana (Story 4.2), só no solo.
+var calendar_strip: CanvasLayer
+var _week_banner: CanvasLayer
 
 ## --- Multiplayer (Fase 1, MVP) ---
 ## Se ha' uma sessao de rede ativa quando o overworld carrega (chegou aqui
@@ -98,16 +104,36 @@ func _ready() -> void:
 
 	_setup_bag_ui()
 	_spawn_healer_npc()
-	## Story 3.2: dia e chocagem só no solo (no multiplayer não passa dia).
+	## Story 3.2: incubadora e estábulo só no solo (no multiplayer não passa dia).
+	## A contagem dos ovos é do autoload Calendar (Story 4.2), não da cena.
 	if not _is_multiplayer_active():
-		GameEvents.day_advanced.connect(_on_day_advanced)
 		_spawn_incubator_station()
 		_spawn_stable_station()
+		## O jogador já se registrou no _ready dele (_place_player acima).
+		calendar_strip = CalendarStripScript.new()
+		add_child(calendar_strip)
+		calendar_strip.refresh(GameState.player)
+		GameEvents.week_started.connect(_on_game_events_week_started)
 
 	if not _is_multiplayer_active() or multiplayer.is_server():
 		_spawn_wild_monster(BalanceConfig.current().initial_wild_species, _grid_to_iso(2, grid_size - 2))
 		_spawn_scenery()
 		_setup_wild_spawn_timer()
+
+func _exit_tree() -> void:
+	if GameEvents.week_started.is_connected(_on_game_events_week_started):
+		GameEvents.week_started.disconnect(_on_game_events_week_started)
+
+
+## Banner de nova semana: um por vez e não nasce durante um combate (o
+## `_enter_combat` libera o que já estiver na tela).
+func _on_game_events_week_started(week: int) -> void:
+	if in_combat or is_instance_valid(_week_banner):
+		return
+	_week_banner = WeekBannerScript.new()
+	add_child(_week_banner)
+	_week_banner.setup(week)
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	## Com a incubadora aberta o Espaço é ui_accept dela, não a bolsa (Story 3.2).
@@ -116,12 +142,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		bag_ui.toggle()
 	if event.is_action_pressed("debug_combat") and not _is_multiplayer_active():
 		_start_debug_combat()
-	## Story 3.2: comandos de debug do dia e do ovo (o console F1 ainda não existe).
+	## Story 3.2: comandos de debug do dia, do período (P, 4.2) e do ovo (o console F1 ainda não existe).
 	## Revisão da 3.2: nada de debug com a incubadora ou outro menu aberto.
 	if OS.is_debug_build() and not _is_multiplayer_active() and not in_combat and GameState.player != null 			and get_tree().get_first_node_in_group(&"blocks_player_movement") == null 			and not _overworld_dialog_open():
 		if event.is_action_pressed("debug_day_next"):
 			var day := DayDriver.next_day(GameState.player)
-			Log.info("eggs", "Dia %d" % day)
+			Log.info("calendar", "Debug: manhã do dia %d" % day)
+		elif event.is_action_pressed("debug_period_next"):
+			## Story 4.2: avança um período (o log "Dia N, período" é do Calendar).
+			Calendar.advance_period(GameState.player)
 		elif event.is_action_pressed("debug_give_egg"):
 			var egg := DayDriver.give_egg(GameState.player, _debug_egg_index)
 			_debug_egg_index += 1
@@ -166,12 +195,6 @@ func _spawn_stable_station() -> void:
 		if _can_open_station():
 			stable_ui.open(GameState.player))
 	add_child(station)
-
-
-## Story 3.2: um dia passou (debug N; na 4.2, o calendário) — conta os ovos.
-func _on_day_advanced(_day: int) -> void:
-	for egg in DayDriver.apply_day(GameState.player):
-		Log.info("eggs", "Ovo pronto: %s" % egg.species_id)
 
 
 ## Célula da estação da incubadora (sem pedra/árvore nem selvagem nela).
@@ -545,6 +568,11 @@ func _on_client_combat_finished(_victory: bool, combat: CanvasLayer) -> void:
 ## e' pausado do lado dele mesmo, dentro de rpc_start_coop_combat().
 func _enter_combat() -> void:
 	in_combat = true
+	if calendar_strip != null:
+		calendar_strip.visible = false
+	if is_instance_valid(_week_banner):
+		_week_banner.queue_free()
+		_week_banner = null
 	_close_bag_for_combat()
 	player.set_physics_process(false)
 	_set_all_torches_enabled(false)
@@ -591,6 +619,8 @@ func _on_combat_finished(victory: bool, combat: CanvasLayer, wild_monster: Chara
 			monster.set_physics_process(true)
 
 	in_combat = false
+	if calendar_strip != null:
+		calendar_strip.visible = true
 	if wild_spawn_timer != null:
 		wild_spawn_timer.paused = false
 

@@ -21,6 +21,7 @@ Log="*res://common/log.gd"
 ContentDB="*res://common/content_db.gd"
 GameState="*res://common/game_state.gd"
 GameEvents="*res://common/game_events.gd"
+Calendar="*res://systems/calendar/calendar.gd"
 SaveManager="*res://common/save_manager.gd"
 NetworkManager="*res://common/network_manager.gd"
 LitManager="*uid://brf2hvdtyyw3q"
@@ -55,6 +56,11 @@ student_intervene={
 debug_day_next={
 "deadzone": 0.5,
 "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":78,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null)
+]
+}
+debug_period_next={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":80,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null)
 ]
 }
 debug_give_egg={
