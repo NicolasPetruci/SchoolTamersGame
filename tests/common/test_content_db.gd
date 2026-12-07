@@ -235,3 +235,35 @@ func test_validator_checks_adornments() -> void:
 	assert_str(text).contains("id invalido 'Id_Ruim'")
 	assert_str(text).contains("adorno 'kind_invalido' com tipo de efeito invalido 9")
 	assert_int(errors.size()).is_equal(8)
+
+
+# --- Itens da bolsa (Story 4.1: id para o save) ---
+
+func test_items_are_registered_by_id() -> void:
+	assert_array(ContentDB.item_ids()).is_equal([&"chave_antiga", &"item_generico", &"pocao_pequena", &"tocha"])
+	assert_bool(ContentDB.item(&"pocao_pequena") is HealingItemData).is_true()
+	assert_bool(ContentDB.item(&"tocha") is KeyItemData).is_true()
+	assert_str(String(ContentDB.item(&"tocha").id)).is_equal("tocha")
+	assert_bool(ContentDB.has_item(&"nao_existe")).is_false()
+
+
+func test_adornments_are_items_by_id_too() -> void:
+	## O adorno vai na bolsa: o save acha ele pelo mesmo item(id).
+	assert_bool(ContentDB.has_item(&"entalhe_de_bestas")).is_true()
+	assert_object(ContentDB.item(&"entalhe_de_bestas")).is_same(ContentDB.adornment(&"entalhe_de_bestas"))
+
+
+func test_validator_checks_items() -> void:
+	var errors := ContentDB.validate_kind("res://tests/fixtures/content/items_bad/", "ItemData")
+	var text := "\n".join(errors)
+	assert_str(text).contains("tem id 'outro' diferente do nome do arquivo")
+	assert_str(text).contains("id invalido 'Item_Ruim'")
+	assert_int(errors.size()).is_equal(2)
+
+
+## Revisão da 4.1: item e adorno com o mesmo id se confundem no item(id).
+func test_validator_flags_item_id_used_by_an_adornment() -> void:
+	var errors := ContentDB.validate_shared_ids("res://tests/fixtures/content/items_clash/", ContentDB.ADORNMENTS_DIR)
+	assert_int(errors.size()).is_equal(1)
+	assert_str(errors[0]).contains("entalhe_de_bestas")
+	assert_array(ContentDB.validate_shared_ids(ContentDB.ITEMS_DIR, ContentDB.ADORNMENTS_DIR)).is_empty()

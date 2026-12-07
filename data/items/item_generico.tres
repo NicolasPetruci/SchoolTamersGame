@@ -5,6 +5,7 @@
 
 [resource]
 script = ExtResource("1")
+id = &"item_generico"
 item_name = "Pedra Brilhante"
 description = "Um item avulso encontrado durante a jornada. Talvez sirva pra algo."
 icon = ExtResource("2")

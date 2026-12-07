@@ -23,7 +23,7 @@ Estado atual: **protótipo funcional / vertical slice inicial**. Toda a arte é 
 | Combate | Iniciativa 1d20+Sentidos, movimento por arrastar, ataque básico, técnicas/magias com custo, ataques em área com pré-visualização, habilidade especial, defender, fugir, bolsa (itens/troca de criatura, 3 ações bônus), altura, árvores, visão por tocha, câmera com zoom/pan, IA |
 | Encontros | 30% de chance de "ninhada" (1d6 da mesma espécie, vida dividida) |
 | Inventário | Bolsa em abas (Criaturas / Cura / Gerais / Chave), detalhe da criatura e distribuição de pontos |
-| Save/Load | 3 slots em `user://saves/slot_N.tres` via `ResourceSaver` |
+| Save/Load | 3 slots em `user://saves/slot_N.json`, JSON versionado com `.bak` (`systems/save/`) |
 | Multiplayer | LAN por IP (ENet, porta 8910, 1v1): overworld sincronizado e combate coop host-autoritativo (MVP com simplificações) |
 
 ## Stack tecnológica
@@ -36,7 +36,7 @@ Estado atual: **protótipo funcional / vertical slice inicial**. Toda a arte é 
 | Driver gráfico (Windows) | Direct3D 12 | `rendering_device/driver.windows="d3d12"` |
 | Iluminação 2D | Addon Lit | 1.1.2, plugin de editor + autoload `LitManager` + ~28 shader globals |
 | Rede | `ENetMultiplayerPeer` + `@rpc` | API de multiplayer nativa do Godot |
-| Persistência | `ResourceSaver` / `ResourceLoader` | `.tres` em `user://` |
+| Persistência | JSON (`SaveService`) | `.json` em `user://saves` |
 | Licença | MIT | `MIT License.txt` |
 
 ## Classificação da arquitetura

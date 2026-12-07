@@ -42,7 +42,7 @@ Porta: **8910/UDP** (liberar no firewall para testar entre máquinas).
 
 ## Saves
 
-Ficam em `user://saves/slot_0.tres` … `slot_2.tres`. No Windows: `%APPDATA%\Godot\app_userdata\School Tamers\saves\`. São `.tres` de texto — dá para inspecionar ou editar à mão. Apague a pasta para zerar.
+Ficam em `user://saves/slot_1.json` … `slot_3.json` (Story 4.1), com o save anterior em `.bak`. No Windows: `%APPDATA%\Godot\app_userdata\School Tamers\saves\`. São JSON indentado — dá para ler ou editar à mão; um arquivo estragado aparece como "Página rasgada". Os `slot_N.tres` do protótipo são importados uma vez e viram `.tres.old`. Apague a pasta para zerar.
 
 ## Tarefas comuns
 

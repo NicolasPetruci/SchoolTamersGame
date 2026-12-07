@@ -8,6 +8,8 @@ extends CanvasLayer
 ## remove este overlay (queue_free), nunca troca de cena sozinho — quem
 ## chamou continua por baixo. Carregar um slot troca de cena; salvar so'
 ## atualiza o resumo do slot e deixa a tela aberta.
+## Story 4.1: slots 1..3, textos pelo tr() (SAVE.*), "Página rasgada" e o
+## "Usar o backup" ao lado do slot rasgado que tem .bak legível (UX-DR21).
 signal closed
 
 enum Mode { LOAD, SAVE }
@@ -18,21 +20,64 @@ var mode: Mode = Mode.LOAD
 var _position_provider: Callable = Callable()
 
 var _title_label: Label
-var _slot_buttons: Array[Button] = []
+## Por slot (1..SLOT_COUNT).
+var _slot_buttons: Dictionary = {}
+var _backup_buttons: Dictionary = {}
 var _status_label: Label
+var _back_button: Button
 
 func _ready() -> void:
 	_build_ui()
+	## Tela por cima (project-context): o Enter não pode apertar o botão com
+	## foco embaixo (o "Salvar Jogo" da bolsa). O foco vem para esta tela.
+	get_viewport().gui_release_focus()
 	_refresh()
+	_focus_first()
 
 func open_for_load() -> void:
 	mode = Mode.LOAD
+	_status_label.text = ""
 	_refresh()
+	_focus_first()
 
 func open_for_save(position_provider: Callable) -> void:
 	mode = Mode.SAVE
 	_position_provider = position_provider
+	_status_label.text = ""
 	_refresh()
+	_focus_first()
+
+## Esc fecha, antes da GUI de baixo (regra de tela sobreposta).
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_on_back_pressed()
+
+## Foco no primeiro slot que dá para usar; sem nenhum, no "Voltar".
+func _focus_first() -> void:
+	if not is_inside_tree():
+		return
+	for slot in _slot_buttons:
+		var btn: Button = _slot_buttons[slot]
+		if not btn.disabled:
+			btn.grab_focus()
+			return
+	_back_button.grab_focus()
+
+func title_label() -> Label:
+	return _title_label
+
+func slot_button(slot: int) -> Button:
+	return _slot_buttons[slot]
+
+func backup_button(slot: int) -> Button:
+	return _backup_buttons[slot]
+
+func status_label() -> Label:
+	return _status_label
+
+func back_button() -> Button:
+	return _back_button
 
 func _build_ui() -> void:
 	var background := ColorRect.new()
@@ -51,48 +96,67 @@ func _build_ui() -> void:
 	panel.add_child(_title_label)
 	panel.add_child(Label.new())
 
-	for slot in SaveManager.SLOT_COUNT:
+	for slot in range(1, SaveManager.SLOT_COUNT + 1):
+		var row := HBoxContainer.new()
+		panel.add_child(row)
 		var btn := Button.new()
 		btn.custom_minimum_size = Vector2(400, 48)
 		btn.pressed.connect(_on_slot_pressed.bind(slot))
-		panel.add_child(btn)
-		_slot_buttons.append(btn)
+		row.add_child(btn)
+		_slot_buttons[slot] = btn
+		var backup := Button.new()
+		backup.text = tr("SAVE.USE_BACKUP")
+		backup.visible = false
+		backup.pressed.connect(_on_backup_pressed.bind(slot))
+		row.add_child(backup)
+		_backup_buttons[slot] = backup
 
 	_status_label = Label.new()
 	panel.add_child(_status_label)
 
-	var back_btn := Button.new()
-	back_btn.text = "Voltar"
-	back_btn.pressed.connect(_on_back_pressed)
-	panel.add_child(back_btn)
+	_back_button = Button.new()
+	_back_button.text = tr("SAVE.BACK")
+	_back_button.pressed.connect(_on_back_pressed)
+	panel.add_child(_back_button)
 
+## Lê cada slot uma vez (slot_info) por atualização: nada de disco por frame.
 func _refresh() -> void:
 	if not is_inside_tree():
 		return
 
-	_title_label.text = "Salvar Jogo" if mode == Mode.SAVE else "Carregar Jogo"
-	_status_label.text = ""
+	_title_label.text = tr("SAVE.TITLE_SAVE") if mode == Mode.SAVE else tr("SAVE.TITLE_LOAD")
 
-	var action_label := "Salvar" if mode == Mode.SAVE else "Carregar"
-	for slot in SaveManager.SLOT_COUNT:
-		var summary := SaveManager.slot_summary(slot)
-		_slot_buttons[slot].text = "Slot %d — %s\n[%s]" % [slot + 1, summary, action_label]
-		_slot_buttons[slot].disabled = mode == Mode.LOAD and not SaveManager.has_save(slot)
+	var action_label := tr("SAVE.ACTION_SAVE") if mode == Mode.SAVE else tr("SAVE.ACTION_LOAD")
+	for slot in _slot_buttons:
+		var info := SaveManager.slot_info(slot)
+		var btn: Button = _slot_buttons[slot]
+		btn.text = "%s\n[%s]" % [tr("SAVE.SLOT").format({"n": slot, "summary": SaveManager.summary_text(info)}), action_label]
+		## Salvar por cima de um rasgado pode: o rasgado vai para .torn.
+		btn.disabled = mode == Mode.LOAD and info.state != SaveService.STATE_OK
+		_backup_buttons[slot].visible = info.state == SaveService.STATE_TORN and info.has_backup
 
 func _on_slot_pressed(slot: int) -> void:
 	match mode:
 		Mode.LOAD:
-			if not SaveManager.has_save(slot):
+			var data := SaveManager.load_slot(slot)
+			if data == null:
 				return
-			SaveManager.pending_load_data = SaveManager.load_slot(slot)
+			SaveManager.pending_load_data = data
 			get_tree().change_scene_to_file("res://scenes/main/main.tscn")
 		Mode.SAVE:
 			var pos := Vector2.ZERO
 			if _position_provider.is_valid():
 				pos = _position_provider.call()
 			var ok := SaveManager.save_game(slot, pos)
-			_status_label.text = "Jogo salvo!" if ok else "Erro ao salvar."
 			_refresh()
+			_status_label.text = tr("SAVE.SAVED") if ok else tr("SAVE.SAVE_FAILED")
+
+func _on_backup_pressed(slot: int) -> void:
+	var ok := SaveManager.restore_backup(slot)
+	_refresh()
+	## O botão do backup some: o foco volta para o slot.
+	_focus_first()
+	_status_label.text = tr("SAVE.BACKUP_RESTORED") if ok else tr("SAVE.BACKUP_FAILED")
 
 func _on_back_pressed() -> void:
 	closed.emit()

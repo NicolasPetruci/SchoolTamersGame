@@ -9,6 +9,7 @@ script = ExtResource("2")
 
 [resource]
 script = ExtResource("1")
+id = &"pocao_pequena"
 effect = SubResource("Resource_effect")
 item_name = "Pocao de Cura"
 description = "Recupera 1d20 de vida do monstro."

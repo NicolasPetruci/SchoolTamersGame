@@ -85,6 +85,11 @@ const MAX_ATTACKS := 6
 ## Estagio atual dentro da evolution_line (-1 = nenhum aplicado ainda).
 @export var evolution_stage_index: int = -1
 
+## Adorno que estava no ovo quando ela nasceu (Story 4.1). O save guarda só o
+## id: o de skill devolve a habilidade especial no load (SaveSerializer).
+## Vazio = nasceu sem adorno ou veio de fora da chocadeira.
+@export var birth_adornment_id: StringName = &""
+
 ## Preenchido durante o ultimo add_xp()/level_up() com os rotulos dos estagios
 ## de evolucao alcancados (o chamador usa isso pra logar). Efemero.
 var last_evolutions: Array[String] = []

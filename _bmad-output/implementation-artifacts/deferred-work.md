@@ -108,20 +108,22 @@ Achados reais que já existiam antes da mudança que os revelou. Cada item cita 
 
 Lista única do que o load do `.tres` remenda hoje, ou deixa de remendar. A migração `migrate_vN_to_vN+1` da 4.1 precisa cobrir cada item, com teste, e depois tirar os remendos espalhados.
 
-| Save de antes de | O que falta no save | Remendo de hoje | Onde |
-|---|---|---|---|
-| 2.1 | `PlayerData.student` nulo | Tudo trata o nulo: sem aluno, sem painel, sem reação, sem sinergia. Multiplayer e fumaças também vêm sem aluno | `combat.gd` (`state.student`), `bag_ui.gd`, `player.gd` |
-| 2.2 | Pontos de atributo da criação | Nenhum: os pontos ficam perdidos | (sem remendo) |
-| 2.3 | Vida/Vigor/Energia do aluno em 0/0 | `StudentProgression.ensure_resources` aplica os recursos da classe; classe desconhecida gera aviso e mantém 0 | `player.gd` no load |
-| 2.6 | `active_skills` vazio | `active_skill_ids()` cai nas 4 primeiras conhecidas, também quando todas as ativas salvas sumiram | `student_data.gd` |
-| 2.6 | Skill conhecida que sumiu do `ContentDB` | Nenhum: aparece como "skill desconhecida" e ocupa uma vaga ativa | (sem remendo) |
-| 2.7 | `CreatureData.species_id` vazio (Fagulha de `duplicate(true)`) | `CreatureFactory.backfill_species_id` procura pela `evolution_line` (ou pelo nome da espécie, sem linha) | `player.gd` no load |
-| 3.2 | `PlayerData.calendar` e `PlayerData.hatchery` (sem dia, ovos nem aluguéis). O `.tres` antigo pode vir sem os campos (fica o padrão do script) ou com nulo | `Hatchery.ensure_state` cria dia 1, sem ovos e sem aluguéis | `player.gd` no load e no jogo novo |
-| 3.2 | `CreatureData.hatch_climate` (−1) e `hatch_days` gravados em cada criatura do time | Nenhum: são valores da espécie copiados pela `CreatureFactory`; não usar para saber se algo é ovo | (sem remendo) |
-| 3.3 | `EggState.adornment_id` (ovo sem adorno). Adorno que saiu do `ContentDB`: o id fica no ovo, e a pilha da bolsa aponta para um `.tres` que não existe | O ovo sem o campo carrega vazio (sem adorno); no nascimento, adorno sumido não dá efeito (`Log.warn`). A pilha órfã na bolsa não tem remendo | `Hatchery._apply_birth_effect`; bolsa (sem remendo) |
-| 3.4 | `InventoryData.stable_creatures` (sem estábulo) | O `.tres` sem o campo carrega com o estábulo vazio; as guardadas passam pelo `backfill_species_id` no load, como o time | `player.gd` no load |
-| 3.5 | XP da curva linear velha (N × 100), abaixo do piso da curva nova; `GrowthData.vida_per_level`/`vigor_per_level` (campos removidos) | `XpCurve.floor_xp` no load sobe o XP ao piso do nível salvo (time + estábulo), sem baixar nível; os campos velhos do `GrowthData` são ignorados no load | `player.gd` no load |
-| — | Bônus de raça e sugestão de classe por número do `AttributeType` | Regra "valor novo no fim do enum" | `data/races`, `data/classes` |
+**Migrada na 4.1 (2026-12-06).** O save agora é JSON (`systems/save/`). Os remendos saíram do `player.gd`: as regras com remendo rodam no `SaveSerializer.player_from_dict` (todo load) e as que dependem do `.tres` só na importação (`SaveService._import_legacy_if_needed`). Coluna "Onde (4.1)" com o lugar novo.
+
+| Save de antes de | O que falta no save | Remendo de hoje | Onde | Onde (4.1) |
+|---|---|---|---|---|
+| 2.1 | `PlayerData.student` nulo | Tudo trata o nulo: sem aluno, sem painel, sem reação, sem sinergia. Multiplayer e fumaças também vêm sem aluno | `combat.gd` (`state.student`), `bag_ui.gd`, `player.gd` | `SaveSerializer.player_from_dict`: sem `student` no JSON, segue nulo |
+| 2.2 | Pontos de atributo da criação | Nenhum: os pontos ficam perdidos | (sem remendo) | (sem remendo, como antes) |
+| 2.3 | Vida/Vigor/Energia do aluno em 0/0 | `StudentProgression.ensure_resources` aplica os recursos da classe; classe desconhecida gera aviso e mantém 0 | `player.gd` no load | `SaveSerializer.student_from_dict` (`ensure_resources`) e a importação |
+| 2.6 | `active_skills` vazio | `active_skill_ids()` cai nas 4 primeiras conhecidas, também quando todas as ativas salvas sumiram | `student_data.gd` | `student_from_dict` guarda só as ativas conhecidas; o padrão segue em `active_skill_ids()` |
+| 2.6 | Skill conhecida que sumiu do `ContentDB` | Nenhum: aparece como "skill desconhecida" e ocupa uma vaga ativa | (sem remendo) | `student_from_dict`: skill fora do `ContentDB` sai do repertório com `Log.warn` (passou a ter remendo) |
+| 2.7 | `CreatureData.species_id` vazio (Fagulha de `duplicate(true)`) | `CreatureFactory.backfill_species_id` procura pela `evolution_line` (ou pelo nome da espécie, sem linha) | `player.gd` no load | Só na importação do `.tres` (`backfill_species_id`); o JSON sempre tem `species_id` |
+| 3.2 | `PlayerData.calendar` e `PlayerData.hatchery` (sem dia, ovos nem aluguéis). O `.tres` antigo pode vir sem os campos (fica o padrão do script) ou com nulo | `Hatchery.ensure_state` cria dia 1, sem ovos e sem aluguéis | `player.gd` no load e no jogo novo | `player_from_dict` (dia 1 sem chave) + `Hatchery.ensure_state` |
+| 3.2 | `CreatureData.hatch_climate` (−1) e `hatch_days` gravados em cada criatura do time | Nenhum: são valores da espécie copiados pela `CreatureFactory`; não usar para saber se algo é ovo | (sem remendo) | Saiu do save: o JSON não guarda campos da espécie |
+| 3.3 | `EggState.adornment_id` (ovo sem adorno). Adorno que saiu do `ContentDB`: o id fica no ovo, e a pilha da bolsa aponta para um `.tres` que não existe | O ovo sem o campo carrega vazio (sem adorno); no nascimento, adorno sumido não dá efeito (`Log.warn`). A pilha órfã na bolsa não tem remendo | `Hatchery._apply_birth_effect`; bolsa (sem remendo) | `hatchery_from_dict` (adorno vazio sem chave); item da bolsa fora do `ContentDB` sai com `Log.warn` (passou a ter remendo); `birth_adornment_id` reaplica a skill |
+| 3.4 | `InventoryData.stable_creatures` (sem estábulo) | O `.tres` sem o campo carrega com o estábulo vazio; as guardadas passam pelo `backfill_species_id` no load, como o time | `player.gd` no load | `inventory_from_dict` (estábulo vazio sem chave); importação faz o backfill nas guardadas |
+| 3.5 | XP da curva linear velha (N × 100), abaixo do piso da curva nova; `GrowthData.vida_per_level`/`vigor_per_level` (campos removidos) | `XpCurve.settle` no load (time + estábulo): sobe o XP ao piso do nível salvo e, se o XP já paga níveis da curva nova, sobe esses níveis (Vida, Vigor, pontos, evolução). O nível nunca cai. Os campos velhos do `GrowthData` são ignorados no load | `player.gd` no load | `creature_from_dict` (`XpCurve.settle`) e a importação; o `GrowthData` não vai para o save |
+| — | Bônus de raça e sugestão de classe por número do `AttributeType` | Regra "valor novo no fim do enum" | `data/races`, `data/classes` | Enums salvos como número no JSON: a regra continua |
 
 Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa continuar válido. O `STARTER_SPECIES` só vale para jogo novo.
 
@@ -159,3 +161,9 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 
 - O banner de subida/evolução espera clique ou tecla e não tem proteção headless: hoje nenhuma fumaça vence com subida (slime Nv 3 com 300 XP ganha 50 do lobo Nv 5), mas mudar o balanceamento ou os dados do smoke pode travar a corrida esperando o banner.
 - O piso de XP no load do `player.gd` (time + estábulo) não tem teste automatizado; só o `XpCurve.floor_xp` puro é testado. Falta harness do overworld (mesmo adiado da 3.2/3.4).
+
+## Deferred from: code review of 4-1-save-em-json-versionado (2026-12-07)
+
+- Ataques e habilidade especial da criatura não vão para o save JSON: voltam da espécie no nível (`CreatureFactory.from_species`). Hoje nada muda ataques depois da criação. Quando a 7.4 (Pergaminho de Conhecimento) ensinar ataque da alfa, o `creature_to_dict` precisa guardar os ataques aprendidos (e a migração v1 → v2).
+- Se o nível do modelo de uma espécie subir no conteúdo (ex.: slime Nv 3 → Nv 5), a criatura salva abaixo dele carrega no nível novo com a Vida/Vigor do save. Só importa ao mexer no nível dos modelos.
+- A importação do `.tres` do protótipo usa o `ResourceLoader` num arquivo de `user://`, que pode trazer script embutido. Roda uma vez por slot e o arquivo é do próprio jogador (o load antigo já fazia o mesmo).

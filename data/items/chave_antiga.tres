@@ -5,6 +5,7 @@
 
 [resource]
 script = ExtResource("1")
+id = &"chave_antiga"
 item_name = "Chave Antiga"
 description = "Uma chave enferrujada. Deve abrir algo importante."
 icon = ExtResource("2")
