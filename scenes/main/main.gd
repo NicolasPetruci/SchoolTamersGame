@@ -1,6 +1,6 @@
 extends Node2D
 
-const LitReceiver := preload("res://common/lit_receiver.gd")
+const IsoMapScript := preload("res://scenes/common/iso_map.gd")
 
 @export var grid_size: int = 12
 @export var tile_width: float = 64.0
@@ -10,17 +10,30 @@ var player_scene: PackedScene = preload("res://scenes/player/player.tscn")
 var bag_ui_scene: PackedScene = preload("res://scenes/bag_ui/bag_ui.tscn")
 var combat_scene: PackedScene = preload("res://scenes/combat/combat.tscn")
 var wild_monster_scene: PackedScene = preload("res://scenes/wild_monster/wild_monster.tscn")
-const healer_npc_script := preload("res://scenes/main/healer_npc.gd")
-## Story 3.2: estação e tela da incubadora (só no solo).
-const IncubatorStationScript := preload("res://scenes/main/incubator_station.gd")
-const IncubatorUIScene := preload("res://scenes/incubator/incubator_ui.tscn")
-const StableStationScript := preload("res://scenes/main/stable_station.gd")
-const StableUIScene := preload("res://scenes/stable/stable_ui.tscn")
-## Story 4.2: faixa do calendário e banner "NOVA SEMANA" (só no solo).
-const CalendarStripScript := preload("res://scenes/hud/calendar_strip.gd")
-const WeekBannerScript := preload("res://scenes/hud/week_banner.gd")
-## Grupo do dialog do curandeiro e do aviso: a incubadora não abre por cima.
-const OVERWORLD_DIALOG_GROUP := &"overworld_dialog"
+## Story 4.3: aviso e diálogo do ponto de volta, o lugar-porta, a faixa do
+## calendário (e o banner da semana) e a viagem de volta à escola.
+const SchoolPlaceScript := preload("res://scenes/school/school_place.gd")
+const OverworldUiScript := preload("res://scenes/common/overworld_ui.gd")
+const TravelTransitionScript := preload("res://scenes/common/travel_transition.gd")
+const TravelArrivalScript := preload("res://systems/exploration/travel_arrival.gd")
+const ExplorationScript := preload("res://systems/exploration/exploration.gd")
+const TravelRulesScript := preload("res://systems/exploration/travel_rules.gd")
+const HUB_SCENE := "res://scenes/school/school_hub.tscn"
+
+## Células reservadas da região (Story 4.3). O cenário e os selvagens as evitam.
+## A incubadora, o estábulo e o curandeiro saíram daqui para o hub da escola, mas
+## as células deles CONTINUAM reservadas (e as duas das estações puladas no
+## sorteio dos selvagens): o sorteio do Dice.world do cenário e dos selvagens
+## depende delas, e mudá-las muda o hash das fumaças. Valem para o grid_size
+## padrão (12) do main.tscn.
+const RESERVED_CENTER := Vector2i(6, 6)
+const RESERVED_WILD_START := Vector2i(2, 10)
+## Antigo curandeiro: hoje o ponto de volta para a escola.
+const RESERVED_RETURN_POINT := Vector2i(9, 3)
+## Ao lado do ponto de volta: onde o aluno chega da escola.
+const RESERVED_ARRIVAL := Vector2i(8, 3)
+const RESERVED_OLD_INCUBATOR := Vector2i(9, 6)
+const RESERVED_OLD_STABLE := Vector2i(6, 10)
 ## So' pra' ler o enum Outcome de combat.gd (ver _on_combat_finished).
 const CombatScript := preload("res://scenes/combat/combat.gd")
 
@@ -61,23 +74,18 @@ var wild_monsters: Array[CharacterBody2D] = []
 var in_combat: bool = false
 var wild_spawn_timer: Timer
 var _wild_monster_next_id: int = 0
-## Aviso modal aberto agora (ver _show_notice) — guardado pra' nao empilhar
-## varios avisos iguais se o jogador esbarrar de novo antes de fechar.
-var _notice_overlay: CanvasLayer = null
 
 ## Recarga (segundos) dada ao monstro quando a luta acaba sem vitoria ou nem
 ## comeca por falta de criatura viva — ver wild_monster.gd:start_cooldown.
 const MONSTER_COOLDOWN_SECONDS := 5.0
-## Próxima espécie do ovo de debug (tecla G, Story 3.2).
-var _debug_egg_index := 0
-var _debug_adornment_index := 0
-## Tela da incubadora (Story 3.2), criada com a estação, só no solo.
-var incubator_ui: CanvasLayer
-## Tela do estábulo (Story 3.4), criada com a estação, só no solo.
-var stable_ui: CanvasLayer
 ## Faixa do calendário e banner de semana (Story 4.2), só no solo.
-var calendar_strip: CanvasLayer
-var _week_banner: CanvasLayer
+var _overworld_ui: Node
+## Depois de confirmar a volta (ou desmaiar): nada mais abre nem luta até a
+## troca de cena.
+var _traveling := false
+## Troca de cena com a transição: `func(text_key: String, scene_path: String)`.
+## Vazio = a transição de verdade (TravelTransition); os testes injetam a deles.
+var travel_runner := Callable()
 
 ## --- Multiplayer (Fase 1, MVP) ---
 ## Se ha' uma sessao de rede ativa quando o overworld carrega (chegou aqui
@@ -90,10 +98,11 @@ func _is_multiplayer_active() -> bool:
 	return multiplayer.multiplayer_peer != null
 
 func _ready() -> void:
-	## Sem isso o sinal input_event de CollisionObject2D (usado pelo NPC
-	## curandeiro pra' detectar clique — ver healer_npc.gd) nunca dispara: o
-	## Godot nao testa clique do mouse contra corpos fisicos por padrao.
+	## Sem isso o sinal input_event de CollisionObject2D (usado pelo ponto de
+	## volta, ver school_place.gd) nunca dispara: o Godot nao testa clique do
+	## mouse contra corpos fisicos por padrao.
 	get_viewport().physics_object_picking = true
+	IsoGrid.bounds_size = IsoGrid.GRID_SIZE
 	_setup_lighting()
 	_build_ground()
 
@@ -103,271 +112,127 @@ func _ready() -> void:
 		_place_player()
 
 	_setup_bag_ui()
-	_spawn_healer_npc()
-	## Story 3.2: incubadora e estábulo só no solo (no multiplayer não passa dia).
-	## A contagem dos ovos é do autoload Calendar (Story 4.2), não da cena.
+	## A região nunca é a escola (nem no multiplayer): sem isso um at_school
+	## velho liberaria o repertório na região.
+	GameState.set_at_school(false)
+	## Só no solo (no multiplayer não passa dia nem se volta à escola). A
+	## incubadora e o estábulo vivem no hub (Story 4.3); a contagem dos ovos é
+	## do autoload Calendar (Story 4.2).
 	if not _is_multiplayer_active():
-		_spawn_incubator_station()
-		_spawn_stable_station()
 		## O jogador já se registrou no _ready dele (_place_player acima).
-		calendar_strip = CalendarStripScript.new()
-		add_child(calendar_strip)
-		calendar_strip.refresh(GameState.player)
-		GameEvents.week_started.connect(_on_game_events_week_started)
+		_overworld_ui = OverworldUiScript.new()
+		add_child(_overworld_ui)
+		_spawn_return_point()
 
 	if not _is_multiplayer_active() or multiplayer.is_server():
 		_spawn_wild_monster(BalanceConfig.current().initial_wild_species, _grid_to_iso(2, grid_size - 2))
 		_spawn_scenery()
 		_setup_wild_spawn_timer()
 
-func _exit_tree() -> void:
-	if GameEvents.week_started.is_connected(_on_game_events_week_started):
-		GameEvents.week_started.disconnect(_on_game_events_week_started)
-
-
-## Banner de nova semana: um por vez e não nasce durante um combate (o
-## `_enter_combat` libera o que já estiver na tela).
-func _on_game_events_week_started(week: int) -> void:
-	if in_combat or is_instance_valid(_week_banner):
-		return
-	_week_banner = WeekBannerScript.new()
-	add_child(_week_banner)
-	_week_banner.setup(week)
-
 
 func _unhandled_input(event: InputEvent) -> void:
-	## Com a incubadora aberta o Espaço é ui_accept dela, não a bolsa (Story 3.2).
-	## Idem com o estábulo (Story 3.4).
-	if event.is_action_pressed("toggle_bag") and not _station_ui_open():
+	if event.is_action_pressed("toggle_bag") and _can_toggle_bag():
 		bag_ui.toggle()
 	if event.is_action_pressed("debug_combat") and not _is_multiplayer_active():
 		_start_debug_combat()
-	## Story 3.2: comandos de debug do dia, do período (P, 4.2) e do ovo (o console F1 ainda não existe).
-	## Revisão da 3.2: nada de debug com a incubadora ou outro menu aberto.
-	if OS.is_debug_build() and not _is_multiplayer_active() and not in_combat and GameState.player != null 			and get_tree().get_first_node_in_group(&"blocks_player_movement") == null 			and not _overworld_dialog_open():
-		if event.is_action_pressed("debug_day_next"):
-			var day := DayDriver.next_day(GameState.player)
-			Log.info("calendar", "Debug: manhã do dia %d" % day)
-		elif event.is_action_pressed("debug_period_next"):
-			## Story 4.2: avança um período (o log "Dia N, período" é do Calendar).
-			Calendar.advance_period(GameState.player)
-		elif event.is_action_pressed("debug_give_egg"):
-			var egg := DayDriver.give_egg(GameState.player, _debug_egg_index)
-			_debug_egg_index += 1
-			if egg != null:
-				Log.info("eggs", "Ovo de debug: %s" % egg.species_id)
-		elif event.is_action_pressed("debug_give_adornment"):
-			## Story 3.3: adorno de debug (a loja é da Story 4.9).
-			var adornment := DayDriver.give_adornment(GameState.player, _debug_adornment_index)
-			_debug_adornment_index += 1
-			if adornment != null:
-				Log.info("eggs", "Adorno de debug: %s" % adornment.id)
+	## Os comandos de debug do dia, do período e do ovo (N, P, G, H) ficam só no
+	## hub (Story 4.3): explorando o tempo não passa.
 
 
-## Story 3.2: a incubadora fica numa estação fixa até o hub da escola (4.3),
-## no molde do curandeiro — posição determinística, sem RPC, só no solo.
-func _spawn_incubator_station() -> void:
-	incubator_ui = IncubatorUIScene.instantiate()
-	add_child(incubator_ui)
-	var station: StaticBody2D = IncubatorStationScript.new()
-	var cell := _incubator_cell()
-	station.position = _grid_to_iso(cell.x, cell.y)
-	station.z_index = int(station.position.y)
-	station.can_open = _can_open_station
-	station.open_requested.connect(func() -> void:
-		if _can_open_station():
-			incubator_ui.open(GameState.player))
-	add_child(station)
+## A bolsa só alterna com o mapa livre: sem viagem em andamento, diálogo,
+## transição ou outra tela que segure o avatar.
+func _can_toggle_bag() -> bool:
+	return not _traveling and OverworldUiScript.bag_toggle_allowed(get_tree())
 
-
-## Story 3.4: o estábulo fica numa estação fixa ao lado da incubadora até o
-## hub da escola (4.3), com as mesmas guardas — posição determinística, sem
-## RPC, só no solo.
-func _spawn_stable_station() -> void:
-	stable_ui = StableUIScene.instantiate()
-	add_child(stable_ui)
-	var station: StaticBody2D = StableStationScript.new()
-	var cell := _stable_cell()
-	station.position = _grid_to_iso(cell.x, cell.y)
-	station.z_index = int(station.position.y)
-	station.can_open = _can_open_station
-	station.open_requested.connect(func() -> void:
-		if _can_open_station():
-			stable_ui.open(GameState.player))
-	add_child(station)
-
-
-## Célula da estação da incubadora (sem pedra/árvore nem selvagem nela).
-func _incubator_cell() -> Vector2i:
-	return Vector2i(grid_size - 3, 6)
-
-
-## Célula da estação do estábulo (Story 3.4; sem pedra/árvore nem selvagem nela).
-## Revisão da 3.4: longe da incubadora e do curandeiro (mais de 2 × 80 px), para
-## o E perto de uma estação não abrir a outra.
-func _stable_cell() -> Vector2i:
-	return Vector2i(grid_size - 6, grid_size - 2)
-
-
-## Uma das telas das estações (incubadora ou estábulo) está aberta.
-func _station_ui_open() -> bool:
-	return (incubator_ui != null and incubator_ui.is_open()) or (stable_ui != null and stable_ui.is_open())
-
-
-## A incubadora e o estábulo (3.4) só abrem sem combate e sem outro menu do mapa (bolsa,
-## curandeiro, aviso, a outra estação) — revisão da 3.2.
-func _can_open_station() -> bool:
-	if in_combat or GameState.player == null:
-		return false
-	if _station_ui_open():
-		return false
-	if bag_ui != null and bag_ui.visible:
-		return false
-	return not _overworld_dialog_open()
-
-
-## Dialog do curandeiro ou aviso abertos (layer 15).
-func _overworld_dialog_open() -> bool:
-	for node in get_tree().get_nodes_in_group(OVERWORLD_DIALOG_GROUP):
-		if not node.is_queued_for_deletion():
-			return true
-	return false
 
 func _setup_bag_ui() -> void:
 	bag_ui = bag_ui_scene.instantiate()
 	add_child(bag_ui)
 
-## NPC curandeiro parado, num canto fixo do mapa — posicao deterministica
-## (nao sorteada), entao cada peer em multiplayer pode criar o dele por
-## conta propria sem precisar de RPC nenhum pra' sincronizar. Cura e' um
-## efeito puramente LOCAL sobre GameState.player (ver _show_heal_confirmation/
-## _on_heal_confirmed), entao nao ha nada a sincronizar mesmo.
-func _spawn_healer_npc() -> void:
-	var npc: StaticBody2D = healer_npc_script.new()
-	npc.position = _grid_to_iso(grid_size - 3, 3)
-	npc.z_index = int(npc.position.y)
-	npc.heal_requested.connect(_show_heal_confirmation)
-	add_child(npc)
 
-## Dialog simples de confirmacao "Quer que eu cure seus monstros? Sim/Nao" —
-## Sim chama _on_heal_confirmed, Nao so' fecha (nada acontece).
-func _show_heal_confirmation() -> void:
-	var overlay := CanvasLayer.new()
-	overlay.layer = 15
-	overlay.add_to_group(OVERWORLD_DIALOG_GROUP)
-	add_child(overlay)
+## Ponto de volta para a escola (Story 4.3), no lugar do antigo curandeiro: o
+## mesmo lugar-porta do hub. Só no solo (o multiplayer não troca de cena).
+func _spawn_return_point() -> void:
+	var point: StaticBody2D = SchoolPlaceScript.new()
+	point.place_id = &"dock_return"
+	point.position = _grid_to_iso(RESERVED_RETURN_POINT.x, RESERVED_RETURN_POINT.y)
+	point.z_index = int(point.position.y)
+	point.can_open = _can_open_return_point
+	point.open_requested.connect(_on_return_point_open_requested)
+	add_child(point)
 
-	var bg := ColorRect.new()
-	bg.color = Color(0, 0, 0, 0.5)
-	bg.anchor_right = 1.0
-	bg.anchor_bottom = 1.0
-	overlay.add_child(bg)
 
-	var panel := VBoxContainer.new()
-	panel.anchor_left = 0.5
-	panel.anchor_top = 0.5
-	panel.anchor_right = 0.5
-	panel.anchor_bottom = 0.5
-	panel.offset_left = -170.0
-	panel.offset_top = -55.0
-	panel.offset_right = 170.0
-	panel.offset_bottom = 55.0
-	panel.add_theme_constant_override("separation", 12)
-	overlay.add_child(panel)
+## O ponto de volta só abre sem combate, sem viagem em andamento e sem outro
+## menu do mapa (bolsa, diálogo).
+func _can_open_return_point() -> bool:
+	if in_combat or _traveling or GameState.player == null:
+		return false
+	if bag_ui != null and bag_ui.visible:
+		return false
+	return not OverworldUiScript.dialog_open(get_tree())
 
-	var label := Label.new()
-	label.text = "Quer que eu cure seus monstros?"
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	panel.add_child(label)
 
-	var buttons := HBoxContainer.new()
-	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	buttons.add_theme_constant_override("separation", 16)
-	panel.add_child(buttons)
+func _on_return_point_open_requested() -> void:
+	if _can_open_return_point():
+		_open_choice(tr("TRAVEL.RETURN_PROMPT"), [tr("COMMON.YES"), tr("COMMON.NO")], _on_return_dialog_chosen)
 
-	var yes_btn := Button.new()
-	yes_btn.text = "Sim"
-	yes_btn.pressed.connect(_on_heal_confirmed.bind(overlay))
-	buttons.add_child(yes_btn)
 
-	var no_btn := Button.new()
-	no_btn.text = "Nao"
-	no_btn.pressed.connect(overlay.queue_free)
-	buttons.add_child(no_btn)
-
-## Cura vida/vigor/energia de TODOS os monstros domados do jogador ate' o
-## maximo — de graca, sem custo nenhum (o NPC so' pergunta uma vez por clique).
-func _on_heal_confirmed(overlay: CanvasLayer) -> void:
-	overlay.queue_free()
-	_heal_team()
-
-## Mesma cura do curandeiro, separada pra' o desmaio (derrota total — ver
-## _faint) curar exatamente igual sem duplicar o codigo. Story 3.4: cura o
-## time e o estábulo (regra pura em Stable.heal_all).
-func _heal_team() -> void:
-	if GameState.player == null:
+## Sim: a volta gasta os períodos da exploração (e da viagem, em dia sem aula) e
+## leva ao cais do hub pela transição.
+func _on_return_dialog_chosen(index: int) -> void:
+	## Um Enter na luta nunca vira "Sim": em combate a volta não acontece.
+	if index != 0 or _traveling or in_combat:
 		return
-	Stable.heal_all(GameState.player.inventory)
+	_traveling = true
+	_defer_week_banner()
+	ExplorationScript.come_back(GameState.player)
+	GameState.travel_arrival = TravelArrivalScript.SCHOOL_DOCK
+	_go_to_scene("TRAVEL.ARRIVING", HUB_SCENE)
 
-## Aviso modal simples (texto + OK), mesmo padrao/layer do dialog do curandeiro
-## (_show_heal_confirmation). Um aviso novo substitui o anterior em vez de empilhar.
+
+## A semana que virar daqui até a troca de cena é mostrada no hub, não aqui.
+func _defer_week_banner() -> void:
+	if _overworld_ui != null:
+		_overworld_ui.defer_banners = true
+
+
+## Troca de cena pela transição, ou pelo `travel_runner` injetado (testes).
+func _go_to_scene(text_key: String, scene_path: String) -> void:
+	if travel_runner.is_valid():
+		travel_runner.call(text_key, scene_path)
+	else:
+		TravelTransitionScript.go(get_tree(), text_key, scene_path)
+
+
+## Abre um ChoiceDialog; `on_chosen` recebe o índice (-1 = cancelado).
+func _open_choice(text: String, options: Array[String], on_chosen: Callable = Callable()) -> void:
+	OverworldUiScript.open_choice(self, text, options, on_chosen)
+
+
+## Aviso de uma linha com OK. Não empilha: com outro diálogo aberto, não abre.
 func _show_notice(text: String) -> void:
-	if is_instance_valid(_notice_overlay):
-		_notice_overlay.queue_free()
-	## Revisão da 3.2: o aviso não fica por cima da incubadora.
-	if incubator_ui != null:
-		incubator_ui.close()
-	if stable_ui != null:
-		stable_ui.close()
-	var overlay := CanvasLayer.new()
-	overlay.layer = 15
-	overlay.add_to_group(OVERWORLD_DIALOG_GROUP)
-	add_child(overlay)
-	_notice_overlay = overlay
+	if OverworldUiScript.dialog_open(get_tree()):
+		return
+	_open_choice(text, [tr("COMMON.OK")])
 
-	var bg := ColorRect.new()
-	bg.color = Color(0, 0, 0, 0.5)
-	bg.anchor_right = 1.0
-	bg.anchor_bottom = 1.0
-	overlay.add_child(bg)
 
-	var panel := VBoxContainer.new()
-	panel.anchor_left = 0.5
-	panel.anchor_top = 0.5
-	panel.anchor_right = 0.5
-	panel.anchor_bottom = 0.5
-	panel.offset_left = -170.0
-	panel.offset_top = -55.0
-	panel.offset_right = 170.0
-	panel.offset_bottom = 55.0
-	panel.add_theme_constant_override("separation", 12)
-	overlay.add_child(panel)
-
-	var label := Label.new()
-	label.text = text
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	panel.add_child(label)
-
-	var ok_btn := Button.new()
-	ok_btn.text = "OK"
-	ok_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	ok_btn.pressed.connect(overlay.queue_free)
-	panel.add_child(ok_btn)
-
-## Derrota total no solo: time curado (mesma cura do curandeiro) e avatar
-## posto na celula ao lado do curandeiro (_spawn_healer_npc usa grid_size - 3;
-## grid_size - 4 fica a ~36 px, dentro do INTERACT_DISTANCE do NPC).
+## Derrota total no solo (FR40): o aluno acorda no dormitório da escola na manhã
+## do dia seguinte, com o time curado (Exploration.faint), e o hub avisa que o
+## resto do dia foi perdido. A volta passa pela transição.
 func _faint() -> void:
-	_heal_team()
-	if player != null:
-		player.position = IsoGrid.clamp_to_bounds(_grid_to_iso(grid_size - 4, 3))
-		player.velocity = Vector2.ZERO
-	_show_notice("Voce desmaiou e acordou perto do curandeiro.")
+	if _traveling:
+		return
+	_traveling = true
+	_defer_week_banner()
+	ExplorationScript.faint(GameState.player)
+	GameState.travel_arrival = TravelArrivalScript.SCHOOL_DORM
+	_go_to_scene("TRAVEL.WAKING", HUB_SCENE)
+
 
 func _start_debug_combat() -> void:
-	if in_combat:
+	## Nem com a viagem em andamento nem com um diálogo aberto (o diálogo
+	## comeria o ui_accept e o ui_cancel da luta).
+	if in_combat or _traveling or OverworldUiScript.dialog_open(get_tree()):
 		return
 	var config := BalanceConfig.current()
 	var player_creature := CreatureFactory.from_species(config.debug_player_species)
@@ -460,12 +325,7 @@ func rpc_spawn_wild_monster(id: int, species_id: String, spawn_position: Vector2
 ## jogadores contra o monstro, que fica sem dono = IA — ver combat.gd) e
 ## avisa o cliente via RPC pra montar a mesma luta do lado dele.
 func _has_living_tamed_creature() -> bool:
-	if GameState.player == null:
-		return false
-	for creature: CreatureData in GameState.player.inventory.tamed_creatures:
-		if creature.is_alive():
-			return true
-	return false
+	return GameState.player != null and TravelRulesScript.has_living_team(GameState.player.inventory)
 
 func _on_wild_monster_bumped(monster: CharacterBody2D) -> void:
 	## Com varios monstros vagando (ate' MAX_WILD_MONSTERS), mais de um podia
@@ -473,7 +333,11 @@ func _on_wild_monster_bumped(monster: CharacterBody2D) -> void:
 	## pausar tudo — cada esbarrao emitia player_bumped, entao o segundo
 	## disparava OUTRO combate por cima do primeiro. in_combat vira true de
 	## forma sincrona dentro de _enter_combat(), entao esse guard basta.
-	if in_combat:
+	if in_combat or _traveling:
+		return
+	## Com um diálogo aberto (o ponto de volta, um aviso) a luta não começa: ele
+	## comeria o ui_accept e o ui_cancel do combate.
+	if OverworldUiScript.dialog_open(get_tree()):
 		return
 
 	## Solo sem nenhuma criatura viva: nem comeca a luta (antes virava derrota
@@ -481,7 +345,7 @@ func _on_wild_monster_bumped(monster: CharacterBody2D) -> void:
 	## pra' nao pausar nada que depois precisasse ser restaurado.
 	if not _is_multiplayer_active() and not _has_living_tamed_creature():
 		monster.start_cooldown(MONSTER_COOLDOWN_SECONDS)
-		_show_notice("Seus monstros estao sem forcas. Procure o curandeiro.")
+		_show_notice(tr("REGION.TEAM_EXHAUSTED"))
 		return
 
 	_enter_combat()
@@ -568,11 +432,10 @@ func _on_client_combat_finished(_victory: bool, combat: CanvasLayer) -> void:
 ## e' pausado do lado dele mesmo, dentro de rpc_start_coop_combat().
 func _enter_combat() -> void:
 	in_combat = true
-	if calendar_strip != null:
-		calendar_strip.visible = false
-	if is_instance_valid(_week_banner):
-		_week_banner.queue_free()
-		_week_banner = null
+	## Qualquer diálogo ainda aberto sai da frente, como cancelado.
+	OverworldUiScript.cancel_dialogs(get_tree())
+	if _overworld_ui != null:
+		_overworld_ui.enter_combat()
 	_close_bag_for_combat()
 	player.set_physics_process(false)
 	_set_all_torches_enabled(false)
@@ -588,10 +451,6 @@ func _enter_combat() -> void:
 func _close_bag_for_combat() -> void:
 	if bag_ui != null:
 		bag_ui.close()
-	if incubator_ui != null:
-		incubator_ui.close()
-	if stable_ui != null:
-		stable_ui.close()
 
 ## A luz do addon Lit e' global (nao respeita CanvasLayer — ver
 ## light_packer.gd), entao a tocha de QUALQUER avatar (o nosso ou, em
@@ -619,8 +478,8 @@ func _on_combat_finished(victory: bool, combat: CanvasLayer, wild_monster: Chara
 			monster.set_physics_process(true)
 
 	in_combat = false
-	if calendar_strip != null:
-		calendar_strip.visible = true
+	if _overworld_ui != null:
+		_overworld_ui.exit_combat()
 	if wild_spawn_timer != null:
 		wild_spawn_timer.paused = false
 
@@ -694,7 +553,7 @@ func _find_wild_spawn_position() -> Vector2:
 	for attempt in 20:
 		var cell := Vector2i(Dice.world.randi_range(0, grid_size - 1), Dice.world.randi_range(0, grid_size - 1))
 		var candidate_pos := _grid_to_iso(cell.x, cell.y)
-		if cell == _incubator_cell() or cell == _stable_cell():
+		if cell == RESERVED_OLD_INCUBATOR or cell == RESERVED_OLD_STABLE:
 			continue
 		if candidate_pos.distance_to(player.position) >= MIN_SPAWN_DISTANCE_FROM_PLAYER:
 			return candidate_pos
@@ -708,17 +567,16 @@ func _find_wild_spawn_position() -> Vector2:
 ## de sincronizacao continua como o monstro selvagem).
 func _spawn_scenery() -> void:
 	var occupied := {}
-	var center := grid_size / 2
-	occupied[Vector2i(center, center)] = true
-	occupied[Vector2i(2, grid_size - 2)] = true
-	## Celula do curandeiro e a do lado (onde o jogador acorda depois de
-	## desmaiar, ver _faint) — sem pedra/arvore pra' ele nao nascer preso.
-	occupied[Vector2i(grid_size - 3, 3)] = true
-	occupied[Vector2i(grid_size - 4, 3)] = true
-	## Estação da incubadora (Story 3.2).
-	occupied[_incubator_cell()] = true
-	## Estação do estábulo (Story 3.4).
-	occupied[_stable_cell()] = true
+	occupied[RESERVED_CENTER] = true
+	occupied[RESERVED_WILD_START] = true
+	## Ponto de volta (antigo curandeiro) e a célula ao lado, onde o aluno chega
+	## da escola: sem pedra/árvore para ele não nascer preso.
+	occupied[RESERVED_RETURN_POINT] = true
+	occupied[RESERVED_ARRIVAL] = true
+	## Antigas estações da incubadora e do estábulo (hoje no hub): continuam
+	## reservadas para o sorteio não mudar.
+	occupied[RESERVED_OLD_INCUBATOR] = true
+	occupied[RESERVED_OLD_STABLE] = true
 
 	var prop_count := Dice.world.randi_range(SCENERY_MIN_PROPS, SCENERY_MAX_PROPS)
 	var attempts := 0
@@ -772,42 +630,35 @@ const GROUND_COLOR_LOW := Color(0.27, 0.48, 0.26)
 const GROUND_COLOR_HIGH := Color(0.44, 0.70, 0.40)
 
 func _build_ground() -> void:
-	var ground := Node2D.new()
-	ground.name = "Ground"
-	ground.z_index = -100
-	add_child(ground)
-
 	## Ruido suave (Perlin/simplex via FastNoiseLite) em vez de alternancia
 	## tipo xadrez — manchas organicas de grama mais clara/escura, parecido
 	## com variacao natural de terreno em vez de um padrao mecanico repetido.
+	## A malha em si e' do IsoMap (comum ao hub); o unico sorteio (a seed do
+	## ruido) fica aqui, na mesma ordem de antes.
 	var noise := FastNoiseLite.new()
 	noise.seed = Dice.world.randi()
 	noise.frequency = 0.18
+	IsoMapScript.build_ground(self, grid_size, Vector2(tile_width, tile_height), _ground_color.bind(noise))
 
-	for row in range(grid_size):
-		for col in range(grid_size):
-			var tile := Polygon2D.new()
-			var hw := tile_width / 2.0
-			var hh := tile_height / 2.0
-			tile.polygon = PackedVector2Array([
-				Vector2(0, -hh),
-				Vector2(hw, 0),
-				Vector2(0, hh),
-				Vector2(-hw, 0),
-			])
-			var shade := (noise.get_noise_2d(col, row) + 1.0) / 2.0
-			tile.color = GROUND_COLOR_LOW.lerp(GROUND_COLOR_HIGH, shade)
-			tile.position = _grid_to_iso(col, row)
-			tile.material = LitReceiver.shared_material()
-			ground.add_child(tile)
+
+## Cor da célula pelo ruído: entre o verde escuro e o claro.
+func _ground_color(col: int, row: int, noise: FastNoiseLite) -> Color:
+	var shade := (noise.get_noise_2d(col, row) + 1.0) / 2.0
+	return GROUND_COLOR_LOW.lerp(GROUND_COLOR_HIGH, shade)
+
 
 func _grid_to_iso(col: int, row: int) -> Vector2:
 	var x := (col - row) * (tile_width / 2.0)
 	var y := (col + row) * (tile_height / 2.0)
 	return Vector2(x, y)
 
+## Posição inicial do avatar: o centro; chegando da escola (Story 4.3), ao lado
+## do ponto de volta (o mapa decide, o player.gd só reaproveita o jogador).
 func _place_player() -> void:
 	player = player_scene.instantiate()
-	var center := grid_size / 2
-	player.position = _grid_to_iso(center, center)
+	var start := RESERVED_CENTER
+	if GameState.travel_arrival == TravelArrivalScript.REGION:
+		start = RESERVED_ARRIVAL
+	player.position = _grid_to_iso(start.x, start.y)
 	add_child(player)
+	GameState.travel_arrival = TravelArrivalScript.NONE

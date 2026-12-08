@@ -11,6 +11,8 @@ extends Control
 
 enum Step { CARDS, NAME }
 
+const TravelArrivalScript := preload("res://systems/exploration/travel_arrival.gd")
+
 const CLASS_IDS: Array[StringName] = [&"mago", &"espadachim", &"curandeiro", &"defensor"]
 ## Cores da DESIGN.md (as mesmas da criação do aluno).
 const COLOR_BG := Color("#141a2e")
@@ -154,14 +156,16 @@ func hatch_text(days: int) -> String:
 
 # --- Destinos ---
 
-## Deixa a criatura pendente para o overworld (player.gd a consome).
+## Deixa a criatura pendente para o hub da escola (player.gd a consome).
 func hand_off(creature: CreatureData) -> void:
 	GameState.pending_starter = creature
+	## Jogo novo não é de viagem: sem chegada velha de uma partida anterior.
+	GameState.travel_arrival = TravelArrivalScript.NONE
 
 
 func _go_to_overworld(creature: CreatureData) -> void:
 	hand_off(creature)
-	get_tree().change_scene_to_file("res://scenes/main/main.tscn")
+	get_tree().change_scene_to_file("res://scenes/school/school_hub.tscn")
 
 
 ## Fecha e devolve o foco guardado, se ele ainda serve (guia de foco).

@@ -12,12 +12,15 @@ var confirmed: Array = []
 var cancels := 0
 var _previous_locale := ""
 var _previous_player: PlayerData
+var _previous_at_school := false
 
 
 func before_test() -> void:
 	_previous_locale = TranslationServer.get_locale()
 	TranslationServer.set_locale("pt_BR")
 	_previous_player = GameState.player
+	_previous_at_school = GameState.at_school()
+	GameState.set_at_school(true)
 	ui = auto_free(RepertoireUI.new())
 	add_child(ui)
 	confirmed = []
@@ -29,6 +32,7 @@ func before_test() -> void:
 func after_test() -> void:
 	TranslationServer.set_locale(_previous_locale)
 	GameState.player = _previous_player
+	GameState.set_at_school(_previous_at_school)
 
 
 ## Mago (Mana) que conhece as 4 skills do conteúdo e mais `extra`.

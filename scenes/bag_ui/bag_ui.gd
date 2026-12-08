@@ -50,7 +50,6 @@ const INACTIVE_TAB_COLOR := Color(0.75, 0.75, 0.75)
 const FALLBACK_ITEM_ICON_PATH := "res://tiles/pouch_LVL_01.png"
 const FALLBACK_CREATURE_ICON_PATH := "res://tiles/eyeball_01.png"
 
-var save_slots_scene: PackedScene = preload("res://scenes/save_slots/save_slots.tscn")
 ## Tela do repertório do aluno (Story 2.6): aberta pelo botão "Repertório",
 ## só fora de combate e com aluno.
 const RepertoireUI := preload("res://scenes/repertoire/repertoire_ui.gd")
@@ -152,12 +151,6 @@ func _build_ui() -> void:
 	_bottom_row.add_theme_constant_override("separation", 8)
 	content.add_child(_bottom_row)
 
-	var save_btn := Button.new()
-	save_btn.text = "Salvar Jogo"
-	save_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	save_btn.pressed.connect(_open_save_slots)
-	_bottom_row.add_child(save_btn)
-
 	## Story 2.6: o repertório só se escolhe fora de combate (a regra "só na
 	## escola" é do Epic 4). Visibilidade atualizada em open().
 	_repertoire_button = Button.new()
@@ -187,9 +180,9 @@ func _on_tab_pressed(tab: Tab) -> void:
 	_refresh()
 
 ## Botão "Repertório": só na bolsa do overworld (não na do combate), com aluno
-## e fora de luta (repertório travado).
+## na escola e fora de luta (repertório travado).
 func _can_open_repertoire() -> bool:
-	if combat_mode or forced_swap or GameState.player == null or GameState.player.student == null:
+	if combat_mode or forced_swap or GameState.player == null or GameState.player.student == null or not GameState.at_school():
 		return false
 	return not GameState.player.student.active_skills_locked
 
@@ -210,17 +203,6 @@ func open_repertoire() -> void:
 
 func repertoire_ui() -> CanvasLayer:
 	return _repertoire_ui
-
-## Acesso rapido a "Salvar" sem precisar voltar ao menu principal — reaproveita
-## a mesma SaveSlotsUI que o menu usa pra "Continuar", so' que em modo SAVE.
-func _open_save_slots() -> void:
-	var slots: SaveSlotsUI = save_slots_scene.instantiate()
-	get_tree().root.add_child(slots)
-	slots.open_for_save(_get_player_position)
-
-func _get_player_position() -> Vector2:
-	var player_node := get_tree().get_first_node_in_group("player")
-	return player_node.position if player_node != null else Vector2.ZERO
 
 func _refresh() -> void:
 	if GameState.player == null:

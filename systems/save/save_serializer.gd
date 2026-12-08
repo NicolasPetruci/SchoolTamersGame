@@ -24,6 +24,7 @@ static func player_to_dict(player: PlayerData) -> Dictionary:
 		"calendar": {
 			"day": player.calendar.day if player.calendar != null else 1,
 			"period": player.calendar.period if player.calendar != null else CalendarState.Period.MANHA,
+			"last_exploration_day": player.calendar.last_exploration_day if player.calendar != null else 0,
 		},
 		"hatchery": hatchery_to_dict(player.hatchery),
 	}
@@ -46,6 +47,9 @@ static func player_from_dict(d: Dictionary) -> PlayerData:
 	## fora do enum abre na manhã. Por isso não sobe a versão do save.
 	var period := _int(_dict(d.get("calendar")).get("period"), CalendarState.Period.MANHA)
 	calendar.period = period if period >= 0 and period < CalendarRules.PERIOD_COUNT else CalendarState.Period.MANHA
+	## Chave opcional com padrão (Story 4.3): save sem `last_exploration_day`
+	## ou negativo lê 0 (nunca explorou). Também não sobe a versão do save.
+	calendar.last_exploration_day = maxi(0, _int(_dict(d.get("calendar")).get("last_exploration_day"), 0))
 	player.calendar = calendar
 	player.hatchery = hatchery_from_dict(_dict(d.get("hatchery")))
 	Hatchery.ensure_state(player)

@@ -1,6 +1,8 @@
 extends CharacterBody2D
 
 const LitReceiver := preload("res://common/lit_receiver.gd")
+## Decisão jogo novo / load / viagem (Story 4.3).
+const TravelArrivalScript := preload("res://systems/exploration/travel_arrival.gd")
 ## Grupo dos menus abertos que usam o direcional (ex.: repertório, Story 2.6):
 ## com algum nó nele, o avatar não anda.
 const MOVEMENT_BLOCKER_GROUP := &"blocks_player_movement"
@@ -56,13 +58,19 @@ func _ready() -> void:
 		_add_torch_glow()
 		return
 
-	if SaveManager.pending_load_data != null:
+	var entry := TravelArrivalScript.entry_for(SaveManager.pending_load_data != null, GameState.travel_arrival, GameState.player != null)
+	if entry == TravelArrivalScript.Entry.LOAD:
 		data = SaveManager.pending_load_data.player_data
 		position = SaveManager.pending_load_data.overworld_position
 		SaveManager.pending_load_data = null
 		## As regras de save antigo (recursos do aluno, species_id, XP no piso,
 		## dia e chocadeira) rodam no SaveSerializer.player_from_dict e na
 		## importação do .tres (Story 4.1).
+	elif entry == TravelArrivalScript.Entry.TRAVEL:
+		## Chegando de viagem (Story 4.3, hub <-> região): o avatar é recriado a
+		## cada troca de cena, mas o jogador é o mesmo. Não roda o jogo novo; a
+		## posição de chegada é decidida pelo mapa de destino.
+		data = GameState.player
 	else:
 		## Jogo novo vindo da criação do aluno (Story 2.1).
 		if GameState.pending_student != null:

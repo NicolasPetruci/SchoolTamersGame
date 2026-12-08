@@ -2,9 +2,9 @@ class_name SaveSlotsUI
 extends CanvasLayer
 
 ## Tela de 3 slots reutilizavel — a mesma UI serve pra CARREGAR (chamada pelo
-## menu principal, "Continuar") e pra SALVAR (chamada de dentro do jogo pela
-## bolsa, "Salvar"). Sempre usada como overlay: quem a instancia so' precisa
-## dar add_child() e chamar open_for_load()/open_for_save(); "Voltar" so'
+## menu principal, "Continuar") e pra SALVAR (chamada de dentro do jogo pelo
+## dormitório da escola, "Salvar"). Sempre usada como overlay: quem a instancia
+## so' precisa dar add_child() e chamar open_for_load()/open_for_save(); "Voltar" so'
 ## remove este overlay (queue_free), nunca troca de cena sozinho — quem
 ## chamou continua por baixo. Carregar um slot troca de cena; salvar so'
 ## atualiza o resumo do slot e deixa a tela aberta.
@@ -13,6 +13,9 @@ extends CanvasLayer
 signal closed
 
 enum Mode { LOAD, SAVE }
+
+const MOVEMENT_BLOCKER_GROUP := &"blocks_player_movement"
+const TravelArrivalScript := preload("res://systems/exploration/travel_arrival.gd")
 
 var mode: Mode = Mode.LOAD
 ## So' usado em modo SAVE: funcao que retorna a posicao atual do jogador no
@@ -27,6 +30,9 @@ var _status_label: Label
 var _back_button: Button
 
 func _ready() -> void:
+	## Aberta no mapa (o save do dormitório), segura o avatar e as teclas de
+	## debug enquanto durar (project-context, "Direcional").
+	add_to_group(MOVEMENT_BLOCKER_GROUP)
 	_build_ui()
 	## Tela por cima (project-context): o Enter não pode apertar o botão com
 	## foco embaixo (o "Salvar Jogo" da bolsa). O foco vem para esta tela.
@@ -142,7 +148,9 @@ func _on_slot_pressed(slot: int) -> void:
 			if data == null:
 				return
 			SaveManager.pending_load_data = data
-			get_tree().change_scene_to_file("res://scenes/main/main.tscn")
+			## Um load não é de viagem: sem chegada velha de uma partida anterior.
+			GameState.travel_arrival = TravelArrivalScript.NONE
+			get_tree().change_scene_to_file("res://scenes/school/school_hub.tscn")
 		Mode.SAVE:
 			var pos := Vector2.ZERO
 			if _position_provider.is_valid():
@@ -159,5 +167,7 @@ func _on_backup_pressed(slot: int) -> void:
 	_status_label.text = tr("SAVE.BACKUP_RESTORED") if ok else tr("SAVE.BACKUP_FAILED")
 
 func _on_back_pressed() -> void:
+	## Sai do grupo já: o queue_free só tira da árvore no fim do frame.
+	remove_from_group(MOVEMENT_BLOCKER_GROUP)
 	closed.emit()
 	queue_free()
