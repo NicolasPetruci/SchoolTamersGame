@@ -3,18 +3,18 @@ extends StaticBody2D
 
 const LitReceiver := preload("res://common/lit_receiver.gd")
 
-## Estação da incubadora no overworld (Story 3.2), no molde do HealerNpc:
-## parada, posição fixa, só no solo (sem RPC). Até o hub da escola (Story 4.3)
-## é aqui que se alugam incubadoras e se chocam os ovos. Abre com o clique de
-## perto ou com a ação `interact` (E / botão do controle) de perto — jogável
-## só com o controle.
+## Estação da incubadora (Story 3.2): parada, posição fixa, só no solo (sem
+## RPC). Desde a Story 4.3 mora no hub da escola, onde se alugam incubadoras e
+## se chocam os ovos; também é a base dos lugares da escola (SchoolPlace). Abre
+## com o clique de perto ou com a ação `interact` (E / botão do controle) de
+## perto — jogável só com o controle.
 signal open_requested
 
 const INTERACT_DISTANCE := 80.0
 const MOVEMENT_BLOCKER_GROUP := &"blocks_player_movement"
 
-## Quem monta a estação (main.gd) diz se pode abrir agora: sem combate, sem a
-## bolsa, o curandeiro ou um aviso na tela (revisão da 3.2). Vazio = pode.
+## Quem monta a estação (o hub ou a região) diz se pode abrir agora: sem combate,
+## sem a bolsa, um diálogo ou outra tela na frente (revisão da 3.2). Vazio = pode.
 var can_open: Callable
 
 
@@ -47,8 +47,8 @@ func _on_input_event(_viewport: Node, event: InputEvent, _shape_idx: int) -> voi
 		open_requested.emit()
 
 
-## Com um menu aberto (bolsa, repertório, a própria incubadora) ou o main
-## recusando (combate, curandeiro, aviso), não abre — nem a tecla nem o clique.
+## Com um menu aberto (bolsa, repertório, a própria incubadora) ou o mapa
+## recusando (combate, diálogo, viagem), não abre — nem a tecla nem o clique.
 func _allowed() -> bool:
 	if not is_inside_tree() or get_tree().get_first_node_in_group(MOVEMENT_BLOCKER_GROUP) != null:
 		return false

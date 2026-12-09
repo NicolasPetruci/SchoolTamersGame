@@ -159,3 +159,16 @@ func test_escape_closes_the_screen() -> void:
 	assert_bool(closed[0]).is_true()
 	await await_idle_frame()
 	assert_bool(is_instance_valid(ui)).is_false()
+
+
+func test_slots_screen_blocks_the_avatar_while_open() -> void:
+	_open(false)
+	assert_bool(ui.is_in_group(&"blocks_player_movement")).is_true()
+	assert_bool(get_tree().get_first_node_in_group(&"blocks_player_movement") != null).is_true()
+
+
+func test_slots_screen_leaves_the_group_when_closed() -> void:
+	_open(false)
+	ui.back_button().pressed.emit()
+	assert_bool(ui.is_in_group(&"blocks_player_movement")).is_false()
+	assert_bool(get_tree().get_first_node_in_group(&"blocks_player_movement") == null).is_true()

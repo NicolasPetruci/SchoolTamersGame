@@ -298,3 +298,28 @@ func test_period_as_json_float_is_read_as_int() -> void:
 	## O JSON devolve números como float: 1.0 tem que virar 1 (TARDE).
 	var back := SaveSerializer.player_from_dict({"calendar": {"day": 3, "period": 1.0}})
 	assert_int(back.calendar.period).is_equal(CalendarState.Period.TARDE)
+
+
+# --- Story 4.3 (T2): último dia de exploração no save ---
+
+func test_last_exploration_day_round_trip() -> void:
+	var original := _player()
+	original.calendar.last_exploration_day = 5
+	var back := SaveSerializer.player_from_dict(_through_json(SaveSerializer.player_to_dict(original)))
+	assert_int(back.calendar.last_exploration_day).is_equal(5)
+
+
+func test_save_without_last_exploration_day_is_zero() -> void:
+	var back := SaveSerializer.player_from_dict({"calendar": {"day": 3}})
+	assert_int(back.calendar.last_exploration_day).is_equal(0)
+
+
+func test_invalid_last_exploration_day_falls_back_to_zero() -> void:
+	for raw in [-3, "x", null]:
+		var back := SaveSerializer.player_from_dict({"calendar": {"day": 3, "last_exploration_day": raw}})
+		assert_int(back.calendar.last_exploration_day).is_equal(0)
+
+
+func test_last_exploration_day_as_json_float_is_read_as_int() -> void:
+	var back := SaveSerializer.player_from_dict({"calendar": {"day": 3, "last_exploration_day": 5.0}})
+	assert_int(back.calendar.last_exploration_day).is_equal(5)

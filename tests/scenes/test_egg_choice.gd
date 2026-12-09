@@ -13,6 +13,7 @@ var cancelled: int = 0
 func after_test() -> void:
 	GameState.pending_student = null
 	GameState.pending_starter = null
+	GameState.travel_arrival = TravelArrival.NONE
 
 
 func _open(class_id: StringName) -> void:
@@ -239,3 +240,11 @@ func test_standalone_close_restores_previous_focus() -> void:
 	assert_object(_focus()).is_not_same(before)
 	egg.go_back()
 	assert_object(_focus()).is_same(before)
+
+
+func test_hand_off_clears_a_stale_travel_arrival() -> void:
+	## Jogo novo não herda a chegada de uma viagem anterior (revisão da 4.3).
+	GameState.travel_arrival = TravelArrival.SCHOOL_DOCK
+	_open(&"mago")
+	screen.hand_off(CreatureFactory.from_species(&"lobo_negro_do_mar"))
+	assert_bool(GameState.travel_arrival == TravelArrival.NONE).is_true()
