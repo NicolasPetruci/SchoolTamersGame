@@ -1,0 +1,82 @@
+class_name StoryRules
+extends RefCounted
+## Regras puras dos beats (Story 4.4, T1): qual beat é devido em (dia, período),
+## fila de pendentes e reagendamento. Só funções static. O estado fica no
+## CalendarState, porque são campos do save; quem enfileira é o StoryDirector.
+## `pending_beats` é a fila dos beats ainda não vistos; `fired_beats`, os vistos.
+
+
+## Dia em que o beat vale: o do reagendamento, se houver, senão o do dado.
+static func day_of(beat: StoryBeatData, calendar: CalendarState) -> int:
+	return int(calendar.beat_retry_days.get(beat.id, beat.day))
+
+
+## Devido = dia e período batem, não está visto nem na fila e todos os requisitos
+## já aconteceram: estão em `fired_beats` (vistos) ou em `pending_beats` (na fila,
+## o dependente entra logo depois deles). Requisito que nunca aconteceu deixa o
+## beat de fora, e o dia passa: ele não volta.
+static func is_due(beat: StoryBeatData, calendar: CalendarState, day: int, period: int) -> bool:
+	return _is_candidate(beat, calendar, day, period) and _requirements_met(beat, calendar, [])
+
+
+## Os beats devidos, na ordem em que entram na fila. Candidatos ordenados por id
+## (não depende da ordem dos arquivos), mas um beat só entra depois dos requisitos
+## do mesmo período: repete passadas aceitando quem já tem todos os requisitos
+## vistos, na fila ou aceitos nesta chamada, e para quando uma passada não aceita
+## ninguém (requisito que nunca vem, ou ciclo: os restantes ficam de fora).
+static func due_beats(beats: Array[StoryBeatData], calendar: CalendarState, day: int, period: int) -> Array[StoryBeatData]:
+	var candidates: Array[StoryBeatData] = []
+	for beat in beats:
+		if _is_candidate(beat, calendar, day, period):
+			candidates.append(beat)
+	candidates.sort_custom(func(a: StoryBeatData, b: StoryBeatData) -> bool: return String(a.id) < String(b.id))
+	var accepted: Array[StoryBeatData] = []
+	var accepted_ids: Array[StringName] = []
+	var accepted_any := true
+	while accepted_any and not candidates.is_empty():
+		accepted_any = false
+		for beat in candidates.duplicate():
+			if _requirements_met(beat, calendar, accepted_ids):
+				accepted.append(beat)
+				accepted_ids.append(beat.id)
+				candidates.erase(beat)
+				accepted_any = true
+	return accepted
+
+
+## Dia e período batem e o beat ainda não foi visto nem está na fila.
+static func _is_candidate(beat: StoryBeatData, calendar: CalendarState, day: int, period: int) -> bool:
+	if day_of(beat, calendar) != day or beat.period != period:
+		return false
+	return not calendar.fired_beats.has(beat.id) and not calendar.pending_beats.has(beat.id)
+
+
+## Cada requisito está visto, na fila ou entre os já aceitos na chamada.
+static func _requirements_met(beat: StoryBeatData, calendar: CalendarState, accepted_ids: Array[StringName]) -> bool:
+	for required in beat.requires_beats:
+		if not (calendar.fired_beats.has(required) or calendar.pending_beats.has(required) or accepted_ids.has(required)):
+			return false
+	return true
+
+
+## Marca como visto. Tira da fila de pendentes (o beat visto não volta a ser
+## mostrado) e não duplica, para o save não crescer a cada beat.
+static func mark_fired(calendar: CalendarState, id: StringName) -> void:
+	if not calendar.fired_beats.has(id):
+		calendar.fired_beats.append(id)
+	calendar.pending_beats.erase(id)
+
+
+## Põe o beat no fim da fila de pendentes, sem duplicar.
+static func mark_pending(calendar: CalendarState, id: StringName) -> void:
+	if not calendar.pending_beats.has(id):
+		calendar.pending_beats.append(id)
+
+
+## Tira o beat dos vistos e da fila e o põe em `retry_day` (o dia do beat + 1,
+## calculado por quem chama: o dia de hoje pode já ser outro, como depois de um
+## desmaio). O período é o do dado.
+static func reschedule(calendar: CalendarState, beat: StoryBeatData, retry_day: int) -> void:
+	calendar.fired_beats.erase(beat.id)
+	calendar.pending_beats.erase(beat.id)
+	calendar.beat_retry_days[beat.id] = retry_day

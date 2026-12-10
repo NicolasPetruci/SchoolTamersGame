@@ -10,6 +10,7 @@ extends Node
 ##   skills do aluno (Story 2.4):  res://data/skills/  → StudentSkillData
 ##   adornos de ovo (Story 3.3):   res://data/adornments/ → AdornmentData
 ##   itens da bolsa (Story 4.1):   res://data/items/      → ItemData (e filhos)
+##   beats da história (Story 4.4): res://data/story/beats/ → StoryBeatData
 ##
 ## Sem class_name de propósito: o nome do autoload já é global.
 
@@ -21,6 +22,7 @@ const CLASSES_DIR := "res://data/classes/"
 const SKILLS_DIR := "res://data/skills/"
 const ADORNMENTS_DIR := "res://data/adornments/"
 const ITEMS_DIR := "res://data/items/"
+const STORY_BEATS_DIR := "res://data/story/beats/"
 ## Dados reais do jogo (nunca 1d3): dado de dano de skill.
 const VALID_DICE: Array[int] = [2, 4, 6, 8, 10, 12, 20]
 ## snake_case ASCII: começa com letra, só minúsculas, dígitos e "_".
@@ -35,6 +37,7 @@ var _classes: Dictionary = {}  ## StringName -> StudentClassData
 var _skills: Dictionary = {}  ## StringName -> StudentSkillData
 var _adornments: Dictionary = {}  ## StringName -> AdornmentData
 var _items: Dictionary = {}  ## StringName -> ItemData (sem os adornos)
+var _beats: Dictionary = {}  ## StringName -> StoryBeatData
 
 
 func _ready() -> void:
@@ -53,6 +56,7 @@ func load_all() -> void:
 	_skills = _load_kind(SKILLS_DIR, "StudentSkillData")
 	_adornments = _load_kind(ADORNMENTS_DIR, "AdornmentData")
 	_items = _load_kind(ITEMS_DIR, "ItemData")
+	_beats = _load_kind(STORY_BEATS_DIR, "StoryBeatData")
 
 
 ## (Re)carrega as espécies de `dir` (busca recursiva). Arquivo que não é
@@ -146,6 +150,29 @@ func item_ids() -> Array[StringName]:
 	return _sorted_ids(_items)
 
 
+# --- Beats da história (Story 4.4) ---
+
+## Beat pelo id. Id desconhecido: null com erro no log.
+func story_beat(id: StringName) -> StoryBeatData:
+	return _lookup(_beats, id, "Beat")
+
+
+func has_story_beat(id: StringName) -> bool:
+	return _beats.has(id)
+
+
+func story_beat_ids() -> Array[StringName]:
+	return _sorted_ids(_beats)
+
+
+## Os beats em ordem de id (o mesmo critério dos outros tipos).
+func story_beats() -> Array[StoryBeatData]:
+	var beats: Array[StoryBeatData] = []
+	for id in story_beat_ids():
+		beats.append(_beats[id])
+	return beats
+
+
 # --- Validação ---
 
 ## Erros do conteúdo. Sem `dir`: valida as pastas (espécies, raças, classes,
@@ -162,6 +189,7 @@ func validate(dir: String = "") -> PackedStringArray:
 	errors.append_array(validate_kind(SKILLS_DIR, "StudentSkillData"))
 	errors.append_array(validate_kind(ADORNMENTS_DIR, "AdornmentData"))
 	errors.append_array(validate_kind(ITEMS_DIR, "ItemData"))
+	errors.append_array(validate_kind(STORY_BEATS_DIR, "StoryBeatData"))
 	errors.append_array(validate_shared_ids(ITEMS_DIR, ADORNMENTS_DIR))
 	errors.append_array(validate_class_skills(CLASSES_DIR))
 	return errors
@@ -196,6 +224,8 @@ func validate_kind(dir: String, type_name: String) -> PackedStringArray:
 	var errors := PackedStringArray()
 	var seen := {}
 	var pattern := RegEx.create_from_string(ID_PATTERN)
+	## Os requisitos de beat são conferidos contra os beats da própria pasta.
+	var known_beats := _beats_in(dir) if type_name == "StoryBeatData" else {}
 	for path in _resource_paths(dir):
 		var id := _id_of(path)
 		if pattern.search(id) == null:
@@ -208,7 +238,7 @@ func validate_kind(dir: String, type_name: String) -> PackedStringArray:
 		if not _is_type(res, type_name):
 			errors.append("'%s' nao e' %s (%s)" % [path, _kind_label(type_name), type_name])
 			continue
-		if (res is RaceData or res is StudentClassData or res is StudentSkillData or res is ItemData) and res.id != StringName(id):
+		if (res is RaceData or res is StudentClassData or res is StudentSkillData or res is ItemData or res is StoryBeatData) and res.id != StringName(id):
 			errors.append("'%s' tem id '%s' diferente do nome do arquivo" % [path, res.id])
 		if res is CreatureData and (res.hatch_days < 0 or res.hatch_days > MAX_HATCH_DAYS):
 			errors.append("especie '%s' com hatch_days %d fora de 0..%d" % [id, res.hatch_days, MAX_HATCH_DAYS])
@@ -229,7 +259,77 @@ func validate_kind(dir: String, type_name: String) -> PackedStringArray:
 			errors.append_array(_skill_errors(id, res))
 		elif res is AdornmentData:
 			errors.append_array(_adornment_errors(id, res))
+		elif res is StoryBeatData:
+			errors.append_array(_beat_errors(id, res, known_beats))
 	return errors
+
+
+## Os beats de `dir` por id de arquivo: só conta o arquivo que carrega como
+## StoryBeatData. Outro tipo de recurso não vale como requisito (o validador já
+## acusa o arquivo errado), senão um requisito "fantasma" passaria.
+static func _beats_in(dir: String) -> Dictionary:
+	var beats := {}
+	for path in _resource_paths(dir):
+		var res := load(path)
+		if res is StoryBeatData:
+			beats[StringName(_id_of(path))] = res
+	return beats
+
+
+## Beat: dia 1 ou mais; período manhã (0), tarde (1) ou noite (2). Dia 1 de
+## manhã é proibido: o jogo começa ali sem period_changed, então o beat nunca
+## dispararia. Requisitos têm de existir na pasta, não ser o próprio beat, não
+## formar ciclo e não estar agendados DEPOIS do dependente (dia maior, ou mesmo
+## dia e período maior): o requisito nunca teria acontecido a tempo. No mesmo
+## (dia, período) vale: o dependente entra na fila logo depois. Título e texto são
+## chaves do ui.csv: vazias, a tela mostra o id no lugar do texto.
+func _beat_errors(id: String, beat: StoryBeatData, known_beats: Dictionary) -> PackedStringArray:
+	var errors := PackedStringArray()
+	if beat.day < 1:
+		errors.append("beat '%s' com dia %d (use 1 ou mais)" % [id, beat.day])
+	if beat.period < CalendarState.Period.MANHA or beat.period > CalendarState.Period.NOITE:
+		errors.append("beat '%s' com periodo %d (use 0 a 2)" % [id, beat.period])
+	if beat.day == 1 and beat.period == CalendarState.Period.MANHA:
+		errors.append("beat '%s' e' o Dia 1 de manha: o jogo comeca ali sem period_changed, o beat nunca dispara" % id)
+	for required in beat.requires_beats:
+		if required == StringName(id):
+			errors.append("beat '%s' pede a si mesmo" % id)
+		elif not known_beats.has(required):
+			errors.append("beat '%s' pede o beat '%s', que nao existe" % [id, required])
+		else:
+			var other: StoryBeatData = known_beats[required]
+			if other.day > beat.day or (other.day == beat.day and other.period > beat.period):
+				errors.append("beat '%s' pede o beat '%s', agendado depois dele" % [id, required])
+	if _in_requirement_cycle(StringName(id), known_beats):
+		errors.append("beat '%s' esta' num ciclo de requisitos" % id)
+	if beat.title_key.strip_edges().is_empty():
+		errors.append("beat '%s' sem title_key" % id)
+	if beat.text_key.strip_edges().is_empty():
+		errors.append("beat '%s' sem text_key" % id)
+	return errors
+
+
+## O beat se alcança seguindo os requisitos (A pede B, B pede A). O auto-requisito
+## é acusado à parte e não conta aqui; requisito que não existe não leva a lugar
+## nenhum.
+static func _in_requirement_cycle(start: StringName, known_beats: Dictionary) -> bool:
+	if not known_beats.has(start):
+		return false
+	var visited := {}
+	var stack: Array[StringName] = []
+	for required in (known_beats[start] as StoryBeatData).requires_beats:
+		if required != start:
+			stack.append(required)
+	while not stack.is_empty():
+		var current: StringName = stack.pop_back()
+		if current == start:
+			return true
+		if visited.has(current) or not known_beats.has(current):
+			continue
+		visited[current] = true
+		for required in (known_beats[current] as StoryBeatData).requires_beats:
+			stack.append(required)
+	return false
 
 
 ## Adorno: tipo de criatura válido e o campo do efeito preenchido.
@@ -354,6 +454,7 @@ static func _is_type(res: Resource, type_name: String) -> bool:
 		"StudentSkillData": return res is StudentSkillData
 		"AdornmentData": return res is AdornmentData
 		"ItemData": return res is ItemData
+		"StoryBeatData": return res is StoryBeatData
 	return false
 
 
@@ -365,6 +466,7 @@ static func _kind_label(type_name: String) -> String:
 		"StudentSkillData": return "uma skill"
 		"AdornmentData": return "um adorno"
 		"ItemData": return "um item"
+		"StoryBeatData": return "um beat"
 	return "do tipo esperado"
 
 

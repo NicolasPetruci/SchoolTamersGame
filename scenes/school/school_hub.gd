@@ -5,6 +5,10 @@ extends Node2D
 ## cais funcionam, e os outros 8 só avisam que ainda estão fechados (as
 ## histórias deles chegam depois). A cena é só o nó raiz: tudo é montado em
 ## código. Solo apenas (o multiplayer vai direto para a região).
+## Story 4.4: o hub também apresenta os beats da história (cena provisória: um
+## ChoiceDialog por beat). A fila é a `pending_beats` salva no calendário: o hub
+## mostra o próximo, e só ao fechar o diálogo o beat passa para visto
+## (`StoryDirector.mark_seen`). Sair da cena com o diálogo aberto não perde nada.
 
 const IsoMapScript := preload("res://scenes/common/iso_map.gd")
 const IncubatorStationScript := preload("res://scenes/main/incubator_station.gd")
@@ -68,6 +72,12 @@ var _traveling := false
 ## Próxima espécie do ovo e do adorno de debug (teclas G e H, Story 3.2/3.3).
 var _debug_egg_index := 0
 var _debug_adornment_index := 0
+## O diálogo do beat que está na tela (um por vez) e o id dele.
+var _beat_dialog: Node = null
+var _beat_showing_id: StringName = &""
+## A chegada terminou (transição saiu e, na derrota, o aviso foi fechado): só
+## então os beats pendentes podem abrir, depois do aviso e não por cima dele.
+var _arrival_done := false
 
 
 ## Posição em pixels da célula (mesma conta do chão iso do main.gd).
@@ -113,10 +123,30 @@ func _ready() -> void:
 	_announce_arrival(arrival)
 
 
+## Mesmo padrão da faixa do calendário: conecta ao entrar na árvore, com guarda, e
+## desconecta ao sair.
+func _enter_tree() -> void:
+	if not GameEvents.beat_pending.is_connected(_on_game_events_beat_pending):
+		GameEvents.beat_pending.connect(_on_game_events_beat_pending)
+
+
 func _exit_tree() -> void:
+	if GameEvents.beat_pending.is_connected(_on_game_events_beat_pending):
+		GameEvents.beat_pending.disconnect(_on_game_events_beat_pending)
 	IsoGrid.bounds_size = IsoGrid.GRID_SIZE
 	## Quem sai do hub (para a região ou para o menu) não está mais na escola.
 	GameState.set_at_school(false)
+
+
+## Re-tenta a fila quando algo (diálogo, transição, outra tela) a segurava: a
+## guarda não tem sinal de saída. Barato: só age com a chegada pronta, sem diálogo
+## de beat e com pendentes no calendário do jogador.
+func _process(_delta: float) -> void:
+	if not _arrival_done or is_instance_valid(_beat_dialog):
+		return
+	var data := GameState.player
+	if data != null and data.calendar != null and not data.calendar.pending_beats.is_empty():
+		_show_next_beat()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -281,20 +311,69 @@ func _place_player(from_load: bool, arrival: StringName) -> void:
 	player.position = cell_to_iso(spawn_cell(start_place(from_load, arrival)))
 
 
-## A derrota na região acorda o aluno no dormitório e avisa que o dia foi
-## perdido. O aviso espera a transição sair, senão abriria por baixo do papel.
+## A ordem da chegada: transição sai -> aviso de derrota (só no dormitório) ->
+## beats pendentes. O aviso espera a transição sair, senão abriria por baixo do
+## papel.
 func _announce_arrival(arrival: StringName) -> void:
-	if arrival != TravelArrivalScript.SCHOOL_DORM:
-		return
 	var transition := get_tree().get_first_node_in_group(TravelTransitionScript.GROUP)
 	if transition != null:
-		transition.tree_exited.connect(_on_arrival_transition_tree_exited, CONNECT_ONE_SHOT)
+		transition.tree_exited.connect(_on_arrival_transition_tree_exited.bind(arrival), CONNECT_ONE_SHOT)
 	else:
-		_on_arrival_transition_tree_exited()
+		_on_arrival_transition_tree_exited(arrival)
 
 
-func _on_arrival_transition_tree_exited() -> void:
-	_open_choice(tr("TRAVEL.FAINTED"), [tr("COMMON.OK")])
+## A derrota na região acorda o aluno no dormitório e avisa que o dia foi
+## perdido; os beats pendentes só abrem depois do aviso. Nas outras chegadas a
+## cadeia termina aqui.
+func _on_arrival_transition_tree_exited(arrival: StringName) -> void:
+	if arrival == TravelArrivalScript.SCHOOL_DORM:
+		_open_choice(tr("TRAVEL.FAINTED"), [tr("COMMON.OK")], _on_fainted_dialog_chosen)
+	else:
+		_finish_arrival()
+
+
+func _on_fainted_dialog_chosen(_index: int) -> void:
+	_finish_arrival()
+
+
+## Fim da cadeia de chegada: libera os beats pendentes.
+func _finish_arrival() -> void:
+	_arrival_done = true
+	_show_next_beat()
+
+
+# --- Beats da história ---
+
+## Um beat entrou na fila. Abre no fim do quadro, e não aqui: o sinal vem de dentro
+## da emissão do period_changed, e o diálogo abriria antes dos outros ouvintes dele.
+func _on_game_events_beat_pending(_beat_id: StringName) -> void:
+	_show_next_beat.call_deferred()
+
+
+## Abre o próximo beat pendente, se nada está no caminho: a chegada em andamento,
+## outro diálogo, a viagem, uma transição ou outra tela que segure o avatar. O
+## `_process` tenta de novo. O beat só sai da fila quando o diálogo fecha.
+func _show_next_beat() -> void:
+	if not _arrival_done or is_instance_valid(_beat_dialog) or _traveling \
+			or OverworldUiScript.dialog_open(get_tree()) \
+			or get_tree().get_first_node_in_group(&"blocks_player_movement") != null \
+			or get_tree().get_first_node_in_group(TravelTransitionScript.GROUP) != null:
+		return
+	var beat := StoryDirector.next_pending(GameState.player)
+	if beat == null:
+		return
+	var text := "%s\n\n%s" % [tr(beat.title_key), tr(beat.text_key)]
+	_beat_showing_id = beat.id
+	_beat_dialog = OverworldUiScript.open_choice(self, text, [tr("STORY.CONTINUE")], _on_beat_dialog_chosen)
+
+
+## O jogador fechou o diálogo (Continuar ou cancelar): o beat foi visto. O diálogo
+## ainda está saindo da árvore, então o próximo abre no fim do quadro.
+func _on_beat_dialog_chosen(_index: int) -> void:
+	StoryDirector.mark_seen(GameState.player, _beat_showing_id)
+	_beat_showing_id = &""
+	_beat_dialog = null
+	_show_next_beat.call_deferred()
 
 
 # --- Cenário ---

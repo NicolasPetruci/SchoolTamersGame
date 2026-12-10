@@ -267,3 +267,75 @@ func test_validator_flags_item_id_used_by_an_adornment() -> void:
 	assert_int(errors.size()).is_equal(1)
 	assert_str(errors[0]).contains("entalhe_de_bestas")
 	assert_array(ContentDB.validate_shared_ids(ContentDB.ITEMS_DIR, ContentDB.ADORNMENTS_DIR)).is_empty()
+
+
+# --- Beats da história (Story 4.4, T3) ---
+
+const BEATS_BAD := "res://tests/fixtures/content/beats_bad/"
+
+
+func test_demo_beat_is_registered_by_id() -> void:
+	assert_bool(ContentDB.has_story_beat(&"demo_primeiro_aviso")).is_true()
+	var beat: StoryBeatData = ContentDB.story_beat(&"demo_primeiro_aviso")
+	assert_object(beat).is_not_null()
+	assert_int(beat.day).is_equal(2)
+	assert_int(beat.period).is_equal(CalendarState.Period.TARDE)
+	assert_str(beat.title_key).is_equal("STORY.DEMO_PRIMEIRO_AVISO_TITLE")
+	assert_str(beat.text_key).is_equal("STORY.DEMO_PRIMEIRO_AVISO_TEXT")
+	assert_bool(beat.cutscene_id.is_empty()).is_true()
+	assert_bool(beat.requires_beats.is_empty()).is_true()
+	assert_bool(beat.blocks_period).is_false()
+	assert_bool(beat.retry_next_day).is_false()
+	assert_object(ContentDB.story_beat(&"nao_existe")).is_null()
+
+
+func test_story_beats_are_listed_sorted() -> void:
+	var ids: Array[StringName] = []
+	for beat in ContentDB.story_beats():
+		ids.append(beat.id)
+	assert_array(ids).contains([&"demo_primeiro_aviso"])
+	assert_array(ContentDB.story_beat_ids()).is_equal(ids)
+	var sorted := ids.duplicate()
+	sorted.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
+	assert_array(ids).is_equal(sorted)
+
+
+func test_real_story_beats_are_valid() -> void:
+	assert_array(Array(ContentDB.validate_kind(ContentDB.STORY_BEATS_DIR, "StoryBeatData"))).is_empty()
+
+
+func test_validator_checks_story_beats() -> void:
+	var errors := ContentDB.validate_kind(BEATS_BAD, "StoryBeatData")
+	var text := "\n".join(errors)
+	assert_str(text).contains("beat 'dia_zero' com dia 0")
+	assert_str(text).contains("beat 'periodo_cinco' com periodo 5")
+	## Dia 1 de manhã nunca dispara: o jogo começa ali sem period_changed.
+	assert_str(text).contains("beat 'manha_dia_um' e' o Dia 1 de manha")
+	assert_str(text).contains("beat 'requisito_sumido' pede o beat 'nao_existe', que nao existe")
+	assert_str(text).contains("beat 'titulo_vazio' sem title_key")
+	assert_str(text).contains("id_trocado.tres' tem id 'outro' diferente do nome do arquivo")
+	assert_int(errors.size()).is_equal(6)
+
+
+# --- Beats: requisitos impossíveis (revisão da 4.4) ---
+
+const BEATS_BAD_DEPS := "res://tests/fixtures/content/beats_bad_deps/"
+
+
+func test_validator_flags_impossible_beat_requirements() -> void:
+	var errors := ContentDB.validate_kind(BEATS_BAD_DEPS, "StoryBeatData")
+	var text := "\n".join(errors)
+	assert_str(text).contains("beat 'auto_requisito' pede a si mesmo")
+	assert_str(text).contains("beat 'ciclo_a' esta' num ciclo de requisitos")
+	assert_str(text).contains("beat 'ciclo_b' esta' num ciclo de requisitos")
+	assert_str(text).contains("beat 'cedo_demais' pede o beat 'tarde_demais', agendado depois dele")
+	## Arquivo que não é StoryBeatData não vale como requisito.
+	assert_str(text).contains("beat 'pede_fantasma' pede o beat 'fantasma', que nao existe")
+	assert_str(text).contains("fantasma.tres' nao e' um beat")
+	assert_int(errors.size()).is_equal(6)
+
+
+func test_validator_allows_a_requirement_in_the_same_day_and_period() -> void:
+	var errors := ContentDB.validate_kind(BEATS_BAD_DEPS, "StoryBeatData")
+	var text := "\n".join(errors)
+	assert_str(text).not_contains("mesmo_periodo")

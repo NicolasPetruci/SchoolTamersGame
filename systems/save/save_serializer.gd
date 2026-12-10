@@ -25,6 +25,9 @@ static func player_to_dict(player: PlayerData) -> Dictionary:
 			"day": player.calendar.day if player.calendar != null else 1,
 			"period": player.calendar.period if player.calendar != null else CalendarState.Period.MANHA,
 			"last_exploration_day": player.calendar.last_exploration_day if player.calendar != null else 0,
+			"fired_beats": _ids_to_strings(player.calendar.fired_beats) if player.calendar != null else [],
+			"pending_beats": _ids_to_strings(player.calendar.pending_beats) if player.calendar != null else [],
+			"beat_retry_days": _retry_days_to_dict(player.calendar.beat_retry_days) if player.calendar != null else {},
 		},
 		"hatchery": hatchery_to_dict(player.hatchery),
 	}
@@ -50,6 +53,15 @@ static func player_from_dict(d: Dictionary) -> PlayerData:
 	## Chave opcional com padrão (Story 4.3): save sem `last_exploration_day`
 	## ou negativo lê 0 (nunca explorou). Também não sobe a versão do save.
 	calendar.last_exploration_day = maxi(0, _int(_dict(d.get("calendar")).get("last_exploration_day"), 0))
+	## Chaves opcionais com padrão vazio (Story 4.4): save sem elas abre sem
+	## beat visto nem pendente. Também não sobe a versão do save. Beat em
+	## `fired_beats` e em `pending_beats` (save de outra versão ou editado) fica só
+	## como visto: senão tocaria de novo.
+	calendar.fired_beats = _beat_ids(_dict(d.get("calendar")).get("fired_beats"))
+	calendar.pending_beats = _beat_ids(_dict(d.get("calendar")).get("pending_beats"))
+	for fired in calendar.fired_beats:
+		calendar.pending_beats.erase(fired)
+	calendar.beat_retry_days = _retry_days_from(_dict(d.get("calendar")).get("beat_retry_days"))
 	player.calendar = calendar
 	player.hatchery = hatchery_from_dict(_dict(d.get("hatchery")))
 	Hatchery.ensure_state(player)
@@ -319,6 +331,47 @@ static func _ids_to_strings(ids: Array[StringName]) -> Array:
 	for id in ids:
 		out.append(String(id))
 	return out
+
+
+## Leitura de uma lista de beats: id vazio ou que não é texto sai (lixo do save). Sem
+## duplicar, para a lista não crescer a cada load. Id desconhecido fica.
+static func _beat_ids(raw: Variant) -> Array[StringName]:
+	var ids: Array[StringName] = []
+	for value in _array(raw):
+		if not value is String or value == "":
+			continue
+		var id := StringName(value)
+		if not ids.has(id):
+			ids.append(id)
+	return ids
+
+
+## Escrita de beat_retry_days: id (StringName) vira texto, para o JSON aceitar a
+## chave; o dia é inteiro.
+static func _retry_days_to_dict(days: Dictionary) -> Dictionary:
+	var out := {}
+	for id in days:
+		out[String(id)] = int(days[id])
+	return out
+
+
+## Leitura de beat_retry_days (id → dia): entrada cuja chave não é texto ou cujo
+## valor não é número sai; o dia vem pelo _int (JSON devolve float). Dia menor que
+## 1 não existe no calendário e também sai.
+static func _retry_days_from(raw: Variant) -> Dictionary:
+	var days := {}
+	var source := _dict(raw)
+	for key in source:
+		var value: Variant = source[key]
+		if not key is String or key == "":
+			continue
+		if not (value is int or (value is float and is_finite(value))):
+			continue
+		var day := _int(value, 0)
+		if day < 1:
+			continue
+		days[StringName(key)] = day
+	return days
 
 
 static func _dict(value: Variant) -> Dictionary:
