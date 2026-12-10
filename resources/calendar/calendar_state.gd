@@ -6,7 +6,10 @@ extends Resource
 ## somou `last_exploration_day` (0 = nunca explorou), também opcional no save:
 ## sem ela, o jogador pode sair no primeiro dia. A Story 4.4 somou
 ## `fired_beats`, `pending_beats` e `beat_retry_days` (beats da história), todos
-## opcionais no save: sem eles, nenhum beat disparou nem está pendente.
+## opcionais no save: sem eles, nenhum beat disparou nem está pendente. A Story
+## 4.5 somou a grade da semana (`schedule_week`, `lessons`, `seen_disciplines`,
+## `week_event`), também opcionais no save: sem eles, a semana atual ainda não
+## tem grade e o jogo gera uma ao abrir o hub.
 
 enum Period { MANHA, TARDE, NOITE }
 
@@ -19,3 +22,11 @@ enum Period { MANHA, TARDE, NOITE }
 @export var pending_beats: Array[StringName] = []
 ## Beat reagendado (retry_next_day): id -> dia em que volta a valer.
 @export var beat_retry_days: Dictionary = {}
+## Semana da grade guardada em `lessons` (0 = ainda sem grade).
+@export var schedule_week: int = 0
+## As aulas da semana, ordenadas por (dia, período).
+@export var lessons: Array[ScheduledLesson] = []
+## Disciplinas de quiz de XP já sorteadas neste ciclo; esvazia quando todas passam.
+@export var seen_disciplines: Array[StringName] = []
+## O evento da semana; nulo se não coube nenhum.
+@export var week_event: ScheduledEvent = null

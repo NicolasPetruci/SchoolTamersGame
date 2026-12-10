@@ -47,6 +47,19 @@ func test_leave_in_the_morning_and_come_back_is_the_night_of_the_same_day() -> v
 	assert_int(data.calendar.period).is_equal(P.NOITE)
 
 
+func test_come_back_on_a_class_day_spends_one_period() -> void:
+	data.calendar.day = 3
+	var lesson := ScheduledLesson.new()
+	lesson.day = 3
+	lesson.period = P.TARDE
+	lesson.lesson_id = &"historia"
+	data.calendar.lessons.append(lesson)
+	Exploration.leave(data)
+	Exploration.come_back(data)
+	assert_int(data.calendar.day).is_equal(3)
+	assert_int(data.calendar.period).is_equal(P.TARDE)
+
+
 func test_leave_at_night_and_come_back_is_the_afternoon_of_the_next_day() -> void:
 	data.calendar.period = P.NOITE
 	Exploration.leave(data)
@@ -117,6 +130,23 @@ func test_faint_wakes_up_next_morning_with_team_and_stable_healed() -> void:
 	assert_int(data.calendar.period).is_equal(P.MANHA)
 	assert_int(fallen.vida.current_value).is_equal(fallen.vida.max_value)
 	assert_int(stored.vida.current_value).is_equal(stored.vida.max_value)
+
+
+func test_faint_restores_the_student_resources() -> void:
+	data.student = StudentData.new()
+	data.student.vida = Stat.new(20, 3)
+	data.student.vigor = Stat.new(10, 1)
+	data.student.energia = Stat.new(8, 0)
+	Exploration.faint(data)
+	assert_int(data.student.vida.current_value).is_equal(20)
+	assert_int(data.student.vigor.current_value).is_equal(10)
+	assert_int(data.student.energia.current_value).is_equal(8)
+
+
+func test_faint_with_null_student_is_safe() -> void:
+	data.student = null
+	Exploration.faint(data)
+	assert_bool(true).is_true()
 
 
 func test_null_data_is_safe() -> void:

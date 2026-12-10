@@ -390,3 +390,293 @@ func test_beat_retry_day_below_one_is_discarded() -> void:
 	assert_int(int(back.calendar.beat_retry_days.get(&"um", -1))).is_equal(1)
 	assert_int(int(back.calendar.beat_retry_days.get(&"quatro", -1))).is_equal(4)
 	assert_int(back.calendar.beat_retry_days.size()).is_equal(2)
+
+
+# --- Story 4.5 (T4): XP do aluno, grade da semana e evento no save ---
+
+## Aula da grade montada à mão, para os testes.
+func _scheduled(day: int, period: int, lesson_id: StringName, skill_id: StringName, status: ScheduledLesson.Status) -> ScheduledLesson:
+	var lesson := ScheduledLesson.new()
+	lesson.day = day
+	lesson.period = period
+	lesson.lesson_id = lesson_id
+	lesson.skill_id = skill_id
+	lesson.status = status
+	return lesson
+
+
+## Jogo na manhã do dia 8 (começo da semana 2, dias 8 a 14) com grade de 4 aulas em
+## situações diferentes. Nenhuma aula pendente é de período já passado.
+func _player_in_week_two() -> PlayerData:
+	var p := _player()
+	p.calendar.day = 8
+	p.calendar.schedule_week = 2
+	p.calendar.lessons = [
+		_scheduled(8, CalendarState.Period.MANHA, &"medicina", &"cura_rapida", ScheduledLesson.Status.PENDENTE),
+		_scheduled(9, CalendarState.Period.TARDE, &"historia", &"", ScheduledLesson.Status.ASSISTIDA),
+		_scheduled(12, CalendarState.Period.NOITE, &"alquimia", &"", ScheduledLesson.Status.PERDIDA),
+		_scheduled(14, CalendarState.Period.MANHA, &"tatica_militar", &"defesa_rapida", ScheduledLesson.Status.PENDENTE),
+	]
+	return p
+
+
+func test_student_xp_round_trip() -> void:
+	var original := _player()
+	original.student.level = 3
+	original.student.current_xp = 200
+	var back := SaveSerializer.player_from_dict(_through_json(SaveSerializer.player_to_dict(original)))
+	assert_int(back.student.level).is_equal(3)
+	assert_int(back.student.current_xp).is_equal(200)
+
+
+func test_schedule_round_trip_keeps_the_four_lessons() -> void:
+	var back := SaveSerializer.player_from_dict(_through_json(SaveSerializer.player_to_dict(_player_in_week_two())))
+	assert_int(back.calendar.schedule_week).is_equal(2)
+	assert_int(back.calendar.lessons.size()).is_equal(4)
+	var first: ScheduledLesson = back.calendar.lessons[0]
+	assert_str(String(first.lesson_id)).is_equal("medicina")
+	assert_str(String(first.skill_id)).is_equal("cura_rapida")
+	assert_int(first.status).is_equal(ScheduledLesson.Status.PENDENTE)
+	var second: ScheduledLesson = back.calendar.lessons[1]
+	assert_int(second.day).is_equal(9)
+	assert_int(second.period).is_equal(CalendarState.Period.TARDE)
+	assert_str(String(second.skill_id)).is_equal("")
+	assert_int(second.status).is_equal(ScheduledLesson.Status.ASSISTIDA)
+	var third: ScheduledLesson = back.calendar.lessons[2]
+	assert_int(third.status).is_equal(ScheduledLesson.Status.PERDIDA)
+	var fourth: ScheduledLesson = back.calendar.lessons[3]
+	assert_str(String(fourth.skill_id)).is_equal("defesa_rapida")
+
+
+func test_seen_disciplines_and_done_week_event_round_trip() -> void:
+	var original := _player_in_week_two()
+	original.calendar.seen_disciplines = [&"medicina", &"historia"]
+	var event := ScheduledEvent.new()
+	event.day = 10
+	event.period = CalendarState.Period.TARDE
+	event.event_id = &"feira_da_cantina"
+	event.done = true
+	original.calendar.week_event = event
+	var d := SaveSerializer.player_to_dict(original)
+	assert_int(int(d["calendar"]["week_event"]["done"])).is_equal(1)
+	var back := SaveSerializer.player_from_dict(_through_json(d))
+	assert_array(back.calendar.seen_disciplines).is_equal([&"medicina", &"historia"])
+	assert_str(String(back.calendar.week_event.event_id)).is_equal("feira_da_cantina")
+	assert_int(back.calendar.week_event.day).is_equal(10)
+	assert_int(back.calendar.week_event.period).is_equal(CalendarState.Period.TARDE)
+	assert_bool(back.calendar.week_event.done).is_true()
+
+
+func test_not_done_week_event_round_trip() -> void:
+	var original := _player_in_week_two()
+	var event := ScheduledEvent.new()
+	event.day = 10
+	event.period = CalendarState.Period.MANHA
+	event.event_id = &"feira_da_cantina"
+	event.done = false
+	original.calendar.week_event = event
+	var d := SaveSerializer.player_to_dict(original)
+	assert_int(int(d["calendar"]["week_event"]["done"])).is_equal(0)
+	var back := SaveSerializer.player_from_dict(_through_json(d))
+	assert_bool(back.calendar.week_event.done).is_false()
+
+
+func test_null_week_event_is_saved_as_empty_and_loads_null() -> void:
+	var original := _player_in_week_two()
+	original.calendar.week_event = null
+	var d := SaveSerializer.player_to_dict(original)
+	assert_bool(d["calendar"]["week_event"].is_empty()).is_true()
+	var back := SaveSerializer.player_from_dict(_through_json(d))
+	assert_object(back.calendar.week_event).is_null()
+
+
+func test_old_save_without_xp_and_schedule_keys_loads_defaults() -> void:
+	## Save da 4.4: sem XP do aluno, sem grade, sem disciplinas vistas e sem evento.
+	var d := SaveSerializer.player_to_dict(_player())
+	d["student"].erase("current_xp")
+	d["student"]["level"] = 3
+	d["calendar"].erase("schedule_week")
+	d["calendar"].erase("lessons")
+	d["calendar"].erase("seen_disciplines")
+	d["calendar"].erase("week_event")
+	var back := SaveSerializer.player_from_dict(_through_json(d))
+	assert_int(back.student.level).is_equal(3)
+	assert_int(back.student.current_xp).is_equal(180)
+	assert_int(back.calendar.schedule_week).is_equal(0)
+	assert_array(back.calendar.lessons).is_empty()
+	assert_array(back.calendar.seen_disciplines).is_empty()
+	assert_object(back.calendar.week_event).is_null()
+
+
+func test_student_level_above_the_max_is_capped() -> void:
+	var d := SaveSerializer.player_to_dict(_player())
+	d["student"]["level"] = 40
+	d["student"]["current_xp"] = 999999
+	var back := SaveSerializer.player_from_dict(_through_json(d))
+	var max_level := BalanceConfig.current().student_max_level
+	assert_int(back.student.level).is_equal(max_level)
+	assert_int(back.student.current_xp).is_equal(StudentProgression.xp_for_level(max_level))
+
+
+func test_garbage_in_xp_and_schedule_does_not_crash() -> void:
+	var d := SaveSerializer.player_to_dict(_player_in_week_two())
+	d["student"]["level"] = "x"
+	d["student"]["current_xp"] = {}
+	d["calendar"]["schedule_week"] = "x"
+	d["calendar"]["lessons"] = 5
+	d["calendar"]["seen_disciplines"] = null
+	d["calendar"]["week_event"] = "lixo"
+	var back := SaveSerializer.player_from_dict(_through_json(d))
+	assert_int(back.student.level).is_equal(1)
+	assert_int(back.student.current_xp).is_equal(0)
+	assert_int(back.calendar.schedule_week).is_equal(0)
+	assert_array(back.calendar.lessons).is_empty()
+	assert_array(back.calendar.seen_disciplines).is_empty()
+	assert_object(back.calendar.week_event).is_null()
+
+
+func test_garbage_lesson_items_are_ignored() -> void:
+	var d := SaveSerializer.player_to_dict(_player_in_week_two())
+	d["calendar"]["lessons"] = [
+		5,
+		null,
+		"x",
+		{"day": "x", "period": {}, "lesson_id": 7},
+		{"day": 0, "period": 0, "lesson_id": "medicina", "skill_id": "", "status": 0},
+		{"day": 8, "period": 5, "lesson_id": "medicina", "skill_id": "", "status": 0},
+	]
+	var back := SaveSerializer.player_from_dict(_through_json(d))
+	assert_array(back.calendar.lessons).is_empty()
+	## Lista com itens dos quais nada sobrou: a grade é gerada de novo no hub.
+	assert_int(back.calendar.schedule_week).is_equal(0)
+
+
+func test_status_out_of_enum_is_pending_and_first_of_a_slot_stays() -> void:
+	var d := SaveSerializer.player_to_dict(_player_in_week_two())
+	d["calendar"]["lessons"] = [
+		{"day": 8, "period": 0, "lesson_id": "medicina", "skill_id": "", "status": 9},
+		{"day": 8, "period": 0, "lesson_id": "historia", "skill_id": "", "status": 1},
+	]
+	var back := SaveSerializer.player_from_dict(_through_json(d))
+	assert_int(back.calendar.lessons.size()).is_equal(1)
+	assert_str(String(back.calendar.lessons[0].lesson_id)).is_equal("medicina")
+	assert_int(back.calendar.lessons[0].status).is_equal(ScheduledLesson.Status.PENDENTE)
+
+
+func test_unknown_lesson_is_dropped_with_warning() -> void:
+	var d := SaveSerializer.player_to_dict(_player_in_week_two())
+	d["calendar"]["lessons"] = [
+		{"day": 8, "period": 0, "lesson_id": "disciplina_sumida", "skill_id": "", "status": 0},
+		{"day": 8, "period": 1, "lesson_id": "historia", "skill_id": "", "status": 0},
+	]
+	var back := SaveSerializer.player_from_dict(_through_json(d))
+	assert_int(back.calendar.lessons.size()).is_equal(1)
+	assert_str(String(back.calendar.lessons[0].lesson_id)).is_equal("historia")
+	assert_str(_log_text()).contains("[WARN][save] Aula 'disciplina_sumida'")
+
+
+func test_unknown_skill_turns_the_lesson_into_xp() -> void:
+	var d := SaveSerializer.player_to_dict(_player_in_week_two())
+	d["calendar"]["lessons"] = [
+		{"day": 8, "period": 0, "lesson_id": "medicina", "skill_id": "skill_sumida", "status": 0},
+	]
+	var back := SaveSerializer.player_from_dict(_through_json(d))
+	assert_int(back.calendar.lessons.size()).is_equal(1)
+	assert_str(String(back.calendar.lessons[0].skill_id)).is_equal("")
+	assert_str(_log_text()).contains("[WARN][save] Skill 'skill_sumida'")
+
+
+func test_lesson_from_another_week_is_dropped() -> void:
+	var d := SaveSerializer.player_to_dict(_player_in_week_two())
+	d["calendar"]["lessons"] = [
+		{"day": 3, "period": 0, "lesson_id": "medicina", "skill_id": "", "status": 0},
+		{"day": 8, "period": 0, "lesson_id": "historia", "skill_id": "", "status": 0},
+	]
+	var back := SaveSerializer.player_from_dict(_through_json(d))
+	assert_int(back.calendar.lessons.size()).is_equal(1)
+	assert_str(String(back.calendar.lessons[0].lesson_id)).is_equal("historia")
+
+
+func test_lessons_missing_or_not_a_list_regenerate_the_week() -> void:
+	var d := SaveSerializer.player_to_dict(_player_in_week_two())
+	d["calendar"].erase("lessons")
+	var back := SaveSerializer.player_from_dict(_through_json(d))
+	assert_int(back.calendar.schedule_week).is_equal(0)
+	assert_array(back.calendar.lessons).is_empty()
+	d = SaveSerializer.player_to_dict(_player_in_week_two())
+	d["calendar"]["lessons"] = "lixo"
+	back = SaveSerializer.player_from_dict(_through_json(d))
+	assert_int(back.calendar.schedule_week).is_equal(0)
+
+
+func test_non_empty_lessons_that_all_belong_to_another_week_regenerate_the_week() -> void:
+	var d := SaveSerializer.player_to_dict(_player_in_week_two())
+	d["calendar"]["lessons"] = [{"day": 3, "period": 0, "lesson_id": "medicina", "skill_id": "", "status": 0}]
+	var back := SaveSerializer.player_from_dict(_through_json(d))
+	assert_int(back.calendar.schedule_week).is_equal(0)
+	assert_array(back.calendar.lessons).is_empty()
+
+
+func test_legitimately_empty_lessons_keep_the_week() -> void:
+	var d := SaveSerializer.player_to_dict(_player_in_week_two())
+	d["calendar"]["lessons"] = []
+	var back := SaveSerializer.player_from_dict(_through_json(d))
+	assert_int(back.calendar.schedule_week).is_equal(2)
+	assert_array(back.calendar.lessons).is_empty()
+
+
+func test_pending_lesson_of_a_past_period_loads_as_missed_without_a_signal() -> void:
+	var emitted: Array[StringName] = []
+	var on_missed := func(lesson_id: StringName) -> void: emitted.append(lesson_id)
+	GameEvents.lesson_missed.connect(on_missed)
+	var original := _player_in_week_two()
+	original.calendar.day = 9
+	original.calendar.period = CalendarState.Period.TARDE
+	original.calendar.lessons = [
+		_scheduled(8, CalendarState.Period.TARDE, &"alquimia", &"", ScheduledLesson.Status.PENDENTE),
+		_scheduled(9, CalendarState.Period.MANHA, &"historia", &"", ScheduledLesson.Status.PENDENTE),
+		_scheduled(9, CalendarState.Period.TARDE, &"medicina", &"", ScheduledLesson.Status.PENDENTE),
+		_scheduled(10, CalendarState.Period.MANHA, &"engenharia", &"", ScheduledLesson.Status.PENDENTE),
+		_scheduled(8, CalendarState.Period.MANHA, &"ferraria", &"", ScheduledLesson.Status.ASSISTIDA),
+	]
+	var back := SaveSerializer.player_from_dict(_through_json(SaveSerializer.player_to_dict(original)))
+	GameEvents.lesson_missed.disconnect(on_missed)
+	var status := {}
+	for lesson in back.calendar.lessons:
+		status[lesson.lesson_id] = lesson.status
+	assert_int(status[&"alquimia"]).is_equal(ScheduledLesson.Status.PERDIDA)
+	assert_int(status[&"historia"]).is_equal(ScheduledLesson.Status.PERDIDA)
+	assert_int(status[&"medicina"]).is_equal(ScheduledLesson.Status.PENDENTE)
+	assert_int(status[&"engenharia"]).is_equal(ScheduledLesson.Status.PENDENTE)
+	assert_int(status[&"ferraria"]).is_equal(ScheduledLesson.Status.ASSISTIDA)
+	assert_array(emitted).is_empty()
+
+
+func test_schedule_week_ahead_of_the_day_falls_back_to_zero() -> void:
+	var d := SaveSerializer.player_to_dict(_player_in_week_two())
+	d["calendar"]["schedule_week"] = 5
+	var back := SaveSerializer.player_from_dict(_through_json(d))
+	assert_int(back.calendar.schedule_week).is_equal(0)
+	assert_array(back.calendar.lessons).is_empty()
+
+
+func test_unknown_week_event_loads_as_null_with_warning() -> void:
+	var d := SaveSerializer.player_to_dict(_player_in_week_two())
+	d["calendar"]["week_event"] = {"day": 10, "period": 0, "event_id": "evento_sumido", "done": 0}
+	var back := SaveSerializer.player_from_dict(_through_json(d))
+	assert_object(back.calendar.week_event).is_null()
+	assert_str(_log_text()).contains("[WARN][save] Evento 'evento_sumido'")
+
+
+func test_week_event_with_invalid_day_loads_as_null() -> void:
+	var d := SaveSerializer.player_to_dict(_player_in_week_two())
+	d["calendar"]["week_event"] = {"day": 0, "period": 0, "event_id": "feira_da_cantina", "done": 0}
+	var back := SaveSerializer.player_from_dict(_through_json(d))
+	assert_object(back.calendar.week_event).is_null()
+
+
+func test_seen_disciplines_drop_unknown_garbage_and_repeats() -> void:
+	var d := SaveSerializer.player_to_dict(_player_in_week_two())
+	d["calendar"]["seen_disciplines"] = ["medicina", "medicina", "disciplina_sumida", 7]
+	var back := SaveSerializer.player_from_dict(_through_json(d))
+	assert_array(back.calendar.seen_disciplines).is_equal([&"medicina"])

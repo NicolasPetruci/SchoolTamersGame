@@ -28,6 +28,10 @@ static func player_to_dict(player: PlayerData) -> Dictionary:
 			"fired_beats": _ids_to_strings(player.calendar.fired_beats) if player.calendar != null else [],
 			"pending_beats": _ids_to_strings(player.calendar.pending_beats) if player.calendar != null else [],
 			"beat_retry_days": _retry_days_to_dict(player.calendar.beat_retry_days) if player.calendar != null else {},
+			"schedule_week": player.calendar.schedule_week if player.calendar != null else 0,
+			"lessons": _lessons_to_list(player.calendar.lessons) if player.calendar != null else [],
+			"seen_disciplines": _ids_to_strings(player.calendar.seen_disciplines) if player.calendar != null else [],
+			"week_event": _week_event_to_dict(player.calendar.week_event) if player.calendar != null else {},
 		},
 		"hatchery": hatchery_to_dict(player.hatchery),
 	}
@@ -62,6 +66,31 @@ static func player_from_dict(d: Dictionary) -> PlayerData:
 	for fired in calendar.fired_beats:
 		calendar.pending_beats.erase(fired)
 	calendar.beat_retry_days = _retry_days_from(_dict(d.get("calendar")).get("beat_retry_days"))
+	## Chaves opcionais com padrão vazio (Story 4.5): save sem elas abre sem grade, e o
+	## hub gera a semana ao entrar. Também não sobe a versão do save. Semana maior que
+	## a do dia carregado não existe: volta a 0. Aula e evento de outra semana saem.
+	calendar.schedule_week = maxi(0, _int(_dict(d.get("calendar")).get("schedule_week"), 0))
+	if calendar.schedule_week > CalendarRules.week_of(calendar.day):
+		calendar.schedule_week = 0
+	var raw_lessons: Variant = _dict(d.get("calendar")).get("lessons")
+	var lessons := _lessons_from(_array(raw_lessons))
+	for lesson in lessons:
+		if CalendarRules.week_of(lesson.day) == calendar.schedule_week:
+			## Aula pendente de um (dia, período) que já passou não tem mais como ser
+			## assistida: vira perdida, sem sinal (o load não é um período que passou).
+			if lesson.status == ScheduledLesson.Status.PENDENTE and _is_before_now(calendar, lesson):
+				lesson.status = ScheduledLesson.Status.PERDIDA
+			calendar.lessons.append(lesson)
+	## Sem lista (chave ausente ou de outro tipo), ou com itens dos quais nada sobrou:
+	## a grade não serve. Semana 0 faz o hub gerar de novo. Lista salva vazia é uma
+	## semana sem vaga (legítima) e fica.
+	var lost_all: bool = raw_lessons is Array and not raw_lessons.is_empty() and calendar.lessons.is_empty()
+	if not raw_lessons is Array or lost_all:
+		calendar.schedule_week = 0
+	calendar.seen_disciplines = _seen_disciplines_from(_dict(d.get("calendar")).get("seen_disciplines"))
+	var event := _week_event_from(_dict(d.get("calendar")).get("week_event"))
+	if event != null and CalendarRules.week_of(event.day) == calendar.schedule_week:
+		calendar.week_event = event
 	player.calendar = calendar
 	player.hatchery = hatchery_from_dict(_dict(d.get("hatchery")))
 	Hatchery.ensure_state(player)
@@ -140,6 +169,7 @@ static func student_to_dict(s: StudentData) -> Dictionary:
 		"known_skills": _ids_to_strings(s.known_skills),
 		"active_skills": _ids_to_strings(s.active_skills),
 		"level": s.level,
+		"current_xp": s.current_xp,
 		"energy_resource_key": s.energy_resource_key,
 		"pending_attribute_points": s.pending_attribute_points,
 	}
@@ -175,7 +205,15 @@ static func student_from_dict(d: Dictionary) -> StudentData:
 		if s.known_skills.has(id) and actives.size() < StudentData.ACTIVE_SKILL_SLOTS:
 			actives.append(id)
 	s.active_skills = actives
-	s.level = maxi(1, _int(d.get("level"), 1))
+	## Nível acima do teto da balança vira o teto (Story 4.5). O XP sobe ao piso do
+	## nível (save sem `current_xp` ou abaixo dele) e, no nível máximo, não passa do
+	## piso dele, como o add_xp.
+	var config := BalanceConfig.current()
+	s.level = clampi(_int(d.get("level"), 1), 1, config.student_max_level)
+	s.current_xp = maxi(0, _int(d.get("current_xp"), 0))
+	StudentProgression.floor_xp(s, config)
+	if s.level >= config.student_max_level:
+		s.current_xp = mini(s.current_xp, StudentProgression.xp_for_level(config.student_max_level, config))
 	s.energy_resource_key = _str(d.get("energy_resource_key"))
 	s.pending_attribute_points = maxi(0, _int(d.get("pending_attribute_points"), 0))
 	for key in ["vida", "vigor", "energia"]:
@@ -372,6 +410,114 @@ static func _retry_days_from(raw: Variant) -> Dictionary:
 			continue
 		days[StringName(key)] = day
 	return days
+
+
+## O (dia, período) da aula vem antes do que o calendário marca.
+static func _is_before_now(calendar: CalendarState, lesson: ScheduledLesson) -> bool:
+	return lesson.day < calendar.day or (lesson.day == calendar.day and lesson.period < calendar.period)
+
+
+## Aulas da grade (Story 4.5). Aula com id que saiu do conteúdo, dia < 1 ou período
+## fora do calendário sai, com aviso. Skill que saiu vira aula de XP (&""), com aviso.
+## Status fora do enum vira pendente. Duas aulas no mesmo (dia, período): fica a primeira.
+## Quem chama descarta as de outra semana.
+static func _lessons_from(raw: Array) -> Array[ScheduledLesson]:
+	var lessons: Array[ScheduledLesson] = []
+	for value in raw:
+		if not value is Dictionary:
+			continue
+		var lesson_id := _id(value.get("lesson_id"))
+		if not ContentDB.has_lesson(lesson_id):
+			Log.warn("save", "Aula '%s' não existe mais: sai da grade" % lesson_id)
+			continue
+		var day := _int(value.get("day"), 0)
+		var period := _int(value.get("period"), -1)
+		if day < 1 or period < 0 or period >= CalendarRules.PERIOD_COUNT:
+			Log.warn("save", "Aula '%s' em dia %d, período %d, fora do calendário: sai da grade" % [lesson_id, day, period])
+			continue
+		var skill_id := _id(value.get("skill_id"))
+		if skill_id != &"" and not ContentDB.has_student_skill(skill_id):
+			Log.warn("save", "Skill '%s' da aula '%s' não existe mais: vira aula de XP" % [skill_id, lesson_id])
+			skill_id = &""
+		var status := _int(value.get("status"), ScheduledLesson.Status.PENDENTE)
+		if not ScheduledLesson.Status.values().has(status):
+			status = ScheduledLesson.Status.PENDENTE
+		var duplicate := false
+		for lesson in lessons:
+			if lesson.day == day and lesson.period == period:
+				duplicate = true
+		if duplicate:
+			Log.warn("save", "Aula '%s' no mesmo horário de outra: sai da grade" % lesson_id)
+			continue
+		var scheduled := ScheduledLesson.new()
+		scheduled.day = day
+		scheduled.period = period
+		scheduled.lesson_id = lesson_id
+		scheduled.skill_id = skill_id
+		scheduled.status = status
+		lessons.append(scheduled)
+	return lessons
+
+
+static func _lessons_to_list(lessons: Array[ScheduledLesson]) -> Array:
+	var out: Array = []
+	for lesson in lessons:
+		if lesson == null:
+			continue
+		out.append({
+			"day": lesson.day,
+			"period": lesson.period,
+			"lesson_id": String(lesson.lesson_id),
+			"skill_id": String(lesson.skill_id),
+			"status": int(lesson.status),
+		})
+	return out
+
+
+## Evento da semana (Story 4.5). Vazio ou sem evento = null, sem aviso. Id que saiu do
+## conteúdo, dia < 1 ou período fora do calendário = null, com aviso. `done` volta
+## como inteiro (1 = respondeu), para o JSON ficar com 0/1.
+static func _week_event_from(raw: Variant) -> ScheduledEvent:
+	var source := _dict(raw)
+	if source.is_empty():
+		return null
+	var event_id := _id(source.get("event_id"))
+	if not ContentDB.has_school_event(event_id):
+		Log.warn("save", "Evento '%s' não existe mais: fica de fora da semana" % event_id)
+		return null
+	var day := _int(source.get("day"), 0)
+	var period := _int(source.get("period"), -1)
+	if day < 1 or period < 0 or period >= CalendarRules.PERIOD_COUNT:
+		Log.warn("save", "Evento '%s' em dia %d, período %d, fora do calendário: fica de fora da semana" % [event_id, day, period])
+		return null
+	var event := ScheduledEvent.new()
+	event.day = day
+	event.period = period
+	event.event_id = event_id
+	event.done = _int(source.get("done"), 0) == 1
+	return event
+
+
+static func _week_event_to_dict(event: ScheduledEvent) -> Dictionary:
+	if event == null:
+		return {}
+	return {
+		"day": event.day,
+		"period": event.period,
+		"event_id": String(event.event_id),
+		"done": 1 if event.done else 0,
+	}
+
+
+## Disciplinas já sorteadas no ciclo: sem repetir, e só as que existem no ContentDB.
+static func _seen_disciplines_from(raw: Variant) -> Array[StringName]:
+	var ids: Array[StringName] = []
+	for value in _array(raw):
+		var id := _id(value)
+		if id == &"" or ids.has(id) or not ContentDB.has_lesson(id):
+			continue
+		ids.append(id)
+	return ids
 
 
 static func _dict(value: Variant) -> Dictionary:

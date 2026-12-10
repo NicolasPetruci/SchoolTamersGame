@@ -266,6 +266,9 @@ var _dice_popup: DicePopup
 ## start_combat(), como network_mode; só vale no solo (o aluno em rede é do
 ## Epic 8). Null = luta sem aluno e sem painel.
 var student: StudentData
+## A luta de treino da escola não dá XP às criaturas: elas crescem explorando.
+## Quem monta a luta ajusta antes do start_combat.
+var grants_creature_xp := true
 ## Painel do aluno (canto inferior direito); só existe com aluno.
 var _student_panel: Node
 ## Menu do Intervir (Story 2.4), ao lado do painel; só existe com aluno.
@@ -1572,6 +1575,8 @@ func _check_victory() -> bool:
 ## ganha o total cheio, como sempre foi (nao ha' troca de criatura nesse modo).
 func _apply_victory_xp() -> void:
 	_level_up_events.clear()
+	if not grants_creature_xp:
+		return
 	var total_xp := 0
 	for u in units:
 		if u.team == TEAM_ENEMY:

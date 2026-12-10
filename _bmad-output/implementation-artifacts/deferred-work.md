@@ -126,6 +126,7 @@ Lista única do que o load do `.tres` remenda hoje, ou deixa de remendar. A migr
 | 4.2 | `CalendarState.period` (manhã, tarde, noite) | Save sem `calendar.period` ou com valor fora do enum abre na manhã; sem subir o `save_version` (chave opcional com padrão) | — | `player_from_dict` |
 | 4.3 | `CalendarState.last_exploration_day`; `overworld_position` do mapa antigo | Sem a chave → 0 (pode explorar hoje). A posição do save é ignorada no load: o aluno aparece no dormitório do hub (o save só acontece lá) | `school_hub.gd` no load | `player_from_dict` |
 | 4.4 | `calendar.fired_beats`, `pending_beats` e `beat_retry_days` (beats da história) | Sem as chaves → vazios: nenhum beat disparado, pendente nem reagendado; sem subir a versão do save (chaves opcionais com padrão); id em `fired_beats` e em `pending_beats` fica só em `fired_beats`; dia de retry < 1 é descartado | — | `player_from_dict` (`_beat_ids` e `_retry_days_from`) |
+| 4.5 | `student.current_xp` (XP do aluno); `calendar.schedule_week`, `lessons`, `seen_disciplines` e `week_event` (grade da semana e evento) | Sem `student.current_xp` → piso do nível (`StudentProgression.floor_xp`); sem `calendar.schedule_week`, `lessons`, `seen_disciplines` e `week_event` → sem grade: o hub gera ao entrar; sem subir a versão do save (chaves opcionais com padrão) | — | `student_from_dict` (XP) e `player_from_dict` (grade, `_lessons_from`, `_week_event_from`) |
 | — | Bônus de raça e sugestão de classe por número do `AttributeType` | Regra "valor novo no fim do enum" | `data/races`, `data/classes` | Enums salvos como número no JSON: a regra continua |
 
 Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa continuar válido. O `STARTER_SPECIES` só vale para jogo novo.
@@ -181,3 +182,13 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 ## Deferred from: code review of 4-4-agendador-de-beats-da-historia (2026-12-09)
 
 - Multiplayer (vai direto para a região, sem hub): o `StoryDirector` põe o beat devido em `pending_beats`, mas ninguém o apresenta e não existe volta à escola, então os beats ficam pendentes para sempre. Com o desenho "só conta ao fechar", o ícone de carta da faixa aparece fora da escola sempre que há pendentes, então no multiplayer ele fica aceso e preso. Adiado até o multiplayer ter escola e beats (ou até o `StoryDirector` ignorar partida multiplayer).
+
+## Deferred from: story 4-5-aulas-sorteadas-e-progressao-do-aluno (2026-12-09)
+
+- Minigame como terceira atividade de aula: adiado por decisão do usuário. Hoje existem quiz e luta de treino (`LessonData.Activity`).
+- Esquecer uma skill quando o aluno já conhece 10 (limite do `learn_skill`): só importa quando houver mais de 10 skills. Hoje a aula diria "Ainda não foi dessa vez" mesmo com tudo certo.
+- A luta de treino no hub repete o preparo do `main.gd` (tochas, luz, faixa, avatar). Se um terceiro mapa precisar lutar, extrair para o `OverworldUi`.
+
+## Deferred from: code review of 4-5-aulas-sorteadas-e-progressao-do-aluno (2026-12-09)
+
+- Beat com `blocks_period` reagendado (`StoryDirector.resolve_beat`) no meio da semana cai em cima de aula ou evento já sorteado: a grade só consulta os períodos bloqueados ao ser gerada. Hoje ninguém chama `resolve_beat` no jogo. A primeira história que chamar precisa mover ou tirar a aula pendente e o evento daquele período.

@@ -18,3 +18,8 @@ signal beat_triggered(beat_id: StringName)
 ## Um beat entrou na fila de beats a ver (pending_beats), na escola ou fora dela;
 ## o hub o apresenta e, vendo, ele vira beat_triggered.
 signal beat_pending(beat_id: StringName)
+## O aluno terminou a aula (Story 4.5); `lesson_id` é a disciplina.
+signal lesson_attended(lesson_id: StringName)
+## O período da aula passou sem o aluno ir (Story 4.5). Sai antes de qualquer
+## outro sinal do tempo daquele passo.
+signal lesson_missed(lesson_id: StringName)

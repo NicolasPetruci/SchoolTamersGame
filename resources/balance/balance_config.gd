@@ -77,10 +77,26 @@ const SYNERGY_MAX := 3
 @export var student_attribute_die: int = 4
 ## Nível máximo do aluno (GDD: 1 a 15).
 @export var student_max_level: int = 15
+## Curva de XP do aluno (Story 4.5): chegar ao nível N custa fator × N × (N − 1) de XP acumulada.
+@export var student_xp_curve_factor: int = 30
+## Vida, Vigor e Energia máximos ganhos a cada nível do aluno (Story 4.5), iguais para toda classe.
+@export var student_vida_per_level: int = 2
+@export var student_vigor_per_level: int = 1
+@export var student_energy_per_level: int = 1
 
 ## Pausa (s) antes de cada passo da IA quando há aluno na luta (Story 2.4),
 ## para o jogador poder Intervir no turno inimigo. Sem aluno a IA não espera.
 @export var enemy_step_delay_sec: float = 0.6
+
+@export_group("Aulas")
+## XP por comparecer à aula de XP, qualquer que seja o resultado (Story 4.5).
+@export var lesson_xp_attend: int = 10
+## XP a mais por pergunta certa do quiz.
+@export var lesson_xp_per_correct: int = 10
+## XP da luta de treino vencida (não vencendo, vale só o comparecimento).
+@export var lesson_xp_training_win: int = 40
+## Chance do evento da semana cair no (dia, período) de uma aula (0.0 a 1.0).
+@export var school_event_lesson_chance: float = 0.5
 
 @export_group("Ovos")
 ## Aluguel de uma incubadora (FR28; [ASSUMPTION] de valor). Story 3.2: ainda

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="SchoolEventData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/lesson/school_event_data.gd" id="1_event"]
+
+[resource]
+script = ExtResource("1_event")
+id = &"feira_da_cantina"
+title_key = "SCHOOL_EVENT.FEIRA_DA_CANTINA_TITLE"
+text_key = "SCHOOL_EVENT.FEIRA_DA_CANTINA_TEXT"
+item_id = &"pocao_pequena"
+item_amount = 2

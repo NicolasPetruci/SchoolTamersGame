@@ -35,10 +35,11 @@ static func come_back(data: PlayerData) -> void:
 
 
 ## Desmaio na região: acorda na manhã do dia seguinte, no dormitório, com o
-## time e o estábulo curados (dormiu na escola).
+## time, o estábulo e o aluno curados (dormiu na escola).
 static func faint(data: PlayerData) -> void:
 	if data == null:
 		return
 	Hatchery.ensure_state(data)
 	Calendar.advance_to_next_day(data)
 	Stable.heal_all(data.inventory)
+	StudentProgression.restore(data.student)

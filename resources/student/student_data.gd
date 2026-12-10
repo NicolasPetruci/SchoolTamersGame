@@ -47,6 +47,8 @@ var active_skills_locked := false
 ## do quadro não destrava a luta seguinte (revisão da 2.6).
 var _lock_owner: Object
 @export var level: int = 1
+## XP total acumulado do aluno (Story 4.5): vem das aulas; a curva está em StudentProgression.xp_for_level.
+@export var current_xp: int = 0
 
 ## Recursos próprios do aluno (Story 2.2, FR16), separados das criaturas.
 @export var vida: Stat = Stat.new()

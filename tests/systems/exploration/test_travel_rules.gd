@@ -35,9 +35,26 @@ func test_mark_left_records_the_day() -> void:
 
 
 func test_return_steps_is_two_without_class() -> void:
-	## Até a 4.5 todo dia é sem aula: a exploração + a viagem de volta.
 	assert_bool(TravelRules.has_class_today(calendar)).is_false()
 	assert_int(TravelRules.return_steps(calendar)).is_equal(2)
+
+
+func test_return_steps_is_one_on_a_class_day() -> void:
+	calendar.day = 3
+	var lesson := ScheduledLesson.new()
+	lesson.day = 3
+	lesson.lesson_id = &"historia"
+	calendar.lessons.append(lesson)
+	assert_bool(TravelRules.has_class_today(calendar)).is_true()
+	assert_int(TravelRules.return_steps(calendar)).is_equal(1)
+	lesson.status = ScheduledLesson.Status.PERDIDA
+	assert_int(TravelRules.return_steps(calendar)).is_equal(1)
+	calendar.day = 4
+	assert_int(TravelRules.return_steps(calendar)).is_equal(2)
+
+
+func test_has_class_today_with_null_calendar_is_false() -> void:
+	assert_bool(TravelRules.has_class_today(null)).is_false()
 
 
 func test_mark_returned_records_the_arrival_day() -> void:

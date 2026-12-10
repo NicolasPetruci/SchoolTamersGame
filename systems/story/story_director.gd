@@ -92,3 +92,12 @@ func resolve_beat(data: PlayerData, beat_id: StringName, won: bool) -> void:
 		var retry_day := StoryRules.day_of(beat, data.calendar) + 1
 		StoryRules.reschedule(data.calendar, beat, retry_day)
 		Log.info("story", "Beat %s reagendado para o dia %d" % [beat_id, retry_day])
+
+
+## Períodos bloqueados por beats ainda não vistos (para a grade de aulas). Usa
+## `_beats()`, então o override dos testes vale. Sem jogador, nada bloqueado.
+func blocked_slots(data: PlayerData) -> Dictionary:
+	if data == null or data.calendar == null:
+		return {}
+	return StoryRules.blocked_slots(_beats(), data.calendar)
+

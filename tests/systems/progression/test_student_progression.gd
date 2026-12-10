@@ -147,8 +147,134 @@ func test_ensure_resources_fills_when_only_vigor_is_missing() -> void:
 	assert_int(s.energia.current_value).is_equal(30)
 
 
+func test_ensure_resources_adds_the_growth_of_the_levels_already_gained() -> void:
+	var config := BalanceConfig.current()
+	var s := StudentData.new()
+	s.student_class_id = &"espadachim"
+	s.level = 4
+	assert_bool(StudentProgression.ensure_resources(s)).is_true()
+	assert_int(s.vida.max_value).is_equal(24 + 3 * config.student_vida_per_level)
+	assert_int(s.vida.current_value).is_equal(s.vida.max_value)
+	assert_int(s.vigor.max_value).is_equal(30 + 3 * config.student_vigor_per_level)
+	assert_int(s.vigor.current_value).is_equal(s.vigor.max_value)
+	assert_int(s.energia.max_value).is_equal(10 + 3 * config.student_energy_per_level)
+	assert_int(s.energia.current_value).is_equal(s.energia.max_value)
+
+
 func test_ensure_resources_with_unknown_class_does_nothing() -> void:
 	var s := StudentData.new()
 	s.student_class_id = &"nao_existe"
 	assert_bool(StudentProgression.ensure_resources(s)).is_false()
 	assert_int(s.vida.max_value).is_equal(0)
+
+
+# --- Story 4.5: XP, níveis e cura do aluno ---
+
+func test_xp_for_level_curve() -> void:
+	assert_int(StudentProgression.xp_for_level(1)).is_equal(0)
+	assert_int(StudentProgression.xp_for_level(2)).is_equal(60)
+	assert_int(StudentProgression.xp_for_level(3)).is_equal(180)
+	assert_int(StudentProgression.xp_for_level(4)).is_equal(360)
+	assert_int(StudentProgression.xp_for_level(15)).is_equal(6300)
+
+
+func test_add_xp_reaches_level_two_and_gives_points() -> void:
+	var s := StudentData.new()
+	var result := StudentProgression.add_xp(s, 60, _rng(3))
+	assert_int(s.level).is_equal(2)
+	assert_int(result["levels"]).is_equal(1)
+	assert_int(result["points"]).is_between(1, 4)
+	assert_int(s.pending_attribute_points).is_equal(result["points"])
+
+
+func test_add_xp_below_next_level_does_not_level_up() -> void:
+	var s := StudentData.new()
+	StudentProgression.add_xp(s, 59, _rng(3))
+	assert_int(s.level).is_equal(1)
+	assert_int(s.current_xp).is_equal(59)
+
+
+func test_add_xp_many_levels_at_once() -> void:
+	var s := StudentData.new()
+	var result := StudentProgression.add_xp(s, 360, _rng(7))
+	assert_int(s.level).is_equal(4)
+	assert_int(result["levels"]).is_equal(3)
+	assert_int(result["points"]).is_between(3, 12)
+	assert_int(s.pending_attribute_points).is_equal(result["points"])
+
+
+func test_add_xp_with_zero_or_negative_changes_nothing() -> void:
+	var s := StudentData.new()
+	s.current_xp = 10
+	assert_dict(StudentProgression.add_xp(s, 0, _rng(1))).is_equal({"levels": 0, "points": 0})
+	assert_dict(StudentProgression.add_xp(s, -5, _rng(1))).is_equal({"levels": 0, "points": 0})
+	assert_int(s.current_xp).is_equal(10)
+	assert_int(s.level).is_equal(1)
+	assert_int(s.pending_attribute_points).is_equal(0)
+
+
+func test_add_xp_with_null_student_is_safe() -> void:
+	var result := StudentProgression.add_xp(null, 100, _rng(1))
+	assert_dict(result).is_equal({"levels": 0, "points": 0})
+
+
+func test_add_xp_stops_at_max_level() -> void:
+	var s := StudentData.new()
+	var result := StudentProgression.add_xp(s, 100000, _rng(2))
+	assert_int(s.level).is_equal(15)
+	assert_int(s.current_xp).is_equal(6300)
+	assert_int(result["levels"]).is_equal(14)
+	var again := StudentProgression.add_xp(s, 500, _rng(2))
+	assert_dict(again).is_equal({"levels": 0, "points": 0})
+	assert_int(s.level).is_equal(15)
+	assert_int(s.current_xp).is_equal(6300)
+
+
+func test_level_up_grows_vida_vigor_and_energia() -> void:
+	var s := StudentData.new()
+	s.vida = Stat.new(18, 5)
+	s.vigor = Stat.new(10)
+	s.energia = Stat.new(8)
+	StudentProgression.level_up(s, _rng(1))
+	assert_int(s.vida.max_value).is_equal(20)
+	assert_int(s.vida.current_value).is_equal(7)
+	assert_int(s.vigor.max_value).is_equal(11)
+	assert_int(s.vigor.current_value).is_equal(11)
+	assert_int(s.energia.max_value).is_equal(9)
+	assert_int(s.energia.current_value).is_equal(9)
+
+
+func test_floor_xp_raises_current_to_the_level_floor() -> void:
+	var s := StudentData.new()
+	s.level = 3
+	s.current_xp = 0
+	assert_bool(StudentProgression.floor_xp(s)).is_true()
+	assert_int(s.current_xp).is_equal(180)
+	assert_int(s.level).is_equal(3)
+
+
+func test_floor_xp_does_nothing_when_xp_is_enough() -> void:
+	var s := StudentData.new()
+	s.current_xp = 10
+	assert_bool(StudentProgression.floor_xp(s)).is_false()
+	assert_int(s.current_xp).is_equal(10)
+	assert_bool(StudentProgression.floor_xp(null)).is_false()
+
+
+func test_restore_fills_resources_keeping_max() -> void:
+	var s := StudentData.new()
+	s.vida = Stat.new(20, 3)
+	s.vigor = Stat.new(10, 0)
+	s.energia = Stat.new(8, 2)
+	StudentProgression.restore(s)
+	assert_int(s.vida.max_value).is_equal(20)
+	assert_int(s.vida.current_value).is_equal(20)
+	assert_int(s.vigor.max_value).is_equal(10)
+	assert_int(s.vigor.current_value).is_equal(10)
+	assert_int(s.energia.max_value).is_equal(8)
+	assert_int(s.energia.current_value).is_equal(8)
+
+
+func test_restore_null_is_safe() -> void:
+	StudentProgression.restore(null)
+	assert_bool(true).is_true()

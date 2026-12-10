@@ -1,14 +1,17 @@
 class_name CalendarStrip
 extends CanvasLayer
 ## Faixa do calendário no canto superior direito do overworld (Story 4.2):
-## dia, mês e dia da semana, ícone do período, cota (bolinhas vazias por
-## enquanto) e moedas. Montada em código; não pega mouse nem foco. Some em
+## dia, mês e dia da semana, ícone do período, cota (uma bolinha por aula da
+## grade: cheia assistida, com X perdida, vazia pendente) e moedas. Montada em
+## código; não pega mouse nem foco. Some em
 ## combate (o main esconde) e atualiza a cada `GameEvents.period_changed`.
 ## Story 4.4: logo abaixo da faixa, à esquerda das moedas, um ícone de carta com
 ## "Algo aconteceu na escola" aparece enquanto houver beat pendente E o aluno
 ## estiver fora da escola (UX-DR21): na escola o hub apresenta a fila, então o
 ## ícone só avisa do que aconteceu lá enquanto se está fora. `beat_pending` e
 ## `beat_triggered` o atualizam.
+## Story 4.5: as bolinhas da cota seguem a grade do jogador e se atualizam por
+## `lesson_attended`, `lesson_missed`, `week_started` e `period_changed`.
 
 const LAYER := 5
 const MARGIN := 16.0
@@ -37,6 +40,9 @@ var _pending_label: Label
 var _period: int = CalendarState.Period.MANHA
 var _last_period_text := ""
 var _last_date_text := ""
+var _quota_dots: Control
+## Situação (ScheduledLesson.Status) de cada bolinha, na ordem dos dias.
+var _quota_marks: Array[int] = []
 
 
 func _init() -> void:
@@ -56,6 +62,24 @@ static func texts(calendar: CalendarState, coins: int) -> Dictionary:
 	}
 
 
+## Situação de cada bolinha pela grade: uma por aula que existe, na ordem de (dia,
+## período), até QUOTA_DOTS. Não completa com pendentes: semana com menos aulas
+## mostra menos bolinhas. Grade nunca gerada para a semana do calendário, ou vazia,
+## não mostra nenhuma.
+static func quota_marks(calendar: CalendarState) -> Array[int]:
+	var marks: Array[int] = []
+	if calendar == null or calendar.schedule_week != CalendarRules.week_of(calendar.day):
+		return marks
+	var lessons: Array[ScheduledLesson] = []
+	lessons.assign(calendar.lessons)
+	lessons.sort_custom(func(a: ScheduledLesson, b: ScheduledLesson) -> bool:
+		return a.day < b.day or (a.day == b.day and a.period < b.period))
+	for lesson in lessons:
+		if marks.size() < QUOTA_DOTS:
+			marks.append(lesson.status)
+	return marks
+
+
 func _enter_tree() -> void:
 	if not GameEvents.period_changed.is_connected(_on_game_events_period_changed):
 		GameEvents.period_changed.connect(_on_game_events_period_changed)
@@ -63,6 +87,12 @@ func _enter_tree() -> void:
 		GameEvents.beat_pending.connect(_on_game_events_beat_pending)
 	if not GameEvents.beat_triggered.is_connected(_on_game_events_beat_triggered):
 		GameEvents.beat_triggered.connect(_on_game_events_beat_triggered)
+	if not GameEvents.lesson_attended.is_connected(_on_game_events_lesson_attended):
+		GameEvents.lesson_attended.connect(_on_game_events_lesson_attended)
+	if not GameEvents.lesson_missed.is_connected(_on_game_events_lesson_missed):
+		GameEvents.lesson_missed.connect(_on_game_events_lesson_missed)
+	if not GameEvents.week_started.is_connected(_on_game_events_week_started):
+		GameEvents.week_started.connect(_on_game_events_week_started)
 
 
 func _ready() -> void:
@@ -76,6 +106,12 @@ func _exit_tree() -> void:
 		GameEvents.beat_pending.disconnect(_on_game_events_beat_pending)
 	if GameEvents.beat_triggered.is_connected(_on_game_events_beat_triggered):
 		GameEvents.beat_triggered.disconnect(_on_game_events_beat_triggered)
+	if GameEvents.lesson_attended.is_connected(_on_game_events_lesson_attended):
+		GameEvents.lesson_attended.disconnect(_on_game_events_lesson_attended)
+	if GameEvents.lesson_missed.is_connected(_on_game_events_lesson_missed):
+		GameEvents.lesson_missed.disconnect(_on_game_events_lesson_missed)
+	if GameEvents.week_started.is_connected(_on_game_events_week_started):
+		GameEvents.week_started.disconnect(_on_game_events_week_started)
 
 
 func refresh(data: PlayerData) -> void:
@@ -83,6 +119,7 @@ func refresh(data: PlayerData) -> void:
 	if data != null and data.calendar != null:
 		calendar = data.calendar
 	_show(calendar)
+	_set_marks(calendar)
 	if _pending_background != null:
 		_pending_background.visible = not calendar.pending_beats.is_empty() and not GameState.at_school()
 
@@ -97,6 +134,23 @@ func _show(calendar: CalendarState) -> void:
 		_icon.queue_redraw()
 	_last_period_text = t["period"]
 	_last_date_text = t["date"]
+
+
+func _set_marks(calendar: CalendarState) -> void:
+	_quota_marks = quota_marks(calendar)
+	if _quota_dots != null:
+		_quota_dots.queue_redraw()
+
+
+## As bolinhas vêm sempre do jogador: o sinal do período não traz a grade.
+func _refresh_marks() -> void:
+	var data := GameState.player
+	_set_marks(data.calendar if data != null else null)
+
+
+## Situação das bolinhas, na ordem da tela (para os testes).
+func marks() -> Array[int]:
+	return _quota_marks
 
 
 func date_text() -> String:
@@ -138,6 +192,7 @@ func _on_game_events_period_changed(day: int, period: int) -> void:
 	calendar.day = day
 	calendar.period = period
 	_show(calendar)
+	_refresh_marks()
 
 
 ## O sinal só avisa que mudou: a lista de pendentes é lida do jogador.
@@ -147,6 +202,18 @@ func _on_game_events_beat_pending(_beat_id: StringName) -> void:
 
 func _on_game_events_beat_triggered(_beat_id: StringName) -> void:
 	refresh(GameState.player)
+
+
+func _on_game_events_lesson_attended(_lesson_id: StringName) -> void:
+	_refresh_marks()
+
+
+func _on_game_events_lesson_missed(_lesson_id: StringName) -> void:
+	_refresh_marks()
+
+
+func _on_game_events_week_started(_week: int) -> void:
+	_refresh_marks()
 
 
 func _build_ui() -> void:
@@ -181,11 +248,11 @@ func _build_ui() -> void:
 	panel.add_child(_icon)
 
 	panel.add_child(_make_label(tr("CALENDAR.QUOTA"), 15, COLOR_TEXT, Vector2(CUT + 12, 72)))
-	var dots := _ignore(Control.new())
-	dots.position = Vector2(CUT + 72, 72)
-	dots.size = Vector2(QUOTA_DOTS * 22, 24)
-	dots.draw.connect(_on_quota_draw.bind(dots))
-	panel.add_child(dots)
+	_quota_dots = _ignore(Control.new())
+	_quota_dots.position = Vector2(CUT + 72, 72)
+	_quota_dots.size = Vector2(QUOTA_DOTS * 22, 24)
+	_quota_dots.draw.connect(_on_quota_draw)
+	panel.add_child(_quota_dots)
 
 	## Moedas num fundo próprio, logo abaixo da faixa e alinhado à direita:
 	## sem ele o texto some em chão claro.
@@ -231,9 +298,19 @@ func _on_letter_draw(letter: Control) -> void:
 	letter.draw_polyline(PackedVector2Array([Vector2(1, 1), Vector2(s.x / 2.0, s.y * 0.6), Vector2(s.x - 1, 1)]), COLOR_ACCENT, 2.0)
 
 
-func _on_quota_draw(dots: Control) -> void:
-	for i in QUOTA_DOTS:
-		dots.draw_arc(Vector2(10 + i * 22, 12), 7.0, 0.0, TAU, 20, COLOR_ACCENT, 2.0)
+## Assistida: cheia. Perdida: aro com X. Pendente: aro vazio.
+func _on_quota_draw() -> void:
+	for i in mini(QUOTA_DOTS, _quota_marks.size()):
+		var center := Vector2(10 + i * 22, 12)
+		match _quota_marks[i]:
+			ScheduledLesson.Status.ASSISTIDA:
+				_quota_dots.draw_circle(center, 7.0, COLOR_ACCENT)
+			ScheduledLesson.Status.PERDIDA:
+				_quota_dots.draw_arc(center, 7.0, 0.0, TAU, 20, COLOR_MUTED, 2.0)
+				_quota_dots.draw_line(center + Vector2(-4, -4), center + Vector2(4, 4), COLOR_MUTED, 2.0)
+				_quota_dots.draw_line(center + Vector2(-4, 4), center + Vector2(4, -4), COLOR_MUTED, 2.0)
+			_:
+				_quota_dots.draw_arc(center, 7.0, 0.0, TAU, 20, COLOR_ACCENT, 2.0)
 
 
 func _on_icon_draw() -> void:
