@@ -13,6 +13,7 @@ var _previous_at_school := false
 var _previous_locale := ""
 var _player: PlayerData
 var _calls: Array = []
+var _previous_beats: Variant = null
 
 
 func before_test() -> void:
@@ -21,6 +22,7 @@ func before_test() -> void:
 	_previous_player = GameState.player
 	_previous_at_school = GameState.at_school()
 	_calls = []
+	_previous_beats = StoryDirector.beats_override
 	_player = PlayerData.new()
 	_player.inventory.tamed_creatures.append(CreatureFactory.from_species(&"lobo_negro_do_mar"))
 
@@ -31,6 +33,8 @@ func after_test() -> void:
 	GameState.set_at_school(_previous_at_school)
 	GameState.travel_arrival = TravelArrival.NONE
 	GameState.pending_week_banner = 0
+	StoryDirector.beats_override = _previous_beats
+	SaveManager.pending_load_data = null
 
 
 ## O hub com `_player` registrado e a chegada dada; a troca de cena só anota.
@@ -144,12 +148,11 @@ func test_fainted_arrival_wakes_in_the_dorm_and_shows_the_notice() -> void:
 
 
 func test_fainted_notice_waits_for_the_arrival_transition() -> void:
-	var transition: TravelTransition = auto_free(TransitionScript.new())
-	get_tree().root.add_child(transition)
-	transition.start("TRAVEL.WAKING", func() -> void: pass, 50.0)
+	var transition := _hold_transition()
 	var hub := _hub(TravelArrival.SCHOOL_DORM)
+	await _frames(3)
 	assert_int(_dialogs(hub).size()).is_equal(0)
-	await await_millis(400)
+	_release_transition(transition)
 	assert_int(_dialogs(hub).size()).is_equal(1)
 
 
@@ -194,3 +197,197 @@ func test_pending_week_banner_shows_in_the_hub_after_arriving() -> void:
 			found = true
 			assert_str(child.banner_subtitle()).is_equal("Semana 2")
 	assert_bool(found).is_true()
+
+
+# --- Beats da história (Story 4.4) ---
+
+func _beat(id: StringName, title_key: String = "STORY.DEMO_PRIMEIRO_AVISO_TITLE", text_key: String = "STORY.DEMO_PRIMEIRO_AVISO_TEXT") -> StoryBeatData:
+	var beat := StoryBeatData.new()
+	beat.id = id
+	beat.day = 2
+	beat.period = CalendarState.Period.TARDE
+	beat.title_key = title_key
+	beat.text_key = text_key
+	return beat
+
+
+func _use_beats(beats: Array[StoryBeatData]) -> void:
+	StoryDirector.beats_override = beats
+
+
+func _expected_beat_text(beat: StoryBeatData) -> String:
+	return "%s\n\n%s" % [tr(beat.title_key), tr(beat.text_key)]
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await get_tree().process_frame
+
+
+## Fecha o diálogo do beat pelo botão e deixa o próximo abrir (no fim do quadro).
+func _continue(dialog: ChoiceDialog) -> void:
+	dialog.buttons()[0].pressed.emit()
+	await _frames(2)
+
+
+## Transição de chegada controlada pelo teste: só um nó no grupo da transição (o hub
+## espera por ele), sem tween nem tempo real. Sai da árvore por `_release_transition`.
+func _hold_transition() -> Node:
+	var transition: Node = auto_free(Node.new())
+	get_tree().root.add_child(transition)
+	transition.add_to_group(TransitionScript.GROUP)
+	return transition
+
+
+func _release_transition(transition: Node) -> void:
+	get_tree().root.remove_child(transition)
+
+
+func test_two_pending_beats_play_one_at_a_time_and_only_closing_fires() -> void:
+	var first := _beat(&"a_primeiro")
+	var second := _beat(&"b_segundo")
+	_use_beats([first, second])
+	_player.calendar.pending_beats.append_array([&"a_primeiro", &"b_segundo"])
+	var hub := _hub()
+	var dialogs := _dialogs(hub)
+	assert_int(dialogs.size()).is_equal(1)
+	assert_str(dialogs[0].text()).is_equal(_expected_beat_text(first))
+	assert_str(dialogs[0].buttons()[0].text).is_equal("Continuar")
+	## Mostrar não é ver: só fechar passa o beat para fired_beats.
+	assert_array(_player.calendar.fired_beats).is_empty()
+	assert_array(_player.calendar.pending_beats).is_equal([&"a_primeiro", &"b_segundo"])
+	await _continue(dialogs[0])
+	assert_array(_player.calendar.fired_beats).is_equal([&"a_primeiro"])
+	assert_array(_player.calendar.pending_beats).is_equal([&"b_segundo"])
+	dialogs = _dialogs(hub)
+	assert_int(dialogs.size()).is_equal(1)
+	assert_str(dialogs[0].text()).is_equal(_expected_beat_text(second))
+	await _continue(dialogs[0])
+	assert_int(_dialogs(hub).size()).is_equal(0)
+	assert_bool(is_instance_valid(hub._beat_dialog)).is_false()
+	assert_array(_player.calendar.fired_beats).is_equal([&"a_primeiro", &"b_segundo"])
+	assert_array(_player.calendar.pending_beats).is_empty()
+
+
+func test_due_beat_at_school_goes_pending_and_the_dialog_opens_on_the_next_frame() -> void:
+	var beat := _beat(&"a_primeiro")
+	_use_beats([beat])
+	var hub := _hub()
+	for i in 4:
+		Calendar.advance_period(_player)
+	## Dentro da emissão do period_changed nada abre: o diálogo espera o fim do quadro.
+	assert_array(_player.calendar.pending_beats).contains_exactly([&"a_primeiro"])
+	assert_array(_player.calendar.fired_beats).is_empty()
+	assert_int(_dialogs(hub).size()).is_equal(0)
+	await _frames(1)
+	var dialogs := _dialogs(hub)
+	assert_int(dialogs.size()).is_equal(1)
+	assert_str(dialogs[0].text()).is_equal(_expected_beat_text(beat))
+	assert_array(_player.calendar.fired_beats).is_empty()
+	await _continue(dialogs[0])
+	assert_array(_player.calendar.fired_beats).contains_exactly([&"a_primeiro"])
+	assert_array(_player.calendar.pending_beats).is_empty()
+	assert_int(_dialogs(hub).size()).is_equal(0)
+
+
+func test_leaving_the_hub_with_the_beat_dialog_open_keeps_it_pending() -> void:
+	_use_beats([_beat(&"a_primeiro")])
+	_player.calendar.pending_beats.append(&"a_primeiro")
+	var hub := _hub()
+	assert_int(_dialogs(hub).size()).is_equal(1)
+	remove_child(hub)
+	assert_array(_player.calendar.pending_beats).contains_exactly([&"a_primeiro"])
+	assert_array(_player.calendar.fired_beats).is_empty()
+	assert_bool(GameEvents.beat_pending.is_connected(hub._on_game_events_beat_pending)).is_false()
+	hub.free()
+
+
+func test_hub_reconnects_the_beat_signal_when_it_reenters_the_tree() -> void:
+	var hub := _hub()
+	assert_bool(GameEvents.beat_pending.is_connected(hub._on_game_events_beat_pending)).is_true()
+	remove_child(hub)
+	assert_bool(GameEvents.beat_pending.is_connected(hub._on_game_events_beat_pending)).is_false()
+	add_child(hub)
+	assert_bool(GameEvents.beat_pending.is_connected(hub._on_game_events_beat_pending)).is_true()
+
+
+func test_loaded_player_with_a_pending_beat_sees_it_in_the_hub() -> void:
+	var beat := _beat(&"a_primeiro")
+	_use_beats([beat])
+	_player = SaveSerializer.player_from_dict({"calendar": {"day": 2, "period": 1, "pending_beats": ["a_primeiro"]}})
+	## O load de verdade: o save pendente entra pelo player.gd, que registra o jogador.
+	var loaded := SaveGameData.new()
+	loaded.player_data = _player
+	SaveManager.pending_load_data = loaded
+	var hub := _hub(TravelArrival.NONE)
+	var dialogs := _dialogs(hub)
+	assert_int(dialogs.size()).is_equal(1)
+	assert_str(dialogs[0].text()).is_equal(_expected_beat_text(beat))
+
+
+func test_pending_beat_added_later_without_signal_is_picked_up_by_process() -> void:
+	var beat := _beat(&"a_primeiro")
+	_use_beats([beat])
+	var hub := _hub()
+	assert_int(_dialogs(hub).size()).is_equal(0)
+	_player.calendar.pending_beats.append(&"a_primeiro")
+	await _frames(2)
+	assert_int(_dialogs(hub).size()).is_equal(1)
+
+
+func test_fainted_arrival_shows_the_defeat_notice_before_the_pending_beat() -> void:
+	var beat := _beat(&"a_primeiro")
+	_use_beats([beat])
+	_player.calendar.pending_beats.append(&"a_primeiro")
+	var hub := _hub(TravelArrival.SCHOOL_DORM)
+	var dialogs := _dialogs(hub)
+	assert_int(dialogs.size()).is_equal(1)
+	assert_str(dialogs[0].text()).is_equal("Desmaiei na exploração e acordei no dormitório. Perdi o resto do dia.")
+	assert_array(_player.calendar.pending_beats).contains_exactly([&"a_primeiro"])
+	dialogs[0].buttons()[0].pressed.emit()
+	await _frames(2)
+	dialogs = _dialogs(hub)
+	assert_int(dialogs.size()).is_equal(1)
+	assert_str(dialogs[0].text()).is_equal(_expected_beat_text(beat))
+	assert_array(_player.calendar.fired_beats).is_empty()
+	await _continue(dialogs[0])
+	assert_array(_player.calendar.fired_beats).contains_exactly([&"a_primeiro"])
+
+
+func test_dock_arrival_shows_the_pending_beat_right_away() -> void:
+	var beat := _beat(&"a_primeiro")
+	_use_beats([beat])
+	_player.calendar.pending_beats.append(&"a_primeiro")
+	var hub := _hub(TravelArrival.SCHOOL_DOCK)
+	var dialogs := _dialogs(hub)
+	assert_int(dialogs.size()).is_equal(1)
+	assert_str(dialogs[0].text()).is_equal(_expected_beat_text(beat))
+
+
+func test_pending_beat_waits_for_the_arrival_transition() -> void:
+	_use_beats([_beat(&"a_primeiro")])
+	_player.calendar.pending_beats.append(&"a_primeiro")
+	var transition := _hold_transition()
+	var hub := _hub(TravelArrival.SCHOOL_DOCK)
+	## Vários quadros com a transição no ar (o `_process` re-tenta a cada um): nada abre.
+	await _frames(5)
+	assert_int(_dialogs(hub).size()).is_equal(0)
+	_release_transition(transition)
+	assert_int(_dialogs(hub).size()).is_equal(1)
+
+
+func test_beat_pending_while_another_dialog_is_open_waits_for_it() -> void:
+	var beat := _beat(&"a_primeiro")
+	_use_beats([beat])
+	var hub := _hub()
+	var other := OverworldUi.open_choice(hub, "Outro", ["OK"])
+	for i in 4:
+		Calendar.advance_period(_player)
+	await _frames(2)
+	assert_int(_dialogs(hub).size()).is_equal(1)
+	assert_array(_player.calendar.pending_beats).contains_exactly([&"a_primeiro"])
+	other.cancel()
+	await _frames(2)
+	var dialogs := _dialogs(hub)
+	assert_int(dialogs.size()).is_equal(1)
+	assert_str(dialogs[0].text()).is_equal(_expected_beat_text(beat))

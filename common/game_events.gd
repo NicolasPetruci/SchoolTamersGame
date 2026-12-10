@@ -12,3 +12,9 @@ signal week_started(week: int)
 signal period_changed(day: int, period: int)
 ## Um ovo chocou e a criatura entrou no time.
 signal egg_hatched(egg: EggState, creature: CreatureData)
+## O jogador viu o beat da história (Story 4.4) e fechou o diálogo: o id está em
+## fired_beats.
+signal beat_triggered(beat_id: StringName)
+## Um beat entrou na fila de beats a ver (pending_beats), na escola ou fora dela;
+## o hub o apresenta e, vendo, ele vira beat_triggered.
+signal beat_pending(beat_id: StringName)

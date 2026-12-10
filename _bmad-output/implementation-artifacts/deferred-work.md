@@ -125,6 +125,7 @@ Lista única do que o load do `.tres` remenda hoje, ou deixa de remendar. A migr
 | 3.5 | XP da curva linear velha (N × 100), abaixo do piso da curva nova; `GrowthData.vida_per_level`/`vigor_per_level` (campos removidos) | `XpCurve.settle` no load (time + estábulo): sobe o XP ao piso do nível salvo e, se o XP já paga níveis da curva nova, sobe esses níveis (Vida, Vigor, pontos, evolução). O nível nunca cai. Os campos velhos do `GrowthData` são ignorados no load | `player.gd` no load | `creature_from_dict` (`XpCurve.settle`) e a importação; o `GrowthData` não vai para o save |
 | 4.2 | `CalendarState.period` (manhã, tarde, noite) | Save sem `calendar.period` ou com valor fora do enum abre na manhã; sem subir o `save_version` (chave opcional com padrão) | — | `player_from_dict` |
 | 4.3 | `CalendarState.last_exploration_day`; `overworld_position` do mapa antigo | Sem a chave → 0 (pode explorar hoje). A posição do save é ignorada no load: o aluno aparece no dormitório do hub (o save só acontece lá) | `school_hub.gd` no load | `player_from_dict` |
+| 4.4 | `calendar.fired_beats`, `pending_beats` e `beat_retry_days` (beats da história) | Sem as chaves → vazios: nenhum beat disparado, pendente nem reagendado; sem subir a versão do save (chaves opcionais com padrão); id em `fired_beats` e em `pending_beats` fica só em `fired_beats`; dia de retry < 1 é descartado | — | `player_from_dict` (`_beat_ids` e `_retry_days_from`) |
 | — | Bônus de raça e sugestão de classe por número do `AttributeType` | Regra "valor novo no fim do enum" | `data/races`, `data/classes` | Enums salvos como número no JSON: a regra continua |
 
 Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa continuar válido. O `STARTER_SPECIES` só vale para jogo novo.
@@ -176,3 +177,7 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 - A faixa do calendário e o banner montam os textos uma vez e não escutam `NOTIFICATION_TRANSLATION_CHANGED`: trocar de idioma em runtime deixa "Cota" congelado até a cena recarregar. Resolver com a troca de idioma nas Opções.
 - P/N (e o banner na camada 28) funcionam com a bolsa aberta: a `bag_ui` não entra no grupo `blocks_player_movement` (mesma lacuna da 3.2 com o diálogo do curandeiro).
 
+
+## Deferred from: code review of 4-4-agendador-de-beats-da-historia (2026-12-09)
+
+- Multiplayer (vai direto para a região, sem hub): o `StoryDirector` põe o beat devido em `pending_beats`, mas ninguém o apresenta e não existe volta à escola, então os beats ficam pendentes para sempre. Com o desenho "só conta ao fechar", o ícone de carta da faixa aparece fora da escola sempre que há pendentes, então no multiplayer ele fica aceso e preso. Adiado até o multiplayer ter escola e beats (ou até o `StoryDirector` ignorar partida multiplayer).

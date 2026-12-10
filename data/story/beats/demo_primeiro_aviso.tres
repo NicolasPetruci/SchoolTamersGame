@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="StoryBeatData" load_steps=2 format=3]
+
+[ext_resource type="Script" uid="uid://d112uamrb883t" path="res://resources/story/story_beat_data.gd" id="1_beat"]
+
+[resource]
+script = ExtResource("1_beat")
+id = &"demo_primeiro_aviso"
+day = 2
+period = 1
+cutscene_id = &""
+title_key = "STORY.DEMO_PRIMEIRO_AVISO_TITLE"
+text_key = "STORY.DEMO_PRIMEIRO_AVISO_TEXT"
+requires_beats = Array[StringName]([])
+blocks_period = false
+retry_next_day = false

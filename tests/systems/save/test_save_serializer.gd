@@ -323,3 +323,70 @@ func test_invalid_last_exploration_day_falls_back_to_zero() -> void:
 func test_last_exploration_day_as_json_float_is_read_as_int() -> void:
 	var back := SaveSerializer.player_from_dict({"calendar": {"day": 3, "last_exploration_day": 5.0}})
 	assert_int(back.calendar.last_exploration_day).is_equal(5)
+
+
+# --- Story 4.4 (T5): beats da história no calendário ---
+
+func test_beat_state_round_trip() -> void:
+	var original := _player()
+	original.calendar.fired_beats = [&"demo_primeiro_aviso"]
+	original.calendar.pending_beats = [&"outro_beat"]
+	original.calendar.beat_retry_days = {&"terceiro": 4}
+	var back := SaveSerializer.player_from_dict(_through_json(SaveSerializer.player_to_dict(original)))
+	assert_array(back.calendar.fired_beats).is_equal([&"demo_primeiro_aviso"])
+	assert_array(back.calendar.pending_beats).is_equal([&"outro_beat"])
+	assert_int(back.calendar.beat_retry_days.size()).is_equal(1)
+	assert_int(int(back.calendar.beat_retry_days.get(&"terceiro", -1))).is_equal(4)
+
+
+func test_save_without_beat_keys_opens_empty() -> void:
+	var back := SaveSerializer.player_from_dict({"calendar": {"day": 3}})
+	assert_array(back.calendar.fired_beats).is_empty()
+	assert_array(back.calendar.pending_beats).is_empty()
+	assert_bool(back.calendar.beat_retry_days.is_empty()).is_true()
+
+
+func test_unknown_beat_ids_are_kept_for_later_content() -> void:
+	## O conteúdo pode chegar depois: id que ainda não existe não some do save.
+	var back := SaveSerializer.player_from_dict({"calendar": {"fired_beats": ["id_do_futuro"]}})
+	assert_array(back.calendar.fired_beats).is_equal([&"id_do_futuro"])
+
+
+func test_garbage_beat_keys_are_ignored_without_crashing() -> void:
+	var back := SaveSerializer.player_from_dict({"calendar": {
+		"day": 3,
+		"fired_beats": 5,
+		"pending_beats": ["ok", 7, null, {"x": 1}],
+		"beat_retry_days": {"a": "x", "b": 2.0, "c": null},
+	}})
+	assert_array(back.calendar.fired_beats).is_empty()
+	assert_array(back.calendar.pending_beats).is_equal([&"ok"])
+	assert_int(back.calendar.beat_retry_days.size()).is_equal(1)
+	assert_int(int(back.calendar.beat_retry_days.get(&"b", -1))).is_equal(2)
+
+
+func test_beat_retry_days_as_a_list_is_ignored() -> void:
+	var back := SaveSerializer.player_from_dict({"calendar": {"beat_retry_days": [1, 2]}})
+	assert_bool(back.calendar.beat_retry_days.is_empty()).is_true()
+
+
+func test_duplicate_beat_ids_become_one() -> void:
+	var back := SaveSerializer.player_from_dict({"calendar": {"fired_beats": ["a", "a"], "pending_beats": ["b", "b"]}})
+	assert_array(back.calendar.fired_beats).is_equal([&"a"])
+	assert_array(back.calendar.pending_beats).is_equal([&"b"])
+
+
+func test_beat_in_fired_and_pending_loads_only_as_fired() -> void:
+	## Save de outra versão ou editado à mão: o beat visto não pode tocar de novo.
+	var back := SaveSerializer.player_from_dict({"calendar": {"fired_beats": ["a", "b"], "pending_beats": ["b", "c"]}})
+	assert_array(back.calendar.fired_beats).is_equal([&"a", &"b"])
+	assert_array(back.calendar.pending_beats).is_equal([&"c"])
+
+
+func test_beat_retry_day_below_one_is_discarded() -> void:
+	var back := SaveSerializer.player_from_dict({"calendar": {"beat_retry_days": {"zero": 0, "negativo": -3, "um": 1, "quatro": 4.0}}})
+	assert_bool(back.calendar.beat_retry_days.has(&"zero")).is_false()
+	assert_bool(back.calendar.beat_retry_days.has(&"negativo")).is_false()
+	assert_int(int(back.calendar.beat_retry_days.get(&"um", -1))).is_equal(1)
+	assert_int(int(back.calendar.beat_retry_days.get(&"quatro", -1))).is_equal(4)
+	assert_int(back.calendar.beat_retry_days.size()).is_equal(2)

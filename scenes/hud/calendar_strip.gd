@@ -4,6 +4,11 @@ extends CanvasLayer
 ## dia, mês e dia da semana, ícone do período, cota (bolinhas vazias por
 ## enquanto) e moedas. Montada em código; não pega mouse nem foco. Some em
 ## combate (o main esconde) e atualiza a cada `GameEvents.period_changed`.
+## Story 4.4: logo abaixo da faixa, à esquerda das moedas, um ícone de carta com
+## "Algo aconteceu na escola" aparece enquanto houver beat pendente E o aluno
+## estiver fora da escola (UX-DR21): na escola o hub apresenta a fila, então o
+## ícone só avisa do que aconteceu lá enquanto se está fora. `beat_pending` e
+## `beat_triggered` o atualizam.
 
 const LAYER := 5
 const MARGIN := 16.0
@@ -17,6 +22,9 @@ const COLOR_ACCENT := Color("#f2c14e")
 const COLOR_TEXT := Color("#f2ecdd")
 const COLOR_MUTED := Color("#9aa3bf")
 const COINS_SIZE := Vector2(150, 30)
+const PENDING_SIZE := Vector2(240, 30)
+## Folga entre o aviso de beat pendente e o fundo das moedas.
+const PENDING_GAP := 8.0
 
 var _root: Control
 var _date_label: Label
@@ -24,6 +32,8 @@ var _subtitle_label: Label
 var _coins_label: Label
 var _icon: Control
 var _coins_background: ColorRect
+var _pending_background: ColorRect
+var _pending_label: Label
 var _period: int = CalendarState.Period.MANHA
 var _last_period_text := ""
 var _last_date_text := ""
@@ -49,6 +59,10 @@ static func texts(calendar: CalendarState, coins: int) -> Dictionary:
 func _enter_tree() -> void:
 	if not GameEvents.period_changed.is_connected(_on_game_events_period_changed):
 		GameEvents.period_changed.connect(_on_game_events_period_changed)
+	if not GameEvents.beat_pending.is_connected(_on_game_events_beat_pending):
+		GameEvents.beat_pending.connect(_on_game_events_beat_pending)
+	if not GameEvents.beat_triggered.is_connected(_on_game_events_beat_triggered):
+		GameEvents.beat_triggered.connect(_on_game_events_beat_triggered)
 
 
 func _ready() -> void:
@@ -58,6 +72,10 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if GameEvents.period_changed.is_connected(_on_game_events_period_changed):
 		GameEvents.period_changed.disconnect(_on_game_events_period_changed)
+	if GameEvents.beat_pending.is_connected(_on_game_events_beat_pending):
+		GameEvents.beat_pending.disconnect(_on_game_events_beat_pending)
+	if GameEvents.beat_triggered.is_connected(_on_game_events_beat_triggered):
+		GameEvents.beat_triggered.disconnect(_on_game_events_beat_triggered)
 
 
 func refresh(data: PlayerData) -> void:
@@ -65,6 +83,8 @@ func refresh(data: PlayerData) -> void:
 	if data != null and data.calendar != null:
 		calendar = data.calendar
 	_show(calendar)
+	if _pending_background != null:
+		_pending_background.visible = not calendar.pending_beats.is_empty() and not GameState.at_school()
 
 
 func _show(calendar: CalendarState) -> void:
@@ -99,12 +119,34 @@ func coins_background() -> Control:
 	return _coins_background
 
 
+## O aviso de beat pendente está à mostra (falso antes do `_build_ui`).
+func pending_visible() -> bool:
+	return _pending_background != null and _pending_background.visible
+
+
+func pending_background() -> Control:
+	return _pending_background
+
+
+func pending_label() -> Label:
+	return _pending_label
+
+
 ## O sinal já traz o dia e o período novos: não relê o GameState.player.
 func _on_game_events_period_changed(day: int, period: int) -> void:
 	var calendar := CalendarState.new()
 	calendar.day = day
 	calendar.period = period
 	_show(calendar)
+
+
+## O sinal só avisa que mudou: a lista de pendentes é lida do jogador.
+func _on_game_events_beat_pending(_beat_id: StringName) -> void:
+	refresh(GameState.player)
+
+
+func _on_game_events_beat_triggered(_beat_id: StringName) -> void:
+	refresh(GameState.player)
 
 
 func _build_ui() -> void:
@@ -155,6 +197,23 @@ func _build_ui() -> void:
 	panel.add_child(_coins_background)
 	_coins_label = _make_label("", 16, COLOR_ACCENT, Vector2(12, 3))
 	_coins_background.add_child(_coins_label)
+
+	## Beat pendente: no mesmo nível das moedas, à esquerda delas e sem sobrepor.
+	_pending_background = ColorRect.new()
+	_pending_background.color = COLOR_PANEL
+	_ignore(_pending_background)
+	_pending_background.size = PENDING_SIZE
+	_pending_background.position = Vector2(
+			_coins_background.position.x - PENDING_GAP - PENDING_SIZE.x, PANEL_SIZE.y)
+	_pending_background.visible = false
+	panel.add_child(_pending_background)
+	var letter := _ignore(Control.new())
+	letter.position = Vector2(8, 5)
+	letter.size = Vector2(26, 20)
+	letter.draw.connect(_on_letter_draw.bind(letter))
+	_pending_background.add_child(letter)
+	_pending_label = _make_label(tr("STORY.PENDING"), 15, COLOR_TEXT, Vector2(42, 3))
+	_pending_background.add_child(_pending_label)
 	refresh(GameState.player)
 
 
@@ -163,6 +222,13 @@ func _on_panel_draw(shape: Control) -> void:
 	var points := PackedVector2Array([Vector2(CUT, 0), Vector2(s.x, 0), Vector2(s.x, s.y), Vector2(0, s.y)])
 	shape.draw_colored_polygon(points, COLOR_PANEL)
 	shape.draw_polyline(PackedVector2Array([points[3], points[0], points[1]]), COLOR_ACCENT, 2.0)
+
+
+## Carta: retângulo com o "V" do envelope, sem asset.
+func _on_letter_draw(letter: Control) -> void:
+	var s := letter.size
+	letter.draw_rect(Rect2(Vector2.ZERO, s), COLOR_ACCENT, false, 2.0)
+	letter.draw_polyline(PackedVector2Array([Vector2(1, 1), Vector2(s.x / 2.0, s.y * 0.6), Vector2(s.x - 1, 1)]), COLOR_ACCENT, 2.0)
 
 
 func _on_quota_draw(dots: Control) -> void:

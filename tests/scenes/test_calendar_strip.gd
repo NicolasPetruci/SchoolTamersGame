@@ -5,14 +5,19 @@ extends GdUnitTestSuite
 const P := CalendarState.Period
 
 var _saved_player: PlayerData
+var _saved_at_school := false
 
 
 func before_test() -> void:
 	_saved_player = GameState.player
+	_saved_at_school = GameState.at_school()
+	## Fora da escola por padrão: é onde o ícone de beat pendente aparece.
+	GameState.set_at_school(false)
 
 
 func after_test() -> void:
 	GameState.player = _saved_player
+	GameState.set_at_school(_saved_at_school)
 
 
 func _state(day: int, period: int) -> CalendarState:
@@ -91,3 +96,67 @@ func test_all_controls_ignore_mouse_and_focus() -> void:
 		var control := node as Control
 		assert_int(control.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
 		assert_int(control.focus_mode).is_equal(Control.FOCUS_NONE)
+
+
+func test_pending_beat_icon_follows_the_beat_signals() -> void:
+	var data := PlayerData.new()
+	GameState.player = data
+	var strip: CalendarStrip = auto_free(CalendarStrip.new())
+	add_child(strip)
+	assert_bool(strip.pending_visible()).is_false()
+	data.calendar.pending_beats.append(&"aviso")
+	GameEvents.beat_pending.emit(&"aviso")
+	assert_bool(strip.pending_visible()).is_true()
+	data.calendar.pending_beats.clear()
+	GameEvents.beat_triggered.emit(&"aviso")
+	assert_bool(strip.pending_visible()).is_false()
+
+
+func test_pending_beat_icon_is_hidden_at_school_even_with_pending_beats() -> void:
+	## Na escola o hub mostra a fila: o ícone é "algo aconteceu na escola" e só vale
+	## fora dela.
+	var data := PlayerData.new()
+	data.calendar.pending_beats.append(&"aviso")
+	GameState.player = data
+	GameState.set_at_school(true)
+	var strip: CalendarStrip = auto_free(CalendarStrip.new())
+	add_child(strip)
+	assert_bool(strip.pending_visible()).is_false()
+	GameEvents.beat_pending.emit(&"aviso")
+	assert_bool(strip.pending_visible()).is_false()
+	GameState.set_at_school(false)
+	GameEvents.beat_pending.emit(&"aviso")
+	assert_bool(strip.pending_visible()).is_true()
+
+
+func test_pending_beat_icon_is_hidden_before_building_and_without_player() -> void:
+	var strip: CalendarStrip = auto_free(CalendarStrip.new())
+	assert_bool(strip.pending_visible()).is_false()
+	GameState.player = null
+	add_child(strip)
+	assert_bool(strip.pending_visible()).is_false()
+
+
+func test_pending_beat_label_is_translated_and_sits_left_of_the_coins() -> void:
+	var previous_locale := TranslationServer.get_locale()
+	TranslationServer.set_locale("pt_BR")
+	var data := PlayerData.new()
+	data.calendar.pending_beats.append(&"aviso")
+	GameState.player = data
+	var strip: CalendarStrip = auto_free(CalendarStrip.new())
+	add_child(strip)
+	TranslationServer.set_locale(previous_locale)
+	assert_bool(strip.pending_visible()).is_true()
+	assert_str(strip.pending_label().text).is_equal("Algo aconteceu na escola")
+	var bg := strip.pending_background()
+	assert_int(bg.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
+	assert_float(bg.position.x + bg.size.x).is_less_equal(strip.coins_background().position.x)
+	assert_float(bg.position.y).is_equal(strip.coins_background().position.y)
+
+
+func test_strip_disconnects_its_signals_when_leaving_the_tree() -> void:
+	var strip: CalendarStrip = auto_free(CalendarStrip.new())
+	add_child(strip)
+	remove_child(strip)
+	for event: Signal in [GameEvents.beat_pending, GameEvents.beat_triggered, GameEvents.period_changed]:
+		assert_bool(event.get_connections().any(func(c: Dictionary) -> bool: return c["callable"].get_object() == strip)).is_false()
