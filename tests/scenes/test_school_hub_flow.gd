@@ -25,6 +25,8 @@ func before_test() -> void:
 	_previous_beats = StoryDirector.beats_override
 	_player = PlayerData.new()
 	_player.inventory.tamed_creatures.append(CreatureFactory.from_species(&"lobo_negro_do_mar"))
+	## Grade neutra (sem aulas): nenhuma aula nem evento sorteado aparece nos testes.
+	_player.calendar.schedule_week = CalendarRules.week_of(_player.calendar.day)
 
 
 func after_test() -> void:
@@ -55,30 +57,42 @@ func _dialogs(hub: Node) -> Array[ChoiceDialog]:
 	return out
 
 
+## Abre o dormitório pelo lugar e aperta o botão de texto `label`.
+func _dorm_choose(hub: Node, label: String) -> void:
+	hub._on_place_open_requested(&"dorm")
+	var dialogs := _dialogs(hub)
+	assert_int(dialogs.size()).is_equal(1)
+	for button in dialogs[0].buttons():
+		if button.text == label:
+			button.pressed.emit()
+			return
+	fail("Sem a opção '%s' no dormitório" % label)
+
+
 func test_dorm_rest_heals_the_team_and_the_stable() -> void:
 	var stored := CreatureFactory.from_species(&"serpente_basilisco")
 	stored.vida.current_value = 1
 	_player.inventory.stable_creatures.append(stored)
 	_player.inventory.tamed_creatures[0].vida.current_value = 0
 	var hub := _hub()
-	hub._on_dorm_dialog_chosen(0)
+	_dorm_choose(hub, "Descansar")
 	assert_int(_player.inventory.tamed_creatures[0].vida.current_value).is_equal(_player.inventory.tamed_creatures[0].vida.max_value)
 	assert_int(stored.vida.current_value).is_equal(stored.vida.max_value)
 	var dialogs := _dialogs(hub)
 	assert_int(dialogs.size()).is_equal(1)
-	assert_str(dialogs[0].text()).is_equal("Descansei. Todas as criaturas estão bem.")
+	assert_str(dialogs[0].text()).is_equal("Descansei um pouco. Todos estão bem, e o tempo passou.")
 
 
-func test_dorm_rest_does_not_spend_a_period() -> void:
+func test_dorm_rest_spends_one_period() -> void:
 	var hub := _hub()
-	hub._on_dorm_dialog_chosen(0)
+	_dorm_choose(hub, "Descansar")
 	assert_int(_player.calendar.day).is_equal(1)
-	assert_int(_player.calendar.period).is_equal(CalendarState.Period.MANHA)
+	assert_int(_player.calendar.period).is_equal(CalendarState.Period.TARDE)
 
 
 func test_dorm_save_opens_the_slots_screen_in_save_mode() -> void:
 	var hub := _hub()
-	hub._on_dorm_dialog_chosen(1)
+	_dorm_choose(hub, "Salvar")
 	var slots: SaveSlotsUI = hub._save_slots
 	assert_bool(is_instance_valid(slots)).is_true()
 	assert_bool(slots.is_inside_tree()).is_true()
@@ -91,9 +105,10 @@ func test_dorm_save_opens_the_slots_screen_in_save_mode() -> void:
 
 func test_dorm_cancel_does_nothing() -> void:
 	var hub := _hub()
-	hub._on_dorm_dialog_chosen(2)
+	_dorm_choose(hub, "Cancelar")
 	assert_int(_dialogs(hub).size()).is_equal(0)
 	assert_bool(is_instance_valid(hub._save_slots)).is_false()
+	assert_int(_player.calendar.period).is_equal(CalendarState.Period.MANHA)
 
 
 func test_dock_leaves_for_the_region_with_the_region_arrival() -> void:

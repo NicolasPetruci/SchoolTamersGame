@@ -1,0 +1,342 @@
+class_name LessonFlow
+extends Node
+## Fluxo das aulas e do evento da semana no hub (Story 4.5, T6 e T7), num nó
+## próprio para o school_hub.gd não inchar: atividade (quiz ou luta de treino) ->
+## resultado -> subida de nível -> 1 período. O hub injeta `enter_combat` e
+## `exit_combat` (o mesmo preparo do main.gd). Enquanto o fluxo roda, `is_busy()`
+## é verdadeiro e o hub não abre lugar, bolsa, beat nem outro evento.
+## Quando uma tela acabou de fechar (ainda saindo da árvore), a próxima abre no
+## fim do quadro (`call_deferred`): o diálogo que fecha ainda está na árvore
+## dentro do próprio `chosen`.
+
+## O fluxo terminou (a aula, o evento ou a distribuição de pontos acabou).
+signal finished
+
+const QuizUiScript := preload("res://scenes/lessons/quiz_ui.gd")
+const LevelUpUiScript := preload("res://scenes/student/student_level_up_ui.gd")
+const OverworldUiScript := preload("res://scenes/common/overworld_ui.gd")
+const CombatScript := preload("res://scenes/combat/combat.gd")
+const CombatScene := preload("res://scenes/combat/combat.tscn")
+
+## Preparo do hub para uma luta por cima dele e a volta; vazios = nada a fazer.
+var enter_combat := Callable()
+var exit_combat := Callable()
+
+var _busy := false
+## Depois da tela de pontos, o período passa (aula) ou não (chegada com pontos).
+var _spend_after_level_up := false
+
+
+## Textos das Salas: o título e uma linha por aula da semana, por (dia, período).
+static func classrooms_text(calendar: CalendarState) -> String:
+	var lines: Array[String] = []
+	var lessons: Array[ScheduledLesson] = []
+	if calendar != null:
+		lessons.assign(calendar.lessons)
+	lessons.sort_custom(func(a: ScheduledLesson, b: ScheduledLesson) -> bool:
+		return a.day < b.day or (a.day == b.day and a.period < b.period))
+	for scheduled in lessons:
+		lines.append(TranslationServer.translate("CLASSROOMS.LINE").format({
+			"weekday": TranslationServer.translate("CALENDAR.WEEKDAY_%d" % CalendarRules.weekday_of(scheduled.day)),
+			"period": TranslationServer.translate("CALENDAR.PERIOD_%d" % scheduled.period),
+			"lesson": _lesson_name(scheduled.lesson_id),
+			"kind": _kind_text(scheduled),
+			"status": TranslationServer.translate("CLASSROOMS.STATUS_%d" % scheduled.status)}))
+	if lines.is_empty():
+		lines.append(TranslationServer.translate("CLASSROOMS.NONE"))
+	return "%s\n\n%s" % [TranslationServer.translate("CLASSROOMS.TITLE"), "\n".join(lines)]
+
+
+static func _lesson_name(lesson_id: StringName) -> String:
+	if not ContentDB.has_lesson(lesson_id):
+		return String(lesson_id)
+	return TranslationServer.translate(ContentDB.lesson(lesson_id).name_key)
+
+
+static func _skill_name(skill_id: StringName) -> String:
+	if not ContentDB.has_student_skill(skill_id):
+		return String(skill_id)
+	return TranslationServer.translate(ContentDB.student_skill(skill_id).name_key)
+
+
+static func _kind_text(scheduled: ScheduledLesson) -> String:
+	if scheduled.skill_id == &"":
+		return TranslationServer.translate("CLASSROOMS.KIND_XP")
+	return TranslationServer.translate("CLASSROOMS.KIND_SKILL").format({"skill": _skill_name(scheduled.skill_id)})
+
+
+func is_busy() -> bool:
+	return _busy
+
+
+## As Salas: a lista da semana, com "Assistir" quando há aula agora.
+func open_classrooms() -> void:
+	if _busy or GameState.player == null:
+		return
+	var calendar := GameState.player.calendar
+	var current := LessonService.current_lesson(calendar)
+	var options: Array[String] = [tr("COMMON.OK")]
+	if current != null:
+		options = [tr("CLASSROOMS.ATTEND"), tr("COMMON.CANCEL")]
+	OverworldUiScript.open_choice(self, classrooms_text(calendar), options, _on_classrooms_dialog_chosen.bind(current))
+
+
+## Começa a aula. Recusa se há outro fluxo, se a aula é nula ou já passou.
+func start_lesson(scheduled: ScheduledLesson) -> void:
+	if _busy or scheduled == null or scheduled.status != ScheduledLesson.Status.PENDENTE:
+		return
+	if GameState.player == null or not ContentDB.has_lesson(scheduled.lesson_id):
+		return
+	_busy = true
+	var lesson := ContentDB.lesson(scheduled.lesson_id)
+	if lesson.activity == LessonData.Activity.TREINO:
+		_start_training(scheduled)
+		return
+	var quiz: QuizUi = QuizUiScript.new()
+	add_child(quiz)
+	quiz.finished.connect(_on_quiz_finished.bind(scheduled))
+	quiz.open(lesson, Dice.world)
+
+
+## Chegando no hub com pontos de atributo pendentes: abre a tela de distribuição
+## (não gasta período). false se não havia o que abrir ou o fluxo está ocupado.
+func open_level_up() -> bool:
+	if _busy or GameState.player == null:
+		return false
+	_spend_after_level_up = false
+	if not _open_level_up_screen():
+		return false
+	_busy = true
+	return true
+
+
+## O período do evento chegou: oferece participar (e, havendo aula agora, escolher
+## entre os dois). Qualquer resposta marca o evento como respondido.
+func start_event(scheduled: ScheduledEvent) -> void:
+	if _busy or scheduled == null or scheduled.done or GameState.player == null:
+		return
+	## Evento ou item que saiu do conteúdo: não há o que oferecer, então passa em silêncio.
+	if not ContentDB.has_school_event(scheduled.event_id) \
+			or not ContentDB.has_item(ContentDB.school_event(scheduled.event_id).item_id):
+		LessonService.decline_event(scheduled)
+		return
+	_busy = true
+	var event_data := ContentDB.school_event(scheduled.event_id)
+	var text := "%s\n\n%s" % [tr(event_data.title_key), tr(event_data.text_key)]
+	var ids: Array[StringName] = []
+	var labels: Array[String] = []
+	var lesson := LessonService.current_lesson(GameState.player.calendar)
+	if lesson != null:
+		text += "\n\n" + tr("EVENT.ALSO_LESSON").format({"lesson": _lesson_name(lesson.lesson_id)})
+		ids = [&"event", &"lesson", &"neither"]
+		labels = [tr("EVENT.GO_EVENT"), tr("EVENT.GO_LESSON"), tr("EVENT.NEITHER")]
+	else:
+		ids = [&"event", &"neither"]
+		labels = [tr("EVENT.JOIN"), tr("EVENT.SKIP")]
+	OverworldUiScript.open_choice(self, text, labels, _on_event_dialog_chosen.bind(scheduled, ids))
+
+
+# --- Aula ---
+
+func _on_classrooms_dialog_chosen(index: int, current: ScheduledLesson) -> void:
+	if current != null and index == 0:
+		start_lesson.call_deferred(current)
+
+
+func _on_quiz_finished(correct: int, scheduled: ScheduledLesson) -> void:
+	_apply.call_deferred(scheduled, correct, false)
+
+
+## A luta de treino: time e aluno curados, um selvagem do maior nível do time. Sem
+## criatura ou sem inimigo possível, não abre luta: conta como não vencida.
+func _start_training(scheduled: ScheduledLesson) -> void:
+	var data := GameState.player
+	var team: Array[CreatureData] = data.inventory.tamed_creatures
+	var enemy := _pick_enemy(team)
+	if enemy == null:
+		_apply(scheduled, 0, false)
+		return
+	_heal_everyone()
+	if enter_combat.is_valid():
+		enter_combat.call()
+	var combat: CanvasLayer = CombatScene.instantiate()
+	combat.name = "Combat"
+	combat.grants_creature_xp = false
+	combat.student = data.student
+	add_child(combat)
+	combat.finished.connect(_on_combat_finished.bind(combat, scheduled))
+	var enemies: Array[CreatureData] = [enemy]
+	combat.start_combat(team, enemies)
+
+
+## Espécies do pool selvagem de nível de modelo até o MAIOR nível do time (se
+## nenhuma, as de menor nível), sorteadas no Dice.world, criadas nesse maior nível.
+## O time todo luta, então o inimigo não pode seguir só a 1ª criatura. A fábrica não
+## desce abaixo do nível do modelo: um time todo Nv 1 enfrenta o menor modelo (Nv 2).
+## null sem criatura no time ou sem espécie válida.
+func _pick_enemy(team: Array[CreatureData]) -> CreatureData:
+	if team.is_empty():
+		return null
+	var level := 0
+	for creature in team:
+		level = maxi(level, creature.level)
+	var fitting: Array[StringName] = []
+	var lowest: Array[StringName] = []
+	var lowest_level := 0
+	for id in BalanceConfig.current().wild_species_pool:
+		var template := ContentDB.species(id)
+		if template == null:
+			continue
+		if template.level <= level:
+			fitting.append(id)
+		if lowest.is_empty() or template.level < lowest_level:
+			lowest = [id]
+			lowest_level = template.level
+		elif template.level == lowest_level:
+			lowest.append(id)
+	var pool := fitting if not fitting.is_empty() else lowest
+	if pool.is_empty():
+		return null
+	return CreatureFactory.from_species(pool[Dice.world.randi_range(0, pool.size() - 1)], level)
+
+
+## Fim da luta: o combate sai da árvore e só DEPOIS o resultado vale (até lá o
+## repertório do aluno está travado e a skill nova não entraria nas ativas).
+## Vitória = outcome VITORIA; fuga e derrota não mandam o aluno ao dormitório.
+func _on_combat_finished(_victory: bool, combat: CanvasLayer, scheduled: ScheduledLesson) -> void:
+	var won: bool = combat.outcome == CombatScript.Outcome.VITORIA
+	combat.tree_exited.connect(_on_combat_tree_exited.bind(scheduled, won), CONNECT_ONE_SHOT)
+	combat.queue_free()
+
+
+func _on_combat_tree_exited(scheduled: ScheduledLesson, won: bool) -> void:
+	if not is_inside_tree():
+		return
+	if exit_combat.is_valid():
+		exit_combat.call()
+	_heal_everyone()
+	_apply(scheduled, 0, won)
+
+
+func _heal_everyone() -> void:
+	var data := GameState.player
+	Stable.heal_all(data.inventory)
+	StudentProgression.restore(data.student)
+
+
+## Aplica o resultado, mostra o texto e segue: subida de nível (se houver) e 1
+## período. O tempo só passa no fim.
+func _apply(scheduled: ScheduledLesson, correct: int, won: bool) -> void:
+	var result := LessonService.complete(GameState.player, scheduled, correct, won, Dice.world)
+	var lines := _result_lines(scheduled, result, correct, won)
+	OverworldUiScript.open_choice(self, "\n".join(lines), [tr("COMMON.OK")], _on_result_dialog_chosen)
+
+
+func _result_lines(scheduled: ScheduledLesson, result: Dictionary, correct: int, won: bool) -> Array[String]:
+	var lines: Array[String] = []
+	var training := ContentDB.has_lesson(scheduled.lesson_id) \
+			and ContentDB.lesson(scheduled.lesson_id).activity == LessonData.Activity.TREINO
+	var skill_id: StringName = result["skill_id"]
+	## XP 0 numa aula de XP: nível máximo (com aluno) ou sem aluno; não diz "Ganhei 0".
+	var suffix := "" if result["xp"] > 0 else ("_MAX" if GameState.player.student != null else "_BARE")
+	if skill_id != &"":
+		var skill := _skill_name(skill_id)
+		if result["learned"]:
+			lines.append(tr("LESSON_FLOW.SKILL_LEARNED").format({"skill": skill}))
+		else:
+			var key := "LESSON_FLOW.SKILL_MISSED_TRAINING" if training else "LESSON_FLOW.SKILL_MISSED_QUIZ"
+			lines.append(tr(key).format({"skill": skill}))
+	elif training:
+		var key := "LESSON_FLOW.TRAINING_WON" if won else "LESSON_FLOW.TRAINING_LOST"
+		lines.append(tr(key + suffix).format({"xp": result["xp"]}))
+	else:
+		var key := "LESSON_FLOW.QUIZ_XP" if suffix == "" else "LESSON_FLOW.QUIZ" + suffix
+		lines.append(tr(key).format({"correct": correct, "total": LessonData.QUESTION_COUNT, "xp": result["xp"]}))
+	if result["levels"] > 0 and GameState.player.student != null:
+		lines.append(tr("LESSON_FLOW.LEVEL_UP").format({"n": GameState.player.student.level}))
+	return lines
+
+
+func _on_result_dialog_chosen(_index: int) -> void:
+	_after_result.call_deferred()
+
+
+func _after_result() -> void:
+	_spend_after_level_up = true
+	if not _open_level_up_screen():
+		_spend_period()
+
+
+## Abre a distribuição de pontos do aluno, se há pontos. false se não abriu.
+func _open_level_up_screen() -> bool:
+	var student := GameState.player.student if GameState.player != null else null
+	if student == null or student.pending_attribute_points <= 0:
+		return false
+	var screen: StudentLevelUpUi = LevelUpUiScript.new()
+	add_child(screen)
+	if not screen.open(student):
+		screen.queue_free()
+		return false
+	screen.closed.connect(_on_level_up_ui_closed)
+	return true
+
+
+func _on_level_up_ui_closed() -> void:
+	if _spend_after_level_up:
+		_spend_period()
+	else:
+		_end()
+
+
+func _spend_period() -> void:
+	Calendar.advance_period(GameState.player)
+	_end()
+
+
+func _end() -> void:
+	_spend_after_level_up = false
+	_busy = false
+	finished.emit()
+
+
+# --- Evento ---
+
+## `ids` é paralelo aos botões: &"event" participa, &"lesson" vai à aula, o resto
+## (&"neither", ou cancelar) deixa passar sem gastar período.
+func _on_event_dialog_chosen(index: int, scheduled: ScheduledEvent, ids: Array[StringName]) -> void:
+	var choice: StringName = ids[index] if index >= 0 and index < ids.size() else &"neither"
+	match choice:
+		&"event":
+			_join_event(scheduled)
+		&"lesson":
+			LessonService.decline_event(scheduled)
+			var lesson := LessonService.current_lesson(GameState.player.calendar)
+			_end()
+			start_lesson.call_deferred(lesson)
+		_:
+			LessonService.decline_event(scheduled)
+			_end()
+
+
+func _join_event(scheduled: ScheduledEvent) -> void:
+	var event_data := ContentDB.school_event(scheduled.event_id)
+	## Sem nada a entregar, o evento acaba aqui e o período não passa.
+	if not LessonService.take_event(GameState.player, scheduled):
+		_end()
+		return
+	var item := ContentDB.item(event_data.item_id)
+	var text := tr("EVENT.REWARD").format({"amount": maxi(1, event_data.item_amount), "item": item.item_name})
+	## O diálogo da escolha ainda está na árvore (estamos dentro do `chosen` dele).
+	_open_event_reward.call_deferred(text)
+
+
+func _open_event_reward(text: String) -> void:
+	OverworldUiScript.open_choice(self, text, [tr("COMMON.OK")], _on_event_reward_dialog_chosen)
+
+
+func _on_event_reward_dialog_chosen(_index: int) -> void:
+	_after_event.call_deferred()
+
+
+func _after_event() -> void:
+	_spend_period()

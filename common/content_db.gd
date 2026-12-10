@@ -11,6 +11,8 @@ extends Node
 ##   adornos de ovo (Story 3.3):   res://data/adornments/ → AdornmentData
 ##   itens da bolsa (Story 4.1):   res://data/items/      → ItemData (e filhos)
 ##   beats da história (Story 4.4): res://data/story/beats/ → StoryBeatData
+##   aulas da escola (Story 4.5):  res://data/lessons/ → LessonData
+##   eventos da escola (Story 4.5): res://data/school_events/ → SchoolEventData
 ##
 ## Sem class_name de propósito: o nome do autoload já é global.
 
@@ -23,6 +25,8 @@ const SKILLS_DIR := "res://data/skills/"
 const ADORNMENTS_DIR := "res://data/adornments/"
 const ITEMS_DIR := "res://data/items/"
 const STORY_BEATS_DIR := "res://data/story/beats/"
+const LESSONS_DIR := "res://data/lessons/"
+const SCHOOL_EVENTS_DIR := "res://data/school_events/"
 ## Dados reais do jogo (nunca 1d3): dado de dano de skill.
 const VALID_DICE: Array[int] = [2, 4, 6, 8, 10, 12, 20]
 ## snake_case ASCII: começa com letra, só minúsculas, dígitos e "_".
@@ -38,6 +42,8 @@ var _skills: Dictionary = {}  ## StringName -> StudentSkillData
 var _adornments: Dictionary = {}  ## StringName -> AdornmentData
 var _items: Dictionary = {}  ## StringName -> ItemData (sem os adornos)
 var _beats: Dictionary = {}  ## StringName -> StoryBeatData
+var _lessons: Dictionary = {}  ## StringName -> LessonData
+var _school_events: Dictionary = {}  ## StringName -> SchoolEventData
 
 
 func _ready() -> void:
@@ -57,6 +63,8 @@ func load_all() -> void:
 	_adornments = _load_kind(ADORNMENTS_DIR, "AdornmentData")
 	_items = _load_kind(ITEMS_DIR, "ItemData")
 	_beats = _load_kind(STORY_BEATS_DIR, "StoryBeatData")
+	_lessons = _load_kind(LESSONS_DIR, "LessonData")
+	_school_events = _load_kind(SCHOOL_EVENTS_DIR, "SchoolEventData")
 
 
 ## (Re)carrega as espécies de `dir` (busca recursiva). Arquivo que não é
@@ -173,6 +181,50 @@ func story_beats() -> Array[StoryBeatData]:
 	return beats
 
 
+# --- Aulas e eventos da escola (Story 4.5) ---
+
+## Aula (disciplina) pelo id. Id desconhecido: null com erro no log.
+func lesson(id: StringName) -> LessonData:
+	return _lookup(_lessons, id, "Aula")
+
+
+func has_lesson(id: StringName) -> bool:
+	return _lessons.has(id)
+
+
+func lesson_ids() -> Array[StringName]:
+	return _sorted_ids(_lessons)
+
+
+## As aulas em ordem de id (o mesmo critério dos outros tipos).
+func lessons() -> Array[LessonData]:
+	var result: Array[LessonData] = []
+	for id in lesson_ids():
+		result.append(_lessons[id])
+	return result
+
+
+## Evento da escola pelo id. Id desconhecido: null com erro no log.
+func school_event(id: StringName) -> SchoolEventData:
+	return _lookup(_school_events, id, "Evento")
+
+
+func has_school_event(id: StringName) -> bool:
+	return _school_events.has(id)
+
+
+func school_event_ids() -> Array[StringName]:
+	return _sorted_ids(_school_events)
+
+
+## Os eventos em ordem de id.
+func school_events() -> Array[SchoolEventData]:
+	var result: Array[SchoolEventData] = []
+	for id in school_event_ids():
+		result.append(_school_events[id])
+	return result
+
+
 # --- Validação ---
 
 ## Erros do conteúdo. Sem `dir`: valida as pastas (espécies, raças, classes,
@@ -190,8 +242,27 @@ func validate(dir: String = "") -> PackedStringArray:
 	errors.append_array(validate_kind(ADORNMENTS_DIR, "AdornmentData"))
 	errors.append_array(validate_kind(ITEMS_DIR, "ItemData"))
 	errors.append_array(validate_kind(STORY_BEATS_DIR, "StoryBeatData"))
+	errors.append_array(validate_kind(LESSONS_DIR, "LessonData"))
+	errors.append_array(validate_kind(SCHOOL_EVENTS_DIR, "SchoolEventData"))
+	errors.append_array(validate_lesson_skills(LESSONS_DIR))
 	errors.append_array(validate_shared_ids(ITEMS_DIR, ADORNMENTS_DIR))
 	errors.append_array(validate_class_skills(CLASSES_DIR))
+	return errors
+
+
+## Uma skill só é ensinada por uma disciplina: duas aulas com a mesma skill
+## dariam a mesma skill duas vezes no sorteio da semana.
+func validate_lesson_skills(dir: String) -> PackedStringArray:
+	var errors := PackedStringArray()
+	var taught := {}  ## StringName -> id da aula que já ensina a skill
+	for path in _resource_paths(dir):
+		var res := load(path)
+		if res is LessonData and res.skill_id != &"":
+			var id := _id_of(path)
+			if taught.has(res.skill_id):
+				errors.append("skill '%s' ensinada por mais de uma aula: '%s' e '%s'" % [res.skill_id, taught[res.skill_id], id])
+			else:
+				taught[res.skill_id] = id
 	return errors
 
 
@@ -238,7 +309,7 @@ func validate_kind(dir: String, type_name: String) -> PackedStringArray:
 		if not _is_type(res, type_name):
 			errors.append("'%s' nao e' %s (%s)" % [path, _kind_label(type_name), type_name])
 			continue
-		if (res is RaceData or res is StudentClassData or res is StudentSkillData or res is ItemData or res is StoryBeatData) and res.id != StringName(id):
+		if (res is RaceData or res is StudentClassData or res is StudentSkillData or res is ItemData or res is StoryBeatData or res is LessonData or res is SchoolEventData) and res.id != StringName(id):
 			errors.append("'%s' tem id '%s' diferente do nome do arquivo" % [path, res.id])
 		if res is CreatureData and (res.hatch_days < 0 or res.hatch_days > MAX_HATCH_DAYS):
 			errors.append("especie '%s' com hatch_days %d fora de 0..%d" % [id, res.hatch_days, MAX_HATCH_DAYS])
@@ -261,6 +332,43 @@ func validate_kind(dir: String, type_name: String) -> PackedStringArray:
 			errors.append_array(_adornment_errors(id, res))
 		elif res is StoryBeatData:
 			errors.append_array(_beat_errors(id, res, known_beats))
+		elif res is LessonData:
+			errors.append_array(_lesson_errors(id, res))
+		elif res is SchoolEventData:
+			errors.append_array(_school_event_errors(id, res))
+	return errors
+
+
+## Aula: grupo e atividade dentro dos enums, chaves de nome e professor
+## preenchidas e skill (se houver) existente. Skill repetida entre aulas é
+## conferida em validate_lesson_skills, que vê a pasta inteira.
+func _lesson_errors(id: String, lesson: LessonData) -> PackedStringArray:
+	var errors := PackedStringArray()
+	if not LessonData.Group.values().has(lesson.group):
+		errors.append("aula '%s' com grupo invalido %d" % [id, lesson.group])
+	if not LessonData.Activity.values().has(lesson.activity):
+		errors.append("aula '%s' com atividade invalida %d" % [id, lesson.activity])
+	if lesson.name_key.strip_edges().is_empty():
+		errors.append("aula '%s' sem name_key" % id)
+	if lesson.teacher_key.strip_edges().is_empty():
+		errors.append("aula '%s' sem teacher_key" % id)
+	if lesson.skill_id != &"" and not _skills.has(lesson.skill_id):
+		errors.append("aula '%s' ensina a skill '%s', que nao existe" % [id, lesson.skill_id])
+	return errors
+
+
+## Evento da escola: título e texto são chaves do ui.csv; o item tem de existir
+## na bolsa e a quantidade é de pelo menos 1 (senão o evento não dá nada).
+func _school_event_errors(id: String, event: SchoolEventData) -> PackedStringArray:
+	var errors := PackedStringArray()
+	if event.title_key.strip_edges().is_empty():
+		errors.append("evento '%s' sem title_key" % id)
+	if event.text_key.strip_edges().is_empty():
+		errors.append("evento '%s' sem text_key" % id)
+	if not has_item(event.item_id):
+		errors.append("evento '%s' com item '%s', que nao existe" % [id, event.item_id])
+	if event.item_amount < 1:
+		errors.append("evento '%s' com quantidade %d (use 1 ou mais)" % [id, event.item_amount])
 	return errors
 
 
@@ -455,6 +563,8 @@ static func _is_type(res: Resource, type_name: String) -> bool:
 		"AdornmentData": return res is AdornmentData
 		"ItemData": return res is ItemData
 		"StoryBeatData": return res is StoryBeatData
+		"LessonData": return res is LessonData
+		"SchoolEventData": return res is SchoolEventData
 	return false
 
 
@@ -467,6 +577,8 @@ static func _kind_label(type_name: String) -> String:
 		"AdornmentData": return "um adorno"
 		"ItemData": return "um item"
 		"StoryBeatData": return "um beat"
+		"LessonData": return "uma aula"
+		"SchoolEventData": return "um evento da escola"
 	return "do tipo esperado"
 
 

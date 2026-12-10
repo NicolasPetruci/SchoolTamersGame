@@ -178,3 +178,35 @@ func test_pending_requirement_and_dependent_in_the_next_period_is_due() -> void:
 	StoryRules.mark_pending(calendar, &"primeiro")
 	var due := StoryRules.due_beats(beats, calendar, 2, CalendarState.Period.NOITE)
 	assert_array(_ids(due)).is_equal([&"segundo"])
+
+
+func _blocking(id: StringName, day: int, period: int, blocks: bool = true) -> StoryBeatData:
+	var beat := _beat(id, day, period)
+	beat.blocks_period = blocks
+	return beat
+
+
+func test_blocked_slots_has_the_blocking_beats_only() -> void:
+	var beats: Array[StoryBeatData] = [
+		_blocking(&"a", 3, CalendarState.Period.TARDE),
+		_blocking(&"b", 4, CalendarState.Period.MANHA, false),
+	]
+	var blocked := StoryRules.blocked_slots(beats, calendar)
+	assert_int(blocked.size()).is_equal(1)
+	assert_bool(blocked.has(Vector2i(3, CalendarState.Period.TARDE))).is_true()
+
+
+func test_blocked_slots_follows_the_rescheduled_day() -> void:
+	var beat := _blocking(&"a", 3, CalendarState.Period.TARDE)
+	var beats: Array[StoryBeatData] = [beat]
+	StoryRules.reschedule(calendar, beat, 5)
+	var blocked := StoryRules.blocked_slots(beats, calendar)
+	assert_bool(blocked.has(Vector2i(5, CalendarState.Period.TARDE))).is_true()
+	assert_bool(blocked.has(Vector2i(3, CalendarState.Period.TARDE))).is_false()
+
+
+func test_blocked_slots_skips_beats_already_seen() -> void:
+	var beats: Array[StoryBeatData] = [_blocking(&"a", 3, CalendarState.Period.TARDE)]
+	StoryRules.mark_fired(calendar, &"a")
+	assert_dict(StoryRules.blocked_slots(beats, calendar)).is_empty()
+

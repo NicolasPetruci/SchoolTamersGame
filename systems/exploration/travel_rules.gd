@@ -9,11 +9,11 @@ const ERR_ALREADY_EXPLORED := "travel.already_explored"
 const ERR_TEAM_EXHAUSTED := "travel.team_exhausted"
 
 
-## Até a 4.5 não há aula, então todo dia conta como sem aula. O
-## ScheduleGenerator da Story 4.5 liga aqui: em dia de aula a volta gasta 1
-## período a MENOS (só a exploração), porque a viagem de volta já cabe na aula.
-static func has_class_today(_calendar: CalendarState) -> bool:
-	return false
+## Há aula hoje na grade da semana, em qualquer situação (assistida, perdida ou
+## pendente). Em dia de aula a volta gasta 1 período a MENOS (só a exploração),
+## porque a viagem de volta já cabe na aula.
+static func has_class_today(calendar: CalendarState) -> bool:
+	return calendar != null and LessonService.has_class_on(calendar, calendar.day)
 
 
 ## {ok, error}: o jogador só sai uma vez por dia. Erro é a chave

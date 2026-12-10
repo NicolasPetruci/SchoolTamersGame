@@ -80,3 +80,14 @@ static func reschedule(calendar: CalendarState, beat: StoryBeatData, retry_day: 
 	calendar.fired_beats.erase(beat.id)
 	calendar.pending_beats.erase(beat.id)
 	calendar.beat_retry_days[beat.id] = retry_day
+
+
+## Os (dia, período) tomados por beats com `blocks_period` que ainda não foram
+## vistos: chaves Vector2i(dia, período) -> true. O dia respeita o reagendamento.
+## O ScheduleGenerator não põe aula nem evento nesses períodos.
+static func blocked_slots(beats: Array[StoryBeatData], calendar: CalendarState) -> Dictionary:
+	var blocked := {}
+	for beat in beats:
+		if beat.blocks_period and not calendar.fired_beats.has(beat.id):
+			blocked[Vector2i(day_of(beat, calendar), beat.period)] = true
+	return blocked

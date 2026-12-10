@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="LessonData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/lesson/lesson_data.gd" id="1_lesson"]
+
+[resource]
+script = ExtResource("1_lesson")
+id = &"tradicoes_marciais"
+group = 4
+activity = 1
+name_key = "LESSON.TRADICOES_MARCIAIS.NAME"
+teacher_key = "LESSON.TRADICOES_MARCIAIS.TEACHER"
+skill_id = &"ataque_rapido"

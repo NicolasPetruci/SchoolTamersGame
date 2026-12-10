@@ -4,7 +4,7 @@ extends RefCounted
 ## cada nível o aluno rola 1d`student_attribute_die` (1d4) e distribui os
 ## pontos livremente; a classe sugere uma distribuição padrão. Puro: o RNG
 ## vem de quem chama (no jogo, Dice.world). Crescimento dos recursos por
-## nível e a tela de subir de nível: Epic 4.
+## nível (Story 4.5, em level_up) e a tela de subir de nível: Epic 4.
 
 
 
@@ -85,7 +85,66 @@ static func level_up(student: StudentData, rng: RandomNumberGenerator, config: B
 	student.level += 1
 	var points := roll_points(rng, config)
 	student.pending_attribute_points += points
+	## Crescimento por nível (Story 4.5): increase_max soma ao máximo e ao atual.
+	if student.vida != null:
+		student.vida.increase_max(config.student_vida_per_level)
+	if student.vigor != null:
+		student.vigor.increase_max(config.student_vigor_per_level)
+	if student.energia != null:
+		student.energia.increase_max(config.student_energy_per_level)
 	return points
+
+
+## XP total para chegar ao `level` (curva do config; nível 1 custa 0).
+static func xp_for_level(level: int, config: BalanceConfig = null) -> int:
+	if config == null:
+		config = BalanceConfig.current()
+	if level <= 1:
+		return 0
+	return config.student_xp_curve_factor * level * (level - 1)
+
+
+## Soma XP e sobe os níveis que ela alcança. Devolve {"levels", "points"}: níveis
+## ganhos e pontos rolados. No nível máximo o XP trava no piso dele, para não
+## guardar excesso que nunca será usado.
+static func add_xp(student: StudentData, amount: int, rng: RandomNumberGenerator, config: BalanceConfig = null) -> Dictionary:
+	var gained := {"levels": 0, "points": 0}
+	if student == null or amount <= 0:
+		return gained
+	if config == null:
+		config = BalanceConfig.current()
+	student.current_xp += amount
+	while student.level < config.student_max_level and student.current_xp >= xp_for_level(student.level + 1, config):
+		gained["points"] += level_up(student, rng, config)
+		gained["levels"] += 1
+	if student.level >= config.student_max_level:
+		student.current_xp = mini(student.current_xp, xp_for_level(config.student_max_level, config))
+	return gained
+
+
+## Aluno salvo sem XP (ou com XP abaixo do nível): sobe o XP até o piso do nível
+## atual. true = mexeu.
+static func floor_xp(student: StudentData, config: BalanceConfig = null) -> bool:
+	if student == null:
+		return false
+	if config == null:
+		config = BalanceConfig.current()
+	var floor_value := xp_for_level(student.level, config)
+	if student.current_xp >= floor_value:
+		return false
+	student.current_xp = floor_value
+	return true
+
+
+## Cura Vida, Vigor e Energia até o máximo, sem mexer nos máximos. Não usar
+## apply_class_resources para isso: ela volta aos recursos base e apaga o
+## crescimento por nível.
+static func restore(student: StudentData) -> void:
+	if student == null:
+		return
+	for stat: Stat in [student.vida, student.vigor, student.energia]:
+		if stat != null:
+			stat.current_value = stat.max_value
 
 
 ## Gasta os pontos pendentes com uma distribuição válida; o que não cabe nos
@@ -114,6 +173,13 @@ static func ensure_resources(student: StudentData) -> bool:
 		return false
 	var student_class: StudentClassData = ContentDB.student_class(student.student_class_id)
 	apply_class_resources(student, student_class)
+	## Os recursos base são os do nível 1: um save de nível maior ganha de volta o
+	## crescimento dos níveis que já subiu (cheio, como o resto).
+	var config := BalanceConfig.current()
+	for _gained in maxi(0, student.level - 1):
+		student.vida.increase_max(config.student_vida_per_level)
+		student.vigor.increase_max(config.student_vigor_per_level)
+		student.energia.increase_max(config.student_energy_per_level)
 	return true
 
 
@@ -124,7 +190,7 @@ static func _missing_resources(student: StudentData) -> bool:
 	return false
 
 
-## Recursos base da classe, cheios (nível 1; crescimento no Epic 4).
+## Recursos base da classe, cheios (nível 1; o crescimento por nível é do level_up, Story 4.5).
 static func apply_class_resources(student: StudentData, student_class: StudentClassData) -> void:
 	student.vida = Stat.new(student_class.base_vida)
 	student.vigor = Stat.new(student_class.base_vigor)

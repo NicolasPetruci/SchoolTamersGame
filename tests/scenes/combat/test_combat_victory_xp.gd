@@ -162,3 +162,20 @@ func test_evolution_lines_name_each_stage() -> void:
 		"EVOLUIU! Breu virou Lobo Negro do Mar (Alfa) (Alfa)",
 	]))
 	assert_bool(_log_has(combat, "Breu evolui para Lobo Negro do Mar (Desenvolvido) (Desenvolvido)!")).is_true()
+
+
+func test_training_fight_does_not_give_creature_xp() -> void:
+	var a := _creature("Breu")
+	var team: Array[CreatureData] = [a]
+	var combat := _combat(team)
+	assert_bool(combat.grants_creature_xp).is_true()
+	combat.grants_creature_xp = false
+	var xp_a := a.current_xp
+	var level_a := a.level
+	_defeat_enemies(combat)
+	assert_bool(combat._check_victory()).is_true()
+	assert_int(a.current_xp).is_equal(xp_a)
+	assert_int(a.level).is_equal(level_a)
+	assert_int(combat.outcome).is_equal(combat.Outcome.VITORIA)
+	assert_array(_finished).is_equal([true])
+	assert_object(combat.level_up_banner).is_null()

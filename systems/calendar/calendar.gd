@@ -6,15 +6,25 @@ extends Node
 
 
 ## Avança um período (manhã -> tarde -> noite -> manhã do dia seguinte).
-## Ordem fixa dos sinais: day_advanced (só se o dia virou, depois de contar os
-## ovos) -> week_started (só se a semana começou) -> period_changed (sempre).
+## Antes de andar, a aula pendente do período que acaba vira perdida e emite
+## lesson_missed (Story 4.5), antes de qualquer outro sinal. Ordem fixa dos
+## sinais do tempo: day_advanced (só se o dia virou, depois de contar os ovos)
+## -> week_started (só se a semana começou; a grade da semana nova já está
+## pronta) -> period_changed (sempre).
 func advance_period(data: PlayerData = null) -> void:
 	data = _resolve(data)
 	if data == null:
 		return
 	Hatchery.ensure_state(data)
+	var missed := LessonService.mark_missed(data.calendar)
+	if missed != null:
+		Log.info("calendar", "Aula perdida: %s (dia %d, %s)" % [missed.lesson_id, data.calendar.day, period_name(data)])
+		GameEvents.lesson_missed.emit(missed.lesson_id)
 	var result := CalendarRules.advance_period(data.calendar)
 	var new_day := data.calendar.day
+	if result["week_started"]:
+		## Antes de qualquer sinal: quem ouve o week_started já vê a grade nova.
+		LessonService.ensure_schedule(data)
 	if result["day_changed"]:
 		## A contagem dos ovos mora aqui (e não na cena) para valer sem o main.tscn.
 		for egg in Hatchery.on_day_advanced(data.hatchery):

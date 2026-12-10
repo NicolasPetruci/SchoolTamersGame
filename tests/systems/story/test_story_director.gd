@@ -292,3 +292,18 @@ func test_without_player_nothing_breaks() -> void:
 	assert_object(StoryDirector.next_pending()).is_null()
 	assert_array(_triggered).is_empty()
 	assert_array(_pending).is_empty()
+
+
+func test_blocked_slots_uses_the_override_beats() -> void:
+	var beat := _beat(&"a", 3, P.MANHA)
+	beat.blocks_period = true
+	var open_beat := _beat(&"b", 4, P.MANHA)
+	var beats: Array[StoryBeatData] = [beat, open_beat]
+	_use(beats)
+	var blocked := StoryDirector.blocked_slots(_data)
+	assert_int(blocked.size()).is_equal(1)
+	assert_bool(blocked.has(Vector2i(3, P.MANHA))).is_true()
+	StoryRules.mark_fired(_data.calendar, &"a")
+	assert_dict(StoryDirector.blocked_slots(_data)).is_empty()
+	assert_dict(StoryDirector.blocked_slots(null)).is_empty()
+
