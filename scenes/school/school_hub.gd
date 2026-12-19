@@ -32,6 +32,7 @@ const WarningServiceScript := preload("res://systems/calendar/warning_service.gd
 const REGION_SCENE := "res://scenes/main/main.tscn"
 const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
 const BAG_UI_SCENE := preload("res://scenes/bag_ui/bag_ui.tscn")
+const NotebookUiScript := preload("res://scenes/notebook/notebook_ui.gd")
 
 ## Tamanho da grade do hub (maior que o da região): os 12 pontos precisam ficar
 ## a mais de 2 × INTERACT_DISTANCE uns dos outros, para o E de perto de um não
@@ -63,6 +64,8 @@ const GROUND_COLOR_B := Color(0.56, 0.54, 0.50)
 const AMBIENT_COLOR := Color(0.55, 0.55, 0.62)
 
 var bag_ui: CanvasLayer
+## O Caderno do Aluno (Story 4.7): o menu do jogo, aberto por `open_notebook`.
+var notebook_ui: NotebookUiScript
 var incubator_ui: CanvasLayer
 var stable_ui: CanvasLayer
 var player: CharacterBody2D
@@ -159,6 +162,8 @@ func _ready() -> void:
 	LessonService.ensure_schedule(GameState.player)
 	bag_ui = BAG_UI_SCENE.instantiate()
 	add_child(bag_ui)
+	notebook_ui = NotebookUiScript.new()
+	add_child(notebook_ui)
 	## O jogador já se registrou no _ready dele (_place_player acima).
 	_overworld_ui = OverworldUiScript.new()
 	add_child(_overworld_ui)
@@ -193,6 +198,16 @@ func _process(_delta: float) -> void:
 		return
 	if _has_queue_work(GameState.player):
 		_advance_queue()
+
+
+## Start/Tab abre o Caderno no `_input`, não no `_unhandled_input`: a Tab física também é o
+## `ui_focus_next`, e a GUI a come antes do `_unhandled_input` quando algum controle tem o
+## foco. Com ele aberto, o próprio Caderno (filho, que lê o `_input` antes do pai) fecha e
+## marca o evento como tratado, então este `_input` nem roda e não reabre no mesmo evento.
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed("open_notebook") and not event.is_echo() and _can_open_notebook():
+		get_viewport().set_input_as_handled()
+		notebook_ui.open()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -270,6 +285,8 @@ func _can_open_place() -> bool:
 		return false
 	if bag_ui != null and bag_ui.visible:
 		return false
+	if notebook_ui != null and notebook_ui.is_open():
+		return false
 	return not OverworldUiScript.dialog_open(get_tree())
 
 
@@ -279,6 +296,26 @@ func _can_toggle_bag() -> bool:
 	return not _traveling and not _lesson_flow.is_busy() and not _must_choose_creature() \
 			and not _station_ui_open() and not _save_slots_open() \
 			and OverworldUiScript.bag_toggle_allowed(get_tree())
+
+
+## O Caderno é o menu principal: abre só com o mapa livre, sem bolsa, estação, slots,
+## escolha de criatura pendente, aula, viagem nem banner de semana na tela.
+func _can_open_notebook() -> bool:
+	if notebook_ui == null or notebook_ui.is_open() or GameState.player == null:
+		return false
+	if _traveling or _lesson_flow.is_busy() or _must_choose_creature():
+		return false
+	## Aviso, beat ou evento esperando na fila (inclusive o que reabre no fim do quadro): a
+	## fila abre primeiro, no próximo `_process`, e o Caderno não passa na frente.
+	if is_instance_valid(_beat_dialog) or _has_queue_work(GameState.player):
+		return false
+	if _station_ui_open() or _save_slots_open():
+		return false
+	if bag_ui != null and bag_ui.visible:
+		return false
+	if is_instance_valid(_overworld_ui) and _overworld_ui.has_banner():
+		return false
+	return OverworldUiScript.notebook_allowed(get_tree())
 
 
 func _on_place_open_requested(id: StringName) -> void:

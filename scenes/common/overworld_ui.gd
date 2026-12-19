@@ -62,6 +62,13 @@ static func bag_toggle_allowed(tree: SceneTree) -> bool:
 			and tree.get_first_node_in_group(MOVEMENT_BLOCKER_GROUP) == null
 
 
+## O Caderno (Story 4.7) abre com o mapa livre, a mesma regra da bolsa: sem diálogo,
+## sem transição de viagem e sem outra tela que segure o avatar. Cada mapa soma as
+## condições dele (bolsa fechada, viagem, combate, multiplayer, banner).
+static func notebook_allowed(tree: SceneTree) -> bool:
+	return bag_toggle_allowed(tree)
+
+
 ## O jogador já se registrou (player.gd) antes de este nó entrar na árvore.
 func _ready() -> void:
 	calendar_strip = CalendarStripScript.new()

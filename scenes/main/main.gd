@@ -14,6 +14,7 @@ var wild_monster_scene: PackedScene = preload("res://scenes/wild_monster/wild_mo
 ## calendário (e o banner da semana) e a viagem de volta à escola.
 const SchoolPlaceScript := preload("res://scenes/school/school_place.gd")
 const OverworldUiScript := preload("res://scenes/common/overworld_ui.gd")
+const NotebookUiScript := preload("res://scenes/notebook/notebook_ui.gd")
 const TravelTransitionScript := preload("res://scenes/common/travel_transition.gd")
 const TravelArrivalScript := preload("res://systems/exploration/travel_arrival.gd")
 const ExplorationScript := preload("res://systems/exploration/exploration.gd")
@@ -67,6 +68,8 @@ const MIN_SPAWN_DISTANCE_FROM_PLAYER := 96.0
 var lit_ambient: LitCanvasModulate
 
 var bag_ui: CanvasLayer
+## O Caderno do Aluno (Story 4.7), só no solo; nulo no multiplayer.
+var notebook_ui: NotebookUiScript
 ## Sempre o avatar CONTROLADO LOCALMENTE (solo: o unico; multiplayer: o
 ## deste peer especificamente — ver _setup_multiplayer_players()).
 var player: CharacterBody2D
@@ -122,6 +125,7 @@ func _ready() -> void:
 		## O jogador já se registrou no _ready dele (_place_player acima).
 		_overworld_ui = OverworldUiScript.new()
 		add_child(_overworld_ui)
+		_setup_notebook_ui()
 		_spawn_return_point()
 
 	if not _is_multiplayer_active() or multiplayer.is_server():
@@ -130,10 +134,21 @@ func _ready() -> void:
 		_setup_wild_spawn_timer()
 
 
+## Start/Tab abre o Caderno no `_input`, não no `_unhandled_input`: a Tab física também é o
+## `ui_focus_next`, e a GUI a come antes do `_unhandled_input` quando algum controle tem o
+## foco. Com ele aberto, o próprio Caderno (filho, que lê o `_input` antes do pai) fecha e
+## marca o evento como tratado, então este `_input` nem roda e não reabre no mesmo evento.
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed("open_notebook") and not event.is_echo() and _can_open_notebook():
+		get_viewport().set_input_as_handled()
+		notebook_ui.open()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_bag") and _can_toggle_bag():
 		bag_ui.toggle()
-	if event.is_action_pressed("debug_combat") and not _is_multiplayer_active():
+	if event.is_action_pressed("debug_combat") and not _is_multiplayer_active() \
+			and not (notebook_ui != null and notebook_ui.is_open()):
 		_start_debug_combat()
 	## Os comandos de debug do dia, do período e do ovo (N, P, G, H) ficam só no
 	## hub (Story 4.3): explorando o tempo não passa.
@@ -143,6 +158,50 @@ func _unhandled_input(event: InputEvent) -> void:
 ## transição ou outra tela que segure o avatar.
 func _can_toggle_bag() -> bool:
 	return not _traveling and OverworldUiScript.bag_toggle_allowed(get_tree())
+
+
+## O Caderno abre só no solo, fora de combate e de viagem, com o mapa livre (sem
+## bolsa, diálogo, transição nem banner de semana na tela).
+func _can_open_notebook() -> bool:
+	if notebook_ui == null or notebook_ui.is_open() or _is_multiplayer_active():
+		return false
+	if in_combat or _traveling or GameState.player == null:
+		return false
+	if bag_ui != null and bag_ui.visible:
+		return false
+	if _overworld_ui != null and _overworld_ui.has_banner():
+		return false
+	return OverworldUiScript.notebook_allowed(get_tree())
+
+
+func _setup_notebook_ui() -> void:
+	notebook_ui = NotebookUiScript.new()
+	add_child(notebook_ui)
+	notebook_ui.opened.connect(_on_notebook_ui_opened)
+	notebook_ui.closed.connect(_on_notebook_ui_closed)
+
+
+## Com o Caderno aberto o mundo para: avatar, monstros e o timer de surgimento. Não mexe
+## na luz, na faixa nem nos diálogos.
+func _on_notebook_ui_opened() -> void:
+	_set_world_frozen(true)
+
+
+## Fechou: tudo volta, menos se há combate (ele congelou o mundo e o descongela sozinho).
+func _on_notebook_ui_closed() -> void:
+	if in_combat:
+		return
+	_set_world_frozen(false)
+
+
+func _set_world_frozen(frozen: bool) -> void:
+	if player != null:
+		player.set_physics_process(not frozen)
+	for monster in wild_monsters:
+		if is_instance_valid(monster):
+			monster.set_physics_process(not frozen)
+	if wild_spawn_timer != null:
+		wild_spawn_timer.paused = frozen
 
 
 func _setup_bag_ui() -> void:
@@ -168,6 +227,8 @@ func _can_open_return_point() -> bool:
 	if in_combat or _traveling or GameState.player == null:
 		return false
 	if bag_ui != null and bag_ui.visible:
+		return false
+	if notebook_ui != null and notebook_ui.is_open():
 		return false
 	return not OverworldUiScript.dialog_open(get_tree())
 
@@ -431,6 +492,10 @@ func _on_client_combat_finished(_victory: bool, combat: CanvasLayer) -> void:
 ## enquanto uma luta estiver rolando. O avatar do OUTRO jogador (se houver)
 ## e' pausado do lado dele mesmo, dentro de rpc_start_coop_combat().
 func _enter_combat() -> void:
+	## O Caderno fecha antes: o descongelar dele roda ainda fora do combate, e depois
+	## o combate congela o mundo sem briga.
+	if notebook_ui != null and notebook_ui.is_open():
+		notebook_ui.close()
 	in_combat = true
 	## Qualquer diálogo ainda aberto sai da frente, como cancelado.
 	OverworldUiScript.cancel_dialogs(get_tree())
