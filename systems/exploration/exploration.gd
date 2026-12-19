@@ -7,19 +7,35 @@ extends RefCounted
 const ERR_NO_PLAYER := "travel.no_player"
 
 
+## Por que o aluno não pode sair agora: a chave do erro, ou "" se pode. Só confere,
+## sem efeito: o hub usa para decidir se vale avisar da aula em risco antes de sair.
+## Ordem: sem jogador, punição (ERR_DETAINED), já explorou hoje, time caído.
+static func leave_error(data: PlayerData) -> String:
+	if data == null:
+		return ERR_NO_PLAYER
+	## Punição (Story 4.6): o cais fica fechado, e a recusa não gasta o dia.
+	if WarningService.is_punished(data.calendar):
+		return TravelRules.ERR_DETAINED
+	var result := TravelRules.can_leave(data.calendar)
+	if not result["ok"]:
+		return result["error"]
+	if not TravelRules.has_living_team(data.inventory):
+		return TravelRules.ERR_TEAM_EXHAUSTED
+	return ""
+
+
 ## Sai para a região no período atual (sair não mexe no relógio). Devolve
-## {ok, error}: recusa se já explorou hoje (ERR_ALREADY_EXPLORED) ou se o time
-## está todo caído (ERR_TEAM_EXHAUSTED); só se ok marca o dia como explorado.
+## {ok, error}: recusa pelo `leave_error` (punição antes das outras checagens, já
+## explorou hoje, time todo caído); só se ok marca o dia como explorado.
 static func leave(data: PlayerData) -> Dictionary:
 	if data == null:
 		return {"ok": false, "error": ERR_NO_PLAYER}
 	Hatchery.ensure_state(data)
-	var result := TravelRules.can_leave(data.calendar)
-	if result["ok"] and not TravelRules.has_living_team(data.inventory):
-		result = {"ok": false, "error": TravelRules.ERR_TEAM_EXHAUSTED}
-	if result["ok"]:
-		TravelRules.mark_left(data.calendar)
-	return result
+	var error := leave_error(data)
+	if error != "":
+		return {"ok": false, "error": error}
+	TravelRules.mark_left(data.calendar)
+	return {"ok": true, "error": ""}
 
 
 ## Volta ao hub: avança os períodos da viagem (TravelRules.return_steps). Cada
@@ -35,11 +51,13 @@ static func come_back(data: PlayerData) -> void:
 
 
 ## Desmaio na região: acorda na manhã do dia seguinte, no dormitório, com o
-## time, o estábulo e o aluno curados (dormiu na escola).
+## time, o estábulo e o aluno curados (dormiu na escola). A cura vem ANTES de o
+## tempo passar: a falta que o desmaio causa pode ser a décima advertência, e a
+## escola recolheria as criaturas ainda caídas.
 static func faint(data: PlayerData) -> void:
 	if data == null:
 		return
 	Hatchery.ensure_state(data)
-	Calendar.advance_to_next_day(data)
 	Stable.heal_all(data.inventory)
 	StudentProgression.restore(data.student)
+	Calendar.advance_to_next_day(data)

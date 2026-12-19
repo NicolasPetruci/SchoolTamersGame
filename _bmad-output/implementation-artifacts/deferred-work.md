@@ -127,6 +127,7 @@ Lista única do que o load do `.tres` remenda hoje, ou deixa de remendar. A migr
 | 4.3 | `CalendarState.last_exploration_day`; `overworld_position` do mapa antigo | Sem a chave → 0 (pode explorar hoje). A posição do save é ignorada no load: o aluno aparece no dormitório do hub (o save só acontece lá) | `school_hub.gd` no load | `player_from_dict` |
 | 4.4 | `calendar.fired_beats`, `pending_beats` e `beat_retry_days` (beats da história) | Sem as chaves → vazios: nenhum beat disparado, pendente nem reagendado; sem subir a versão do save (chaves opcionais com padrão); id em `fired_beats` e em `pending_beats` fica só em `fired_beats`; dia de retry < 1 é descartado | — | `player_from_dict` (`_beat_ids` e `_retry_days_from`) |
 | 4.5 | `student.current_xp` (XP do aluno); `calendar.schedule_week`, `lessons`, `seen_disciplines` e `week_event` (grade da semana e evento) | Sem `student.current_xp` → piso do nível (`StudentProgression.floor_xp`); sem `calendar.schedule_week`, `lessons`, `seen_disciplines` e `week_event` → sem grade: o hub gera ao entrar; sem subir a versão do save (chaves opcionais com padrão) | — | `student_from_dict` (XP) e `player_from_dict` (grade, `_lessons_from`, `_week_event_from`) |
+| 4.6 | `calendar.warnings`, `warnings_seen`, `detention_until` e `detention_announced` (advertências e punição); `lessons[].mandatory`; `inventory.seized_creatures` (criaturas confiscadas) | Sem as chaves → 0 advertências, sem punição e sem confiscadas. Valor fora da faixa é limitado (contador até o limite, último dia da punição até `day + detention_days`). Punição vencida sem confiscadas é limpa no load; sem subir a versão do save (chaves opcionais com padrão) | — | `player_from_dict` (contador e punição), `_lessons_from` (`mandatory`) e `inventory_from_dict` (confiscadas) |
 | — | Bônus de raça e sugestão de classe por número do `AttributeType` | Regra "valor novo no fim do enum" | `data/races`, `data/classes` | Enums salvos como número no JSON: a regra continua |
 
 Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa continuar válido. O `STARTER_SPECIES` só vale para jogo novo.
@@ -192,3 +193,14 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 ## Deferred from: code review of 4-5-aulas-sorteadas-e-progressao-do-aluno (2026-12-09)
 
 - Beat com `blocks_period` reagendado (`StoryDirector.resolve_beat`) no meio da semana cai em cima de aula ou evento já sorteado: a grade só consulta os períodos bloqueados ao ser gerada. Hoje ninguém chama `resolve_beat` no jogo. A primeira história que chamar precisa mover ou tirar a aula pendente e o evento daquele período.
+
+## Deferred from: story 4-6-advertencias-cota-e-confisco (2026-12-10)
+
+- Resgate das criaturas confiscadas (`InventoryData.seized_creatures`) por 10 pontos de Provação cada: fica para a Story 7.2. Hoje a lista é salva e exibida no estábulo com o preço.
+- Cota de atividades obrigatórias não-aula (`WarningService.add_quota_warning`, +2 advertências): implementada e testada, mas ainda sem chamador no jogo até entrar a primeira atividade obrigatória que não seja aula.
+- Contador de advertências na aba Calendário do Caderno: fica para a Story 4.8. Por enquanto aparece na faixa (`calendar_strip.gd`).
+
+## Deferred from: code review of 4-6-advertencias-cota-e-confisco (2026-12-18)
+
+- Viagem noturna no último dia da semana, num dia sem aula, volta na tarde de segunda (2 passos) e perde a aula da manhã sem o aviso antes de faltar: na saída a grade da semana nova ainda não existe (`LessonService.lessons_at_risk`). Pode ser a décima advertência sem aviso.
+- O load limita `detention_until` a `day + detention_days` do BalanceConfig atual: se um patch de balanço diminuir os dias, uma punição em curso encolhe ao carregar.

@@ -406,3 +406,46 @@ func test_beat_pending_while_another_dialog_is_open_waits_for_it() -> void:
 	var dialogs := _dialogs(hub)
 	assert_int(dialogs.size()).is_equal(1)
 	assert_str(dialogs[0].text()).is_equal(_expected_beat_text(beat))
+
+
+## Cais com punição em curso (Story 4.6): a recusa diz quantos dias faltam (hoje
+## só entra na conta se for dia de aula obrigatória), e a cena não troca.
+func test_dock_refused_while_detained_keeps_the_scene_and_the_day() -> void:
+	_player.calendar.detention_until = _player.calendar.day + 3
+	_player.calendar.detention_announced = true
+	var hub := _hub()
+	hub._on_dock_dialog_chosen(0)
+	assert_int(_calls.size()).is_equal(0)
+	assert_bool(GameState.travel_arrival == TravelArrival.NONE).is_true()
+	assert_int(_player.calendar.last_exploration_day).is_equal(0)
+	var dialogs := _dialogs(hub)
+	assert_int(dialogs.size()).is_equal(1)
+	assert_str(dialogs[0].text()).is_equal("Estou de castigo: o cais fica fechado para mim por mais 3 dias.")
+
+
+## No último dia da punição a recusa diz que é o último, sem "por mais 1 dias".
+func test_dock_refused_on_the_last_detention_day_says_it_is_the_last() -> void:
+	_player.calendar.day = 4
+	_player.calendar.schedule_week = CalendarRules.week_of(4)
+	_player.calendar.detention_until = 4
+	_player.calendar.detention_announced = true
+	var hub := _hub()
+	hub._on_dock_dialog_chosen(0)
+	var dialogs := _dialogs(hub)
+	assert_int(dialogs.size()).is_equal(1)
+	assert_str(dialogs[0].text()).is_equal("Estou de castigo: hoje é o último dia com o cais fechado.")
+
+
+## Punição acabou e a criatura ainda não voltou: o cais pede a criatura.
+func test_dock_refused_while_waiting_for_the_creature() -> void:
+	_player.calendar.day = 5
+	_player.calendar.detention_until = 4
+	_player.calendar.detention_announced = true
+	_player.inventory.seized_creatures.append(CreatureFactory.from_species(&"lobo_negro_do_mar"))
+	var hub := _hub()
+	hub._on_dock_dialog_chosen(0)
+	assert_int(_calls.size()).is_equal(0)
+	assert_int(_player.calendar.last_exploration_day).is_equal(0)
+	var dialogs := _dialogs(hub)
+	assert_int(dialogs.size()).is_equal(1)
+	assert_str(dialogs[0].text()).is_equal("Preciso buscar minha criatura na escola antes de sair.")

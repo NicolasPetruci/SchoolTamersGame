@@ -19,6 +19,17 @@ static func ensure_schedule(data: PlayerData, rng: RandomNumberGenerator = null)
 		return false
 	if rng == null:
 		rng = Dice.world
+	if WarningService.is_detained(calendar):
+		## Punição em curso no 1º dia da semana (Story 4.6): só as aulas obrigatórias
+		## e nenhum evento. A semana seguinte ao fim da punição volta à grade normal.
+		calendar.lessons = [] as Array[ScheduledLesson]
+		calendar.week_event = null
+		calendar.schedule_week = week
+		var week_first := (week - 1) * CalendarRules.DAYS_PER_WEEK + 1
+		var week_last := week * CalendarRules.DAYS_PER_WEEK
+		add_mandatory_lessons(data, maxi(calendar.day, week_first), mini(week_last, calendar.detention_until), rng)
+		Log.info("calendar", "Grade da punição, semana %d: %s" % [week, _describe(calendar.lessons)])
+		return true
 	var blocked := StoryDirector.blocked_slots(data)
 	var lessons := ScheduleGenerator.generate(calendar, ContentDB.lessons(), _teachable_skills(data.student), blocked, rng)
 	calendar.lessons = lessons
@@ -30,6 +41,38 @@ static func ensure_schedule(data: PlayerData, rng: RandomNumberGenerator = null)
 	if whole_week and lessons.size() < ScheduleGenerator.LESSONS_PER_WEEK:
 		Log.warn("calendar", "Semana %d com só %d de %d aulas (sem vagas)" % [week, lessons.size(), ScheduleGenerator.LESSONS_PER_WEEK])
 	return true
+
+
+## Junta à grade da semana as aulas obrigatórias dos dias `first_day` a `last_day`
+## (Story 4.6) e mantém a ordem por (dia, período). `rng` nulo usa o Dice.world.
+## Devolve as aulas que entraram. Não mexe em dia sem vaga nem fora da grade.
+static func add_mandatory_lessons(data: PlayerData, first_day: int, last_day: int, rng: RandomNumberGenerator = null) -> Array[ScheduledLesson]:
+	var added: Array[ScheduledLesson] = []
+	if data == null or data.calendar == null or first_day > last_day:
+		return added
+	if rng == null:
+		rng = Dice.world
+	var calendar := data.calendar
+	added = ScheduleGenerator.generate_mandatory(calendar, ContentDB.lessons(), first_day, last_day, StoryDirector.blocked_slots(data), rng)
+	calendar.lessons.append_array(added)
+	calendar.lessons.sort_custom(func(a: ScheduledLesson, b: ScheduledLesson) -> bool:
+		return a.day * CalendarRules.PERIOD_COUNT + a.period < b.day * CalendarRules.PERIOD_COUNT + b.period)
+	return added
+
+
+## As aulas pendentes que o aluno perde se deixar `steps` períodos passarem: as do
+## período atual e dos `steps - 1` seguintes, virando o dia se for o caso.
+static func lessons_at_risk(calendar: CalendarState, steps: int) -> Array[ScheduledLesson]:
+	var result: Array[ScheduledLesson] = []
+	if calendar == null:
+		return result
+	var start := calendar.day * CalendarRules.PERIOD_COUNT + calendar.period
+	for offset in steps:
+		var slot := start + offset
+		var lesson := lesson_at(calendar, slot / CalendarRules.PERIOD_COUNT, slot % CalendarRules.PERIOD_COUNT)
+		if lesson != null and lesson.status == ScheduledLesson.Status.PENDENTE:
+			result.append(lesson)
+	return result
 
 
 ## A aula da grade no (dia, período), em qualquer situação; null se não há.
@@ -128,7 +171,9 @@ static func complete(data: PlayerData, scheduled: ScheduledLesson, correct: int,
 		if is_training:
 			xp = config.lesson_xp_training_win if won else config.lesson_xp_attend
 		else:
-			xp += config.lesson_xp_per_correct * hits
+			## A aula obrigatória da punição não paga bônus: senão renderia mais que a rotina.
+			if not scheduled.mandatory:
+				xp += config.lesson_xp_per_correct * hits
 		if student != null:
 			if rng == null:
 				rng = Dice.world

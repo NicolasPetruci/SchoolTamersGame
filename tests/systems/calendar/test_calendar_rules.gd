@@ -105,3 +105,12 @@ func test_day_clock_advance_puts_period_back_to_morning() -> void:
 	calendar.period = CalendarState.Period.TARDE
 	assert_int(DayClock.advance(calendar)).is_equal(2)
 	assert_int(calendar.period).is_equal(CalendarState.Period.MANHA)
+
+
+func test_school_year_has_twelve_months_of_28_days() -> void:
+	assert_int(CalendarRules.MONTHS_PER_SCHOOL_YEAR).is_equal(12)
+	assert_int(CalendarRules.school_year_of(1)).is_equal(1)
+	assert_int(CalendarRules.school_year_of(336)).is_equal(1)
+	assert_int(CalendarRules.school_year_of(337)).is_equal(2)
+	assert_int(CalendarRules.school_year_of(672)).is_equal(2)
+	assert_int(CalendarRules.school_year_of(673)).is_equal(3)

@@ -8,6 +8,8 @@ extends RefCounted
 const DAYS_PER_WEEK := 7
 const DAYS_PER_MONTH := 28
 const PERIOD_COUNT := 3
+## O ano letivo tem 12 meses (3 quadrimestres de 4 meses), e as advertências zeram a cada ano.
+const MONTHS_PER_SCHOOL_YEAR := 12
 
 
 ## Semana 1 = dias 1 a 7, semana 2 = dias 8 a 14, e assim por diante.
@@ -23,6 +25,11 @@ static func weekday_of(day: int) -> int:
 ## Mês 1 = dias 1 a 28, mês 2 = dias 29 a 56, e assim por diante.
 static func month_of(day: int) -> int:
 	return (day - 1) / DAYS_PER_MONTH + 1
+
+
+## Ano letivo 1 = meses 1 a 12 (dias 1 a 336), ano 2 = meses 13 a 24, e assim por diante.
+static func school_year_of(day: int) -> int:
+	return (month_of(day) - 1) / MONTHS_PER_SCHOOL_YEAR + 1
 
 
 ## Dia dentro do mês, de 1 a 28 (o dia 29 é o dia 1 do mês 2).

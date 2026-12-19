@@ -680,3 +680,168 @@ func test_seen_disciplines_drop_unknown_garbage_and_repeats() -> void:
 	d["calendar"]["seen_disciplines"] = ["medicina", "medicina", "disciplina_sumida", 7]
 	var back := SaveSerializer.player_from_dict(_through_json(d))
 	assert_array(back.calendar.seen_disciplines).is_equal([&"medicina"])
+
+
+## Punição no meio: time e estábulo recolhidos (confiscadas), aula obrigatória e contador.
+func _player_in_detention() -> PlayerData:
+	var p := _player_in_week_two()
+	p.calendar.day = 9
+	p.calendar.schedule_week = CalendarRules.week_of(9)
+	p.calendar.warnings = 10
+	p.calendar.warnings_seen = 7
+	p.calendar.detention_until = 14
+	p.calendar.detention_announced = true
+	p.calendar.lessons = [_scheduled(9, CalendarState.Period.MANHA, &"medicina", &"", ScheduledLesson.Status.PENDENTE)]
+	p.calendar.lessons[0].mandatory = true
+	for creature in p.inventory.tamed_creatures + p.inventory.stable_creatures:
+		p.inventory.seized_creatures.append(creature)
+	p.inventory.tamed_creatures.clear()
+	p.inventory.stable_creatures.clear()
+	return p
+
+
+func test_detention_round_trip_keeps_seized_creatures_counter_and_mandatory_lesson() -> void:
+	var original := _player_in_detention()
+	var back := SaveSerializer.player_from_dict(_through_json(SaveSerializer.player_to_dict(original)))
+	assert_int(back.calendar.warnings).is_equal(10)
+	assert_int(back.calendar.warnings_seen).is_equal(7)
+	assert_int(back.calendar.detention_until).is_equal(14)
+	assert_bool(back.calendar.detention_announced).is_true()
+	assert_int(back.calendar.lessons.size()).is_equal(1)
+	assert_bool(back.calendar.lessons[0].mandatory).is_true()
+	assert_array(back.inventory.tamed_creatures).is_empty()
+	assert_array(back.inventory.stable_creatures).is_empty()
+	assert_int(back.inventory.seized_creatures.size()).is_equal(3)
+	var lobo: CreatureData = back.inventory.seized_creatures[0]
+	assert_str(lobo.creature_name).is_equal("Breu")
+	assert_int(lobo.level).is_equal(original.inventory.seized_creatures[0].level)
+	assert_str(String(lobo.species_id)).is_equal("lobo_negro_do_mar")
+
+
+func test_save_without_the_new_keys_opens_without_punishment() -> void:
+	var d := SaveSerializer.player_to_dict(_player_in_week_two())
+	for key in ["warnings", "warnings_seen", "detention_until", "detention_announced"]:
+		d["calendar"].erase(key)
+	d["inventory"].erase("seized_creatures")
+	for lesson in d["calendar"]["lessons"]:
+		lesson.erase("mandatory")
+	var back := SaveSerializer.player_from_dict(_through_json(d))
+	assert_int(back.calendar.warnings).is_equal(0)
+	assert_int(back.calendar.warnings_seen).is_equal(0)
+	assert_int(back.calendar.detention_until).is_equal(0)
+	assert_bool(back.calendar.detention_announced).is_false()
+	assert_array(back.inventory.seized_creatures).is_empty()
+	assert_bool(back.calendar.lessons[0].mandatory).is_false()
+
+
+func test_negative_warnings_fall_to_zero() -> void:
+	var d := SaveSerializer.player_to_dict(_player_in_week_two())
+	d["calendar"]["warnings"] = -3
+	d["calendar"]["warnings_seen"] = -1
+	var back := SaveSerializer.player_from_dict(_through_json(d))
+	assert_int(back.calendar.warnings).is_equal(0)
+	assert_int(back.calendar.warnings_seen).is_equal(0)
+
+
+func test_warnings_above_the_limit_without_punishment_stop_at_nine() -> void:
+	var d := SaveSerializer.player_to_dict(_player_in_week_two())
+	d["calendar"]["warnings"] = 99
+	d["calendar"]["detention_until"] = 0
+	var back := SaveSerializer.player_from_dict(_through_json(d))
+	assert_int(back.calendar.warnings).is_equal(9)
+
+
+func test_warnings_during_detention_can_reach_the_limit_and_no_further() -> void:
+	var d := SaveSerializer.player_to_dict(_player_in_detention())
+	d["calendar"]["warnings"] = 99
+	var back := SaveSerializer.player_from_dict(_through_json(d))
+	assert_int(back.calendar.warnings).is_equal(BalanceConfig.current().warnings_limit)
+
+
+func test_warnings_seen_never_passes_warnings() -> void:
+	var d := SaveSerializer.player_to_dict(_player_in_week_two())
+	d["calendar"]["warnings"] = 3
+	d["calendar"]["warnings_seen"] = 50
+	var back := SaveSerializer.player_from_dict(_through_json(d))
+	assert_int(back.calendar.warnings_seen).is_equal(3)
+
+
+func test_detention_until_is_capped_at_the_day_plus_detention_days() -> void:
+	var d := SaveSerializer.player_to_dict(_player_in_week_two())
+	d["calendar"]["day"] = 8
+	d["calendar"]["detention_until"] = 999999
+	var back := SaveSerializer.player_from_dict(_through_json(d))
+	assert_int(back.calendar.detention_until).is_equal(8 + BalanceConfig.current().detention_days)
+
+
+func test_negative_detention_until_falls_to_zero() -> void:
+	var d := SaveSerializer.player_to_dict(_player_in_week_two())
+	d["calendar"]["detention_until"] = -5
+	var back := SaveSerializer.player_from_dict(_through_json(d))
+	assert_int(back.calendar.detention_until).is_equal(0)
+
+
+func test_garbage_detention_flags_are_ignored() -> void:
+	var d := SaveSerializer.player_to_dict(_player_in_detention())
+	d["calendar"]["detention_announced"] = "sim"
+	d["calendar"]["lessons"][0]["mandatory"] = "sim"
+	var back := SaveSerializer.player_from_dict(_through_json(d))
+	assert_bool(back.calendar.detention_announced).is_false()
+	assert_bool(back.calendar.lessons[0].mandatory).is_false()
+
+
+func test_announced_flag_without_punishment_is_false() -> void:
+	var d := SaveSerializer.player_to_dict(_player_in_week_two())
+	d["calendar"]["detention_announced"] = true
+	d["calendar"]["detention_until"] = 0
+	var back := SaveSerializer.player_from_dict(_through_json(d))
+	assert_bool(back.calendar.detention_announced).is_false()
+
+
+func test_expired_detention_without_seized_creatures_is_cleared() -> void:
+	var original := _player_in_detention()
+	original.calendar.day = 15
+	original.calendar.detention_until = 14
+	original.inventory.seized_creatures.clear()
+	var back := SaveSerializer.player_from_dict(_through_json(SaveSerializer.player_to_dict(original)))
+	assert_int(back.calendar.detention_until).is_equal(0)
+	assert_int(back.calendar.warnings).is_equal(0)
+	assert_int(back.calendar.warnings_seen).is_equal(0)
+	assert_bool(back.calendar.detention_announced).is_false()
+
+
+func test_expired_detention_with_seized_creatures_stays_for_the_choice() -> void:
+	var original := _player_in_detention()
+	original.calendar.day = 15
+	original.calendar.detention_until = 14
+	var back := SaveSerializer.player_from_dict(_through_json(SaveSerializer.player_to_dict(original)))
+	assert_int(back.calendar.detention_until).is_equal(14)
+	assert_int(back.calendar.warnings).is_equal(10)
+	assert_int(back.inventory.seized_creatures.size()).is_equal(3)
+
+
+func test_empty_team_loads_empty_without_a_starter_creature() -> void:
+	var original := _player_in_detention()
+	original.inventory.seized_creatures.clear()
+	var back := SaveSerializer.player_from_dict(_through_json(SaveSerializer.player_to_dict(original)))
+	assert_array(back.inventory.tamed_creatures).is_empty()
+	assert_array(back.inventory.stable_creatures).is_empty()
+	assert_array(back.inventory.seized_creatures).is_empty()
+
+
+func test_garbage_seized_creatures_are_dropped() -> void:
+	var d := SaveSerializer.player_to_dict(_player_in_detention())
+	var valid: Dictionary = d["inventory"]["seized_creatures"][0]
+	var unknown := valid.duplicate(true)
+	unknown["species_id"] = "especie_sumida"
+	d["inventory"]["seized_creatures"] = [valid, "lixo", unknown, null]
+	var back := SaveSerializer.player_from_dict(_through_json(d))
+	assert_int(back.inventory.seized_creatures.size()).is_equal(1)
+	assert_str(back.inventory.seized_creatures[0].creature_name).is_equal("Breu")
+
+
+func test_seized_creatures_not_a_list_load_empty() -> void:
+	var d := SaveSerializer.player_to_dict(_player_in_detention())
+	d["inventory"]["seized_creatures"] = "lixo"
+	var back := SaveSerializer.player_from_dict(_through_json(d))
+	assert_array(back.inventory.seized_creatures).is_empty()

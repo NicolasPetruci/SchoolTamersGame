@@ -11,20 +11,33 @@ extends CanvasLayer
 ## ícone só avisa do que aconteceu lá enquanto se está fora. `beat_pending` e
 ## `beat_triggered` o atualizam.
 ## Story 4.5: as bolinhas da cota seguem a grade do jogador e se atualizam por
-## `lesson_attended`, `lesson_missed`, `week_started` e `period_changed`.
+## `lesson_attended`, `lesson_missed`, `week_started` e `period_changed`. Uma bolinha
+## por dia da semana: a semana de punição tem uma aula obrigatória por dia.
+## Story 4.6: logo abaixo das moedas, uma etiqueta "Advertências: N/10", só com N > 0.
+## A cor sobe com N (a DESIGN.md: texto claro, vigor, health-low) e, na faixa mais
+## alta, o texto ganha " !" (nunca só cor). Segue `warnings_changed`, `detention_started`
+## e `detention_ended`.
 
 const LAYER := 5
 const MARGIN := 16.0
 const PANEL_SIZE := Vector2(260, 104)
 const CUT := 24.0
-const QUOTA_DOTS := 4
+const QUOTA_DOTS := CalendarRules.DAYS_PER_WEEK
+## Bolinhas da cota: raio e passo entre os centros (o desenho e o teste leem daqui).
+const QUOTA_DOT_RADIUS := 7.0
+const QUOTA_DOT_STEP := 22.0
 ## Moedas mostradas na faixa. A Story 4.9 (EconomyState) liga o valor real.
 const RESERVED_COINS := 0
 const COLOR_PANEL := Color("#141a2e")
 const COLOR_ACCENT := Color("#f2c14e")
 const COLOR_TEXT := Color("#f2ecdd")
 const COLOR_MUTED := Color("#9aa3bf")
+## Contador de advertências: vigor (alerta) e health-low (perigo) da DESIGN.md. O
+## vermelho do vilão (serpent-red) não entra aqui.
+const COLOR_WARNING_MID := Color("#e8a33d")
+const COLOR_WARNING_HIGH := Color("#e0574f")
 const COINS_SIZE := Vector2(150, 30)
+const WARNINGS_SIZE := Vector2(200, 30)
 const PENDING_SIZE := Vector2(240, 30)
 ## Folga entre o aviso de beat pendente e o fundo das moedas.
 const PENDING_GAP := 8.0
@@ -37,6 +50,8 @@ var _icon: Control
 var _coins_background: ColorRect
 var _pending_background: ColorRect
 var _pending_label: Label
+var _warnings_background: ColorRect
+var _warnings_label: Label
 var _period: int = CalendarState.Period.MANHA
 var _last_period_text := ""
 var _last_date_text := ""
@@ -60,6 +75,31 @@ static func texts(calendar: CalendarState, coins: int) -> Dictionary:
 		"period": TranslationServer.translate("CALENDAR.PERIOD_%d" % calendar.period),
 		"coins": TranslationServer.translate("CALENDAR.COINS").format({"coins": coins}),
 	}
+
+
+## Texto do contador de advertências: "Advertências: N/10" e, a partir do limiar
+## alto, " !" no fim (o aviso não depende só da cor).
+static func warnings_text(count: int) -> String:
+	var config := BalanceConfig.current()
+	var text := TranslationServer.translate("CALENDAR.WARNINGS").format({"n": count, "limit": config.warnings_limit})
+	if count >= config.warnings_notice_high:
+		text += " !"
+	return text
+
+
+## Cor do contador: texto claro abaixo do limiar baixo, vigor até o alto, health-low daí em diante.
+static func warnings_color(count: int) -> Color:
+	var config := BalanceConfig.current()
+	if count >= config.warnings_notice_high:
+		return COLOR_WARNING_HIGH
+	if count >= config.warnings_notice_low:
+		return COLOR_WARNING_MID
+	return COLOR_TEXT
+
+
+## Centro da bolinha `index` dentro do Control das bolinhas: é onde ela é desenhada.
+static func quota_dot_center(index: int) -> Vector2:
+	return Vector2(10.0 + index * QUOTA_DOT_STEP, 12.0)
 
 
 ## Situação de cada bolinha pela grade: uma por aula que existe, na ordem de (dia,
@@ -93,6 +133,12 @@ func _enter_tree() -> void:
 		GameEvents.lesson_missed.connect(_on_game_events_lesson_missed)
 	if not GameEvents.week_started.is_connected(_on_game_events_week_started):
 		GameEvents.week_started.connect(_on_game_events_week_started)
+	if not GameEvents.warnings_changed.is_connected(_on_game_events_warnings_changed):
+		GameEvents.warnings_changed.connect(_on_game_events_warnings_changed)
+	if not GameEvents.detention_started.is_connected(_on_game_events_detention_started):
+		GameEvents.detention_started.connect(_on_game_events_detention_started)
+	if not GameEvents.detention_ended.is_connected(_on_game_events_detention_ended):
+		GameEvents.detention_ended.connect(_on_game_events_detention_ended)
 
 
 func _ready() -> void:
@@ -112,6 +158,12 @@ func _exit_tree() -> void:
 		GameEvents.lesson_missed.disconnect(_on_game_events_lesson_missed)
 	if GameEvents.week_started.is_connected(_on_game_events_week_started):
 		GameEvents.week_started.disconnect(_on_game_events_week_started)
+	if GameEvents.warnings_changed.is_connected(_on_game_events_warnings_changed):
+		GameEvents.warnings_changed.disconnect(_on_game_events_warnings_changed)
+	if GameEvents.detention_started.is_connected(_on_game_events_detention_started):
+		GameEvents.detention_started.disconnect(_on_game_events_detention_started)
+	if GameEvents.detention_ended.is_connected(_on_game_events_detention_ended):
+		GameEvents.detention_ended.disconnect(_on_game_events_detention_ended)
 
 
 func refresh(data: PlayerData) -> void:
@@ -120,6 +172,7 @@ func refresh(data: PlayerData) -> void:
 		calendar = data.calendar
 	_show(calendar)
 	_set_marks(calendar)
+	_set_warnings(calendar.warnings)
 	if _pending_background != null:
 		_pending_background.visible = not calendar.pending_beats.is_empty() and not GameState.at_school()
 
@@ -140,6 +193,22 @@ func _set_marks(calendar: CalendarState) -> void:
 	_quota_marks = quota_marks(calendar)
 	if _quota_dots != null:
 		_quota_dots.queue_redraw()
+
+
+## Mostra o contador (escondido em 0). Não mexe no texto do dia: o sinal do período
+## traz um calendário só com dia e período.
+func _set_warnings(count: int) -> void:
+	if _warnings_background == null:
+		return
+	_warnings_background.visible = count > 0
+	_warnings_label.text = warnings_text(count)
+	_warnings_label.add_theme_color_override("font_color", warnings_color(count))
+
+
+## O contador vem do jogador quando o sinal não o traz.
+func _refresh_warnings() -> void:
+	var data := GameState.player
+	_set_warnings(data.calendar.warnings if data != null and data.calendar != null else 0)
 
 
 ## As bolinhas vêm sempre do jogador: o sinal do período não traz a grade.
@@ -186,6 +255,23 @@ func pending_label() -> Label:
 	return _pending_label
 
 
+## O contador de advertências está à mostra (falso antes do `_build_ui`).
+func warnings_visible() -> bool:
+	return _warnings_background != null and _warnings_background.visible
+
+
+func warnings_label() -> Label:
+	return _warnings_label
+
+
+func warnings_background() -> Control:
+	return _warnings_background
+
+
+func quota_dots() -> Control:
+	return _quota_dots
+
+
 ## O sinal já traz o dia e o período novos: não relê o GameState.player.
 func _on_game_events_period_changed(day: int, period: int) -> void:
 	var calendar := CalendarState.new()
@@ -214,6 +300,18 @@ func _on_game_events_lesson_missed(_lesson_id: StringName) -> void:
 
 func _on_game_events_week_started(_week: int) -> void:
 	_refresh_marks()
+
+
+func _on_game_events_warnings_changed(count: int) -> void:
+	_set_warnings(count)
+
+
+func _on_game_events_detention_started(_until_day: int) -> void:
+	_refresh_warnings()
+
+
+func _on_game_events_detention_ended() -> void:
+	_refresh_warnings()
 
 
 func _build_ui() -> void:
@@ -250,7 +348,7 @@ func _build_ui() -> void:
 	panel.add_child(_make_label(tr("CALENDAR.QUOTA"), 15, COLOR_TEXT, Vector2(CUT + 12, 72)))
 	_quota_dots = _ignore(Control.new())
 	_quota_dots.position = Vector2(CUT + 72, 72)
-	_quota_dots.size = Vector2(QUOTA_DOTS * 22, 24)
+	_quota_dots.size = Vector2(QUOTA_DOTS * QUOTA_DOT_STEP, 24)
 	_quota_dots.draw.connect(_on_quota_draw)
 	panel.add_child(_quota_dots)
 
@@ -281,6 +379,17 @@ func _build_ui() -> void:
 	_pending_background.add_child(letter)
 	_pending_label = _make_label(tr("STORY.PENDING"), 15, COLOR_TEXT, Vector2(42, 3))
 	_pending_background.add_child(_pending_label)
+
+	## Advertências: logo abaixo das moedas, alinhado à direita e com o mesmo fundo.
+	_warnings_background = ColorRect.new()
+	_warnings_background.color = COLOR_PANEL
+	_ignore(_warnings_background)
+	_warnings_background.size = WARNINGS_SIZE
+	_warnings_background.position = Vector2(PANEL_SIZE.x - WARNINGS_SIZE.x, PANEL_SIZE.y + COINS_SIZE.y)
+	_warnings_background.visible = false
+	panel.add_child(_warnings_background)
+	_warnings_label = _make_label("", 16, COLOR_TEXT, Vector2(12, 3))
+	_warnings_background.add_child(_warnings_label)
 	refresh(GameState.player)
 
 
@@ -301,16 +410,16 @@ func _on_letter_draw(letter: Control) -> void:
 ## Assistida: cheia. Perdida: aro com X. Pendente: aro vazio.
 func _on_quota_draw() -> void:
 	for i in mini(QUOTA_DOTS, _quota_marks.size()):
-		var center := Vector2(10 + i * 22, 12)
+		var center := quota_dot_center(i)
 		match _quota_marks[i]:
 			ScheduledLesson.Status.ASSISTIDA:
-				_quota_dots.draw_circle(center, 7.0, COLOR_ACCENT)
+				_quota_dots.draw_circle(center, QUOTA_DOT_RADIUS, COLOR_ACCENT)
 			ScheduledLesson.Status.PERDIDA:
-				_quota_dots.draw_arc(center, 7.0, 0.0, TAU, 20, COLOR_MUTED, 2.0)
+				_quota_dots.draw_arc(center, QUOTA_DOT_RADIUS, 0.0, TAU, 20, COLOR_MUTED, 2.0)
 				_quota_dots.draw_line(center + Vector2(-4, -4), center + Vector2(4, 4), COLOR_MUTED, 2.0)
 				_quota_dots.draw_line(center + Vector2(-4, 4), center + Vector2(4, -4), COLOR_MUTED, 2.0)
 			_:
-				_quota_dots.draw_arc(center, 7.0, 0.0, TAU, 20, COLOR_ACCENT, 2.0)
+				_quota_dots.draw_arc(center, QUOTA_DOT_RADIUS, 0.0, TAU, 20, COLOR_ACCENT, 2.0)
 
 
 func _on_icon_draw() -> void:

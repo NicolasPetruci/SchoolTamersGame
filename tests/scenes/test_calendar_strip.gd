@@ -6,9 +6,12 @@ const P := CalendarState.Period
 
 var _saved_player: PlayerData
 var _saved_at_school := false
+var _saved_locale := ""
 
 
 func before_test() -> void:
+	_saved_locale = TranslationServer.get_locale()
+	TranslationServer.set_locale("pt_BR")
 	_saved_player = GameState.player
 	_saved_at_school = GameState.at_school()
 	## Fora da escola por padrão: é onde o ícone de beat pendente aparece.
@@ -16,6 +19,7 @@ func before_test() -> void:
 
 
 func after_test() -> void:
+	TranslationServer.set_locale(_saved_locale)
 	GameState.player = _saved_player
 	GameState.set_at_school(_saved_at_school)
 
@@ -194,10 +198,11 @@ func test_quota_marks_follow_the_day_order_one_dot_per_lesson() -> void:
 func test_quota_marks_stop_at_the_dot_limit() -> void:
 	var calendar := CalendarState.new()
 	var lessons: Array[ScheduledLesson] = []
-	for day in range(2, 8):
+	for day in range(1, 9):
 		lessons.append(_lesson(day, S.PENDENTE))
 	calendar.lessons = lessons
 	calendar.schedule_week = CalendarRules.week_of(calendar.day)
+	assert_int(CalendarStrip.QUOTA_DOTS).is_equal(CalendarRules.DAYS_PER_WEEK)
 	assert_int(CalendarStrip.quota_marks(calendar).size()).is_equal(CalendarStrip.QUOTA_DOTS)
 
 
@@ -262,3 +267,96 @@ func test_strip_disconnects_the_lesson_signals_when_leaving_the_tree() -> void:
 	add_child(strip)
 	for event: Signal in [GameEvents.lesson_attended, GameEvents.lesson_missed, GameEvents.week_started]:
 		assert_bool(event.get_connections().any(func(c: Dictionary) -> bool: return c["callable"].get_object() == strip)).is_true()
+
+
+# --- Advertências (Story 4.6) ---
+
+func test_warnings_text_and_color_across_thresholds() -> void:
+	assert_str(CalendarStrip.warnings_text(0)).is_equal("Advertências: 0/10")
+	assert_str(CalendarStrip.warnings_text(4)).is_equal("Advertências: 4/10")
+	assert_str(CalendarStrip.warnings_text(5)).is_equal("Advertências: 5/10")
+	assert_str(CalendarStrip.warnings_text(8)).is_equal("Advertências: 8/10 !")
+	assert_str(CalendarStrip.warnings_text(10)).is_equal("Advertências: 10/10 !")
+
+	assert_object(CalendarStrip.warnings_color(0)).is_equal(CalendarStrip.COLOR_TEXT)
+	assert_object(CalendarStrip.warnings_color(4)).is_equal(CalendarStrip.COLOR_TEXT)
+	assert_object(CalendarStrip.warnings_color(5)).is_equal(Color("#e8a33d"))
+	assert_object(CalendarStrip.warnings_color(8)).is_equal(Color("#e0574f"))
+	assert_object(CalendarStrip.warnings_color(10)).is_equal(Color("#e0574f"))
+
+
+func test_warnings_label_visibility_position_and_region_presence() -> void:
+	var data := PlayerData.new()
+	data.calendar.warnings = 0
+	GameState.player = data
+	var strip: CalendarStrip = auto_free(CalendarStrip.new())
+	add_child(strip)
+	assert_bool(strip.warnings_visible()).is_false()
+
+	## Também aparece fora da escola (na região).
+	GameState.set_at_school(false)
+	data.calendar.warnings = 5
+	strip.refresh(data)
+	assert_bool(strip.warnings_visible()).is_true()
+	assert_str(strip.warnings_label().text).is_equal("Advertências: 5/10")
+	assert_object(strip.warnings_label().get_theme_color("font_color")).is_equal(Color("#e8a33d"))
+
+	var bg := strip.warnings_background()
+	var coins_bg := strip.coins_background()
+	assert_int(bg.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
+	assert_float(bg.position.y).is_equal(coins_bg.position.y + coins_bg.size.y)
+	assert_float(bg.position.x + bg.size.x).is_equal(CalendarStrip.PANEL_SIZE.x)
+
+
+func test_warnings_label_updates_on_signals_and_disconnects_on_exit() -> void:
+	var data := PlayerData.new()
+	GameState.player = data
+	var strip: CalendarStrip = auto_free(CalendarStrip.new())
+	add_child(strip)
+	assert_bool(strip.warnings_visible()).is_false()
+
+	data.calendar.warnings = 8
+	GameEvents.warnings_changed.emit(8)
+	assert_bool(strip.warnings_visible()).is_true()
+	assert_str(strip.warnings_label().text).is_equal("Advertências: 8/10 !")
+	assert_object(strip.warnings_label().get_theme_color("font_color")).is_equal(Color("#e0574f"))
+
+	data.calendar.warnings = 10
+	GameEvents.detention_started.emit(11)
+	assert_str(strip.warnings_label().text).is_equal("Advertências: 10/10 !")
+
+	data.calendar.warnings = 0
+	GameEvents.detention_ended.emit()
+	assert_bool(strip.warnings_visible()).is_false()
+
+	remove_child(strip)
+	for event: Signal in [GameEvents.warnings_changed, GameEvents.detention_started, GameEvents.detention_ended]:
+		assert_bool(event.get_connections().any(func(c: Dictionary) -> bool: return c["callable"].get_object() == strip)).is_false()
+	add_child(strip)
+	for event: Signal in [GameEvents.warnings_changed, GameEvents.detention_started, GameEvents.detention_ended]:
+		assert_bool(event.get_connections().any(func(c: Dictionary) -> bool: return c["callable"].get_object() == strip)).is_true()
+
+
+func test_seven_quota_dots_fit_inside_panel_width() -> void:
+	var strip: CalendarStrip = auto_free(CalendarStrip.new())
+	add_child(strip)
+	var dots := strip.quota_dots()
+	assert_float(dots.position.x + dots.size.x).is_less_equal(CalendarStrip.PANEL_SIZE.x)
+
+
+## Onde as bolinhas são DESENHADAS (centro + raio, a partir do Control delas), e não
+## só o retângulo do Control: a 7ª precisa terminar dentro do painel.
+func test_seventh_quota_dot_is_drawn_inside_panel_width() -> void:
+	var strip: CalendarStrip = auto_free(CalendarStrip.new())
+	add_child(strip)
+	var last := CalendarStrip.QUOTA_DOTS - 1
+	assert_int(CalendarStrip.QUOTA_DOTS).is_equal(7)
+	var center := CalendarStrip.quota_dot_center(last)
+	assert_float(center.x).is_equal(10.0 + last * 22.0)
+	var right_edge := strip.quota_dots().position.x + center.x + CalendarStrip.QUOTA_DOT_RADIUS
+	assert_float(right_edge).is_less_equal(CalendarStrip.PANEL_SIZE.x)
+	var bottom_edge := strip.quota_dots().position.y + center.y + CalendarStrip.QUOTA_DOT_RADIUS
+	assert_float(bottom_edge).is_less_equal(CalendarStrip.PANEL_SIZE.y)
+	## Cada bolinha cabe sem tocar a vizinha.
+	var gap := CalendarStrip.quota_dot_center(1).x - CalendarStrip.quota_dot_center(0).x
+	assert_float(gap).is_greater_equal(CalendarStrip.QUOTA_DOT_RADIUS * 2.0)
