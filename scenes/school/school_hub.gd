@@ -26,6 +26,8 @@ const TravelArrivalScript := preload("res://systems/exploration/travel_arrival.g
 const ExplorationScript := preload("res://systems/exploration/exploration.gd")
 const TravelRulesScript := preload("res://systems/exploration/travel_rules.gd")
 const LessonFlowScript := preload("res://scenes/school/lesson_flow.gd")
+const CreatureChoiceUiScript := preload("res://scenes/school/creature_choice_ui.gd")
+const WarningServiceScript := preload("res://systems/calendar/warning_service.gd")
 
 const REGION_SCENE := "res://scenes/main/main.tscn"
 const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
@@ -91,6 +93,17 @@ var _dorm_options: Array[StringName] = []
 ## Chave do aviso do dormitório que ainda espera para abrir (banner de semana nova,
 ## viagem, aula ou outro diálogo na frente). Vazio = nada esperando.
 var _pending_notice_key := ""
+## Pontos de atributo pendentes a abrir na chegada (uma vez, na ordem da fila).
+var _pending_arrival_level_up := false
+## Tela de escolha da criatura aberta (camada 12).
+var _creature_choice: CreatureChoiceUiScript = null
+## Aviso antes de faltar que espera a vez na fila (texto vazio = nenhum) e o que fazer
+## com a resposta. Vai à frente de tudo: é a resposta direta ao que o jogador acabou de pedir.
+var _pending_skip_text := ""
+var _pending_skip_chosen := Callable()
+## Texto do "voltou comigo" que espera a vez na fila (vazio = nenhum): ocupa o lugar da
+## escolha da criatura, que acabou de acontecer.
+var _pending_ended_text := ""
 
 
 ## Posição em pixels da célula (mesma conta do chão iso do main.gd).
@@ -117,6 +130,21 @@ static func start_place(from_load: bool, arrival: StringName) -> StringName:
 	return &"courtyard"
 
 
+## Dias de punição que faltam (Story 4.6). A punição começa no dia seguinte à décima
+## advertência, então `detention_until - day` já conta os dias futuros; hoje entra
+## com +1 só se já é dia de punição, o que se vê pela aula obrigatória na grade
+## (cada dia de punição tem uma). Sem calendário ou sem punição, 0.
+static func detention_days_left(calendar: CalendarState) -> int:
+	if calendar == null or calendar.detention_until <= 0:
+		return 0
+	var left := calendar.detention_until - calendar.day
+	for lesson in calendar.lessons:
+		if lesson.mandatory and lesson.day == calendar.day:
+			left += 1
+			break
+	return maxi(left, 0)
+
+
 func _ready() -> void:
 	## Sem isso o clique em CollisionObject2D (os lugares) nunca chega.
 	get_viewport().physics_object_picking = true
@@ -137,6 +165,7 @@ func _ready() -> void:
 	_lesson_flow = LessonFlowScript.new()
 	_lesson_flow.enter_combat = _enter_combat
 	_lesson_flow.exit_combat = _exit_combat
+	_lesson_flow.finished.connect(_on_lesson_flow_finished)
 	add_child(_lesson_flow)
 	_announce_arrival(arrival)
 
@@ -158,22 +187,12 @@ func _exit_tree() -> void:
 
 ## Re-tenta a fila quando algo (diálogo, transição, outra tela) a segurava: a
 ## guarda não tem sinal de saída. Barato: só age com a chegada pronta, sem diálogo
-## de beat e com algo a mostrar no calendário do jogador (beats pendentes ou o
-## evento do período atual), sem alocar nada.
+## de beat e com algo na fila, sem alocar nada quando não há trabalho.
 func _process(_delta: float) -> void:
 	if not _arrival_done or is_instance_valid(_beat_dialog):
 		return
-	## O aviso do dormitório vem antes do beat e do evento.
-	if _pending_notice_key != "":
-		_show_pending_notice()
-		return
-	var data := GameState.player
-	if data == null or data.calendar == null:
-		return
-	if not data.calendar.pending_beats.is_empty():
-		_show_next_beat()
-	elif LessonService.current_event(data.calendar) != null:
-		_show_next_event()
+	if _has_queue_work(GameState.player):
+		_advance_queue()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -182,8 +201,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_bag") and _can_toggle_bag():
 		bag_ui.toggle()
 	## Comandos de debug do dia (N), do período (P), do ovo (G) e do adorno (H):
-	## só no hub (o tempo não passa explorando), sem outro menu aberto.
+	## só no hub (o tempo não passa explorando), sem outro menu aberto nem escolha pendente.
 	if OS.is_debug_build() and GameState.player != null and not _traveling and not _lesson_flow.is_busy() \
+			and not _must_choose_creature() \
 			and get_tree().get_first_node_in_group(&"blocks_player_movement") == null \
 			and not OverworldUiScript.dialog_open(get_tree()):
 		if event.is_action_pressed("debug_day_next"):
@@ -236,10 +256,15 @@ func _save_slots_open() -> bool:
 	return is_instance_valid(_save_slots) and not _save_slots.is_queued_for_deletion()
 
 
+## A punição acabou e falta escolher a criatura que volta: bloqueia lugares, bolsa e debug.
+func _must_choose_creature() -> bool:
+	return GameState.player != null and WarningServiceScript.must_choose_creature(GameState.player.calendar)
+
+
 ## Os lugares só abrem sem outro menu do mapa (bolsa, estações, diálogo, tela de
-## slots) e antes de a viagem começar (revisão da 3.2).
+## slots), sem escolha de criatura pendente e antes de a viagem começar (revisão da 3.2).
 func _can_open_place() -> bool:
-	if _traveling or GameState.player == null or _lesson_flow.is_busy():
+	if _traveling or GameState.player == null or _lesson_flow.is_busy() or _must_choose_creature():
 		return false
 	if _station_ui_open() or _save_slots_open():
 		return false
@@ -249,9 +274,10 @@ func _can_open_place() -> bool:
 
 
 ## A bolsa só alterna com o mapa livre: sem viagem, estação, slots, diálogo,
-## transição de chegada ou outra tela que segure o avatar.
+## escolha pendente, transição de chegada ou outra tela que segure o avatar.
 func _can_toggle_bag() -> bool:
-	return not _traveling and not _lesson_flow.is_busy() and not _station_ui_open() and not _save_slots_open() \
+	return not _traveling and not _lesson_flow.is_busy() and not _must_choose_creature() \
+			and not _station_ui_open() and not _save_slots_open() \
 			and OverworldUiScript.bag_toggle_allowed(get_tree())
 
 
@@ -300,20 +326,50 @@ func _open_dorm() -> void:
 func _on_dorm_dialog_chosen(index: int) -> void:
 	if index < 0 or index >= _dorm_options.size():
 		return
+	var calendar := GameState.player.calendar
 	match _dorm_options[index]:
 		&"rest":
-			## Descansar cura o time, o estábulo e o aluno, e gasta 1 período.
-			_restore_everyone()
-			Calendar.advance_period(GameState.player)
-			_open_dorm_notice("DORM.RESTED")
+			var at_risk := LessonService.lessons_at_risk(calendar, 1)
+			if at_risk.is_empty():
+				_do_dorm_rest()
+			else:
+				_request_skip_warning(calendar, at_risk, _on_rest_skip_confirmed)
 		&"sleep":
-			_restore_everyone()
-			Calendar.advance_to_next_day(GameState.player)
-			_open_dorm_notice("DORM.SLEPT")
+			var steps := CalendarRules.PERIOD_COUNT - calendar.period
+			var at_risk := LessonService.lessons_at_risk(calendar, steps)
+			if at_risk.is_empty():
+				_do_dorm_sleep()
+			else:
+				_request_skip_warning(calendar, at_risk, _on_sleep_skip_confirmed)
 		&"save":
 			_save_slots = SaveSlotsScene.instantiate()
 			add_child(_save_slots)
 			_save_slots.open_for_save(_dorm_position)
+
+
+## Descansar cura o time, o estábulo e o aluno, e gasta 1 período.
+func _do_dorm_rest() -> void:
+	var was_punished := WarningServiceScript.is_punished(GameState.player.calendar)
+	_restore_everyone()
+	Calendar.advance_period(GameState.player)
+	_open_dorm_notice_unless_detention_started("DORM.RESTED", was_punished)
+
+
+func _do_dorm_sleep() -> void:
+	var was_punished := WarningServiceScript.is_punished(GameState.player.calendar)
+	_restore_everyone()
+	Calendar.advance_to_next_day(GameState.player)
+	_open_dorm_notice_unless_detention_started("DORM.SLEPT", was_punished)
+
+
+func _on_rest_skip_confirmed(index: int, expected_day: int, expected_period: int) -> void:
+	if _can_confirm_skip(index, expected_day, expected_period):
+		_do_dorm_rest()
+
+
+func _on_sleep_skip_confirmed(index: int, expected_day: int, expected_period: int) -> void:
+	if _can_confirm_skip(index, expected_day, expected_period):
+		_do_dorm_sleep()
 
 
 func _restore_everyone() -> void:
@@ -321,12 +377,21 @@ func _restore_everyone() -> void:
 	StudentProgression.restore(GameState.player.student)
 
 
+## Se a décima advertência veio do tempo que passou, o anúncio da punição já explica
+## o dia: "Todos estão recuperados" logo antes do confisco soaria errado.
+func _open_dorm_notice_unless_detention_started(key: String, was_punished: bool) -> void:
+	if not was_punished and WarningServiceScript.is_punished(GameState.player.calendar):
+		_advance_queue.call_deferred()
+		return
+	_open_dorm_notice(key)
+
+
 ## O aviso do dormitório espera quem estiver na frente (banner de semana nova,
 ## viagem, aula, outro diálogo) em vez de sumir: a chave fica guardada e o
 ## `_process` tenta de novo.
 func _open_dorm_notice(key: String) -> void:
 	_pending_notice_key = key
-	_show_pending_notice()
+	_advance_queue()
 
 
 func _show_pending_notice() -> void:
@@ -334,7 +399,7 @@ func _show_pending_notice() -> void:
 		return
 	var key := _pending_notice_key
 	_pending_notice_key = ""
-	_open_choice(tr(key), [tr("COMMON.OK")])
+	_open_choice(tr(key), [tr("COMMON.OK")], _on_queue_dialog_chosen)
 
 
 ## Posição gravada no save: o aluno acorda no dormitório ao carregar.
@@ -345,18 +410,95 @@ func _dorm_position() -> Vector2:
 func _on_dock_dialog_chosen(index: int) -> void:
 	if index != 0:
 		return
+	## Confere antes sem efeito: se a saída seria recusada, não pergunta sobre falta.
+	var error := ExplorationScript.leave_error(GameState.player)
+	if error != "":
+		_show_dock_error(error)
+		return
+	var calendar := GameState.player.calendar
+	var at_risk := LessonService.lessons_at_risk(calendar, TravelRulesScript.return_steps(calendar))
+	if at_risk.is_empty():
+		_do_dock_leave()
+	else:
+		_request_skip_warning(calendar, at_risk, _on_dock_skip_confirmed)
+
+
+func _on_dock_skip_confirmed(index: int, expected_day: int, expected_period: int) -> void:
+	if _can_confirm_skip(index, expected_day, expected_period):
+		_do_dock_leave()
+
+
+func _do_dock_leave() -> void:
 	var result := ExplorationScript.leave(GameState.player)
 	if not result["ok"]:
-		match result["error"]:
-			TravelRulesScript.ERR_ALREADY_EXPLORED:
-				_open_choice(tr("TRAVEL.ALREADY_EXPLORED"), [tr("COMMON.OK")])
-			TravelRulesScript.ERR_TEAM_EXHAUSTED:
-				_open_choice(tr("TRAVEL.TEAM_EXHAUSTED"), [tr("COMMON.OK")])
+		_show_dock_error(result["error"])
 		return
 	## A saída não mexe no relógio: a exploração acontece no período atual.
 	_traveling = true
 	GameState.travel_arrival = TravelArrivalScript.REGION
 	_go_to_scene("TRAVEL.DEPARTING", REGION_SCENE)
+
+
+func _show_dock_error(error: String) -> void:
+	match error:
+		TravelRulesScript.ERR_ALREADY_EXPLORED:
+			_open_choice(tr("TRAVEL.ALREADY_EXPLORED"), [tr("COMMON.OK")])
+		TravelRulesScript.ERR_TEAM_EXHAUSTED:
+			_open_choice(tr("TRAVEL.TEAM_EXHAUSTED"), [tr("COMMON.OK")])
+		TravelRulesScript.ERR_DETAINED:
+			_open_detained_notice()
+
+
+## Aviso antes de faltar (Story 4.6, UX-DR21): entra na fila do hub e abre só com o
+## caminho livre (sem banner, beat, evento ou outro diálogo na frente), um quadro
+## depois porque o diálogo anterior ainda está saindo da árvore dentro do `chosen`.
+## "Voltar" tem o foco. Sem texto a mostrar (custo 0 e nenhuma aula obrigatória), a
+## ação segue direto, sem diálogo.
+func _request_skip_warning(calendar: CalendarState, at_risk: Array[ScheduledLesson], on_confirmed: Callable) -> void:
+	var text := LessonFlowScript.skip_warning_text(calendar, at_risk)
+	var on_chosen := on_confirmed.bind(calendar.day, calendar.period)
+	if text == "":
+		on_chosen.call(1)
+		return
+	_pending_skip_text = text
+	_pending_skip_chosen = on_chosen
+	_advance_queue.call_deferred()
+
+
+func _show_pending_skip_warning() -> void:
+	var text := _pending_skip_text
+	var on_chosen := _pending_skip_chosen
+	_pending_skip_text = ""
+	_pending_skip_chosen = Callable()
+	## A escolha da criatura pode ter virado pendente enquanto o aviso esperava.
+	if _traveling or _must_choose_creature():
+		return
+	_open_choice(text, [tr("WARNING.BACK"), tr("WARNING.SKIP_ANYWAY")], on_chosen)
+
+
+## Revalida o estado ao confirmar a falta: o período pode ter mudado enquanto o aviso
+## estava aberto, e índice 0 ("Voltar") ou -1 (cancelar) não fazem nada.
+func _can_confirm_skip(index: int, expected_day: int, expected_period: int) -> bool:
+	if index != 1 or GameState.player == null or GameState.player.calendar == null:
+		return false
+	if _traveling or _lesson_flow.is_busy() or _must_choose_creature():
+		return false
+	return GameState.player.calendar.day == expected_day and GameState.player.calendar.period == expected_period
+
+
+## Cais fechado pela punição (Story 4.6): com a criatura por buscar, o aviso pede a
+## criatura; em punição, diz quantos dias faltam (o dia do mês seria ambíguo na
+## virada do mês).
+func _open_detained_notice() -> void:
+	var calendar := GameState.player.calendar
+	if WarningServiceScript.must_choose_creature(calendar):
+		_open_choice(tr("TRAVEL.DETAINED_CHOICE"), [tr("COMMON.OK")])
+		return
+	var days_left := detention_days_left(calendar)
+	if days_left <= 1:
+		_open_choice(tr("TRAVEL.DETAINED_LAST"), [tr("COMMON.OK")])
+		return
+	_open_choice(tr("TRAVEL.DETAINED").format({"n": days_left}), [tr("COMMON.OK")])
 
 
 ## Troca de cena pela transição, ou pelo `travel_runner` injetado (testes).
@@ -406,28 +548,167 @@ func _on_fainted_dialog_chosen(_index: int) -> void:
 	_finish_arrival()
 
 
-## Fim da cadeia de chegada: a tela de pontos pendentes, os beats e o evento.
+## Fim da cadeia de chegada: entra na fila única (aviso do dormitório -> punição ->
+## advertências novas -> escolha da criatura -> pontos de atributo -> beat -> evento).
 func _finish_arrival() -> void:
 	_arrival_done = true
-	## Pontos de atributo pendentes vêm antes dos beats e do evento.
-	_lesson_flow.open_level_up()
-	_show_next_beat()
-	_show_next_event()
+	_pending_arrival_level_up = true
+	_advance_queue()
 
 
-# --- Beats da história ---
+# --- Fila de avisos, advertências, beats e evento ---
+
+func _needs_detention_announcement(calendar: CalendarState) -> bool:
+	return calendar != null and calendar.detention_until > 0 and not calendar.detention_announced
+
+
+## Checagem barata para o `_process` (sem alocar quando não há nada pendente).
+func _has_queue_work(data: PlayerData) -> bool:
+	if _pending_notice_key != "" or _pending_arrival_level_up or _pending_skip_text != "" or _pending_ended_text != "":
+		return true
+	if data == null or data.calendar == null:
+		return false
+	var calendar := data.calendar
+	if _needs_detention_announcement(calendar) or calendar.warnings > calendar.warnings_seen:
+		return true
+	if WarningServiceScript.must_choose_creature(calendar):
+		return true
+	return not calendar.pending_beats.is_empty() or LessonService.current_event(calendar) != null
+
+
+## Há algum aviso de prioridade maior que beat e evento esperando na fila.
+func _has_priority_notice(data: PlayerData) -> bool:
+	if _pending_notice_key != "" or _pending_arrival_level_up or _pending_skip_text != "" or _pending_ended_text != "":
+		return true
+	if data == null or data.calendar == null:
+		return false
+	var calendar := data.calendar
+	return _needs_detention_announcement(calendar) or calendar.warnings > calendar.warnings_seen \
+			or WarningServiceScript.must_choose_creature(calendar)
+
+
+## Ponto único da fila do hub (Story 4.6): um diálogo/tela por vez, sempre com
+## `_overlay_blocked`. Ordem: aviso antes de faltar -> dormitório -> punição começou ->
+## advertências novas -> escolha da criatura (ou o "voltou comigo" que vem dela) ->
+## pontos de atributo (só na chegada) -> beat -> evento.
+func _advance_queue() -> void:
+	if is_instance_valid(_beat_dialog) or _overlay_blocked():
+		return
+	if _pending_skip_text != "":
+		_show_pending_skip_warning()
+		return
+	if _pending_notice_key != "":
+		_show_pending_notice()
+		return
+	var data := GameState.player
+	if data == null or data.calendar == null:
+		_pending_arrival_level_up = false
+		return
+	var calendar := data.calendar
+	if _needs_detention_announcement(calendar):
+		_show_detention_started(calendar)
+		return
+	if calendar.warnings > calendar.warnings_seen:
+		_show_new_warnings(calendar)
+		return
+	if _pending_ended_text != "":
+		_show_detention_ended_notice()
+		return
+	if WarningServiceScript.must_choose_creature(calendar):
+		if _show_creature_choice(data):
+			return
+	if _pending_arrival_level_up:
+		_pending_arrival_level_up = false
+		if _lesson_flow.open_level_up():
+			return
+	if not calendar.pending_beats.is_empty():
+		_show_next_beat()
+		return
+	if LessonService.current_event(calendar) != null:
+		_show_next_event()
+
+
+func _show_detention_started(calendar: CalendarState) -> void:
+	var limit := BalanceConfig.current().warnings_limit
+	## Ao anunciar, a punição ainda pode não ter começado (hoje é a décima): o mínimo é 1.
+	var days := maxi(detention_days_left(calendar), 1)
+	var text := "%s\n\n%s" % [
+		tr("DETENTION.STARTED").format({"limit": limit}),
+		tr("DETENTION.STARTED_RULES").format({"n": days}),
+	]
+	_open_choice(text, [tr("COMMON.OK")], _on_detention_started_dialog_chosen)
+
+
+func _on_detention_started_dialog_chosen(_index: int) -> void:
+	if GameState.player != null and GameState.player.calendar != null:
+		GameState.player.calendar.detention_announced = true
+		GameState.player.calendar.warnings_seen = GameState.player.calendar.warnings
+	_advance_queue.call_deferred()
+
+
+func _show_new_warnings(calendar: CalendarState) -> void:
+	var added := calendar.warnings - calendar.warnings_seen
+	var limit := BalanceConfig.current().warnings_limit
+	var key := "WARNING.NEW_ONE" if added == 1 else "WARNING.NEW_MANY"
+	var text := tr(key).format({"n": added, "total": calendar.warnings, "limit": limit})
+	_open_choice(text, [tr("COMMON.OK")], _on_warnings_dialog_chosen)
+
+
+func _on_warnings_dialog_chosen(_index: int) -> void:
+	if GameState.player != null and GameState.player.calendar != null:
+		GameState.player.calendar.warnings_seen = GameState.player.calendar.warnings
+	_advance_queue.call_deferred()
+
+
+## Abre a escolha da criatura (ou encerra sem tela se a lista de confiscadas estiver
+## vazia). Devolve true se abriu a tela e a fila deve esperar.
+func _show_creature_choice(data: PlayerData) -> bool:
+	if data.inventory == null or data.inventory.seized_creatures.is_empty():
+		WarningServiceScript.finish_without_choice(data)
+		return false
+	if is_instance_valid(_creature_choice) and _creature_choice.is_open():
+		return true
+	_creature_choice = CreatureChoiceUiScript.new()
+	add_child(_creature_choice)
+	_creature_choice.chosen.connect(_on_creature_choice_chosen)
+	_creature_choice.open(data.inventory.seized_creatures)
+	return true
+
+
+func _on_creature_choice_chosen(creature: CreatureData) -> void:
+	_creature_choice = null
+	## Recusada (a criatura não está entre as confiscadas): nada voltou, então não há o
+	## que anunciar; a fila segue e reabre a escolha se ela ainda estiver pendente.
+	if WarningServiceScript.choose_creature(GameState.player, creature):
+		_pending_ended_text = tr("DETENTION.ENDED").format({"name": creature.creature_name})
+	## A tela de escolha ainda está saindo da árvore dentro do `chosen`.
+	_advance_queue.call_deferred()
+
+
+func _show_detention_ended_notice() -> void:
+	var text := _pending_ended_text
+	_pending_ended_text = ""
+	_open_choice(text, [tr("COMMON.OK")], _on_queue_dialog_chosen)
+
+
+func _on_queue_dialog_chosen(_index: int) -> void:
+	_advance_queue.call_deferred()
+
+
+func _on_lesson_flow_finished() -> void:
+	_advance_queue.call_deferred()
+
 
 ## Um beat entrou na fila. Abre no fim do quadro, e não aqui: o sinal vem de dentro
 ## da emissão do period_changed, e o diálogo abriria antes dos outros ouvintes dele.
 func _on_game_events_beat_pending(_beat_id: StringName) -> void:
-	_show_next_beat.call_deferred()
+	_advance_queue.call_deferred()
 
 
-## Abre o próximo beat pendente, se nada está no caminho: a chegada em andamento,
-## outro diálogo, a viagem, uma transição ou outra tela que segure o avatar. O
-## `_process` tenta de novo. O beat só sai da fila quando o diálogo fecha.
+## Abre o próximo beat pendente, se nada está no caminho (nem aviso prioritário na
+## fila). O `_process` tenta de novo. O beat só sai da fila quando o diálogo fecha.
 func _show_next_beat() -> void:
-	if is_instance_valid(_beat_dialog) or _overlay_blocked():
+	if is_instance_valid(_beat_dialog) or _overlay_blocked() or _has_priority_notice(GameState.player):
 		return
 	var beat := StoryDirector.next_pending(GameState.player)
 	if beat == null:
@@ -448,12 +729,11 @@ func _overlay_blocked() -> bool:
 			or get_tree().get_first_node_in_group(TravelTransitionScript.GROUP) != null
 
 
-## Abre o evento da semana quando o período dele chegou, sem beat pendente (o beat
-## vem primeiro) e com as mesmas guardas do beat. Só marca como respondido quando o
-## jogador responde.
+## Abre o evento da semana quando o período dele chegou, sem aviso prioritário nem
+## beat pendente e com as mesmas guardas do beat. Só marca como respondido ao responder.
 func _show_next_event() -> void:
 	var data := GameState.player
-	if data == null or data.calendar == null or not data.calendar.pending_beats.is_empty():
+	if data == null or data.calendar == null or _has_priority_notice(data) or not data.calendar.pending_beats.is_empty():
 		return
 	var event := LessonService.current_event(data.calendar)
 	if event == null or is_instance_valid(_beat_dialog) or _overlay_blocked():
@@ -462,13 +742,12 @@ func _show_next_event() -> void:
 
 
 ## O jogador fechou o diálogo (Continuar ou cancelar): o beat foi visto. O diálogo
-## ainda está saindo da árvore, então o próximo abre no fim do quadro.
+## ainda está saindo da árvore, então o próximo item da fila abre no fim do quadro.
 func _on_beat_dialog_chosen(_index: int) -> void:
 	StoryDirector.mark_seen(GameState.player, _beat_showing_id)
 	_beat_showing_id = &""
 	_beat_dialog = null
-	_show_next_beat.call_deferred()
-	_show_next_event.call_deferred()
+	_advance_queue.call_deferred()
 
 
 # --- Cenário ---

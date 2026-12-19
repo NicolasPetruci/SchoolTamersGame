@@ -7,7 +7,10 @@ extends Node
 
 ## Avança um período (manhã -> tarde -> noite -> manhã do dia seguinte).
 ## Antes de andar, a aula pendente do período que acaba vira perdida e emite
-## lesson_missed (Story 4.5), antes de qualquer outro sinal. Ordem fixa dos
+## lesson_missed (Story 4.5), antes de qualquer outro sinal. A perda já mexeu nas
+## advertências (Story 4.6): saem logo depois do lesson_missed o warnings_changed
+## (se o contador mudou) e o detention_started (se a punição começou). Ao virar o
+## ano letivo, o warnings_changed(0) sai antes dos sinais do dia. Ordem fixa dos
 ## sinais do tempo: day_advanced (só se o dia virou, depois de contar os ovos)
 ## -> week_started (só se a semana começou; a grade da semana nova já está
 ## pronta) -> period_changed (sempre).
@@ -19,9 +22,15 @@ func advance_period(data: PlayerData = null) -> void:
 	var missed := LessonService.mark_missed(data.calendar)
 	if missed != null:
 		Log.info("calendar", "Aula perdida: %s (dia %d, %s)" % [missed.lesson_id, data.calendar.day, period_name(data)])
+		## O estado das advertências fica pronto antes de qualquer sinal (Story 4.6).
+		var changes := WarningService.on_lesson_missed(data, missed)
 		GameEvents.lesson_missed.emit(missed.lesson_id)
+		WarningService.announce(data, changes)
+	var old_day := data.calendar.day
 	var result := CalendarRules.advance_period(data.calendar)
 	var new_day := data.calendar.day
+	if WarningService.reset_school_year(data.calendar, old_day):
+		GameEvents.warnings_changed.emit(0)
 	if result["week_started"]:
 		## Antes de qualquer sinal: quem ouve o week_started já vê a grade nova.
 		LessonService.ensure_schedule(data)

@@ -319,3 +319,54 @@ func test_actions_before_open_do_nothing() -> void:
 	ui.move_chosen_to_front()
 	ui.swap_chosen_with(null)
 	assert_bool(ui.is_open()).is_false()
+
+
+func _seized(names: Array) -> void:
+	for n in names:
+		data.inventory.seized_creatures.append(_creature(n))
+
+
+## Time vazio com criaturas confiscadas (Story 4.6): a linha diz onde elas estão e o
+## rótulo diz quantas, sem botão.
+func test_empty_team_with_seized_creatures_says_they_are_with_the_school() -> void:
+	_seized(["Breu"])
+	ui.open(data)
+	assert_array(ui.section_texts()).is_equal([
+		"Time (0/3)",
+		"As criaturas estão com a escola.",
+		"Guardadas (0)",
+		"Nenhuma criatura guardada.",
+		"Confiscadas: 1 (10 pontos de Provação cada)",
+	])
+	assert_int(ui.rows().size()).is_equal(0)
+
+
+func test_seized_label_counts_them_and_has_no_button() -> void:
+	_team(["Breu"])
+	_seized(["Maré", "Pedra"])
+	ui.open(data)
+	assert_array(ui.section_texts()).is_equal([
+		"Time (1/3)",
+		"Guardadas (0)",
+		"Nenhuma criatura guardada.",
+		"Confiscadas: 2 (10 pontos de Provação cada)",
+	])
+	assert_int(ui.rows().size()).is_equal(1)
+
+
+## Time e estábulo vazios: a tela abre, o foco vai para Fechar e Esc fecha.
+func test_empty_team_and_stable_open_focus_close_and_escape() -> void:
+	ui.open(data)
+	assert_bool(ui.is_open()).is_true()
+	assert_array(ui.rows()).is_empty()
+	assert_object(_focus()).is_same(ui.back_button())
+	_escape()
+	await await_idle_frame()
+	assert_bool(ui.is_open()).is_false()
+
+
+func test_empty_team_and_stable_with_seized_keep_the_focus_on_close() -> void:
+	_seized(["Breu"])
+	ui.open(data)
+	assert_array(ui.rows()).is_empty()
+	assert_object(_focus()).is_same(ui.back_button())

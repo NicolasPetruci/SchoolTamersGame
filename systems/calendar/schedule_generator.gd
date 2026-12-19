@@ -99,6 +99,62 @@ static func pick_event(calendar: CalendarState, lessons: Array[ScheduledLesson],
 	return event
 
 
+## Aulas obrigatórias da punição (Story 4.6): 1 quiz de XP por dia, de `first_day`
+## a `last_day`, de manhã ou, com a manhã bloqueada ou já passada, à tarde. Sem
+## vaga o dia fica sem aula. Usa o mesmo ciclo de disciplinas do `generate`
+## (`calendar.seen_disciplines`) e não repete disciplina na mesma semana, contando
+## as que já estão em `calendar.lessons` (se a semana esgotar as disciplinas de quiz,
+## repete uma em vez de pular o dia). Devolve só as aulas novas, ordenadas por
+## (dia, período); quem chama as junta à grade.
+static func generate_mandatory(calendar: CalendarState, disciplines: Array[LessonData], first_day: int, last_day: int, blocked: Dictionary, rng: RandomNumberGenerator) -> Array[ScheduledLesson]:
+	var result: Array[ScheduledLesson] = []
+	var quizzes: Array[LessonData] = []
+	for lesson in disciplines:
+		if lesson.activity == LessonData.Activity.QUIZ:
+			quizzes.append(lesson)
+	if quizzes.is_empty():
+		return result
+	for day in range(first_day, last_day + 1):
+		var period := -1
+		for candidate in [CalendarState.Period.MANHA, CalendarState.Period.TARDE]:
+			if _is_slot_open(calendar, blocked, day, candidate):
+				period = candidate
+				break
+		if period < 0:
+			continue
+		var week := CalendarRules.week_of(day)
+		var used: Array[StringName] = []
+		for lesson in calendar.lessons + result:
+			if CalendarRules.week_of(lesson.day) == week:
+				used.append(lesson.lesson_id)
+		## Mesma regra do `generate`: o ciclo só recomeça quando todas já passaram.
+		if _cycle_complete(calendar, disciplines):
+			calendar.seen_disciplines.clear()
+		var pool: Array[LessonData] = []
+		for lesson in quizzes:
+			if not used.has(lesson.id) and not calendar.seen_disciplines.has(lesson.id):
+				pool.append(lesson)
+		if pool.is_empty():
+			## As inéditas já estão nesta semana: o resto vem das vistas, sem repetir na semana.
+			for lesson in quizzes:
+				if not used.has(lesson.id):
+					pool.append(lesson)
+		if pool.is_empty():
+			## Poucas disciplinas de quiz: repete uma em vez de deixar o dia da punição sem aula.
+			pool.assign(quizzes)
+		var pick := pool[rng.randi_range(0, pool.size() - 1)]
+		var scheduled := ScheduledLesson.new()
+		scheduled.day = day
+		scheduled.period = period
+		scheduled.lesson_id = pick.id
+		scheduled.skill_id = &""
+		scheduled.mandatory = true
+		result.append(scheduled)
+		if not calendar.seen_disciplines.has(pick.id):
+			calendar.seen_disciplines.append(pick.id)
+	return result
+
+
 ## Embaralha no lugar (Fisher-Yates) com o RNG recebido. Não usa Array.shuffle
 ## (RNG global) nem Dice.shuffle (RNG do combate).
 static func shuffle_in_place(items: Array, rng: RandomNumberGenerator) -> void:

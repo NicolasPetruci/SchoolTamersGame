@@ -221,6 +221,11 @@ func _build_list() -> void:
 		var creature := team[i]
 		var text := tr("STABLE.TEAM_ROW").format({"pos": i + 1, "text": _creature_text(creature)})
 		_rows_box.add_child(_button(text, func() -> void: select_creature(creature)))
+	## Time vazio com criaturas confiscadas (Story 4.6): diz onde elas estão, em vez de
+	## deixar a seção vazia sem explicação.
+	var seized := _seized()
+	if team.is_empty() and not seized.is_empty():
+		_rows_box.add_child(_muted_label(tr("STABLE.SEIZED_TEAM")))
 	var stored := _stored()
 	_rows_box.add_child(_label(tr("STABLE.STORED_HEADER").format({"count": stored.size()}), 14))
 	if stored.is_empty():
@@ -229,6 +234,10 @@ func _build_list() -> void:
 		_rows_box.add_child(empty)
 	for creature in stored:
 		_rows_box.add_child(_button(_creature_text(creature), func() -> void: select_creature(creature)))
+	## Confiscadas (Story 4.6): só o rótulo, sem botão. O resgate é da Story 7.2.
+	if not seized.is_empty():
+		var points := BalanceConfig.current().seized_creature_trial_points
+		_rows_box.add_child(_muted_label(tr("STABLE.SEIZED").format({"count": seized.size(), "points": points})))
 
 
 func _build_actions() -> void:
@@ -288,6 +297,11 @@ func _team() -> Array[CreatureData]:
 
 func _stored() -> Array[CreatureData]:
 	return _data.inventory.stable_creatures if _data != null else ([] as Array[CreatureData])
+
+
+## Confiscadas pela escola (Story 4.6): fora do time e do estábulo, só aparecem como rótulo.
+func _seized() -> Array[CreatureData]:
+	return _data.inventory.seized_creatures if _data != null else ([] as Array[CreatureData])
 
 
 func _team_full() -> bool:
@@ -381,6 +395,13 @@ func _build_ui() -> void:
 	column.add_child(nav)
 	_back = _button(tr("STABLE.BACK"), go_back)
 	nav.add_child(_back)
+
+
+## Rótulo de texto apagado (linhas de aviso, sem botão).
+func _muted_label(text: String) -> Label:
+	var label := _label(text, 12)
+	label.add_theme_color_override("font_color", COLOR_MUTED)
+	return label
 
 
 func _label(text: String, size: int) -> Label:

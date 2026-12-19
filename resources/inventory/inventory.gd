@@ -8,6 +8,9 @@ const MAX_TAMED_CREATURES := 3
 ## Criaturas guardadas no estábulo (Story 3.4), na ordem em que entraram. Sem
 ## limite por enquanto. Save antigo (sem o campo) abre com o estábulo vazio.
 @export var stable_creatures: Array[CreatureData] = []
+## Criaturas confiscadas pela escola (Story 4.6), fora do time e do estábulo, na
+## ordem em que foram recolhidas. Save antigo (sem o campo) abre sem nenhuma.
+@export var seized_creatures: Array[CreatureData] = []
 ## 2. Itens de cura
 @export var healing_items: Array[ItemStackData] = []
 ## 3. Itens gerais

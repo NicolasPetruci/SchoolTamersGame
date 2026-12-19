@@ -98,6 +98,21 @@ const SYNERGY_MAX := 3
 ## Chance do evento da semana cair no (dia, período) de uma aula (0.0 a 1.0).
 @export var school_event_lesson_chance: float = 0.5
 
+@export_group("Advertências")
+## Advertências por aula perdida (Story 4.6, FR37).
+@export var warnings_per_absence: int = 1
+## Advertências por atividade obrigatória que não é aula e foi perdida.
+@export var warnings_per_quota: int = 2
+## Na advertência de número `warnings_limit` começa a punição (FR38).
+@export var warnings_limit: int = 10
+## Faixas de cor do contador: abaixo do primeiro, calma; daí até o segundo, alerta; depois, perigo.
+@export var warnings_notice_low: int = 5
+@export var warnings_notice_high: int = 8
+## Dias de punição, cada um com 1 aula obrigatória.
+@export var detention_days: int = 10
+## Preço de resgate de uma criatura confiscada, em pontos de Provação (Story 7.2).
+@export var seized_creature_trial_points: int = 10
+
 @export_group("Ovos")
 ## Aluguel de uma incubadora (FR28; [ASSUMPTION] de valor). Story 3.2: ainda
 ## não existe Economy (Story 4.9), então o aluguel não cobra; a 4.9 cobra.

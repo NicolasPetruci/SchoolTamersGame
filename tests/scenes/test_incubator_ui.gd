@@ -470,3 +470,52 @@ func test_skill_adornment_row_text() -> void:
 	ui.rows()[T.DRACONICOS].pressed.emit()  ## aluga
 	ui.rows()[T.DRACONICOS].pressed.emit()  ## põe o ovo: abre o passo do adorno
 	assert_str(ui.rows()[0].text).is_equal("Amuleto Dracônico ×1 — Nasce com Sopro Quente")
+
+
+## Punição em curso (Story 4.6): o ovo pronto não abre o nome; a tela diz por quê.
+func test_punished_ready_egg_does_not_open_the_name_step() -> void:
+	_ready_in_bestas()
+	data.calendar.detention_until = data.calendar.day + 3
+	ui.open(data)
+	ui.rows()[0].pressed.emit()
+	assert_bool(ui.is_naming()).is_false()
+	assert_bool(ui.is_hatching()).is_false()
+	assert_str(ui.message_text()).is_equal("Os ovos ficam quietos até a punição acabar.")
+	assert_int(data.hatchery.eggs.size()).is_equal(1)
+	assert_array(hatched).is_empty()
+
+
+## Defesa: se a punição começa com o nome já aberto, confirmar recusa e nada nasce.
+func test_punished_confirm_name_is_refused() -> void:
+	_ready_in_bestas()
+	ui.open(data)
+	ui.rows()[0].pressed.emit()
+	assert_bool(ui.is_naming()).is_true()
+	data.calendar.detention_until = data.calendar.day + 3
+	ui.set_creature_name("Breu")
+	assert_object(ui.confirm_name()).is_null()
+	assert_array(data.inventory.tamed_creatures).is_empty()
+	assert_int(data.hatchery.eggs.size()).is_equal(1)
+	assert_array(hatched).is_empty()
+	assert_str(ui.message_text()).is_equal("Os ovos ficam quietos até a punição acabar.")
+
+
+## Alugar e pôr o ovo continuam na punição: só chocar espera.
+func test_punished_rent_and_place_still_work() -> void:
+	var lobo := _give(&"lobo_negro_do_mar")
+	data.calendar.detention_until = data.calendar.day + 3
+	ui.open(data)
+	ui.rows()[0].pressed.emit()
+	ui.rows()[T.BESTAS].pressed.emit()
+	ui.rows()[T.BESTAS].pressed.emit()
+	assert_int(lobo.incubator_type).is_equal(T.BESTAS)
+	assert_array(data.hatchery.rented_incubators).is_equal([T.BESTAS])
+
+
+## Sem calendário a tela não quebra e o ovo pronto ainda choca.
+func test_null_calendar_does_not_block_hatching() -> void:
+	_ready_in_bestas()
+	ui.open(data)
+	data.calendar = null
+	ui.rows()[0].pressed.emit()
+	assert_bool(ui.is_naming()).is_true()

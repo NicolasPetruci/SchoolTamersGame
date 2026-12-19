@@ -104,6 +104,13 @@ static func heal_all(inventory: InventoryData) -> void:
 			_heal(creature)
 
 
+## Cura uma criatura só (Vida, Vigor e energias). `heal_all` não alcança as
+## confiscadas, então a escolha da punição cura a que volta por aqui.
+static func heal(creature: CreatureData) -> void:
+	if creature != null:
+		_heal(creature)
+
+
 ## A criatura está de pé e é a única de pé no time.
 static func _is_last_alive(inventory: InventoryData, creature: CreatureData) -> bool:
 	if not creature.is_alive():

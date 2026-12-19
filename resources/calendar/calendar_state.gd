@@ -9,7 +9,9 @@ extends Resource
 ## opcionais no save: sem eles, nenhum beat disparou nem está pendente. A Story
 ## 4.5 somou a grade da semana (`schedule_week`, `lessons`, `seen_disciplines`,
 ## `week_event`), também opcionais no save: sem eles, a semana atual ainda não
-## tem grade e o jogo gera uma ao abrir o hub.
+## tem grade e o jogo gera uma ao abrir o hub. A Story 4.6 somou as advertências
+## (`warnings`, `warnings_seen`, `detention_until`, `detention_announced`), também
+## opcionais no save: sem elas, 0 advertências e nenhuma punição.
 
 enum Period { MANHA, TARDE, NOITE }
 
@@ -30,3 +32,11 @@ enum Period { MANHA, TARDE, NOITE }
 @export var seen_disciplines: Array[StringName] = []
 ## O evento da semana; nulo se não coube nenhum.
 @export var week_event: ScheduledEvent = null
+## Advertências do ano letivo (0 a `warnings_limit`). Trava no limite durante a punição.
+@export var warnings: int = 0
+## Quantas advertências o hub já contou ao jogador (para avisar só das novas).
+@export var warnings_seen: int = 0
+## Último dia da punição (0 = nenhuma). Com `day` acima dele, falta o jogador escolher a criatura.
+@export var detention_until: int = 0
+## O hub já explicou a punição ao jogador.
+@export var detention_announced: bool = false

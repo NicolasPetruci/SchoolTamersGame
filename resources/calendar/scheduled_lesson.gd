@@ -12,3 +12,5 @@ enum Status { PENDENTE, ASSISTIDA, PERDIDA }
 @export var lesson_id: StringName
 @export var skill_id: StringName
 @export var status: Status = Status.PENDENTE
+## Aula da punição (Story 4.6): vale só o XP da presença, e faltar nela estica a punição.
+@export var mandatory: bool = false

@@ -17,6 +17,7 @@ const LevelUpUiScript := preload("res://scenes/student/student_level_up_ui.gd")
 const OverworldUiScript := preload("res://scenes/common/overworld_ui.gd")
 const CombatScript := preload("res://scenes/combat/combat.gd")
 const CombatScene := preload("res://scenes/combat/combat.tscn")
+const WarningServiceScript := preload("res://systems/calendar/warning_service.gd")
 
 ## Preparo do hub para uma luta por cima dele e a volta; vazios = nada a fazer.
 var enter_combat := Callable()
@@ -60,9 +61,65 @@ static func _skill_name(skill_id: StringName) -> String:
 
 
 static func _kind_text(scheduled: ScheduledLesson) -> String:
+	## A aula da punição (Story 4.6) diz "obrigatória" no lugar de "XP".
+	if scheduled.mandatory:
+		return TranslationServer.translate("CLASSROOMS.KIND_MANDATORY")
 	if scheduled.skill_id == &"":
 		return TranslationServer.translate("CLASSROOMS.KIND_XP")
 	return TranslationServer.translate("CLASSROOMS.KIND_SKILL").format({"skill": _skill_name(scheduled.skill_id)})
+
+
+## Quanto custa faltar a estas aulas e onde o contador chegaria: {"cost", "total",
+## "limit", "seizes"}. Só as aulas comuns custam (a obrigatória estica a punição) e,
+## com a punição em curso, nada soma. O custo nunca passa do que falta até o limite:
+## a décima começa a punição e apaga as outras aulas pendentes. `total` para no
+## limite; `seizes` diz se o limite seria alcançado, isto é, se a escola recolheria
+## as criaturas.
+static func absence_cost(calendar: CalendarState, lessons: Array[ScheduledLesson]) -> Dictionary:
+	var config := BalanceConfig.current()
+	var count := 0
+	for lesson in lessons:
+		if not lesson.mandatory:
+			count += 1
+	var current := calendar.warnings if calendar != null else 0
+	var cost := 0
+	if not WarningServiceScript.is_punished(calendar):
+		cost = clampi(count * config.warnings_per_absence, 0, maxi(config.warnings_limit - current, 0))
+	var reached := current + cost
+	return {"cost": cost, "total": mini(reached, config.warnings_limit), "limit": config.warnings_limit,
+			"seizes": cost > 0 and reached >= config.warnings_limit}
+
+
+## O texto do aviso antes de faltar às `lessons` (pendentes que o tempo vai engolir):
+## as comuns dizem o custo e o total, a obrigatória diz que a punição aumenta.
+static func skip_warning_text(calendar: CalendarState, lessons: Array[ScheduledLesson]) -> String:
+	var normal: Array[ScheduledLesson] = []
+	var mandatory: Array[ScheduledLesson] = []
+	for lesson in lessons:
+		(mandatory if lesson.mandatory else normal).append(lesson)
+	var parts: Array[String] = []
+	var info := absence_cost(calendar, normal)
+	if info["cost"] > 0:
+		var plural := "" if info["cost"] == 1 else "_PLURAL"
+		var key := ("WARNING.LOSE_LESSON" if normal.size() == 1 else "WARNING.LOSE_LESSONS") + plural
+		var text := TranslationServer.translate(key).format({
+			"lesson": _lesson_name(normal[0].lesson_id), "n": normal.size(), "lessons": _lesson_names(normal),
+			"cost": info["cost"], "total": info["total"], "limit": info["limit"]})
+		if info["seizes"]:
+			text += " " + TranslationServer.translate("WARNING.SEIZE")
+		parts.append(text)
+	if not mandatory.is_empty():
+		var key := "WARNING.LOSE_MANDATORY" if mandatory.size() == 1 else "WARNING.LOSE_MANDATORY_MANY"
+		parts.append(TranslationServer.translate(key).format({
+			"lesson": _lesson_name(mandatory[0].lesson_id), "n": mandatory.size(), "lessons": _lesson_names(mandatory)}))
+	return " ".join(parts)
+
+
+static func _lesson_names(lessons: Array[ScheduledLesson]) -> String:
+	var names: Array[String] = []
+	for lesson in lessons:
+		names.append(_lesson_name(lesson.lesson_id))
+	return ", ".join(names)
 
 
 func is_busy() -> bool:
@@ -128,6 +185,14 @@ func start_event(scheduled: ScheduledEvent) -> void:
 	var lesson := LessonService.current_lesson(GameState.player.calendar)
 	if lesson != null:
 		text += "\n\n" + tr("EVENT.ALSO_LESSON").format({"lesson": _lesson_name(lesson.lesson_id)})
+		## Ir ao evento é faltar à aula: o custo vem junto da pergunta (Story 4.6).
+		var absence := absence_cost(GameState.player.calendar, [lesson] as Array[ScheduledLesson])
+		if absence["cost"] > 0:
+			var plural := "" if absence["cost"] == 1 else "_PLURAL"
+			text += " " + tr("EVENT.ALSO_COST" + plural).format({
+				"cost": absence["cost"], "total": absence["total"], "limit": absence["limit"]})
+			if absence["seizes"]:
+				text += " " + tr("WARNING.SEIZE")
 		ids = [&"event", &"lesson", &"neither"]
 		labels = [tr("EVENT.GO_EVENT"), tr("EVENT.GO_LESSON"), tr("EVENT.NEITHER")]
 	else:

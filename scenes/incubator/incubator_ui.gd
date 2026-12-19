@@ -13,6 +13,8 @@ extends CanvasLayer
 
 enum Step { LIST, INCUBATOR, HATCHING, NAME, ADORNMENT }
 
+const WarningServiceScript := preload("res://systems/calendar/warning_service.gd")
+
 ## Camada das telas do mapa (tabela do project-context: Caderno 12).
 const LAYER := 12
 ## Banners (tabela do project-context: 28).
@@ -219,6 +221,11 @@ func select_egg(egg: EggState) -> void:
 		return
 	_egg = egg
 	if Hatchery.is_ready(egg):
+		## Punição (Story 4.6): os ovos ficam quietos até ela acabar; o nome nem abre.
+		if _is_punished():
+			_message.text = tr("INCUBATOR.PUNISHED")
+			_go(Step.LIST, _data.hatchery.eggs.find(egg))
+			return
 		if not ContentDB.has_species(egg.species_id):
 			_message.text = tr(Hatchery.ERR_NO_SPECIES)
 			_go(Step.LIST, _data.hatchery.eggs.find(egg))
@@ -299,6 +306,11 @@ func remove_from_incubator() -> void:
 func confirm_name() -> CreatureData:
 	if step != Step.NAME or _egg == null:
 		return null
+	## Defesa (Story 4.6): a punição pode começar com o nome já aberto; nada nasce então.
+	if _is_punished():
+		_message.text = tr("INCUBATOR.PUNISHED")
+		_go(Step.LIST, _data.hatchery.eggs.find(_egg))
+		return null
 	var problem := Hatchery.hatch_error(_data.hatchery, _egg, creature_name, _data.inventory)
 	if problem != "":
 		_message.text = tr(problem)
@@ -334,6 +346,12 @@ func go_back() -> void:
 			var index := _data.hatchery.eggs.find(_egg) if _egg != null else 0
 			_message.text = ""
 			_go(Step.LIST, index)
+
+
+## Punição em curso ou esperando a escolha (Story 4.6): nenhum ovo choca. Sem
+## calendário (dado solto de teste), não há punição.
+func _is_punished() -> bool:
+	return _data != null and WarningServiceScript.is_punished(_data.calendar)
 
 
 # --- Nascimento ---

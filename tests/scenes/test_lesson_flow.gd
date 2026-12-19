@@ -465,11 +465,20 @@ func test_event_cancel_equals_the_last_option() -> void:
 	assert_bool(hub._lesson_flow.is_busy()).is_false()
 
 
+func test_event_over_a_lesson_warns_the_seizure_when_the_absence_would_be_the_tenth() -> void:
+	_player.calendar.warnings = 9
+	_player.calendar.warnings_seen = 9
+	_grid([_lesson(1, CalendarState.Period.MANHA, &"alquimia")], _event(1, CalendarState.Period.MANHA))
+	_hub()
+	var dialogs := _open_dialogs()
+	assert_str(dialogs[0].text()).is_equal(_event_title_text() + "\n\nAgora também tem aula de Alquimia. Se eu for, falto à aula: 1 advertência (10 de 10). A escola vai recolher minhas criaturas.")
+
+
 func test_event_with_a_lesson_offers_three_choices() -> void:
 	_grid([_lesson(1, CalendarState.Period.MANHA, &"alquimia")], _event(1, CalendarState.Period.MANHA))
 	_hub()
 	var dialogs := _open_dialogs()
-	assert_str(dialogs[0].text()).is_equal(_event_title_text() + "\n\nAgora também tem aula de Alquimia.")
+	assert_str(dialogs[0].text()).is_equal(_event_title_text() + "\n\nAgora também tem aula de Alquimia. Se eu for, falto à aula: 1 advertência (1 de 10).")
 	assert_array(_button_texts(dialogs[0])).is_equal(["Ir ao evento", "Ir à aula", "Nenhum dos dois"])
 
 
@@ -977,3 +986,63 @@ func test_dorm_notice_does_not_open_while_traveling_in_a_lesson_or_over_a_dialog
 	await _frames(3)
 	assert_int(_open_dialogs().size()).is_equal(1)
 	assert_str(_open_dialogs()[0].text()).is_equal("Descansei um pouco. Todos estão bem, e o tempo passou.")
+
+
+# --- Advertências nas Salas e textos de aviso (Story 4.6) ---
+
+func test_classrooms_marks_mandatory_lesson_as_obrigatoria() -> void:
+	var mandatory := _lesson(1, CalendarState.Period.MANHA, &"alquimia")
+	mandatory.mandatory = true
+	_grid([mandatory])
+	var hub := _hub()
+	hub._on_place_open_requested(&"classrooms")
+	var dialogs := _open_dialogs()
+	assert_str(dialogs[0].text()).is_equal("Aulas da semana\n\nSeg, Manhã: Alquimia (obrigatória), pendente")
+
+
+## A décima começa a punição e apaga as outras pendentes: só vale o que falta até o limite.
+func test_absence_cost_is_capped_by_the_warnings_left_until_the_limit() -> void:
+	var calendar := CalendarState.new()
+	var two: Array[ScheduledLesson] = [
+		_lesson(1, CalendarState.Period.MANHA, &"alquimia"),
+		_lesson(1, CalendarState.Period.TARDE, &"medicina"),
+	]
+	calendar.warnings = 9
+	var info := LessonFlow.absence_cost(calendar, two)
+	assert_int(info["cost"]).is_equal(1)
+	assert_int(info["total"]).is_equal(10)
+	assert_bool(info["seizes"]).is_true()
+	calendar.warnings = 3
+	info = LessonFlow.absence_cost(calendar, two)
+	assert_int(info["cost"]).is_equal(2)
+	assert_int(info["total"]).is_equal(5)
+	assert_bool(info["seizes"]).is_false()
+	calendar.warnings = 10
+	calendar.detention_until = 11
+	assert_int(LessonFlow.absence_cost(calendar, two)["cost"]).is_equal(0)
+
+
+func test_skip_warning_text_for_normal_multiple_seize_and_mandatory() -> void:
+	var calendar := CalendarState.new()
+	var one: Array[ScheduledLesson] = [_lesson(1, CalendarState.Period.MANHA, &"alquimia")]
+	assert_str(LessonFlow.skip_warning_text(calendar, one)).is_equal(
+			"Vou perder a aula de Alquimia. Custa 1 advertência: ficarei com 1 de 10.")
+
+	calendar.warnings = 3
+	var two: Array[ScheduledLesson] = [
+		_lesson(1, CalendarState.Period.MANHA, &"alquimia"),
+		_lesson(1, CalendarState.Period.TARDE, &"medicina"),
+	]
+	assert_str(LessonFlow.skip_warning_text(calendar, two)).is_equal(
+			"Vou perder 2 aulas (Alquimia, Medicina). Custa 2 advertências: ficarei com 5 de 10.")
+
+	calendar.warnings = 9
+	assert_str(LessonFlow.skip_warning_text(calendar, two)).is_equal(
+			"Vou perder 2 aulas (Alquimia, Medicina). Custa 1 advertência: ficarei com 10 de 10. A escola vai recolher minhas criaturas.")
+
+	calendar.warnings = 10
+	calendar.detention_until = 11
+	var mandatory := _lesson(2, CalendarState.Period.MANHA, &"alquimia")
+	mandatory.mandatory = true
+	assert_str(LessonFlow.skip_warning_text(calendar, [mandatory] as Array[ScheduledLesson])).is_equal(
+			"Vou perder a aula obrigatória de Alquimia. Minha punição aumenta 1 dia.")

@@ -73,3 +73,7 @@ func test_has_living_team() -> void:
 	creature.vida.current_value = 0
 	assert_bool(TravelRules.has_living_team(inventory)).is_false()
 	assert_bool(TravelRules.has_living_team(null)).is_false()
+
+
+func test_detained_error_key_is_stable() -> void:
+	assert_str(TravelRules.ERR_DETAINED).is_equal("travel.detained")

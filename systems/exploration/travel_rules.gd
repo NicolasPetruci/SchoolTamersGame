@@ -7,6 +7,8 @@ extends RefCounted
 
 const ERR_ALREADY_EXPLORED := "travel.already_explored"
 const ERR_TEAM_EXHAUSTED := "travel.team_exhausted"
+## O cais está fechado pela punição (Story 4.6): em curso, ou esperando a criatura.
+const ERR_DETAINED := "travel.detained"
 
 
 ## Há aula hoje na grade da semana, em qualquer situação (assistida, perdida ou

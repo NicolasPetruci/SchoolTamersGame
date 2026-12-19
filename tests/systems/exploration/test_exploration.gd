@@ -132,6 +132,36 @@ func test_faint_wakes_up_next_morning_with_team_and_stable_healed() -> void:
 	assert_int(stored.vida.current_value).is_equal(stored.vida.max_value)
 
 
+## A décima advertência vem do tempo que o desmaio faz passar: a escola recolhe quem
+## já está curado, não quem caiu na região.
+func test_faint_that_starts_the_detention_seizes_the_creatures_already_healed() -> void:
+	data.calendar.day = 3
+	data.calendar.period = P.TARDE
+	data.calendar.schedule_week = CalendarRules.week_of(3)
+	data.calendar.warnings = 9
+	var lesson := ScheduledLesson.new()
+	lesson.day = 3
+	lesson.period = P.TARDE
+	lesson.lesson_id = &"alquimia"
+	data.calendar.lessons.append(lesson)
+	var fallen := data.inventory.tamed_creatures[0]
+	fallen.vida.current_value = 0
+	var stored := CreatureFactory.from_species(&"serpente_basilisco")
+	stored.vida.current_value = 0
+	data.inventory.stable_creatures.append(stored)
+	data.student = StudentData.new()
+	data.student.vida = Stat.new(20, 3)
+	data.student.vigor = Stat.new(10, 1)
+	data.student.energia = Stat.new(8, 0)
+	Exploration.faint(data)
+	assert_int(data.calendar.detention_until).is_greater(0)
+	assert_array(data.inventory.tamed_creatures).is_empty()
+	assert_int(data.inventory.seized_creatures.size()).is_equal(2)
+	assert_int(fallen.vida.current_value).is_equal(fallen.vida.max_value)
+	assert_int(stored.vida.current_value).is_equal(stored.vida.max_value)
+	assert_int(data.student.vida.current_value).is_equal(20)
+
+
 func test_faint_restores_the_student_resources() -> void:
 	data.student = StudentData.new()
 	data.student.vida = Stat.new(20, 3)
@@ -155,3 +185,33 @@ func test_null_data_is_safe() -> void:
 	Exploration.come_back(null)
 	Exploration.faint(null)
 	assert_bool(true).is_true()
+
+
+## Punição em curso (Story 4.6): o cais recusa antes das outras checagens e não marca o dia.
+func test_leave_while_detained_is_refused_without_marking_the_day() -> void:
+	data.calendar.detention_until = data.calendar.day + 3
+	var result := Exploration.leave(data)
+	assert_bool(result["ok"]).is_false()
+	assert_str(result["error"]).is_equal(TravelRules.ERR_DETAINED)
+	assert_int(data.calendar.last_exploration_day).is_equal(0)
+
+
+func test_leave_while_waiting_for_the_creature_is_refused() -> void:
+	data.calendar.day = 5
+	data.calendar.detention_until = 4
+	var result := Exploration.leave(data)
+	assert_str(result["error"]).is_equal(TravelRules.ERR_DETAINED)
+	assert_int(data.calendar.last_exploration_day).is_equal(0)
+
+
+func test_detention_is_checked_before_the_other_refusals() -> void:
+	data.calendar.last_exploration_day = data.calendar.day
+	data.calendar.detention_until = data.calendar.day + 3
+	data.inventory.tamed_creatures[0].vida.current_value = 0
+	var result := Exploration.leave(data)
+	assert_str(result["error"]).is_equal(TravelRules.ERR_DETAINED)
+
+
+func test_leave_works_again_when_the_detention_is_over() -> void:
+	data.calendar.detention_until = 0
+	assert_bool(Exploration.leave(data)["ok"]).is_true()

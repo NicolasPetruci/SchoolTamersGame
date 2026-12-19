@@ -23,3 +23,10 @@ signal lesson_attended(lesson_id: StringName)
 ## O período da aula passou sem o aluno ir (Story 4.5). Sai antes de qualquer
 ## outro sinal do tempo daquele passo.
 signal lesson_missed(lesson_id: StringName)
+## O contador de advertências mudou (Story 4.6); `count` é o total novo. Sai logo
+## depois do lesson_missed que o causou, e com 0 quando o ano letivo vira.
+signal warnings_changed(count: int)
+## A punição começou (a décima advertência); `until_day` é o último dia dela.
+signal detention_started(until_day: int)
+## A punição acabou e o jogador escolheu a criatura que volta.
+signal detention_ended()

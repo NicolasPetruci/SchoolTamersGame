@@ -32,6 +32,10 @@ static func player_to_dict(player: PlayerData) -> Dictionary:
 			"lessons": _lessons_to_list(player.calendar.lessons) if player.calendar != null else [],
 			"seen_disciplines": _ids_to_strings(player.calendar.seen_disciplines) if player.calendar != null else [],
 			"week_event": _week_event_to_dict(player.calendar.week_event) if player.calendar != null else {},
+			"warnings": player.calendar.warnings if player.calendar != null else 0,
+			"warnings_seen": player.calendar.warnings_seen if player.calendar != null else 0,
+			"detention_until": player.calendar.detention_until if player.calendar != null else 0,
+			"detention_announced": player.calendar.detention_announced if player.calendar != null else false,
 		},
 		"hatchery": hatchery_to_dict(player.hatchery),
 	}
@@ -91,7 +95,26 @@ static func player_from_dict(d: Dictionary) -> PlayerData:
 	var event := _week_event_from(_dict(d.get("calendar")).get("week_event"))
 	if event != null and CalendarRules.week_of(event.day) == calendar.schedule_week:
 		calendar.week_event = event
+	## Chaves opcionais (Story 4.6): save sem elas abre com 0 advertências e sem punição.
+	## Sem punição o contador para em uma a menos que o limite, porque a décima já
+	## começa a punição; com ela, trava no limite. Também não sobe a versão do save.
+	var raw_calendar := _dict(d.get("calendar"))
+	var config := BalanceConfig.current()
+	calendar.detention_until = clampi(_int(raw_calendar.get("detention_until"), 0), 0, calendar.day + config.detention_days)
+	var warnings_cap := config.warnings_limit if calendar.detention_until > 0 else config.warnings_limit - 1
+	calendar.warnings = clampi(_int(raw_calendar.get("warnings"), 0), 0, warnings_cap)
+	calendar.warnings_seen = clampi(_int(raw_calendar.get("warnings_seen"), 0), 0, calendar.warnings)
+	var announced: Variant = raw_calendar.get("detention_announced")
+	calendar.detention_announced = announced is bool and announced and calendar.detention_until > 0
 	player.calendar = calendar
+	## Punição vencida sem criatura recolhida (save editado ou perdido): não há o que
+	## escolher, então acaba aqui. Direto nos campos e sem sinal, porque o load não é
+	## um evento do jogo.
+	if calendar.detention_until > 0 and calendar.day > calendar.detention_until and player.inventory.seized_creatures.is_empty():
+		calendar.warnings = 0
+		calendar.warnings_seen = 0
+		calendar.detention_until = 0
+		calendar.detention_announced = false
 	player.hatchery = hatchery_from_dict(_dict(d.get("hatchery")))
 	Hatchery.ensure_state(player)
 	return player
@@ -246,6 +269,7 @@ static func inventory_to_dict(inv: InventoryData) -> Dictionary:
 	var d := {
 		"tamed_creatures": inv.tamed_creatures.map(creature_to_dict),
 		"stable_creatures": inv.stable_creatures.map(creature_to_dict),
+		"seized_creatures": inv.seized_creatures.map(creature_to_dict),
 	}
 	for list_name in ITEM_LISTS:
 		var stacks: Array = []
@@ -274,6 +298,11 @@ static func inventory_from_dict(d: Dictionary) -> InventoryData:
 		var c := creature_from_dict(raw) if raw is Dictionary else null
 		if c != null:
 			inv.stable_creatures.append(c)
+	## Confiscadas (Story 4.6): mesma leitura do estábulo; save antigo abre sem nenhuma.
+	for raw in _array(d.get("seized_creatures")):
+		var seized := creature_from_dict(raw) if raw is Dictionary else null
+		if seized != null:
+			inv.seized_creatures.append(seized)
 	if not overflow.is_empty():
 		Log.warn("save", "Time com mais de %d: %d criatura(s) foram para o estábulo" % [InventoryData.MAX_TAMED_CREATURES, overflow.size()])
 		inv.stable_creatures.append_array(overflow)
@@ -455,6 +484,9 @@ static func _lessons_from(raw: Array) -> Array[ScheduledLesson]:
 		scheduled.lesson_id = lesson_id
 		scheduled.skill_id = skill_id
 		scheduled.status = status
+		## Aula da punição (Story 4.6): só vale se o save diz true de verdade.
+		var mandatory: Variant = value.get("mandatory")
+		scheduled.mandatory = mandatory is bool and mandatory
 		lessons.append(scheduled)
 	return lessons
 
@@ -470,6 +502,7 @@ static func _lessons_to_list(lessons: Array[ScheduledLesson]) -> Array:
 			"lesson_id": String(lesson.lesson_id),
 			"skill_id": String(lesson.skill_id),
 			"status": int(lesson.status),
+			"mandatory": lesson.mandatory,
 		})
 	return out
 
