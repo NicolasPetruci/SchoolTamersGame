@@ -204,3 +204,9 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 
 - Viagem noturna no último dia da semana, num dia sem aula, volta na tarde de segunda (2 passos) e perde a aula da manhã sem o aviso antes de faltar: na saída a grade da semana nova ainda não existe (`LessonService.lessons_at_risk`). Pode ser a décima advertência sem aviso.
 - O load limita `detention_until` a `day + detention_days` do BalanceConfig atual: se um patch de balanço diminuir os dias, uma punição em curso encolhe ao carregar.
+
+## Story 4.7 (code review, 2026-12-18)
+
+- Com o Caderno aberto na região, o congelamento só desliga o `_physics_process` do avatar e dos monstros: animações, `_process` e timers internos seguem (o mesmo padrão da entrada do combate). Parar tudo de vez (`process_mode`) quando o Caderno ganhar conteúdo animado.
+- As ações `open_notebook`, `notebook_tab_prev` e `notebook_tab_next` aceitam modificadores (Shift+Tab, Ctrl+E). Sem efeito hoje; marcar como exatas se um atalho com modificador usar essas teclas.
+- `smoke_bump` às vezes passa dos 6000 quadros, porque o encontro usa dados sem semente. Fixar a semente da fumaça ou subir o limite.

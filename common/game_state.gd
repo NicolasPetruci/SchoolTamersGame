@@ -24,6 +24,13 @@ var travel_arrival: StringName = &""
 ## da chegada e zera aqui. 0 = nenhum.
 var pending_week_banner := 0
 
+## Memória do Caderno do Aluno (Story 4.7), só de execução (não vai para o save):
+## a última aba aberta, para o Caderno reabrir nela mesmo depois de trocar de mapa
+## (hub e região são cenas diferentes), e o cursor de cada aba (aba -> índice), para as
+## abas com conteúdo das próximas stories voltarem ao item em que estavam.
+var notebook_tab := 0
+var notebook_cursors: Dictionary = {}
+
 func at_school() -> bool:
 	return _at_school
 
@@ -32,5 +39,11 @@ func set_at_school(value: bool) -> void:
 	_at_school = value
 
 
+## Registra o jogador em jogo. Um jogador diferente do atual (jogo novo ou slot
+## carregado) zera a memória do Caderno: a aba e os cursores são do aluno, não da
+## execução; o mesmo jogador (viagem entre mapas) mantém.
 func register_player(p_data: PlayerData) -> void:
+	if p_data != player:
+		notebook_tab = 0
+		notebook_cursors = {}
 	player = p_data
