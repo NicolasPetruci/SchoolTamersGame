@@ -11,7 +11,9 @@ extends Resource
 ## `week_event`), também opcionais no save: sem eles, a semana atual ainda não
 ## tem grade e o jogo gera uma ao abrir o hub. A Story 4.6 somou as advertências
 ## (`warnings`, `warnings_seen`, `detention_until`, `detention_announced`), também
-## opcionais no save: sem elas, 0 advertências e nenhuma punição.
+## opcionais no save: sem elas, 0 advertências e nenhuma punição. A Story 5.7
+## somou `region_warnings_seen`, também opcional: sem ela, nenhum aviso de região
+## foi visto.
 
 enum Period { MANHA, TARDE, NOITE }
 
@@ -40,3 +42,6 @@ enum Period { MANHA, TARDE, NOITE }
 @export var detention_until: int = 0
 ## O hub já explicou a punição ao jogador.
 @export var detention_announced: bool = false
+## Aviso de fechamento já visto (Story 5.7): id da região -> o menor já fechado
+## pelo jogador (7, 3 ou 1).
+@export var region_warnings_seen: Dictionary = {}

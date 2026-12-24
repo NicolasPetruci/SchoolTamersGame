@@ -4,6 +4,8 @@ extends Node
 ## (null) usa o GameState.player; sem jogador nenhum, não faz nada. Sem
 ## class_name porque o nome do autoload já é `Calendar`.
 
+const RegionScheduleScript := preload("res://systems/exploration/region_schedule.gd")
+
 
 ## Avança um período (manhã -> tarde -> noite -> manhã do dia seguinte).
 ## Antes de andar, a aula pendente do período que acaba vira perdida e emite
@@ -15,6 +17,8 @@ extends Node
 ## pais do mês que acabou (coins_changed e letter_received, Story 4.10), tudo antes do
 ## day_advanced. Ordem fixa
 ## dos sinais do tempo: day_advanced (só se o dia virou, depois de contar os ovos)
+## -> region_closed (só na virada em que a região fecha, Story 5.7; os ninhos
+## colhidos dela já saíram do nests_taken antes de qualquer sinal do dia)
 ## -> week_started (só se a semana começou; a grade da semana nova já está
 ## pronta) -> period_changed (sempre).
 func advance_period(data: PlayerData = null) -> void:
@@ -32,6 +36,13 @@ func advance_period(data: PlayerData = null) -> void:
 	var old_day := data.calendar.day
 	var result := CalendarRules.advance_period(data.calendar)
 	var new_day := data.calendar.day
+	var closing: Array[RegionMapData] = []
+	if result["day_changed"]:
+		closing = RegionScheduleScript.closing_between(ContentDB.regions(), old_day, new_day)
+		## Antes de qualquer sinal: o ninho de uma região fechada não fica contando.
+		for region in closing:
+			for nest_id: StringName in region.nests:
+				data.nests_taken.erase(nest_id)
 	if WarningService.reset_school_year(data.calendar, old_day):
 		GameEvents.warnings_changed.emit(0)
 	if result["week_started"]:
@@ -45,6 +56,9 @@ func advance_period(data: PlayerData = null) -> void:
 		for egg in Hatchery.on_day_advanced(data.hatchery):
 			Log.info("eggs", "Ovo pronto: %s" % egg.species_id)
 		GameEvents.day_advanced.emit(new_day)
+		for region in closing:
+			Log.info("calendar", "Região fechada: %s" % region.id)
+			GameEvents.region_closed.emit(region.id)
 	if result["week_started"]:
 		GameEvents.week_started.emit(CalendarRules.week_of(new_day))
 	Log.info("calendar", "Dia %d, %s" % [new_day, period_name(data)])

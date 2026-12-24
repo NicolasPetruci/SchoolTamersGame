@@ -10,6 +10,9 @@ signal day_advanced(day: int)
 signal week_started(week: int)
 ## O período avançou; `day` e `period` (CalendarState.Period) são os novos.
 signal period_changed(day: int, period: int)
+## Uma região fechou (Story 5.7): sai uma vez, na virada do dia, logo depois do
+## day_advanced, já sem os ninhos colhidos dela.
+signal region_closed(region_id: StringName)
 ## Um ovo chocou e a criatura entrou no time.
 signal egg_hatched(egg: EggState, creature: CreatureData)
 ## O jogador viu o beat da história (Story 4.4) e fechou o diálogo: o id está em

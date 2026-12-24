@@ -28,6 +28,7 @@ const TravelRulesScript := preload("res://systems/exploration/travel_rules.gd")
 const LessonFlowScript := preload("res://scenes/school/lesson_flow.gd")
 const CreatureChoiceUiScript := preload("res://scenes/school/creature_choice_ui.gd")
 const WarningServiceScript := preload("res://systems/calendar/warning_service.gd")
+const RegionScheduleScript := preload("res://systems/exploration/region_schedule.gd")
 
 const REGION_SCENE := "res://scenes/region/region.tscn"
 const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
@@ -332,6 +333,11 @@ func _on_place_open_requested(id: StringName) -> void:
 		&"dorm":
 			_open_dorm()
 		&"dock":
+			## Região fechada (Story 5.7): diz o motivo direto, sem convidar a sair.
+			var region := ContentDB.region(ExplorationScript.DESTINATION)
+			if TravelRulesScript.destination_error(region, GameState.player.calendar) != "":
+				_show_dock_error(TravelRulesScript.ERR_REGION_CLOSED)
+				return
 			_open_choice(tr("TRAVEL.LEAVE_PROMPT"), [tr("COMMON.YES"), tr("COMMON.NO")], _on_dock_dialog_chosen)
 		_:
 			_open_closed_notice(id)
@@ -479,6 +485,9 @@ func _do_dock_leave() -> void:
 
 func _show_dock_error(error: String) -> void:
 	match error:
+		TravelRulesScript.ERR_REGION_CLOSED:
+			var region := ContentDB.region(ExplorationScript.DESTINATION)
+			_open_choice(tr("TRAVEL.REGION_CLOSED").format({"region": tr(region.name_key)}), [tr("COMMON.OK")])
 		TravelRulesScript.ERR_ALREADY_EXPLORED:
 			_open_choice(tr("TRAVEL.ALREADY_EXPLORED"), [tr("COMMON.OK")])
 		TravelRulesScript.ERR_TEAM_EXHAUSTED:
@@ -588,7 +597,7 @@ func _on_fainted_dialog_chosen(_index: int) -> void:
 
 ## Fim da cadeia de chegada: entra na fila única (aviso do dormitório -> punição ->
 ## advertências novas -> escolha da criatura -> pontos de atributo -> mesada ->
-## cartas -> beat -> evento).
+## cartas -> região que vai fechar -> beat -> evento).
 func _finish_arrival() -> void:
 	_arrival_done = true
 	_pending_arrival_level_up = true
@@ -610,6 +619,8 @@ func _has_queue_work(data: PlayerData) -> bool:
 	if _has_allowance_notice(data) or ParentsMail.next_unread(data) != null:
 		return true
 	var calendar := data.calendar
+	if _has_region_warning(calendar):
+		return true
 	if _needs_detention_announcement(calendar) or calendar.warnings > calendar.warnings_seen:
 		return true
 	if WarningServiceScript.must_choose_creature(calendar):
@@ -626,7 +637,12 @@ func _has_priority_notice(data: PlayerData) -> bool:
 	var calendar := data.calendar
 	return _needs_detention_announcement(calendar) or calendar.warnings > calendar.warnings_seen \
 			or WarningServiceScript.must_choose_creature(calendar) or _has_allowance_notice(data) \
-			or ParentsMail.next_unread(data) != null
+			or ParentsMail.next_unread(data) != null or _has_region_warning(calendar)
+
+
+## Aviso de região perto de fechar ainda não visto (Story 5.7).
+func _has_region_warning(calendar: CalendarState) -> bool:
+	return RegionScheduleScript.pending_warning(ContentDB.regions(), calendar) != null
 
 
 ## Mesada creditada e ainda não anunciada (Story 4.9).
@@ -637,7 +653,8 @@ func _has_allowance_notice(data: PlayerData) -> bool:
 ## Ponto único da fila do hub (Story 4.6): um diálogo/tela por vez, sempre com
 ## `_overlay_blocked`. Ordem: aviso antes de faltar -> dormitório -> punição começou ->
 ## advertências novas -> escolha da criatura (ou o "voltou comigo" que vem dela) ->
-## pontos de atributo (só na chegada) -> mesada -> cartas dos pais -> beat -> evento.
+## pontos de atributo (só na chegada) -> mesada -> cartas dos pais -> região que vai
+## fechar -> beat -> evento.
 func _advance_queue() -> void:
 	if is_instance_valid(_beat_dialog) or _overlay_blocked():
 		return
@@ -674,6 +691,9 @@ func _advance_queue() -> void:
 	var letter := ParentsMail.next_unread(data)
 	if letter != null:
 		_show_letter(letter)
+		return
+	if _has_region_warning(calendar):
+		_show_region_warning(calendar)
 		return
 	if not calendar.pending_beats.is_empty():
 		_show_next_beat()
@@ -741,6 +761,23 @@ func _on_letter_closed(screen: LetterUiScript) -> void:
 	_letter_ui = null
 	screen.queue_free()
 	## A tela ainda está saindo da árvore dentro do `closed`.
+	_advance_queue.call_deferred()
+
+
+## Aviso de que a região vai fechar (Story 5.7). O nível vai preso ao diálogo: é
+## ele que o jogador viu, e só conta como visto quando o diálogo fecha.
+func _show_region_warning(calendar: CalendarState) -> void:
+	var region := RegionScheduleScript.pending_warning(ContentDB.regions(), calendar)
+	var days := RegionScheduleScript.days_left(region, calendar.day)
+	var key := "REGION_CLOSE.WARNING_ONE" if days == 1 else "REGION_CLOSE.WARNING_MANY"
+	var text := tr(key).format({"region": tr(region.name_key), "n": days})
+	var level := RegionScheduleScript.warning_due(region, calendar.day)
+	_open_choice(text, [tr("COMMON.OK")], _on_region_warning_chosen.bind(region.id, level))
+
+
+func _on_region_warning_chosen(_index: int, region_id: StringName, level: int) -> void:
+	if GameState.player != null:
+		RegionScheduleScript.mark_warned(GameState.player.calendar, region_id, level)
 	_advance_queue.call_deferred()
 
 
