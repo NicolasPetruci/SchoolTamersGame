@@ -3,6 +3,8 @@ extends "res://scenes/school/school_place.gd"
 ## Abre como os lugares da escola (clique de perto ou `interact`, respeitando o
 ## `can_open`); quem decide o que falar é a região. Desenho provisório.
 
+const NpcFigure := preload("res://scenes/common/npc_figure.gd")
+
 ## Chave do nome de cada um.
 const NAME_KEYS := {
 	&"xama": "REGION.NPC.XAMA",
@@ -50,11 +52,7 @@ func _draw_person() -> void:
 	var skin: Color = SKINS.get(place_id, COLOR_PLAQUE)
 	## O menino é menor que os adultos.
 	var tall := 0.78 if place_id == &"boy" else 1.0
-	_ellipse(Vector2(0, 4), Vector2(14, 6), Color(0, 0, 0, 0.35))
-	_ellipse(Vector2(0, -13 * tall), Vector2(10, 14) * tall, cloth)
-	_ellipse(Vector2(0, -30 * tall), Vector2(7, 7), skin)
-	draw_circle(Vector2(-2.5, -30 * tall), 1.0, COLOR_INK)
-	draw_circle(Vector2(2.5, -30 * tall), 1.0, COLOR_INK)
+	NpcFigure.draw_person(self, cloth, skin, tall)
 	match place_id:
 		&"xama":
 			## Cajado com uma concha e a crista de tritão.
@@ -103,8 +101,4 @@ func _draw_barrier() -> void:
 
 
 func _ellipse(center: Vector2, radii: Vector2, color: Color) -> void:
-	var points := PackedVector2Array()
-	for i in 24:
-		var angle := (TAU / 24) * i
-		points.append(center + Vector2(cos(angle) * radii.x, sin(angle) * radii.y))
-	draw_colored_polygon(points, color)
+	NpcFigure.draw_ellipse(self, center, radii, color)

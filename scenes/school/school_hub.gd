@@ -12,6 +12,8 @@ extends Node2D
 ## Story 4.5: as aulas, a luta de treino e o evento da semana rodam no LessonFlow
 ## (filho do hub); enquanto ele está ocupado nada mais abre. O dormitório passa o
 ## tempo: Descansar gasta 1 período e Dormir vai para a manhã seguinte.
+## Story 6.1: os NPCs do mapa (NpcData) ficam no hub e conversam; com a caixa
+## aberta a fila, os lugares e o Caderno esperam, como em qualquer diálogo.
 
 const IsoMapScript := preload("res://scenes/common/iso_map.gd")
 const IncubatorStationScript := preload("res://scenes/main/incubator_station.gd")
@@ -36,11 +38,14 @@ const BAG_UI_SCENE := preload("res://scenes/bag_ui/bag_ui.tscn")
 const NotebookUiScript := preload("res://scenes/notebook/notebook_ui.gd")
 const ShopUiScript := preload("res://scenes/shop/shop_ui.gd")
 const LetterUiScript := preload("res://scenes/mail/letter_ui.gd")
+const NpcActorScript := preload("res://scenes/common/npc_actor.gd")
+const DialogueBoxScript := preload("res://scenes/dialogue/dialogue_box.gd")
 
 ## Tamanho da grade do hub (maior que o da região): os 12 pontos precisam ficar
 ## a mais de 2 × INTERACT_DISTANCE uns dos outros, para o E de perto de um não
-## abrir outro.
-const GRID_SIZE := 18
+## abrir outro. Os NPCs (célula no NpcData) seguem a mesma regra; o 18×18 dos
+## lugares não tinha célula livre para nenhum, por isso a grade é 20 (Story 6.1).
+const GRID_SIZE := 20
 
 ## Célula (coluna, linha) de cada lugar: os 11 da escola e o cais. Sem sorteio:
 ## o hub não usa o Dice.world.
@@ -106,6 +111,8 @@ var _pending_arrival_level_up := false
 var _creature_choice: CreatureChoiceUiScript = null
 ## Carta dos pais aberta (Story 4.10, camada 12).
 var _letter_ui: LetterUiScript = null
+## Conversa com um NPC aberta (Story 6.1, camada 15).
+var _dialogue_box: DialogueBoxScript = null
 ## Aviso antes de faltar que espera a vez na fila (texto vazio = nenhum) e o que fazer
 ## com a resposta. Vai à frente de tudo: é a resposta direta ao que o jogador acabou de pedir.
 var _pending_skip_text := ""
@@ -147,6 +154,7 @@ func _ready() -> void:
 	_setup_lighting()
 	_build_ground()
 	_spawn_places()
+	_spawn_npcs()
 	var arrival := GameState.travel_arrival
 	_place_player(SaveManager.pending_load_data != null, arrival)
 	GameState.travel_arrival = TravelArrivalScript.NONE
@@ -259,6 +267,42 @@ func _spawn_places() -> void:
 		place.can_open = _can_open_place
 		place.open_requested.connect(_on_place_open_requested.bind(id))
 		add_child(place)
+
+
+# --- NPCs (Story 6.1) ---
+
+func _spawn_npcs() -> void:
+	for npc in ContentDB.npcs():
+		if npc.map_id != NpcData.MAP_SCHOOL:
+			continue
+		var actor: StaticBody2D = NpcActorScript.new()
+		actor.setup(npc)
+		actor.position = cell_to_iso(npc.cell)
+		actor.z_index = int(actor.position.y)
+		actor.can_open = _can_open_place
+		actor.open_requested.connect(_on_npc_talk_requested.bind(npc.id))
+		add_child(actor)
+
+
+## A próxima conversa do nível 1 em rodízio (o nível de amizade vem na 6.3).
+func _on_npc_talk_requested(id: StringName) -> void:
+	if not _can_open_place():
+		return
+	var npc := ContentDB.npc(id)
+	var cue := DialogueCatalog.next_cue(npc, 1, GameState.player.talk_rotation)
+	if cue.is_empty():
+		return
+	_dialogue_box = DialogueBoxScript.new()
+	add_child(_dialogue_box)
+	_dialogue_box.closed.connect(_on_dialogue_box_closed.bind(_dialogue_box))
+	_dialogue_box.open_conversation(npc, cue, DialogueContext.from_player(GameState.player, 1))
+
+
+func _on_dialogue_box_closed(box: DialogueBoxScript) -> void:
+	_dialogue_box = null
+	box.queue_free()
+	## A caixa ainda está na árvore dentro do `closed`.
+	_advance_queue.call_deferred()
 
 
 ## Uma das telas das estações (incubadora, estábulo ou loja) está aberta.

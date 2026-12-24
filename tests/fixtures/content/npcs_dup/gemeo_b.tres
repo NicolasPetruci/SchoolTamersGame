@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="NpcData" format=3]
+
+[ext_resource type="Script" path="res://resources/npc/npc_data.gd" id="1"]
+[ext_resource type="Resource" path="res://data/dialogue/npcs/teo_malaquias.dialogue" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"gemeo_b"
+name_key = "NPC.TEO_MALAQUIAS.NAME"
+race_id = &"amaldicoado"
+dialogue = ExtResource("2")
+race_affinities = Array[StringName]([&"amaldicoado"])
+race_aversions = Array[StringName]([])
+ambition_affinities = Array[int]([2])
+ambition_aversions = Array[int]([])
+map_id = &"school"
+cell = Vector2i(19, 0)
+cloth_color = Color(0.29, 0.49, 0.36, 1)
+skin_color = Color(0.78, 0.42, 0.36, 1)
+hair_color = Color(0.17, 0.1, 0.16, 1)
+mark = &"horns"

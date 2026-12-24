@@ -250,3 +250,11 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 - Epic 6: ouvir `GameEvents.region_closed` para expirar as missões e marcá-las no Calendário a partir de 7 dias antes.
 - A loja do Teo continua vendendo o mapa da Vila Allegria com a região fechada.
 - A ponte diz "até o fim do primeiro mês" também depois do primeiro mês.
+
+## Deferred from: Story 6.1 (2026-12-24)
+
+- A grade 20 do hub não tem lugar para os outros NPCs principais com a distância mínima entre pontos de interação: aumentar a grade ou rearranjar os lugares na 6.5.
+- A região ainda não cria NPCs a partir do `NpcData` (o Xamã Tobias entra na 6.6).
+- Em 640×360 a faixa do calendário cobre o que está no canto do mapa, inclusive NPCs.
+- Ao preencher `en` ou `it` no `dialogue.csv`, registrar as traduções novas em `project.godot`.
+- Retratos provisórios desenhados por código até a arte do Epic 9.

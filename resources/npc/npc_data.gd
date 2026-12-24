@@ -1,0 +1,36 @@
+class_name NpcData
+extends Resource
+## Um NPC (Story 6.1): quem é, onde fica, como se desenha e o arquivo de conversas.
+## Conteúdo em data/npcs/<id>.tres, lido pelo ContentDB. As próximas stories só
+## acrescentam dado: o hub cria os NPCs cujo `map_id` é o dele.
+
+## Mapa da ilha-escola.
+const MAP_SCHOOL := &"school"
+
+@export var id: StringName = &""
+## Chave de tradução do nome (ui.csv).
+@export var name_key: String = ""
+## Raça do próprio NPC (id de data/races/).
+@export var race_id: StringName = &""
+## Arquivo .dialogue com as conversas (cues n<nível>_<k>).
+@export var dialogue: DialogueResource
+
+@export_group("Atitudes")
+## Ids de data/races/ que somam ou tiram pontos (a aversão some no nível 5).
+@export var race_affinities: Array[StringName] = []
+@export var race_aversions: Array[StringName] = []
+@export var ambition_affinities: Array[StudentData.Ambition] = []
+@export var ambition_aversions: Array[StudentData.Ambition] = []
+
+@export_group("Lugar")
+@export var map_id: StringName = MAP_SCHOOL
+## Célula (coluna, linha); longe dos outros pontos de interação (ver PLACES).
+@export var cell: Vector2i = Vector2i.ZERO
+
+@export_group("Desenho provisório")
+## Cores do retrato e do boneco, até a arte do Epic 9.
+@export var cloth_color: Color = Color("#7a7a7a")
+@export var skin_color: Color = Color("#e2b48c")
+@export var hair_color: Color = Color("#4a2e22")
+## Traço marcante: &"horns" (chifres), &"glasses" (óculos) ou vazio.
+@export var mark: StringName = &""
