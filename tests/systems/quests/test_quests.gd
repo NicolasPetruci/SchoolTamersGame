@@ -70,7 +70,7 @@ func test_the_village_has_one_quest_of_each_type() -> void:
 	var kinds: Array = []
 	for quest in ContentDB.quests():
 		assert_str(String(quest.region_id)).is_equal(String(MAP))
-		assert_str(String(quest.giver_id)).is_not_equal("xama")
+		assert_str(String(quest.giver_id)).is_not_equal("tobias_brisamar")
 		kinds.append(quest.kind)
 	assert_array(kinds).contains_exactly_in_any_order(QuestData.Kind.values())
 
@@ -119,7 +119,7 @@ func test_no_entry_means_available_and_offered() -> void:
 	assert_int(found["kind"]).is_equal(Quests.Interaction.OFFER)
 	assert_str(String(found["quest"].id)).is_equal(String(NET))
 	assert_int(Quests.mark_for(&"fisher")).is_equal(Quests.Interaction.OFFER)
-	assert_int(Quests.mark_for(&"xama")).is_equal(Quests.Interaction.NONE)
+	assert_int(Quests.mark_for(&"tobias_brisamar")).is_equal(Quests.Interaction.NONE)
 
 
 func test_declined_offers_take_turns() -> void:
@@ -283,7 +283,7 @@ func test_talking_counts_each_person_once() -> void:
 	Quests.accept(ERRAND)
 	assert_int(Quests.report_talk(&"fisher").size()).is_equal(1)
 	assert_int(Quests.report_talk(&"fisher").size()).is_equal(0)
-	Quests.report_talk(&"xama")
+	Quests.report_talk(&"tobias_brisamar")
 	assert_int(Quests.progress_of(_quest(ERRAND))).is_equal(1)
 	Quests.report_talk(&"resident")
 	Quests.report_talk(&"boy")

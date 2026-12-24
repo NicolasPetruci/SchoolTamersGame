@@ -28,7 +28,7 @@ const FOG_Z := 2000
 ## Células desenhadas além da borda, repetindo a vizinha: a câmera não vê o vazio.
 const BORDER := 10
 ## Quantas falas cada um tem, ditas em rodízio durante a visita.
-const LINE_COUNTS := {&"xama": 3, &"fisher": 2, &"resident": 3, &"boy": 2, &"bridge": 1}
+const LINE_COUNTS := {&"fisher": 2, &"resident": 3, &"boy": 2, &"bridge": 1}
 ## Este não é gente: a fala vai sem o nome na frente.
 const SIGNS: Array[StringName] = [&"bridge"]
 

@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=18
+type="Resource"
+uid="uid://dpycpq3hfb1bu"
+path="res://.godot/imported/shaula.dialogue-2067dbd2bf7cf9b3b49742d961cf7704.tres"
+
+[deps]
+
+source_file="res://data/dialogue/npcs/shaula.dialogue"
+dest_files=["res://.godot/imported/shaula.dialogue-2067dbd2bf7cf9b3b49742d961cf7704.tres"]
+
+[params]
+
+defaults=true

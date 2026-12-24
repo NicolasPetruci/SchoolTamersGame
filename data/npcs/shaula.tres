@@ -1,0 +1,57 @@
+[gd_resource type="Resource" script_class="NpcData" format=3]
+
+[ext_resource type="Script" path="res://resources/npc/npc_data.gd" id="1"]
+[ext_resource type="Resource" path="res://data/dialogue/npcs/shaula.dialogue" id="2"]
+[ext_resource type="Script" path="res://resources/npc/grade_mission_data.gd" id="3"]
+[ext_resource type="Script" path="res://resources/npc/friendship_reward_data.gd" id="4"]
+
+[sub_resource type="Resource" id="missao_1"]
+script = ExtResource("3")
+level = 1
+kind = 1
+summary_key = "FRIEND.MISSION.SHAULA_1"
+map_id = &"school"
+cell = Vector2i(24, 22)
+object_name_key = "FRIEND.OBJECT.SHAULA_LENS"
+
+[sub_resource type="Resource" id="missao_2"]
+script = ExtResource("3")
+level = 2
+kind = 3
+summary_key = "FRIEND.MISSION.SHAULA_2"
+
+[sub_resource type="Resource" id="nivel_2"]
+script = ExtResource("4")
+level = 2
+items = {
+&"pocao_de_energia": 2
+}
+description_key = "FRIEND.REWARD.SHAULA_2"
+
+[sub_resource type="Resource" id="nivel_3"]
+script = ExtResource("4")
+level = 3
+items = {
+&"pocao_pequena": 3
+}
+description_key = "FRIEND.REWARD.SHAULA_3"
+
+[resource]
+script = ExtResource("1")
+id = &"shaula"
+name_key = "NPC.SHAULA.NAME"
+race_id = &"humano"
+dialogue = ExtResource("2")
+race_affinities = Array[StringName]([])
+race_aversions = Array[StringName]([&"amaldicoado"])
+ambition_affinities = Array[int]([1])
+ambition_aversions = Array[int]([])
+grade_missions = Array[ExtResource("3")]([SubResource("missao_1"), SubResource("missao_2")])
+friendship_rewards = Array[ExtResource("4")]([SubResource("nivel_2"), SubResource("nivel_3")])
+map_id = &"school"
+cell = Vector2i(21, 24)
+cloth_color = Color(0.353, 0.184, 0.31, 1)
+skin_color = Color(0.725, 0.533, 0.408, 1)
+hair_color = Color(0.122, 0.0784, 0.0784, 1)
+marks = Array[StringName]([&"bun", &"eyepatch"])
+expression = &"stern"

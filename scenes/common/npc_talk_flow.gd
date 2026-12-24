@@ -126,7 +126,10 @@ func _ask(npc: NpcData) -> void:
 			text = tr("FRIEND.CONFIRM.PRESENT").format(values)
 		MissionScript.Kind.PEGAR:
 			values["object"] = tr(mission.object_name_key)
-			text = tr("FRIEND.CONFIRM.FETCH").format(values)
+			## Sem ter pego (a região fechou antes), a pergunta explica de onde veio.
+			var key := "FRIEND.CONFIRM.FETCH" if Friendship.is_map_open(mission.map_id) \
+					or not Friendship.wants_object(npc) else "FRIEND.CONFIRM.FETCH_CLOSED"
+			text = tr(key).format(values)
 		MissionScript.Kind.LUTAR:
 			text = tr("FRIEND.CONFIRM.FIGHT").format(values)
 			yes = "FRIEND.BUTTON.FIGHT"

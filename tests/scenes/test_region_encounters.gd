@@ -197,7 +197,7 @@ func test_a_revealed_region_still_has_encounters() -> void:
 
 func test_no_encounter_with_a_conversation_open() -> void:
 	var region := _region()
-	region._on_villager_open_requested(&"xama")
+	region._on_villager_open_requested(&"bridge")
 	_step(region)
 	assert_bool(region.in_combat).is_false()
 	OverworldUi.cancel_dialogs(get_tree())

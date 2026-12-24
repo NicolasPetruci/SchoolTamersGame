@@ -120,7 +120,7 @@ notebook_tab_next={
 [internationalization]
 
 locale/translations=PackedStringArray("res://data/localization/ui.pt_BR.translation", "res://data/localization/dialogue.pt_BR.translation")
-locale/translations_pot_files=PackedStringArray("res://data/dialogue/npcs/teo_malaquias.dialogue", "res://data/dialogue/npcs/aurelio_montclair.dialogue", "res://data/dialogue/npcs/marina_lume.dialogue", "res://data/dialogue/npcs/tessalia_ceres.dialogue")
+locale/translations_pot_files=PackedStringArray("res://data/dialogue/npcs/teo_malaquias.dialogue", "res://data/dialogue/npcs/aurelio_montclair.dialogue", "res://data/dialogue/npcs/marina_lume.dialogue", "res://data/dialogue/npcs/tessalia_ceres.dialogue", "res://data/dialogue/npcs/dabih.dialogue", "res://data/dialogue/npcs/sadal.dialogue", "res://data/dialogue/npcs/shaula.dialogue", "res://data/dialogue/npcs/tobias_brisamar.dialogue")
 locale/fallback="pt_BR"
 
 [physics]

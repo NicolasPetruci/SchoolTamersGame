@@ -1,0 +1,217 @@
+# Prof. Dabih: rígido, sóbrio, cansado e de ironia amarga. Ensina guerra para que a evitem.
+# Formato: ver systems/social/dialogue_catalog.gd.
+
+~ n1_1
+Dabih: Sou Dabih. Tática é a arte de perder menos. [ID:DABIH_N1_1_A]
+if ambicao == "militar"
+	Dabih: Militar, é? Os cartazes fazem um belo trabalho. [ID:DABIH_N1_1_B_MIL]
+elif ambicao == "domador"
+	Dabih: Maior domador. Na guerra, o famoso vira alvo primeiro. [ID:DABIH_N1_1_B_DOM]
+else
+	Dabih: Só estudar. A ambição mais sensata que ouvi em meses. [ID:DABIH_N1_1_B_OUT]
+Dabih: Primeira questão. Como se vence uma batalha? [ID:DABIH_N1_1_C]
+- Com um bom plano, suponho. [#neutra] [ID:DABIH_N1_1_R1]
+	Dabih: Plano bom dura até o primeiro grito. Continue pensando. [ID:DABIH_N1_1_R1_A]
+- Atacando antes, e com tudo o que houver. [#negativa] [ID:DABIH_N1_1_R2]
+	Dabih: Já vi esse plano. Visitei os túmulos depois. [ID:DABIH_N1_1_R2_A]
+- Evitando que ela comece, se der. [#positiva] [ID:DABIH_N1_1_R3]
+	Dabih: Anote isso. Poucos oficiais chegam aí vivos. [ID:DABIH_N1_1_R3_A]
+=> END
+
+~ n1_2
+if raca == "humano"
+	Dabih: Humano. Mandam vocês primeiro porque há muitos. Odeio isso. [ID:DABIH_N1_2_A_HUM]
+elif raca == "elfo"
+	Dabih: Elfos lembram guerras que os livros enfeitam. Desminta os livros. [ID:DABIH_N1_2_A_ELF]
+elif raca == "anao"
+	Dabih: Anão sabe cavar. Boa trincheira salva mais que espada. [ID:DABIH_N1_2_A_ANA]
+elif raca == "amaldicoado"
+	Dabih: Você carrega uma marca, eu outra. Sem perguntas, então. [ID:DABIH_N1_2_A_AMA]
+else
+	Dabih: Em formação todos sangram igual. É a primeira lição. [ID:DABIH_N1_2_A_OUT]
+Dabih: Neste mapa há uma ponte e, depois dela, uma vila. [ID:DABIH_N1_2_B]
+Dabih: Você derruba a ponte para deter o inimigo? [ID:DABIH_N1_2_C]
+- Antes pergunto quem precisa atravessar. [#positiva] [ID:DABIH_N1_2_R1]
+	Dabih: Boa pergunta. Raríssima em conselho de guerra. [ID:DABIH_N1_2_R1_A]
+- Se for ordem, derrubo. [#neutra] [ID:DABIH_N1_2_R2]
+	Dabih: Ordem. A palavra favorita de quem não quer decidir. [ID:DABIH_N1_2_R2_A]
+- Derrubo sim. Vencer vem em primeiro lugar. [#negativa] [ID:DABIH_N1_2_R3]
+	Dabih: E a vila come o quê no inverno? [ID:DABIH_N1_2_R3_A]
+=> END
+
+~ n1_3
+if raca == "fada"
+	Dabih: Fadas passam por cima da lama. Olhe para baixo também. [ID:DABIH_N1_3_A_FAD]
+elif raca == "orc"
+	Dabih: Vão querer você de muralha. Aprenda a dizer onde fica. [ID:DABIH_N1_3_A_ORC]
+elif raca == "goblinoide"
+	Dabih: Você acha saída depressa. Ensine a turma a achar também. [ID:DABIH_N1_3_A_GOB]
+elif raca == "semi_criatura"
+	Dabih: Seu faro vale por dez batedores. Não deixe cobrarem cem. [ID:DABIH_N1_3_A_SEM]
+else
+	Dabih: Amarre as botas antes de discutir estratégia. [ID:DABIH_N1_3_A_OUT]
+Dabih: Exercício: a ração dá para um. Vocês são dois. [ID:DABIH_N1_3_B]
+- Fico com ela. Sem força, não ajudo ninguém. [#negativa] [ID:DABIH_N1_3_R1]
+	Dabih: Perfeito no papel. Depois tente dormir ao lado da outra pessoa. [ID:DABIH_N1_3_R1_A]
+- Divido ao meio e procuramos mais juntos. [#positiva] [ID:DABIH_N1_3_R2]
+	Dabih: Meia ração com companhia sustenta mais. Já vi. [ID:DABIH_N1_3_R2_A]
+- Depende de quem está pior. [#neutra] [ID:DABIH_N1_3_R3]
+	Dabih: Triagem. Aprendeu cedo uma coisa triste. [ID:DABIH_N1_3_R3_A]
+=> END
+
+~ n2_1
+Dabih: Uso minha medalha para segurar provas atrasadas. [ID:DABIH_N2_1_A]
+if ambicao == "militar"
+	Dabih: Você sonha com uma. Segure. Veja como é leve. [ID:DABIH_N2_1_B_MIL]
+elif ambicao == "domador"
+	Dabih: Vai querer troféus. Antes de aceitar, pergunte o preço. [ID:DABIH_N2_1_B_DOM]
+else
+	Dabih: Você talvez nunca precise de uma. Que bela sorte. [ID:DABIH_N2_1_B_OUT]
+Dabih: Um colega chamou isso de desrespeito. É? [ID:DABIH_N2_1_C]
+- A medalha é sua, o senhor decide. [#neutra] [ID:DABIH_N2_1_R1]
+	Dabih: Resposta de subordinado. Aqui você pode ter opinião. [ID:DABIH_N2_1_R1_A]
+- Não. Assim ela enfim serve para alguma coisa. [#positiva] [ID:DABIH_N2_1_R2]
+	Dabih: Serve. Segura redação ruim como ninguém. [ID:DABIH_N2_1_R2_A]
+- É. Tem gente que daria tudo por uma. [#negativa] [ID:DABIH_N2_1_R3]
+	Dabih: Deram tudo. Por isso não a penduro. [ID:DABIH_N2_1_R3_A]
+=> END
+
+~ n2_2
+if raca == "humano"
+	Dabih: Gente humana pergunta se eu mordo. Só o lápis. [ID:DABIH_N2_2_A_HUM]
+elif raca == "elfo"
+	Dabih: Um curandeiro elfo me trancou quando pedi. Sou grato. [ID:DABIH_N2_2_A_ELF]
+elif raca == "anao"
+	Dabih: Um ferreiro anão fez a tranca do meu quarto. Excelente. [ID:DABIH_N2_2_A_ANA]
+elif raca == "amaldicoado"
+	Dabih: Para você eu admito: a lua ainda me assusta. [ID:DABIH_N2_2_A_AMA]
+else
+	Dabih: A maioria finge não ver as orelhas. Cansa mais. [ID:DABIH_N2_2_A_OUT]
+Dabih: Em noite de lua cheia, eu me tranco. [ID:DABIH_N2_2_B]
+Dabih: Isso é covardia ou cuidado? [ID:DABIH_N2_2_C]
+- Quem tem controle não precisa de tranca. [#negativa] [ID:DABIH_N2_2_R1]
+	Dabih: Controle é saber onde ele acaba. Pense nisso. [ID:DABIH_N2_2_R1_A]
+- Nunca precisei pensar numa coisa assim. [#neutra] [ID:DABIH_N2_2_R2]
+	Dabih: Que continue assim. Desta vez, sem ironia. [ID:DABIH_N2_2_R2_A]
+- Cuidado. Assim quem dorme no corredor fica em paz. [#positiva] [ID:DABIH_N2_2_R3]
+	Dabih: É. Queria ter aprendido isso mais cedo. [ID:DABIH_N2_2_R3_A]
+=> END
+
+~ n2_3
+if raca == "fada"
+	Dabih: Uma batedora fada levava cartas por cima das linhas. [ID:DABIH_N2_3_A_FAD]
+elif raca == "orc"
+	Dabih: Um sargento orc fazia sopa para o pelotão inteiro. [ID:DABIH_N2_3_A_ORC]
+elif raca == "goblinoide"
+	Dabih: Nosso sapador goblinoide desarmava tudo cantando baixinho. [ID:DABIH_N2_3_A_GOB]
+elif raca == "semi_criatura"
+	Dabih: Uma semi-criatura me arrastou para fora pelo braço. [ID:DABIH_N2_3_A_SEM]
+else
+	Dabih: Na tropa aprendi nomes. Depois aprendi ausências. [ID:DABIH_N2_3_A_OUT]
+Dabih: A família de um soldado quer saber como foi. [ID:DABIH_N2_3_B]
+Dabih: Conto a verdade para eles? [ID:DABIH_N2_3_C]
+- Conte quem a pessoa era, não só como caiu. [#positiva] [ID:DABIH_N2_3_R1]
+	Dabih: Quem era. Sim. Isso eu sei contar. [ID:DABIH_N2_3_R1_A]
+- Diga que foi heroico. Dói menos assim. [#negativa] [ID:DABIH_N2_3_R2]
+	Dabih: Dói menos até o filho querer ser herói. [ID:DABIH_N2_3_R2_A]
+- Responda só ao que perguntarem. [#neutra] [ID:DABIH_N2_3_R3]
+	Dabih: É o que faço. Nunca perguntam tudo. [ID:DABIH_N2_3_R3_A]
+=> END
+
+~ n3_1
+Dabih: Um dia vão exigir obediência sem pergunta nenhuma. [ID:DABIH_N3_1_A]
+if ambicao == "militar"
+	Dabih: Você vai vestir farda. Então aprenda a dizer não. [ID:DABIH_N3_1_B_MIL]
+elif ambicao == "domador"
+	Dabih: Seja o maior, se quiser. Nunca desfile como arma. [ID:DABIH_N3_1_B_DOM]
+else
+	Dabih: Defenda sua vida comum. Foi por ela que lutei. [ID:DABIH_N3_1_B_OUT]
+Dabih: O que você vai fazer nesse dia? [ID:DABIH_N3_1_C]
+- Obedecer. Quem manda deve saber mais. [#negativa] [ID:DABIH_N3_1_R1]
+	Dabih: Eu mandei. Sabia bem menos do que parecia. [ID:DABIH_N3_1_R1_A]
+- Torcer para esse dia não chegar. [#neutra] [ID:DABIH_N3_1_R2]
+	Dabih: Eu também torço. Infelizmente, torcer não é tática. [ID:DABIH_N3_1_R2_A]
+- Perguntar quem sai ferido antes de mexer um dedo. [#positiva] [ID:DABIH_N3_1_R3]
+	Dabih: Essa pergunta custa caro. Faça mesmo assim. [ID:DABIH_N3_1_R3_A]
+=> END
+
+~ n3_2
+if raca == "humano"
+	Dabih: Humanos correm demais. Pare antes que algo pare você. [ID:DABIH_N3_2_A_HUM]
+elif raca == "elfo"
+	Dabih: Daqui a séculos, conte isto sem me enfeitar. [ID:DABIH_N3_2_A_ELF]
+elif raca == "anao"
+	Dabih: Você tem jeito de construir coisas. Prefira isso a muralhas. [ID:DABIH_N3_2_A_ANA]
+elif raca == "amaldicoado"
+	Dabih: Somos dois contando luas. A conta fica mais leve. [ID:DABIH_N3_2_A_AMA]
+else
+	Dabih: Você ouviu até as partes chatas. Isso é raro. [ID:DABIH_N3_2_A_OUT]
+Dabih: Penso em queimar meus manuais de combate. [ID:DABIH_N3_2_B]
+Dabih: O que você faria no meu lugar? [ID:DABIH_N3_2_C]
+- Eu guardaria e escreveria na capa quanto custaram. [#positiva] [ID:DABIH_N3_2_R1]
+	Dabih: Na capa. Com os nomes. Começo pelo primeiro. [ID:DABIH_N3_2_R1_A]
+- Guardaria um só, por precaução. [#neutra] [ID:DABIH_N3_2_R2]
+	Dabih: Um. O menos estúpido. Vai ser difícil escolher. [ID:DABIH_N3_2_R2_A]
+- Queimava. Guerra não se ensina a ninguém. [#negativa] [ID:DABIH_N3_2_R3]
+	Dabih: Aí aprendem com quem ensina sorrindo. Não. [ID:DABIH_N3_2_R3_A]
+=> END
+
+~ n3_3
+if raca == "fada"
+	Dabih: Você entende de flores? Não ria. Preciso de ajuda. [ID:DABIH_N3_3_A_FAD]
+elif raca == "orc"
+	Dabih: Com esses braços, você abriria um canteiro num minuto. [ID:DABIH_N3_3_A_ORC]
+elif raca == "goblinoide"
+	Dabih: Você teria achado a praga antes de mim. [ID:DABIH_N3_3_A_GOB]
+elif raca == "semi_criatura"
+	Dabih: Seu nariz já diria que exagerei na água. [ID:DABIH_N3_3_A_SEM]
+else
+	Dabih: Não conte à turma. Perderiam todo o respeito. [ID:DABIH_N3_3_A_OUT]
+Dabih: Plantei tomates. Três pés nasceram tortos. [ID:DABIH_N3_3_B]
+Dabih: Arranco ou deixo? [ID:DABIH_N3_3_C]
+- Espere mais um pouco para ver. [#neutra] [ID:DABIH_N3_3_R1]
+	Dabih: Esperar. A manobra que nunca me ensinaram. [ID:DABIH_N3_3_R1_A]
+- Arranque. Planta fraca só gasta água. [#negativa] [ID:DABIH_N3_3_R2]
+	Dabih: Ouvi isso sobre soldados. Os tortos ficam. [ID:DABIH_N3_3_R2_A]
+- Deixe. Torto também amadurece, com uma estaca do lado. [#positiva] [ID:DABIH_N3_3_R3]
+	Dabih: Uma estaca do lado. Fala do tomate ou de mim? [ID:DABIH_N3_3_R3_A]
+=> END
+
+# Papo: a conversa que não vale pontos.
+~ papo
+if ambicao == "militar"
+	Dabih: Dispensado. E sem continência, ela me dá azia. [ID:DABIH_PAPO_A_MIL]
+else
+	Dabih: Corrigindo mapas. Alguém desenhou um rio subindo a serra. [ID:DABIH_PAPO_A_OUT]
+=> END
+
+# Missão de grau 1 -> 2: vencer um treino.
+~ g1_pedido
+Dabih: A teoria acabou. Quero ver sua equipe em campo. [ID:DABIH_G1_PEDIDO_A]
+Dabih: É treino. Ninguém morre e ninguém ganha medalha. [ID:DABIH_G1_PEDIDO_B]
+Dabih: Quando se sentir em condições, venha. Uma vez por dia. [ID:DABIH_G1_PEDIDO_C]
+=> END
+
+~ g1_espera
+Dabih: Chega de luta hoje. Cuide da equipe e volte depois. [ID:DABIH_G1_ESPERA_A]
+=> END
+
+~ g1_feito
+Dabih: Venceu. Não sorria demais, foi só um treino. [ID:DABIH_G1_FEITO_A]
+Dabih: Você protegeu a equipe até o fim. Leve poções de vigor. [ID:DABIH_G1_FEITO_B]
+=> END
+
+# Missão de grau 2 -> 3: levar um Prato do Dia.
+~ g2_pedido
+Dabih: Corrigi provas sem comer. Dizem que comecei a rosnar. [ID:DABIH_G2_PEDIDO_A]
+Dabih: Traga um Prato do Dia da loja, por favor. [ID:DABIH_G2_PEDIDO_B]
+=> END
+
+~ g2_espera
+Dabih: Meu estômago ainda não assinou a rendição. Um prato. [ID:DABIH_G2_ESPERA_A]
+=> END
+
+~ g2_feito
+Dabih: Quente. Fazia tempo que ninguém me trazia comida. [ID:DABIH_G2_FEITO_A]
+Dabih: Leve isto. Criatura sem fôlego também decide mal. [ID:DABIH_G2_FEITO_B]
+=> END

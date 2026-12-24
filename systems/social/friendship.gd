@@ -8,6 +8,7 @@ extends Node
 
 const MissionScript := preload("res://resources/npc/grade_mission_data.gd")
 const RewardScript := preload("res://resources/npc/friendship_reward_data.gd")
+const RegionScheduleScript := preload("res://systems/exploration/region_schedule.gd")
 
 ## Em que pé está a missão de grau: NONE = não há; NEW = ainda não pedida;
 ## READY = dá para cumprir; WAITING = falta algo; NIGHT = passar tempo só antes
@@ -146,7 +147,8 @@ func mission_status(npc: NpcData, data: PlayerData = null) -> MissionStatus:
 					or data.inventory.count_of(ContentDB.item(mission.item_id)) < mission.amount:
 				return MissionStatus.WAITING
 		MissionScript.Kind.PEGAR:
-			if not entry.mission_found:
+			## Região fechada: o objeto não fica preso lá (Story 6.6).
+			if not entry.mission_found and is_map_open(mission.map_id, data):
 				return MissionStatus.WAITING
 		MissionScript.Kind.LUTAR:
 			if data.calendar == null or entry.mission_fight_day == data.calendar.day:
@@ -160,6 +162,17 @@ func mission_status(npc: NpcData, data: PlayerData = null) -> MissionStatus:
 			if data.calendar.period == CalendarState.Period.NOITE:
 				return MissionStatus.NIGHT
 	return MissionStatus.READY
+
+
+## O mapa ainda pode ser visitado? A escola sempre; uma região, até o último dia
+## dela. Quem mora numa região fechada não pode mais ser visto, e o objeto de
+## missão deixado lá vem com a escola (Story 6.6).
+func is_map_open(map_id: StringName, data: PlayerData = null) -> bool:
+	data = _resolve(data)
+	var region := ContentDB.region(map_id) if map_id != NpcData.MAP_SCHOOL else null
+	if region == null or data == null or data.calendar == null:
+		return true
+	return RegionScheduleScript.is_open(region, data.calendar.day)
 
 
 ## O objeto da missão de pegar está esperando no mapa?

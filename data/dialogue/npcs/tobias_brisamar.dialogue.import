@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=18
+type="Resource"
+uid="uid://clqynb4slseil"
+path="res://.godot/imported/tobias_brisamar.dialogue-535959e640c80f2321340a7c3d051ab6.tres"
+
+[deps]
+
+source_file="res://data/dialogue/npcs/tobias_brisamar.dialogue"
+dest_files=["res://.godot/imported/tobias_brisamar.dialogue-535959e640c80f2321340a7c3d051ab6.tres"]
+
+[params]
+
+defaults=true

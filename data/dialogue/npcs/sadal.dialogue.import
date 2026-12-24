@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=18
+type="Resource"
+uid="uid://c0vyx3cha0hsc"
+path="res://.godot/imported/sadal.dialogue-c9b781f302a0e4c90cacc3edea2c076d.tres"
+
+[deps]
+
+source_file="res://data/dialogue/npcs/sadal.dialogue"
+dest_files=["res://.godot/imported/sadal.dialogue-c9b781f302a0e4c90cacc3edea2c076d.tres"]
+
+[params]
+
+defaults=true

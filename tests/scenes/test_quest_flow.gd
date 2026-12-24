@@ -118,7 +118,7 @@ func _walk_to(region: Node2D, cell: Vector2i) -> void:
 func test_villagers_show_the_marks_and_update_by_signal() -> void:
 	var region := _region()
 	assert_int(_villager(region, &"fisher").quest_mark()).is_equal(Quests.Interaction.OFFER)
-	assert_int(_villager(region, &"xama").quest_mark()).is_equal(Quests.Interaction.NONE)
+	assert_int(_villager(region, &"bridge").quest_mark()).is_equal(Quests.Interaction.NONE)
 	Quests.accept(WATER)
 	assert_int(_villager(region, &"fisher").quest_mark()).is_equal(Quests.Interaction.NONE)
 	_player.inventory.add_item(ContentDB.item(&"agua_de_coco"), 3)
@@ -128,7 +128,7 @@ func test_villagers_show_the_marks_and_update_by_signal() -> void:
 
 func test_offer_decline_accept_remind_and_the_usual_lines_without_a_quest() -> void:
 	var region := _region()
-	await _talk(region, &"xama")
+	await _talk(region, &"bridge")
 	assert_array(_options()).is_equal(["OK"])
 	await _press()
 	await _talk(region, &"fisher")
