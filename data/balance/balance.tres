@@ -97,3 +97,5 @@ enemy_step_delay_sec = 0.6
 fog_reveal_radius = 7
 nest_refill_days = 7
 wild_female_chance = 0.5
+charm_dc_base = 12
+charm_dc_per_level = 0.5

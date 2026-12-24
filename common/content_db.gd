@@ -241,7 +241,9 @@ func school_events() -> Array[SchoolEventData]:
 ## inicial. Vazio = tudo certo.
 func validate(dir: String = "") -> PackedStringArray:
 	if dir != "":
-		return validate_kind(dir, "CreatureData")
+		var dir_errors := validate_kind(dir, "CreatureData")
+		dir_errors.append_array(validate_rivals(dir))
+		return dir_errors
 	var errors := validate_kind(SPECIES_DIR, "CreatureData")
 	errors.append_array(validate_kind(RACES_DIR, "RaceData"))
 	errors.append_array(validate_kind(CLASSES_DIR, "StudentClassData"))
@@ -252,9 +254,37 @@ func validate(dir: String = "") -> PackedStringArray:
 	errors.append_array(validate_kind(LESSONS_DIR, "LessonData"))
 	errors.append_array(validate_kind(SCHOOL_EVENTS_DIR, "SchoolEventData"))
 	errors.append_array(validate_lesson_skills(LESSONS_DIR))
+	errors.append_array(validate_rivals(SPECIES_DIR))
 	errors.append_array(validate_shared_ids(ITEMS_DIR, ADORNMENTS_DIR))
 	errors.append_array(validate_class_skills(CLASSES_DIR))
 	errors.append_array(validate_ecosystems(REGIONS_DIR))
+	return errors
+
+
+## Rivalidade (Story 5.4): o rival existe na pasta, não é a própria espécie, não
+## se repete e também aponta de volta (senão a troca de lado dependeria de qual
+## das duas foi olhada). Precisa da pasta inteira, por isso fica fora do
+## validate_kind.
+func validate_rivals(dir: String) -> PackedStringArray:
+	var errors := PackedStringArray()
+	var found := {}  ## StringName -> CreatureData
+	for path in _resource_paths(dir):
+		var res := load(path)
+		if res is CreatureData:
+			found[StringName(_id_of(path))] = res
+	for id: StringName in found:
+		var seen := {}
+		for rival: StringName in found[id].rivals:
+			if seen.has(rival):
+				errors.append("especie '%s' com rival '%s' repetido" % [id, rival])
+				continue
+			seen[rival] = true
+			if rival == id:
+				errors.append("especie '%s' e' rival de si mesma" % id)
+			elif not found.has(rival):
+				errors.append("especie '%s' com rival '%s' que nao existe" % [id, rival])
+			elif not found[rival].rivals.has(id):
+				errors.append("especie '%s' com rival '%s', que nao a tem como rival" % [id, rival])
 	return errors
 
 
@@ -520,7 +550,10 @@ func _skill_errors(id: String, skill: StudentSkillData) -> PackedStringArray:
 		errors.append("skill '%s' ativa sem efeito" % id)
 	if skill.damage_die != 0 and not VALID_DICE.has(skill.damage_die):
 		errors.append("skill '%s' com dado de dano %d (use d2, d4, d6, d8, d10, d12 ou d20)" % [id, skill.damage_die])
-	var uses_attribute := skill.effect == StudentSkillData.Effect.ATAQUE or skill.effect == StudentSkillData.Effect.DEFESA_OPOSTA
+	var uses_attribute := skill.effect == StudentSkillData.Effect.ATAQUE or skill.effect == StudentSkillData.Effect.DEFESA_OPOSTA or skill.effect == StudentSkillData.Effect.AUXILIO
+	## Story 5.4: o auxílio é pedido pelo Intervir; como reação não há gatilho.
+	if skill.effect == StudentSkillData.Effect.AUXILIO and skill.kind == StudentSkillData.Kind.REACAO:
+		errors.append("skill '%s' de auxilio como reacao (nao implementado)" % id)
 	if uses_attribute and not CombatAttributes.AttributeType.values().has(skill.attack_attribute):
 		errors.append("skill '%s' com atributo de ataque invalido %d" % [id, skill.attack_attribute])
 	## Story 2.5: a penalidade de acerto rola um dado real.

@@ -19,6 +19,10 @@ extends Resource
 ## (o save não o grava); é @export só para o duplicate() o levar.
 enum Sex { NONE, MALE, FEMALE }
 @export var sex: Sex = Sex.NONE
+## Ids das espécies rivais (Story 5.4, FR23): numa luta selvagem com duas delas
+## presentes, uma passa para o lado do jogador. A rivalidade é recíproca (o
+## ContentDB acusa se não for). Vazio = sem rival.
+@export var rivals: Array[StringName] = []
 ## Clima em que o ovo choca fora da incubadora (Story 3.2, FR28). -1 = só na
 ## incubadora. Ainda não há sistema de clima: só -1 é válido no conteúdo.
 @export var hatch_climate: int = -1

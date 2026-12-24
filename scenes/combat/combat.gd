@@ -279,6 +279,9 @@ var student: StudentData
 ## A luta de treino da escola não dá XP às criaturas: elas crescem explorando.
 ## Quem monta a luta ajusta antes do start_combat.
 var grants_creature_xp := true
+## Luta contra selvagens (Story 5.4): quem monta liga antes do start_combat,
+## como o `student`. Só nela há ajudante (ver CombatState.wild_fight).
+var wild_fight := false
 ## Painel do aluno (canto inferior direito); só existe com aluno.
 var _student_panel: Node
 ## Menu do Intervir (Story 2.4), ao lado do painel; só existe com aluno.
@@ -337,6 +340,7 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 	## Feature ainda não sincronizada em rede: fora do solo a luta fica sem aluno.
 	state.student = student if network_mode == "local" else null
 	state.student_action_available.clear()
+	state.wild_fight = wild_fight
 	## Repertório travado durante a luta (Story 2.6, FR20): as ativas não mudam.
 	if state.student != null:
 		_locked_student = state.student
@@ -431,6 +435,8 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 		u.is_defending = false
 	## Rodada 1: acende a ação do aluno (as próximas vêm do start_new_round).
 	controller.begin_first_round()
+	## Story 5.4: a rival muda de lado antes do primeiro turno.
+	controller.apply_rivalry()
 	controller.start_next_turn()
 
 ## Funcao pura (static) pra' facilitar teste: primeira criatura com vida, ou
@@ -448,6 +454,9 @@ func _build_ui() -> void:
 	background.color = Color(0.08, 0.08, 0.09, 1.0)
 	background.anchor_right = 1.0
 	background.anchor_bottom = 1.0
+	## Fundo em -2 e tabuleiro em -1: o ícone com crista ou cauda sobe um nível
+	## (z 0) sem passar por cima dos menus e painéis, que vêm depois na árvore.
+	background.z_index = -2
 	add_child(background)
 
 	## Ambiente de luz (addon Lit, ver addons/lit) proprio do combate — mais
@@ -490,6 +499,7 @@ func _build_ui() -> void:
 	grid_viewport.position = grid_origin_screen
 	grid_viewport.custom_minimum_size = _viewport_size
 	grid_viewport.clip_contents = true
+	grid_viewport.z_index = -1
 	add_child(grid_viewport)
 
 	grid_container = Control.new()
@@ -524,6 +534,16 @@ func _build_ui() -> void:
 		marker.visible = false
 		grid_container.add_child(marker)
 		cell_markers[pos] = marker
+
+		## Base da ajudante (Story 5.4): um losango por baixo do ícone, que muda a
+		## silhueta sem cobrir a crista nem a cauda.
+		var ally_base := Polygon2D.new()
+		ally_base.name = "AllyBase"
+		ally_base.polygon = _ally_base_points()
+		ally_base.material = LitReceiver.shared_material()
+		ally_base.show_behind_parent = true
+		ally_base.visible = false
+		marker.add_child(ally_base)
 
 		## O botao e' sempre invisivel (nao desenha nada em nenhum estado) —
 		## so' existe pra capturar clique/arrasto/hover (tooltip). Todo o
@@ -761,8 +781,10 @@ func _student_menu_options() -> Array:
 			reason = "COMBAT.STUDENT.REASON_NO_ALLY"
 		elif skill.effect == StudentSkillData.Effect.CURA_PERCENTUAL and CombatController.student_heal_target_full(ally):
 			reason = "COMBAT.STUDENT.REASON_FULL_HP"
+		elif skill.effect == StudentSkillData.Effect.AUXILIO:
+			reason = controller.charm_block_reason()
 		var option := _student_option(skill_id, label, reason, {"action": CombatController.STUDENT_SKILL, "skill_id": skill_id}, _student_resource_name(skill))
-		if skill.effect == StudentSkillData.Effect.ATAQUE:
+		if skill.effect == StudentSkillData.Effect.ATAQUE or skill.effect == StudentSkillData.Effect.AUXILIO:
 			option["targets"] = enemies
 		options.append(option)
 
@@ -1019,7 +1041,7 @@ const CAMERA_PAN_SPEED := 480.0  ## pixels/segundo, teclas de seta/WASD (ui_left
 ## movimento (ver _start_press) — olhar/zoomar/arrastar a camera funciona
 ## sempre, em qualquer turno (ver _process/_on_cell_raw_input).
 func _is_local_player_turn() -> bool:
-	if current_unit == null or current_unit.team != TEAM_PLAYER:
+	if current_unit == null or not CombatState.is_player_creature(current_unit):
 		return false
 	if network_mode == "local":
 		return true
@@ -1194,6 +1216,16 @@ func _diamond_points(hw: float, hh: float) -> PackedVector2Array:
 	])
 
 const MARKER_SIZE := 11.0
+## Cores da ajudante (Story 5.4): dourado, longe do azul e do vermelho.
+const ALLY_CELL_COLOR := Color(1.0, 0.85, 0.35)
+const ALLY_MARKER_COLOR := Color(0.95, 0.68, 0.0)
+const ALLY_BASE_COLOR := Color(1.0, 0.97, 0.82)
+
+
+## Losango mais largo que o ícone, meio por baixo dele, sem sair da célula.
+func _ally_base_points() -> PackedVector2Array:
+	var s := MARKER_SIZE
+	return PackedVector2Array([Vector2(-s * 1.95, s * 0.75), Vector2(0, -s * 0.1), Vector2(s * 1.95, s * 0.75), Vector2(0, s * 1.45)])
 
 ## O quadrado da unidade, com o sexo na silhueta (Story 5.3): nada de texto nem
 ## só cor. Sem sexo, o quadrado de sempre.
@@ -1368,11 +1400,11 @@ func _on_turn_ready(unit: CombatUnit, first: bool) -> void:
 	else:
 		_show_waiting_message()
 
-## Inimigo no solo, ou unidade sem dono numa partida em rede (o monstro
-## selvagem na luta coop): só o HOST roda a IA dela.
+## Inimigo (e a ajudante) no solo, ou unidade sem dono numa partida em rede (o
+## monstro selvagem na luta coop): só o HOST roda a IA dela.
 func _is_ai_controlled(unit: CombatUnit) -> bool:
 	if network_mode == "local":
-		return unit.team == TEAM_ENEMY
+		return unit.team == TEAM_ENEMY or unit.is_helper
 	return not unit_owner_peer.has(unit) and network_mode == "host"
 
 func _on_turn_ending(_unit: CombatUnit) -> void:
@@ -1574,6 +1606,10 @@ func _check_victory() -> bool:
 		## como vitoria com XP, como sempre foi.
 		outcome = Outcome.VITORIA
 		_log("Vitoria!")
+		## Story 5.4: a ajudante vai embora; nada dela fica com o jogador.
+		for unit in state.units:
+			if unit.is_helper and unit.is_alive():
+				_log(tr("COMBAT.ALLY.LOG_LEAVES").format({"name": unit.creature.creature_name}))
 		_apply_victory_xp()
 		for child in action_panel.get_children():
 			child.queue_free()
@@ -1680,7 +1716,7 @@ func _apply_victory_xp() -> void:
 			_award_xp(creature, share)
 	else:
 		for u in units:
-			if u.team == TEAM_PLAYER and u.is_alive():
+			if CombatState.is_player_creature(u) and u.is_alive():
 				_award_xp(u.creature, total_xp)
 
 func _award_xp(creature: CreatureData, amount: int) -> void:
@@ -1748,7 +1784,7 @@ func _compute_highlighted_cells() -> void:
 	if current_unit == null:
 		return
 	if network_mode == "local":
-		if current_unit.team != TEAM_PLAYER:
+		if not CombatState.is_player_creature(current_unit):
 			return
 	elif _get_owner_peer_id(current_unit) != multiplayer.get_unique_id():
 		return
@@ -1771,7 +1807,7 @@ func _compute_highlighted_cells() -> void:
 					continue
 				var within_range := _grid_distance(current_unit.grid_pos, pos) <= max_range
 				var target := _unit_at(pos)
-				if target != null and target.is_alive() and within_range:
+				if target != null and target.is_alive() and within_range and not CombatController.is_helper_friendly_fire(current_unit, target):
 					cell_highlights[pos] = CellHighlight.ATTACK_TARGET
 				elif network_mode == "local" and pending_attack == null and _is_standing_tree(pos) and _grid_distance(current_unit.grid_pos, pos) <= 1:
 					cell_highlights[pos] = CellHighlight.ATTACK_TARGET
@@ -1838,14 +1874,22 @@ func _refresh_grid_ui() -> void:
 		## caida ou tronco extra.
 		marker.visible = true
 		marker.z_index = 0
+		var ally_base := marker.get_node("AllyBase") as Polygon2D
+		ally_base.visible = occupant != null and occupant.is_helper
 		if occupant != null:
 			var base_color := Color(0.45, 0.7, 1.0) if occupant.team == TEAM_PLAYER else Color(1.0, 0.45, 0.45)
+			## A ajudante tem cor própria, nem a do jogador nem a dos inimigos.
+			if occupant.is_helper:
+				base_color = ALLY_CELL_COLOR
 			polygon.color = _apply_highlight_tint(base_color, highlight)
 			marker.polygon = _marker_shape_points(_unit_shape(occupant))
 			## A crista e a cauda passam do losango: por cima das células vizinhas.
 			if occupant.creature.sex != CreatureData.Sex.NONE:
 				marker.z_index = 1
 			marker.color = Color(0.15, 0.4, 0.95) if occupant.team == TEAM_PLAYER else Color(0.85, 0.15, 0.15)
+			if occupant.is_helper:
+				marker.color = ALLY_MARKER_COLOR
+				ally_base.color = ALLY_BASE_COLOR
 		else:
 			match terrain_obstacles.get(pos, ""):
 				## Pedra fica com uma cor bem distinta (marrom-acinzentado) de
@@ -1887,10 +1931,12 @@ func _refresh_grid_ui() -> void:
 			polygon.color = polygon.color.darkened(1.0 - vision_factor)
 			if marker.visible:
 				marker.color = marker.color.darkened(1.0 - vision_factor)
+				## A base escurece só pela metade: no escuro ela ainda muda a silhueta.
+				ally_base.color = ally_base.color.darkened((1.0 - vision_factor) * 0.5)
 
 	if current_unit != null:
 		turn_label.text = tr("COMBAT.HUD.TURN").format({"name": current_unit.creature.creature_name, "side": _side_name(current_unit)})
-		if current_unit.team == TEAM_PLAYER:
+		if CombatState.is_player_creature(current_unit):
 			_hud_tracked_unit = current_unit
 
 	_refresh_hp_bar()
@@ -1922,8 +1968,10 @@ func _refresh_hp_bar() -> void:
 		"current": vida.current_value, "max": vida.max_value})
 
 
-## "Jogador" ou "Inimigo", como a HUD e a inspeção chamam o lado da unidade.
+## "Jogador", "Aliado" ou "Inimigo", como a HUD e a inspeção chamam o lado da unidade.
 func _side_name(unit: CombatUnit) -> String:
+	if unit.is_helper:
+		return tr("COMBAT.HUD.SIDE_ALLY")
 	return tr("COMBAT.HUD.SIDE_PLAYER") if unit.team == TEAM_PLAYER else tr("COMBAT.HUD.SIDE_ENEMY")
 
 
@@ -1954,7 +2002,7 @@ func _show_main_action_menu() -> void:
 		return
 	for child in main_action_menu.get_children():
 		child.queue_free()
-	if current_unit == null or current_unit.team != TEAM_PLAYER or _awaiting_forced_swap:
+	if current_unit == null or not CombatState.is_player_creature(current_unit) or _awaiting_forced_swap:
 		return
 
 	var attack_btn := Button.new()
@@ -2208,7 +2256,7 @@ func _on_cell_pressed(pos: Vector2i) -> void:
 	if current_unit == null:
 		return
 	if network_mode == "local":
-		if current_unit.team != TEAM_PLAYER:
+		if not CombatState.is_player_creature(current_unit):
 			return
 	elif _get_owner_peer_id(current_unit) != multiplayer.get_unique_id():
 		return
@@ -2232,6 +2280,10 @@ func _on_cell_pressed(pos: Vector2i) -> void:
 		"target_attack":
 			var target := _unit_at(pos)
 			if target != null and target.is_alive() and target != current_unit:
+				if CombatController.is_helper_friendly_fire(current_unit, target):
+					## A mira continua aberta: é só escolher outra criatura.
+					_log(tr("COMBAT.ALLY.NO_ATTACK").format({"name": target.creature.creature_name}))
+					return
 				var max_range := pending_attack.range_squares if pending_attack != null else 1
 				if _grid_distance(current_unit.grid_pos, pos) > max_range:
 					_log("Alvo fora de alcance.")

@@ -48,6 +48,17 @@ func test_validator_flags_bad_duplicate_and_wrong_type() -> void:
 	assert_str(text).contains("nao_criatura.tres' nao e' uma especie")
 
 
+## Story 5.4: rival que não existe, a própria espécie, repetido ou sem volta.
+func test_validator_checks_rivals() -> void:
+	var errors := ContentDB.validate("res://tests/fixtures/content/species_rivals/")
+	var text := "\n".join(errors)
+	assert_str(text).contains("especie 'rival_de_si' e' rival de si mesma")
+	assert_str(text).contains("especie 'rival_fantasma' com rival 'nao_existe' que nao existe")
+	assert_str(text).contains("especie 'sem_volta' com rival 'mudo', que nao a tem como rival")
+	assert_str(text).contains("especie 'repetido' com rival 'par_c' repetido")
+	assert_int(errors.size()).is_equal(4)
+
+
 func test_validate_ids_flags_missing() -> void:
 	var errors := ContentDB.validate_ids([&"slime", &"fantasma"], "teste")
 	assert_int(errors.size()).is_equal(1)
@@ -85,7 +96,7 @@ func test_validator_checks_classes() -> void:
 # --- Skills do aluno (Story 2.4) ---
 
 func test_student_skills_are_registered_with_gdd_values() -> void:
-	assert_array(ContentDB.student_skill_ids()).is_equal([&"ataque_rapido", &"atrapalhar", &"cura_rapida", &"defesa_rapida"])
+	assert_array(ContentDB.student_skill_ids()).is_equal([&"apaziguar", &"ataque_rapido", &"atrapalhar", &"cura_rapida", &"defesa_rapida"])
 	var cura: StudentSkillData = ContentDB.student_skill(&"cura_rapida")
 	assert_int(cura.kind).is_equal(StudentSkillData.Kind.ATIVA)
 	assert_int(cura.effect).is_equal(StudentSkillData.Effect.CURA_PERCENTUAL)

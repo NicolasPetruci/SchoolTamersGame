@@ -90,7 +90,7 @@ func take_post_command_options() -> Dictionary:
 		return found
 	for entry in pending:
 		var attacker := entry.ctx.get("attacker") as CombatUnit
-		if attacker == null or not attacker.is_alive():
+		if attacker == null or not attacker.is_alive() or attacker.team == CombatState.TEAM_PLAYER:
 			continue
 		_add_options(found, entry.trigger, entry.ctx)
 	return found
@@ -99,6 +99,13 @@ func take_post_command_options() -> Dictionary:
 ## Acertos seguidos que `unit` tem na aliada agora (para os testes).
 func streak_of(unit: CombatUnit) -> int:
 	return int(_hit_streak.get(unit, {}).get("count", 0))
+
+
+## `unit` mudou de lado (Story 5.4): a sequência de acertos dela e os gatilhos
+## anotados contra ela deixam de valer.
+func forget(unit: CombatUnit) -> void:
+	_hit_streak.erase(unit)
+	_pending = _pending.filter(func(entry: Dictionary) -> bool: return entry.ctx.get("attacker") != unit)
 
 
 func _add_options(found: Dictionary, trigger: StringName, ctx: Dictionary) -> void:
@@ -113,7 +120,8 @@ func _add_options(found: Dictionary, trigger: StringName, ctx: Dictionary) -> vo
 static func _enemy_on_ally(ctx: Dictionary) -> bool:
 	var attacker := ctx.get("attacker") as CombatUnit
 	var target := ctx.get("target") as CombatUnit
-	return attacker != null and target != null and attacker.team != CombatState.TEAM_PLAYER and target.team == CombatState.TEAM_PLAYER
+	## Golpe na ajudante (Story 5.4) não dispara reação: só na criatura do jogador.
+	return attacker != null and target != null and attacker.team != CombatState.TEAM_PLAYER and CombatState.is_player_creature(target)
 
 
 func _on_attack_missed(ctx: Dictionary) -> void:

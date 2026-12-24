@@ -317,6 +317,18 @@ func test_the_debug_fight_still_works_and_losing_it_does_not_faint() -> void:
 	assert_array(_calls).is_empty()
 
 
+## Story 5.4: só o encontro com selvagens aceita ajudante; a luta de debug não.
+func test_only_the_wild_encounter_accepts_a_helper() -> void:
+	var region := _region()
+	region.combat_scene = _stub_combat()
+	_step(region)
+	assert_bool(_combat(region).wild_fight).is_true()
+	_end_fight(region, CombatScript.Outcome.FUGA)
+	region._start_debug_combat()
+	var debug: CanvasLayer = region.get_children().filter(func(n: Node) -> bool: return n is CombatScript and n.name != "Old")[0]
+	assert_bool(debug.wild_fight).is_false()
+
+
 ## Cena de luta de teste: parada, ou que acaba na hora com `outcome`.
 func _stub_combat(outcome: int = -1) -> PackedScene:
 	var combat: CanvasLayer = auto_free(StubCombat.new())

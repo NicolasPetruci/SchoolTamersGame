@@ -107,8 +107,24 @@ func test_ensure_schedule_teaches_one_unknown_skill() -> void:
 		assert_str(ContentDB.lesson(with_skill[0].lesson_id).skill_id).is_equal(with_skill[0].skill_id)
 
 
+## Story 5.4: com 5 aulas de skill, a grade segue com uma por semana e as 5 saem.
+func test_every_week_has_one_of_the_five_skill_lessons() -> void:
+	var seen := {}
+	for seed_value in 80:
+		data.calendar = CalendarState.new()
+		LessonService.ensure_schedule(data, _rng(seed_value))
+		assert_int(data.calendar.lessons.size()).is_equal(ScheduleGenerator.LESSONS_PER_WEEK)
+		var with_skill := data.calendar.lessons.filter(func(l: ScheduledLesson) -> bool: return l.skill_id != &"")
+		assert_int(with_skill.size()).is_equal(1)
+		seen[with_skill[0].skill_id] = with_skill[0].lesson_id
+		assert_bool(data.calendar.lessons.any(func(l: ScheduledLesson) -> bool:
+			return ContentDB.lesson(l.lesson_id).activity == LessonData.Activity.TREINO)).is_true()
+	assert_int(seen.size()).is_equal(5)
+	assert_str(String(seen[&"apaziguar"])).is_equal("psicologia")
+
+
 func test_ensure_schedule_skips_known_skills() -> void:
-	data.student.known_skills.assign([&"cura_rapida", &"atrapalhar", &"ataque_rapido"])
+	data.student.known_skills.assign([&"cura_rapida", &"atrapalhar", &"ataque_rapido", &"apaziguar"])
 	for seed_value in 20:
 		data.calendar = CalendarState.new()
 		LessonService.ensure_schedule(data, _rng(seed_value))
@@ -123,7 +139,7 @@ func test_ensure_schedule_has_no_skill_lesson_without_student_or_when_all_known(
 	assert_int(data.calendar.lessons.filter(func(l: ScheduledLesson) -> bool: return l.skill_id != &"").size()).is_equal(0)
 	data = PlayerData.new()
 	data.student = StudentData.new()
-	data.student.known_skills.assign([&"cura_rapida", &"atrapalhar", &"ataque_rapido", &"defesa_rapida"])
+	data.student.known_skills.assign([&"cura_rapida", &"atrapalhar", &"ataque_rapido", &"defesa_rapida", &"apaziguar"])
 	LessonService.ensure_schedule(data, _rng(1))
 	assert_int(data.calendar.lessons.filter(func(l: ScheduledLesson) -> bool: return l.skill_id != &"").size()).is_equal(0)
 
@@ -373,3 +389,25 @@ func test_decline_event_marks_done_without_items() -> void:
 	assert_bool(LessonService.take_event(data, event)).is_false()
 	LessonService.decline_event(null)
 	assert_bool(LessonService.take_event(data, null)).is_false()
+
+
+# --- Apaziguar (Story 5.4) ---
+
+const APAZIGUAR_SAVE_DIR := "user://test_apaziguar_save"
+
+
+func test_psychology_teaches_apaziguar_and_it_survives_the_save() -> void:
+	assert_str(String(ContentDB.lesson(&"psicologia").skill_id)).is_equal("apaziguar")
+	var result := LessonService.complete(data, _scheduled(&"psicologia", &"apaziguar"), LessonData.QUESTION_COUNT, false, _rng(1))
+	assert_bool(result["learned"]).is_true()
+	assert_array(data.student.active_skill_ids()).contains([&"apaziguar"])
+	var service := SaveService.new(APAZIGUAR_SAVE_DIR)
+	assert_bool(service.write(1, data, Vector2.ZERO)).is_true()
+	var loaded: Dictionary = service.read(1)
+	assert_bool(loaded.ok).is_true()
+	var student: StudentData = loaded.value.player_data.student
+	assert_array(student.known_skills).contains([&"apaziguar"])
+	assert_array(student.active_skill_ids()).contains([&"apaziguar"])
+	for file in DirAccess.get_files_at(APAZIGUAR_SAVE_DIR):
+		DirAccess.remove_absolute("%s/%s" % [APAZIGUAR_SAVE_DIR, file])
+	DirAccess.remove_absolute(APAZIGUAR_SAVE_DIR)

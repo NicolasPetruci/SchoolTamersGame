@@ -466,6 +466,8 @@ func _start_solo_combat(species_id: StringName, extras_pool: Array[StringName], 
 		enemy_team.append(wild_monster.creature.duplicate(true))
 	_prepare_enemy_team(enemy_team)
 	combat.student = _current_student()
+	## Story 5.4: só o encontro com selvagens aceita ajudante.
+	combat.wild_fight = true
 	combat.start_combat(player_team, enemy_team)
 	return combat
 

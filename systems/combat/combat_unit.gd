@@ -7,6 +7,11 @@ var grid_pos: Vector2i = Vector2i.ZERO
 var initiative: int = 0
 var has_fled: bool = false
 
+## Selvagem que passou para o lado do jogador (Story 5.4). `team` fica igual ao
+## do jogador (ela mira e é mirada como aliada), mas NÃO é a criatura dele: não
+## conta no fim da luta, na cura, na bolsa, nas reações, na sinergia nem no XP.
+var is_helper: bool = false
+
 ## Raio (em celulas) de visao limpa em combate — parte do sistema de visao/
 ## tocha (ver player.gd:TORCH_ITEM e CombatArena.VISION_DIM_BAND/
 ## VISION_DARK_BAND/vision_factor). So' usado pras unidades do
