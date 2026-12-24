@@ -174,7 +174,7 @@ func test_cues_in_number_order_and_rotation() -> void:
 ## Nível ainda sem conversa escrita usa a do anterior, para o NPC não ficar mudo.
 func test_level_without_conversations_uses_the_one_below() -> void:
 	var npc := ContentDB.npc(TEO)
-	assert_str(DialogueCatalog.cue_at(npc, 5, 1)).is_equal("n1_2")
+	assert_str(DialogueCatalog.cue_at(npc, 5, 1)).is_equal("n3_2")
 	var empty := npc.duplicate() as NpcData
 	empty.dialogue = DialogueResource.new()
 	assert_str(DialogueCatalog.cue_at(empty, 2, 0)).is_empty()

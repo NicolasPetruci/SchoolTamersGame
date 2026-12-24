@@ -1,0 +1,219 @@
+# Irmã Marina: voz baixa, sonhadora, perguntas que acolhem.
+# Formato: ver systems/social/dialogue_catalog.gd.
+
+~ n1_1
+Marina: Oi... sou a Marina. Cuido das portas e das insônias. [ID:MARINA_LUME_N1_1_A]
+if ambicao == "domador"
+	Marina: Maior domador do mundo... E quando deita, sonha com quê? [ID:MARINA_LUME_N1_1_B_DOM]
+elif ambicao == "militar"
+	Marina: Vida de farda começa cedo. Seu corpo consegue desligar? [ID:MARINA_LUME_N1_1_B_MIL]
+else
+	Marina: Só estudar já cansa bastante, né? Como está sendo? [ID:MARINA_LUME_N1_1_B_OUT]
+Marina: Cama nova é estranha no começo. Você tem dormido? [ID:MARINA_LUME_N1_1_C]
+- Mais ou menos. Vou levando. [#neutra] [ID:MARINA_LUME_N1_1_R1]
+	Marina: Ir levando conta. Se pesar, me chama. [ID:MARINA_LUME_N1_1_R1_A]
+- Pouco. O silêncio daqui é diferente de casa. [#positiva] [ID:MARINA_LUME_N1_1_R2]
+	Marina: É, né... Me conta um barulho de lá? [ID:MARINA_LUME_N1_1_R2_A]
+- Durmo como quiser. Não precisa vigiar, moça. [#negativa] [ID:MARINA_LUME_N1_1_R3]
+	Marina: Não vigio. Só deixo a luz do corredor. [ID:MARINA_LUME_N1_1_R3_A]
+=> END
+
+~ n1_2
+if raca == "fada"
+	Marina: Outra fada! Suas asas também coçam antes da chuva? [ID:MARINA_LUME_N1_2_A_FAD]
+elif raca == "elfo"
+	Marina: Elfos às vezes passam a noite em claro, pensando. [ID:MARINA_LUME_N1_2_A_ELF]
+elif raca == "orc"
+	Marina: Tem cama reforçada no fim do corredor, se quiser. [ID:MARINA_LUME_N1_2_A_ORC]
+elif raca == "goblinoide"
+	Marina: Goblinoide enxerga bem no escuro? Que companhia boa. [ID:MARINA_LUME_N1_2_A_GOB]
+else
+	Marina: Senta um pouco. A almofada azul é a melhor. [ID:MARINA_LUME_N1_2_A_OUT]
+Marina: Colei estrelas de papel no teto do corredor. Viu? [ID:MARINA_LUME_N1_2_B]
+Marina: Uma caiu hoje. Onde você colaria de volta? [ID:MARINA_LUME_N1_2_C]
+- Jogava fora. É só papel, né? [#negativa] [ID:MARINA_LUME_N1_2_R1]
+	Marina: É papel... Guardo no bolso. Ela não se ofende. [ID:MARINA_LUME_N1_2_R1_A]
+- Em cima da porta de quem anda triste. [#positiva] [ID:MARINA_LUME_N1_2_R2]
+	Marina: Ah... que lindo. Vou pensar bem em qual. [ID:MARINA_LUME_N1_2_R2_A]
+- No mesmo lugar de antes, eu acho. [#neutra] [ID:MARINA_LUME_N1_2_R3]
+	Marina: No mesmo lugar. Tem sossego nisso também. [ID:MARINA_LUME_N1_2_R3_A]
+=> END
+
+~ n1_3
+if raca == "humano"
+	Marina: Tem gente humana que só dorme com a janela aberta. [ID:MARINA_LUME_N1_3_A_HUM]
+elif raca == "anao"
+	Marina: Anões gostam de teto baixo? Seu beliche é o debaixo. [ID:MARINA_LUME_N1_3_A_ANA]
+elif raca == "amaldicoado"
+	Marina: Se alguém cochichar sobre você, pode me contar. [ID:MARINA_LUME_N1_3_A_AMA]
+elif raca == "semi_criatura"
+	Marina: Seus ouvidos pegam tudo, né? Arrumei um protetor. [ID:MARINA_LUME_N1_3_A_SEM]
+else
+	Marina: Gosto de saber quem mora atrás de cada porta. [ID:MARINA_LUME_N1_3_A_OUT]
+Marina: Alguém chora baixinho no corredor, às vezes. Acontece. [ID:MARINA_LUME_N1_3_B]
+Marina: Se fosse no seu quarto, o que você faria? [ID:MARINA_LUME_N1_3_C]
+- Chamaria você. Você saberia o que dizer. [#neutra] [ID:MARINA_LUME_N1_3_R1]
+	Marina: Posso ir. Nem sempre sei, mas vou. [ID:MARINA_LUME_N1_3_R1_A]
+- Fingia que dormia. Cada um com seus problemas. [#negativa] [ID:MARINA_LUME_N1_3_R2]
+	Marina: Acontece de fingir. A pessoa percebe, sabe... [ID:MARINA_LUME_N1_3_R2_A]
+- Perguntaria se quer companhia, sem forçar. [#positiva] [ID:MARINA_LUME_N1_3_R3]
+	Marina: Sem forçar. Você entendeu o jeito certo. [ID:MARINA_LUME_N1_3_R3_A]
+=> END
+
+~ n2_1
+Marina: Posso te contar uma coisa? Eu também não durmo. [ID:MARINA_LUME_N2_1_A]
+if ambicao == "domador"
+	Marina: Fico imaginando plateias. Você ensaia vitórias de olhos fechados? [ID:MARINA_LUME_N2_1_B_DOM]
+elif ambicao == "militar"
+	Marina: Ronda me lembra sentinela. Cansa estar sempre alerta, né? [ID:MARINA_LUME_N2_1_B_MIL]
+else
+	Marina: Fico relendo o dia, como quem revisa caderno. [ID:MARINA_LUME_N2_1_B_OUT]
+Marina: Na minha vila, a maré embalava. Aqui só tem vento. [ID:MARINA_LUME_N2_1_C]
+- Posso imitar a maré. Sai meio torta. [#positiva] [ID:MARINA_LUME_N2_1_R1]
+	Marina: Faz... Nossa, saiu horrível. Adorei. De novo? [ID:MARINA_LUME_N2_1_R1_A]
+- Uma hora a gente acostuma com o vento. [#neutra] [ID:MARINA_LUME_N2_1_R2]
+	Marina: Talvez. Já faz um tempo que tento... [ID:MARINA_LUME_N2_1_R2_A]
+- Saudade não adianta. A Maré ficou lá. [#negativa] [ID:MARINA_LUME_N2_1_R3]
+	Marina: Ficou. Mas eu a trouxe um pouquinho comigo. [ID:MARINA_LUME_N2_1_R3_A]
+=> END
+
+~ n2_2
+if raca == "fada"
+	Marina: Ainda tenho sal de casa nas asas. E você? [ID:MARINA_LUME_N2_2_A_FAD]
+elif raca == "elfo"
+	Marina: Você deve ter lembranças muito compridas. Alguma dói? [ID:MARINA_LUME_N2_2_A_ELF]
+elif raca == "orc"
+	Marina: Orcs cantam para ninar, me contaram. É verdade? [ID:MARINA_LUME_N2_2_A_ORC]
+elif raca == "goblinoide"
+	Marina: Fecham a bolsa perto de você? Vi. Não gostei. [ID:MARINA_LUME_N2_2_A_GOB]
+else
+	Marina: Todo mundo traz alguma coisa de casa escondida. [ID:MARINA_LUME_N2_2_A_OUT]
+Marina: Eu queria contar histórias em vez de dar bronca. [ID:MARINA_LUME_N2_2_B]
+Marina: Toque de recolher vira castigo. Como seria melhor? [ID:MARINA_LUME_N2_2_C]
+- Sem toque nenhum. Regra só atrapalha. [#negativa] [ID:MARINA_LUME_N2_2_R1]
+	Marina: Sem ele, quem precisa descansar não descansa... [ID:MARINA_LUME_N2_2_R1_A]
+- Uma história curta antes de apagar as luzes. [#positiva] [ID:MARINA_LUME_N2_2_R2]
+	Marina: Você viria ouvir? Começo pela do peixe-lanterna. [ID:MARINA_LUME_N2_2_R2_A]
+- Avisando um pouco antes, já ajuda. [#neutra] [ID:MARINA_LUME_N2_2_R3]
+	Marina: Um aviso com jeito. Isso eu consigo. [ID:MARINA_LUME_N2_2_R3_A]
+=> END
+
+~ n2_3
+if raca == "humano"
+	Marina: Carta de casa costuma tirar o sono. Chegou alguma? [ID:MARINA_LUME_N2_3_A_HUM]
+elif raca == "anao"
+	Marina: Ouvi falar que anão guarda mágoa em silêncio. Guarda? [ID:MARINA_LUME_N2_3_A_ANA]
+elif raca == "amaldicoado"
+	Marina: Chamam de maldição. Eu pergunto como você chama. [ID:MARINA_LUME_N2_3_A_AMA]
+elif raca == "semi_criatura"
+	Marina: Tem dia em que parece não ser de lugar nenhum? [ID:MARINA_LUME_N2_3_A_SEM]
+else
+	Marina: Pode ficar em silêncio aqui. Também é conversa. [ID:MARINA_LUME_N2_3_A_OUT]
+Marina: Anoto os sonhos para não perder. Os meus somem. [ID:MARINA_LUME_N2_3_B]
+Marina: Qual sonho seu você não queria esquecer? [ID:MARINA_LUME_N2_3_C]
+- Não lembro de nenhum agora. [#neutra] [ID:MARINA_LUME_N2_3_R1]
+	Marina: Tudo bem. Eles voltam quando ninguém chama. [ID:MARINA_LUME_N2_3_R1_A]
+- Um com minha casa, todo mundo na mesa. [#positiva] [ID:MARINA_LUME_N2_3_R2]
+	Marina: Que mesa cheia... Quem sentava do seu lado? [ID:MARINA_LUME_N2_3_R2_A]
+- Sonho é bobagem que o sono inventa. [#negativa] [ID:MARINA_LUME_N2_3_R3]
+	Marina: Pode ser. Gosto das bobagens que ele inventa. [ID:MARINA_LUME_N2_3_R3_A]
+=> END
+
+~ n3_1
+Marina: Vem cá, fala baixo. Isso eu não conto fácil. [ID:MARINA_LUME_N3_1_A]
+if ambicao == "domador"
+	Marina: Você vai longe. Quem vai ouvir seu cansaço lá? [ID:MARINA_LUME_N3_1_B_DOM]
+elif ambicao == "militar"
+	Marina: Se virar soldado, leve alguém com quem chorar. [ID:MARINA_LUME_N3_1_B_MIL]
+else
+	Marina: Querer uma vida simples é um sonho bem grande. [ID:MARINA_LUME_N3_1_B_OUT]
+Marina: Escuto todo mundo. Quase ninguém pergunta de mim. [ID:MARINA_LUME_N3_1_C]
+- Você parece dar conta de tudo. [#neutra] [ID:MARINA_LUME_N3_1_R1]
+	Marina: Parece, né... Às vezes só pareço mesmo. [ID:MARINA_LUME_N3_1_R1_A]
+- Então eu pergunto. Como você está, Marina? [#positiva] [ID:MARINA_LUME_N3_1_R2]
+	Marina: Ai... pega um banquinho. A resposta é comprida. [ID:MARINA_LUME_N3_1_R2_A]
+- É o trabalho. Monitora ouve, aluno fala. [#negativa] [ID:MARINA_LUME_N3_1_R3]
+	Marina: É o trabalho, sim. O coração não bate ponto. [ID:MARINA_LUME_N3_1_R3_A]
+=> END
+
+~ n3_2
+if raca == "fada"
+	Marina: Entre fadas não preciso explicar o silêncio. Obrigada. [ID:MARINA_LUME_N3_2_A_FAD]
+elif raca == "elfo"
+	Marina: Daqui a cem anos, lembre deste corredor comigo. [ID:MARINA_LUME_N3_2_A_ELF]
+elif raca == "orc"
+	Marina: Acham que orc não se magoa. Você pode, comigo. [ID:MARINA_LUME_N3_2_A_ORC]
+elif raca == "goblinoide"
+	Marina: Confio a chave do armário de chá a você. [ID:MARINA_LUME_N3_2_A_GOB]
+else
+	Marina: Se um dia a noite apertar, bata duas vezes. [ID:MARINA_LUME_N3_2_A_OUT]
+Marina: Guardo segredos de meio dormitório. Pesa um pouco. [ID:MARINA_LUME_N3_2_B]
+Marina: Como você descansa de uma coisa que não sai? [ID:MARINA_LUME_N3_2_C]
+- Divido o peso sem contar o segredo alheio. [#positiva] [ID:MARINA_LUME_N3_2_R1]
+	Marina: Dizer que pesa... já alivia. Deu certo agora. [ID:MARINA_LUME_N3_2_R1_A]
+- Conta tudo pra alguém e se livra. [#negativa] [ID:MARINA_LUME_N3_2_R2]
+	Marina: Aí deixa de ser segredo. Não consigo, sabe. [ID:MARINA_LUME_N3_2_R2_A]
+- Tento pensar em outra coisa. [#neutra] [ID:MARINA_LUME_N3_2_R3]
+	Marina: Funciona até apagar a luz. Depois ele volta. [ID:MARINA_LUME_N3_2_R3_A]
+=> END
+
+~ n3_3
+if raca == "humano"
+	Marina: Gente comum, dizem. Nunca conheci um sonho comum. [ID:MARINA_LUME_N3_3_A_HUM]
+elif raca == "anao"
+	Marina: Sua lealdade parece pedra. Posso me encostar nela? [ID:MARINA_LUME_N3_3_A_ANA]
+elif raca == "amaldicoado"
+	Marina: Essa marca nunca me tirou o sono. Sua tristeza, sim. [ID:MARINA_LUME_N3_3_A_AMA]
+elif raca == "semi_criatura"
+	Marina: Você cabe aqui do jeito que é. Pode entrar. [ID:MARINA_LUME_N3_3_A_SEM]
+else
+	Marina: Eu reparo quando sua porta fecha devagar demais. [ID:MARINA_LUME_N3_3_A_OUT]
+Marina: Um dia a gente vai embora deste corredor. [ID:MARINA_LUME_N3_3_B]
+Marina: O que você quer que fique das nossas conversas? [ID:MARINA_LUME_N3_3_C]
+- Nada de mais. Escola passa, gente esquece. [#negativa] [ID:MARINA_LUME_N3_3_R1]
+	Marina: Algumas passam... Esta eu vou anotar mesmo assim. [ID:MARINA_LUME_N3_3_R1_A]
+- As partes engraçadas, principalmente. [#neutra] [ID:MARINA_LUME_N3_3_R2]
+	Marina: Combinado. A maré imitada vai na primeira página. [ID:MARINA_LUME_N3_3_R2_A]
+- Que dá para falar do que pesa sem medo. [#positiva] [ID:MARINA_LUME_N3_3_R3]
+	Marina: Fica, sim. Vou passar adiante, porta por porta. [ID:MARINA_LUME_N3_3_R3_A]
+=> END
+
+# Papo: a conversa que não vale pontos.
+~ papo
+if ambicao == "militar"
+	Marina: Descansa o ombro, vai. Depois a gente conversa. [ID:MARINA_LUME_PAPO_A_MIL]
+else
+	Marina: Agora estou contando travesseiros... Volta mais tarde? [ID:MARINA_LUME_PAPO_A_OUT]
+=> END
+
+# Missão de grau 1 -> 2: levar dois sanduíches.
+~ g1_pedido
+Marina: A ronda hoje emenda com a arrumação dos quartos... [ID:MARINA_LUME_G1_PEDIDO_A]
+Marina: Esqueci do lanche de novo. Acontece muito. [ID:MARINA_LUME_G1_PEDIDO_B]
+Marina: Traria dois sanduíches da loja para mim? [ID:MARINA_LUME_G1_PEDIDO_C]
+=> END
+
+~ g1_espera
+Marina: Os sanduíches... quando der. Minha barriga sussurra. [ID:MARINA_LUME_G1_ESPERA_A]
+=> END
+
+~ g1_feito
+Marina: Dois sanduíches... minha barriga agradece bem baixinho. [ID:MARINA_LUME_G1_FEITO_A]
+Marina: Toma chá de ervas. Para as noites compridas. [ID:MARINA_LUME_G1_FEITO_B]
+=> END
+
+# Missão de grau 2 -> 3: achar o caderno de sonhos.
+~ g2_pedido
+Marina: Meu caderno de sonhos sumiu da minha mesa... [ID:MARINA_LUME_G2_PEDIDO_A]
+Marina: Devo ter largado perto da biblioteca, lendo. [ID:MARINA_LUME_G2_PEDIDO_B]
+Marina: Procura para mim? Só não abre, por favor. [ID:MARINA_LUME_G2_PEDIDO_C]
+=> END
+
+~ g2_espera
+Marina: Sem o caderno, os sonhos escapam. Perto da biblioteca... [ID:MARINA_LUME_G2_ESPERA_A]
+=> END
+
+~ g2_feito
+Marina: É ele... e a fita continua na mesma página. [ID:MARINA_LUME_G2_FEITO_A]
+Marina: Você não espiou. Leva estas poções, com carinho. [ID:MARINA_LUME_G2_FEITO_B]
+=> END

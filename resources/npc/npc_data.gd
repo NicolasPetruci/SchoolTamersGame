@@ -9,6 +9,15 @@ const RewardScript := preload("res://resources/npc/friendship_reward_data.gd")
 
 ## Mapa da ilha-escola.
 const MAP_SCHOOL := &"school"
+## Traços que o retrato e o boneco sabem desenhar (Story 6.5): a diferença entre
+## as pessoas tem de estar na forma, não só na cor. Cobrem os 12 NPCs principais.
+const MARKS: Array[StringName] = [
+	&"horns", &"glasses", &"beard", &"mustache", &"scar", &"eyepatch", &"veil",
+	&"pointed_ears", &"long_hair", &"bun", &"quiff", &"cheeks", &"feathers",
+	&"wolf_ears", &"tusks", &"gills", &"crest", &"fairy_wings", &"laurel", &"brooch",
+]
+## Expressões do retrato; vazio = neutra.
+const EXPRESSIONS: Array[StringName] = [&"", &"smile", &"stern", &"gentle", &"dreamy"]
 
 @export var id: StringName = &""
 ## Chave de tradução do nome (ui.csv).
@@ -41,8 +50,10 @@ const MAP_SCHOOL := &"school"
 @export var cloth_color: Color = Color("#7a7a7a")
 @export var skin_color: Color = Color("#e2b48c")
 @export var hair_color: Color = Color("#4a2e22")
-## Traço marcante: &"horns" (chifres), &"glasses" (óculos) ou vazio.
-@export var mark: StringName = &""
+## Traços marcantes (nomes de MARKS), que se combinam.
+@export var marks: Array[StringName] = []
+## Cara do retrato (um nome de EXPRESSIONS).
+@export var expression: StringName = &""
 
 
 ## A missão que sai do nível `level`; null se não há.

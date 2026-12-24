@@ -1,4 +1,4 @@
-# Teo Malaquias, nivel 1: vendedor, bolsista, sempre com uma oferta e uma piada.
+# Teo Malaquias, níveis 1 a 3: vendedor, bolsista, sempre com uma oferta e uma piada.
 # Formato: ver systems/social/dialogue_catalog.gd.
 
 ~ n1_1
@@ -45,7 +45,7 @@ Teo: Compra um número? Juro que o sorteio existe mesmo. [ID:TEO_MALAQUIAS_N1_2_
 
 ~ n1_3
 if raca == "goblinoide"
-	Teo: Um goblinoide! Seu povo inventou o troco errado, né? Brincadeira! [ID:TEO_MALAQUIAS_N1_3_A_GOB]
+	Teo: Um goblinoide! Senta aí. Aqui ninguém confere sua mochila. [ID:TEO_MALAQUIAS_N1_3_A_GOB]
 elif raca == "orc"
 	Teo: Braço de orc! Quer carregar umas caixas? Pago em bala. [ID:TEO_MALAQUIAS_N1_3_A_ORC]
 elif raca == "semi_criatura"
@@ -67,6 +67,130 @@ Teo: Eu estudo depois do turno. O sono que me desculpe. [ID:TEO_MALAQUIAS_N1_3_C
 	Teo: Uau. Falou como quem nunca contou moeda pra comer. [ID:TEO_MALAQUIAS_N1_3_R2_A]
 - Cada um se vira como pode. [#neutra] [ID:TEO_MALAQUIAS_N1_3_R3]
 	Teo: Isso. E eu me viro vendendo. Passa depois, hein. [ID:TEO_MALAQUIAS_N1_3_R3_A]
+=> END
+
+~ n2_1
+Teo: Senta no caixote. Hoje a conversa não tem preço. [ID:TEO_MALAQUIAS_N2_1_A]
+if ambicao == "militar"
+	Teo: Farda paga soldo, né? Já pensei nisso, pra ser sincero. [ID:TEO_MALAQUIAS_N2_1_B_MIL]
+elif ambicao == "domador"
+	Teo: Você quer fama. Eu quero só uma conta quitada. [ID:TEO_MALAQUIAS_N2_1_B_DOM]
+else
+	Teo: Estudar em paz... meu sonho também. Caro, esse sonho. [ID:TEO_MALAQUIAS_N2_1_B_OUT]
+Teo: Devo na cantina, na papelaria e a um primo. [ID:TEO_MALAQUIAS_N2_1_C]
+Teo: Anoto tudo num caderninho. Triste ou organizado? [ID:TEO_MALAQUIAS_N2_1_D]
+- As duas coisas, pelo jeito. [#neutra] [ID:TEO_MALAQUIAS_N2_1_R1]
+	Teo: Triste organizado. Vou pintar isso na fachada. [ID:TEO_MALAQUIAS_N2_1_R1_A]
+- Quem deve tanto devia gastar menos. [#negativa] [ID:TEO_MALAQUIAS_N2_1_R2]
+	Teo: Gastar com o quê? Meu luxo é sola de sapato. [ID:TEO_MALAQUIAS_N2_1_R2_A]
+- Organizado. Dá pra riscar uma linha por vez. [#positiva] [ID:TEO_MALAQUIAS_N2_1_R3]
+	Teo: Uma por vez... Hoje risco a do primo. [ID:TEO_MALAQUIAS_N2_1_R3_A]
+=> END
+
+~ n2_2
+if raca == "amaldicoado"
+	Teo: Em casa escondiam meus chifres com um gorro. Você também? [ID:TEO_MALAQUIAS_N2_2_A_AMA]
+elif raca == "anao"
+	Teo: Anão respeita dívida paga. Meu avô ia te adorar. [ID:TEO_MALAQUIAS_N2_2_A_ANA]
+elif raca == "elfo"
+	Teo: Elfo tem tempo de juntar moeda. Eu tenho até sexta. [ID:TEO_MALAQUIAS_N2_2_A_ELF]
+elif raca == "fada"
+	Teo: Fada não carrega peso, né? Eu levo caixa por dois. [ID:TEO_MALAQUIAS_N2_2_A_FAD]
+else
+	Teo: Cada um tem um lugar de onde veio. O meu aperta. [ID:TEO_MALAQUIAS_N2_2_A_OUT]
+Teo: Tenho três irmãos menores. Eles acham que fiquei rico. [ID:TEO_MALAQUIAS_N2_2_B]
+Teo: Escrevo que aqui é tudo ótimo. Mentira boa vale? [ID:TEO_MALAQUIAS_N2_2_C]
+- Conta uma verdade pequena. Eles aguentam. [#positiva] [ID:TEO_MALAQUIAS_N2_2_R1]
+	Teo: Pequena... Tipo que sinto falta do barulho deles. [ID:TEO_MALAQUIAS_N2_2_R1_A]
+- Depende do quanto eles precisam ouvir isso. [#neutra] [ID:TEO_MALAQUIAS_N2_2_R2]
+	Teo: Precisam muito. Por isso capricho na letra. [ID:TEO_MALAQUIAS_N2_2_R2_A]
+- Mentira é mentira. Depois eles descobrem. [#negativa] [ID:TEO_MALAQUIAS_N2_2_R3]
+	Teo: Descobrem, é. Mas não hoje. Muda de assunto. [ID:TEO_MALAQUIAS_N2_2_R3_A]
+=> END
+
+~ n2_3
+if raca == "goblinoide"
+	Teo: Goblinoide no comércio é olhado duas vezes. Conheço a sensação. [ID:TEO_MALAQUIAS_N2_3_A_GOB]
+elif raca == "orc"
+	Teo: Perto de um orc ninguém tenta me dar calote. [ID:TEO_MALAQUIAS_N2_3_A_ORC]
+elif raca == "semi_criatura"
+	Teo: Você e eu: a fila sempre repara antes de atender. [ID:TEO_MALAQUIAS_N2_3_A_SEM]
+elif raca == "humano"
+	Teo: Sua gente entra e ninguém confere a mochila. Aproveita. [ID:TEO_MALAQUIAS_N2_3_A_HUM]
+else
+	Teo: Hoje entrou freguês mal-humorado. Ainda tô ouvindo. [ID:TEO_MALAQUIAS_N2_3_A_OUT]
+Teo: Um cliente disse que bolsista devia agradecer calado. [ID:TEO_MALAQUIAS_N2_3_B]
+Teo: Sorri e embrulhei. O que você faria no meu lugar? [ID:TEO_MALAQUIAS_N2_3_C]
+- Engolia também. Cliente sempre tem razão. [#negativa] [ID:TEO_MALAQUIAS_N2_3_R1]
+	Teo: Razão ele não tinha. Tinha só moeda. [ID:TEO_MALAQUIAS_N2_3_R1_A]
+- Embrulhava e dizia que bolsa não é esmola. [#positiva] [ID:TEO_MALAQUIAS_N2_3_R2]
+	Teo: Guardei essa frase. Vou treinar na frente do estoque. [ID:TEO_MALAQUIAS_N2_3_R2_A]
+- Não sei. Talvez fingisse que não ouvi. [#neutra] [ID:TEO_MALAQUIAS_N2_3_R3]
+	Teo: Surdez seletiva. Ferramenta clássica do balcão. [ID:TEO_MALAQUIAS_N2_3_R3_A]
+=> END
+
+~ n3_1
+Teo: Fecha a porta um instante. Sem piada agora. Quase. [ID:TEO_MALAQUIAS_N3_1_A]
+Teo: Às vezes penso em largar a escola e só trabalhar. [ID:TEO_MALAQUIAS_N3_1_B]
+if ambicao == "domador"
+	Teo: Você quer o topo. Acha que desistir é covardia? [ID:TEO_MALAQUIAS_N3_1_C_DOM]
+elif ambicao == "militar"
+	Teo: Cavalaria não larga o posto, né? Eu largaria? [ID:TEO_MALAQUIAS_N3_1_C_MIL]
+else
+	Teo: Você só quer estudar. Me lembra por que vale? [ID:TEO_MALAQUIAS_N3_1_C_OUT]
+- Só você sabe o quanto aguenta. [#neutra] [ID:TEO_MALAQUIAS_N3_1_R1]
+	Teo: Pois é. E eu sou péssimo de conta nisso. [ID:TEO_MALAQUIAS_N3_1_R1_A]
+- Fica. A gente divide o peso como der. [#positiva] [ID:TEO_MALAQUIAS_N3_1_R2]
+	Teo: A gente... Essa palavra não tem no meu estoque. [ID:TEO_MALAQUIAS_N3_1_R2_A]
+- Se está pesado, larga logo. Simples. [#negativa] [ID:TEO_MALAQUIAS_N3_1_R3]
+	Teo: Simples pra quem não tem três irmãos esperando. [ID:TEO_MALAQUIAS_N3_1_R3_A]
+=> END
+
+~ n3_2
+if raca == "amaldicoado"
+	Teo: Entre nós, dá pra tirar o sorriso de balcão. [ID:TEO_MALAQUIAS_N3_2_A_AMA]
+elif raca == "anao"
+	Teo: Você pechincha, mas nunca me passou a perna. [ID:TEO_MALAQUIAS_N3_2_A_ANA]
+elif raca == "elfo"
+	Teo: Daqui a cem anos, diga que meu preço era justo. [ID:TEO_MALAQUIAS_N3_2_A_ELF]
+elif raca == "fada"
+	Teo: Você é leve de conversar. Não conta pra ninguém. [ID:TEO_MALAQUIAS_N3_2_A_FAD]
+else
+	Teo: Freguês eu tenho muitos. Gente de confiança, bem menos. [ID:TEO_MALAQUIAS_N3_2_A_OUT]
+Teo: Minha mãe pede dinheiro e eu travo. Todo mês. [ID:TEO_MALAQUIAS_N3_2_B]
+Teo: Se eu disser não, sou um péssimo filho? [ID:TEO_MALAQUIAS_N3_2_C]
+- É, um pouco. Família vem antes de tudo. [#negativa] [ID:TEO_MALAQUIAS_N3_2_R1]
+	Teo: Tá. Vinha esperando ouvir isso. Doeu igual. [ID:TEO_MALAQUIAS_N3_2_R1_A]
+- Não. Você também precisa continuar de pé. [#positiva] [ID:TEO_MALAQUIAS_N3_2_R2]
+	Teo: De pé... Vou escrever que mando metade. Metade. [ID:TEO_MALAQUIAS_N3_2_R2_A]
+- Talvez dê pra mandar menos, sem sumir. [#neutra] [ID:TEO_MALAQUIAS_N3_2_R3]
+	Teo: Meio termo. Preço negociado, como eu gosto. [ID:TEO_MALAQUIAS_N3_2_R3_A]
+=> END
+
+~ n3_3
+if raca == "goblinoide"
+	Teo: Juntos a gente fecha o caixa sem erro. Raridade. [ID:TEO_MALAQUIAS_N3_3_A_GOB]
+elif raca == "orc"
+	Teo: Você carregou caixa sem cobrar nada. Anotei isso, viu? [ID:TEO_MALAQUIAS_N3_3_A_ORC]
+elif raca == "semi_criatura"
+	Teo: Torceram o nariz pra nós? Problema do nariz deles. [ID:TEO_MALAQUIAS_N3_3_A_SEM]
+elif raca == "humano"
+	Teo: Você podia ficar do lado fácil. Ficou no balcão. [ID:TEO_MALAQUIAS_N3_3_A_HUM]
+else
+	Teo: Te dei a chave do estoque. Nem eu acredito. [ID:TEO_MALAQUIAS_N3_3_A_OUT]
+Teo: Um dia quero uma loja minha, com placa e tudo. [ID:TEO_MALAQUIAS_N3_3_B]
+if ambicao == "militar"
+	Teo: De farda, seu pedido passa na frente. Que nome ponho? [ID:TEO_MALAQUIAS_N3_3_C_MIL]
+elif ambicao == "domador"
+	Teo: Quando você for lenda, pode pendurar retrato. Que nome ponho? [ID:TEO_MALAQUIAS_N3_3_C_DOM]
+else
+	Teo: Vai ter uma mesa pra estudar de graça. Que nome ponho? [ID:TEO_MALAQUIAS_N3_3_C_OUT]
+- O seu. Foi você que segurou ela de pé. [#positiva] [ID:TEO_MALAQUIAS_N3_3_R1]
+	Teo: Malaquias na placa... Ninguém escreveu isso ainda. [ID:TEO_MALAQUIAS_N3_3_R1_A]
+- Alguma coisa curta, fácil de lembrar. [#neutra] [ID:TEO_MALAQUIAS_N3_3_R2]
+	Teo: Curto é bom. Letra custa caro na placa. [ID:TEO_MALAQUIAS_N3_3_R2_A]
+- Sonhar é fácil. Primeiro paga as dívidas. [#negativa] [ID:TEO_MALAQUIAS_N3_3_R3]
+	Teo: Pago. Mas sonho não entra no caderninho, tá? [ID:TEO_MALAQUIAS_N3_3_R3_A]
 => END
 
 # Papo: a conversa que nao vale pontos. Curto, sem escolha e sem prometer nada.

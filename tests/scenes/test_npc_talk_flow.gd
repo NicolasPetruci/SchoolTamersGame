@@ -78,7 +78,7 @@ func _fixture(kind: int, map_id: StringName = NpcData.MAP_SCHOOL) -> void:
 	mission.summary_key = "FRIEND.MISSION.TEO_1"
 	mission.object_name_key = "SHOP.SECTION_ITEMS"
 	mission.map_id = map_id
-	mission.cell = Vector2i(19, 19)
+	mission.cell = Vector2i(22, 22)
 	mission.species_id = &"slime"
 	mission.species_level = 2
 	var missions: Array[MissionScript] = [mission]
@@ -139,9 +139,10 @@ func _talk(map: Node) -> void:
 	await _frames()
 
 
+## O boneco do Teo (há outros NPCs no hub).
 func _actor(map: Node) -> ActorScript:
 	for child in map.get_children():
-		if child is ActorScript:
+		if child is ActorScript and child.place_id == TEO:
 			return child
 	return null
 

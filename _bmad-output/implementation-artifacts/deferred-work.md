@@ -267,3 +267,7 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 
 - Decidir com o designer o que mais a dívida bloqueia, além das compras.
 - Enquanto a barraca tem missão, abrir a loja pede um clique a mais.
+
+## Deferred from: Story 6.5 (2026-12-24)
+
+- Revisão das falas pelo Nicolas (tom de cada personagem).

@@ -1,0 +1,57 @@
+[gd_resource type="Resource" script_class="NpcData" format=3]
+
+[ext_resource type="Script" path="res://resources/npc/npc_data.gd" id="1"]
+[ext_resource type="Resource" path="res://data/dialogue/npcs/aurelio_montclair.dialogue" id="2"]
+[ext_resource type="Script" path="res://resources/npc/grade_mission_data.gd" id="3"]
+[ext_resource type="Script" path="res://resources/npc/friendship_reward_data.gd" id="4"]
+
+[sub_resource type="Resource" id="missao_1"]
+script = ExtResource("3")
+level = 1
+kind = 1
+summary_key = "FRIEND.MISSION.AURELIO_1"
+map_id = &"school"
+cell = Vector2i(15, 10)
+object_name_key = "FRIEND.OBJECT.AURELIO_BUCKLE"
+
+[sub_resource type="Resource" id="missao_2"]
+script = ExtResource("3")
+level = 2
+kind = 3
+summary_key = "FRIEND.MISSION.AURELIO_2"
+
+[sub_resource type="Resource" id="nivel_2"]
+script = ExtResource("4")
+level = 2
+items = {
+&"pocao_de_vigor": 2
+}
+description_key = "FRIEND.REWARD.AURELIO_2"
+
+[sub_resource type="Resource" id="nivel_3"]
+script = ExtResource("4")
+level = 3
+items = {
+&"pocao_de_energia": 3
+}
+description_key = "FRIEND.REWARD.AURELIO_3"
+
+[resource]
+script = ExtResource("1")
+id = &"aurelio_montclair"
+name_key = "NPC.AURELIO_MONTCLAIR.NAME"
+race_id = &"humano"
+dialogue = ExtResource("2")
+race_affinities = Array[StringName]([])
+race_aversions = Array[StringName]([])
+ambition_affinities = Array[int]([1])
+ambition_aversions = Array[int]([])
+grade_missions = Array[ExtResource("3")]([SubResource("missao_1"), SubResource("missao_2")])
+friendship_rewards = Array[ExtResource("4")]([SubResource("nivel_2"), SubResource("nivel_3")])
+map_id = &"school"
+cell = Vector2i(15, 22)
+cloth_color = Color(0.184, 0.247, 0.4, 1)
+skin_color = Color(0.788, 0.604, 0.471, 1)
+hair_color = Color(0.784, 0.784, 0.8, 1)
+marks = Array[StringName]([&"beard", &"mustache", &"scar"])
+expression = &"stern"

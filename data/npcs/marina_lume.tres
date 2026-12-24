@@ -1,0 +1,59 @@
+[gd_resource type="Resource" script_class="NpcData" format=3]
+
+[ext_resource type="Script" path="res://resources/npc/npc_data.gd" id="1"]
+[ext_resource type="Resource" path="res://data/dialogue/npcs/marina_lume.dialogue" id="2"]
+[ext_resource type="Script" path="res://resources/npc/grade_mission_data.gd" id="3"]
+[ext_resource type="Script" path="res://resources/npc/friendship_reward_data.gd" id="4"]
+
+[sub_resource type="Resource" id="missao_1"]
+script = ExtResource("3")
+level = 1
+kind = 0
+summary_key = "FRIEND.MISSION.MARINA_1"
+item_id = &"sanduiche"
+amount = 2
+
+[sub_resource type="Resource" id="missao_2"]
+script = ExtResource("3")
+level = 2
+kind = 1
+summary_key = "FRIEND.MISSION.MARINA_2"
+map_id = &"school"
+cell = Vector2i(0, 11)
+object_name_key = "FRIEND.OBJECT.MARINA_NOTEBOOK"
+
+[sub_resource type="Resource" id="nivel_2"]
+script = ExtResource("4")
+level = 2
+items = {
+&"cha_de_ervas": 2
+}
+description_key = "FRIEND.REWARD.MARINA_2"
+
+[sub_resource type="Resource" id="nivel_3"]
+script = ExtResource("4")
+level = 3
+items = {
+&"pocao_de_vigor": 3
+}
+description_key = "FRIEND.REWARD.MARINA_3"
+
+[resource]
+script = ExtResource("1")
+id = &"marina_lume"
+name_key = "NPC.MARINA_LUME.NAME"
+race_id = &"fada"
+dialogue = ExtResource("2")
+race_affinities = Array[StringName]([])
+race_aversions = Array[StringName]([])
+ambition_affinities = Array[int]([])
+ambition_aversions = Array[int]([])
+grade_missions = Array[ExtResource("3")]([SubResource("missao_1"), SubResource("missao_2")])
+friendship_rewards = Array[ExtResource("4")]([SubResource("nivel_2"), SubResource("nivel_3")])
+map_id = &"school"
+cell = Vector2i(16, 18)
+cloth_color = Color(0.247, 0.498, 0.561, 1)
+skin_color = Color(0.851, 0.69, 0.58, 1)
+hair_color = Color(0.184, 0.227, 0.4, 1)
+marks = Array[StringName]([&"long_hair", &"fairy_wings"])
+expression = &"dreamy"

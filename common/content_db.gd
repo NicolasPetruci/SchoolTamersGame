@@ -596,6 +596,13 @@ func validate_npc(id: String, data: NpcData) -> PackedStringArray:
 			errors.append("NPC '%s' com atitude sobre a ambicao %d, que nao existe" % [id, ambition])
 	errors.append_array(_attitude_errors(id, "raca", data.race_affinities, data.race_aversions))
 	errors.append_array(_attitude_errors(id, "ambicao", data.ambition_affinities, data.ambition_aversions))
+	for i in data.marks.size():
+		if not NpcData.MARKS.has(data.marks[i]):
+			errors.append("NPC '%s' com traco '%s', que nao existe" % [id, data.marks[i]])
+		elif data.marks.find(data.marks[i]) != i:
+			errors.append("NPC '%s' com traco repetido: %s" % [id, data.marks[i]])
+	if not NpcData.EXPRESSIONS.has(data.expression):
+		errors.append("NPC '%s' com expressao '%s', que nao existe" % [id, data.expression])
 	if data.dialogue == null:
 		errors.append("NPC '%s' sem dialogo" % id)
 	else:

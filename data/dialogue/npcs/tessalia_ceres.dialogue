@@ -1,0 +1,219 @@
+# Madre Tessália: fala com os ovos antes das pessoas; lenta, terna, teimosa.
+# Formato: ver systems/social/dialogue_catalog.gd.
+
+~ n1_1
+Tessália: Shh, piccolo... chegou visita. Não se mexa tanto. [ID:TESSALIA_CERES_N1_1_A]
+if ambicao == "domador"
+	Tessália: Maior domador, é? Ele pergunta se você sabe esperar. [ID:TESSALIA_CERES_N1_1_B_DOM]
+elif ambicao == "militar"
+	Tessália: Farda... Já vi muitas. Fale baixo perto deles, sim? [ID:TESSALIA_CERES_N1_1_B_MIL]
+else
+	Tessália: Só estudar... Que bom. Ele gosta de gente sem pressa. [ID:TESSALIA_CERES_N1_1_B_OUT]
+Tessália: Sou Tessália. O que você diria a um ovo? [ID:TESSALIA_CERES_N1_1_C]
+- Diria que pode demorar o quanto precisar. [#positiva] [ID:TESSALIA_CERES_N1_1_R1]
+	Tessália: Ouviu, piccolo? Essa pessoa não vai te apressar. [ID:TESSALIA_CERES_N1_1_R1_A]
+- Nada. Casca não tem orelha, Madre. [#negativa] [ID:TESSALIA_CERES_N1_1_R2]
+	Tessália: Tem coisa que escuta sem orelha. Vou insistir. [ID:TESSALIA_CERES_N1_1_R2_A]
+- Acho que daria um oi. [#neutra] [ID:TESSALIA_CERES_N1_1_R3]
+	Tessália: Um oi já é começo. Devagarinho, viu? [ID:TESSALIA_CERES_N1_1_R3_A]
+=> END
+
+~ n1_2
+if raca == "fada"
+	Tessália: Uma fada! As cascas amornam quando vocês chegam perto. [ID:TESSALIA_CERES_N1_2_A_FAD]
+elif raca == "elfo"
+	Tessália: Do nosso povo. Então sabe que cedo é relativo. [ID:TESSALIA_CERES_N1_2_A_ELF]
+elif raca == "orc"
+	Tessália: Mãos de orc, grandes e quentes. Ótimas para um ninho. [ID:TESSALIA_CERES_N1_2_A_ORC]
+elif raca == "goblinoide"
+	Tessália: Goblinoides escutam fino. Talvez ouça este aqui ronronar. [ID:TESSALIA_CERES_N1_2_A_GOB]
+else
+	Tessália: Chegue mais perto, tesoro. Cuidado com o degrau. [ID:TESSALIA_CERES_N1_2_A_OUT]
+Tessália: Este aqui só esquenta quando canto. Teimoso como eu. [ID:TESSALIA_CERES_N1_2_B]
+Tessália: Minha voz já falha. Me ajuda com a cantiga? [ID:TESSALIA_CERES_N1_2_C]
+- Posso tentar, se for baixinho. [#neutra] [ID:TESSALIA_CERES_N1_2_R1]
+	Tessália: Baixinho basta. Ele não é jurado de concurso. [ID:TESSALIA_CERES_N1_2_R1_A]
+- Cantar para ovo? Passo essa, Madre. [#negativa] [ID:TESSALIA_CERES_N1_2_R2]
+	Tessália: Passe, então. Eu canto. Teimosia não cansa. [ID:TESSALIA_CERES_N1_2_R2_A]
+- Ensina a letra que eu canto junto. [#positiva] [ID:TESSALIA_CERES_N1_2_R3]
+	Tessália: São duas notas só. Venha, piccolo está ouvindo. [ID:TESSALIA_CERES_N1_2_R3_A]
+=> END
+
+~ n1_3
+if raca == "humano"
+	Tessália: Humanos correm tanto... Sente. O banco não morde. [ID:TESSALIA_CERES_N1_3_A_HUM]
+elif raca == "anao"
+	Tessália: Um anão me fez estas bandejas. Nunca empenaram, veja. [ID:TESSALIA_CERES_N1_3_A_ANA]
+elif raca == "amaldicoado"
+	Tessália: Os ovos não perguntam por maldição. Eu também não. [ID:TESSALIA_CERES_N1_3_A_AMA]
+elif raca == "semi_criatura"
+	Tessália: Ele se virou para você. Reconhece algo, talvez. [ID:TESSALIA_CERES_N1_3_A_SEM]
+else
+	Tessália: Entre, entre. Só feche a porta por causa da corrente. [ID:TESSALIA_CERES_N1_3_A_OUT]
+Tessália: Alguém deixou a manta torta. Um ovo passou frio. [ID:TESSALIA_CERES_N1_3_B]
+Tessália: Ralhar ou ensinar? O que você faria, hein? [ID:TESSALIA_CERES_N1_3_C]
+- Proibia de entrar. Errou, perdeu a vez. [#negativa] [ID:TESSALIA_CERES_N1_3_R1]
+	Tessália: Porta fechada não ensina ninguém a cobrir ovo. [ID:TESSALIA_CERES_N1_3_R1_A]
+- Mostraria como dobrar, sem fazer vergonha. [#positiva] [ID:TESSALIA_CERES_N1_3_R2]
+	Tessália: Assim. Mão sobre mão, até aprender o peso. [ID:TESSALIA_CERES_N1_3_R2_A]
+- Arrumava a manta e pronto. [#neutra] [ID:TESSALIA_CERES_N1_3_R3]
+	Tessália: O ovo agradece. Mas amanhã entorta de novo... [ID:TESSALIA_CERES_N1_3_R3_A]
+=> END
+
+~ n2_1
+Tessália: Calma, calma... a velha só vai contar uma história. [ID:TESSALIA_CERES_N2_1_A]
+if ambicao == "domador"
+	Tessália: Fui domadora de arena. Aplaudiam muito. Eu dormia pouco. [ID:TESSALIA_CERES_N2_1_B_DOM]
+elif ambicao == "militar"
+	Tessália: Cuidei de criaturas que voltavam da guerra. Voltavam caladas. [ID:TESSALIA_CERES_N2_1_B_MIL]
+else
+	Tessália: Eu queria só um jardim. A vida me deu arenas. [ID:TESSALIA_CERES_N2_1_B_OUT]
+Tessália: Larguei tudo para cuidar de ovos. Pareceu loucura, sabe? [ID:TESSALIA_CERES_N2_1_C]
+- Cada um sabe a hora de mudar. [#neutra] [ID:TESSALIA_CERES_N2_1_R1]
+	Tessália: Sabe... ou a hora empurra. Comigo foi assim. [ID:TESSALIA_CERES_N2_1_R1_A]
+- Não. Começar vida é tão grande quanto vencer. [#positiva] [ID:TESSALIA_CERES_N2_1_R2]
+	Tessália: Ai, tesoro... até ele se mexeu agora. Sentiu? [ID:TESSALIA_CERES_N2_1_R2_A]
+- Um pouco. Desperdiçou tanto talento, não? [#negativa] [ID:TESSALIA_CERES_N2_1_R3]
+	Tessália: Talento de chocar também conta. Este aqui sabe. [ID:TESSALIA_CERES_N2_1_R3_A]
+=> END
+
+~ n2_2
+if raca == "fada"
+	Tessália: Uma fada me acordava para virar os ovos. Saudade... [ID:TESSALIA_CERES_N2_2_A_FAD]
+elif raca == "elfo"
+	Tessália: Elfos se despedem muitas vezes. Os anos sobram, sabe? [ID:TESSALIA_CERES_N2_2_A_ELF]
+elif raca == "orc"
+	Tessália: Uma família orc me abrigou numa nevasca. Sopa enorme. [ID:TESSALIA_CERES_N2_2_A_ORC]
+elif raca == "goblinoide"
+	Tessália: Um goblinoide consertou minha chocadeira com uma colher. [ID:TESSALIA_CERES_N2_2_A_GOB]
+else
+	Tessália: Já morei em muitas casas. Esta tem o melhor calor. [ID:TESSALIA_CERES_N2_2_A_OUT]
+Tessália: Tem um ovo que nunca abriu. Guardo há anos. [ID:TESSALIA_CERES_N2_2_B]
+Tessália: Todos dizem que não vem nada. Devo desistir dele? [ID:TESSALIA_CERES_N2_2_C]
+- Se cuidar dele faz bem, fique com ele. [#positiva] [ID:TESSALIA_CERES_N2_2_R1]
+	Tessália: Faz. É teimosia, eu sei. Teimosia quentinha. [ID:TESSALIA_CERES_N2_2_R1_A]
+- Sim. Melhor dar o lugar a um vivo. [#negativa] [ID:TESSALIA_CERES_N2_2_R2]
+	Tessália: Lugar eu arranjo outro. Deste não abro mão. [ID:TESSALIA_CERES_N2_2_R2_A]
+- Não sei. A Madre conhece melhor que eu. [#neutra] [ID:TESSALIA_CERES_N2_2_R3]
+	Tessália: Conheço e não sei também. Veja só, piccolo. [ID:TESSALIA_CERES_N2_2_R3_A]
+=> END
+
+~ n2_3
+if raca == "humano"
+	Tessália: O Diretor é humano e teimoso. Vim por amizade. [ID:TESSALIA_CERES_N2_3_A_HUM]
+elif raca == "anao"
+	Tessália: Anões dizem que pedra também dorme. Gosto disso. [ID:TESSALIA_CERES_N2_3_A_ANA]
+elif raca == "amaldicoado"
+	Tessália: Tive uma aprendiz amaldiçoada. Ninguém ninava como ela. [ID:TESSALIA_CERES_N2_3_A_AMA]
+elif raca == "semi_criatura"
+	Tessália: Você se enrola para dormir? Este aqui também, veja. [ID:TESSALIA_CERES_N2_3_A_SEM]
+else
+	Tessália: Gosto de quem volta sem precisar de recado meu. [ID:TESSALIA_CERES_N2_3_A_OUT]
+Tessália: Sonhei que todas as cascas estalavam ao mesmo tempo. [ID:TESSALIA_CERES_N2_3_B]
+Tessália: Acordei rindo e chorando. Isso acontece com você? [ID:TESSALIA_CERES_N2_3_C]
+- Sonho estranho eu tenho, chorando nem tanto. [#neutra] [ID:TESSALIA_CERES_N2_3_R1]
+	Tessália: Cada um transborda por um lado. Tudo bem. [ID:TESSALIA_CERES_N2_3_R1_A]
+- É só cansaço. A Madre devia dormir. [#negativa] [ID:TESSALIA_CERES_N2_3_R2]
+	Tessália: Dormir eu durmo. Sentada, ao lado deles. [ID:TESSALIA_CERES_N2_3_R2_A]
+- Acontece. Às vezes é alegria grande demais. [#positiva] [ID:TESSALIA_CERES_N2_3_R3]
+	Tessália: É isso. Grande demais para um corpo antigo. [ID:TESSALIA_CERES_N2_3_R3_A]
+=> END
+
+~ n3_1
+Tessália: Fique quieto, piccolo. Confio nesta pessoa. Você também. [ID:TESSALIA_CERES_N3_1_A]
+if ambicao == "domador"
+	Tessália: Quer ser grande? Grande é quem a criatura procura dormindo. [ID:TESSALIA_CERES_N3_1_B_DOM]
+elif ambicao == "militar"
+	Tessália: Não gosto de farda. De você, aprendi a gostar. [ID:TESSALIA_CERES_N3_1_B_MIL]
+else
+	Tessália: Sua calma faz bem a este lugar. E a mim. [ID:TESSALIA_CERES_N3_1_B_OUT]
+Tessália: Quando eu faltar uma tarde, quem vira os ovos? [ID:TESSALIA_CERES_N3_1_C]
+- Algum funcionário. Deve ter gente paga para isso. [#negativa] [ID:TESSALIA_CERES_N3_1_R1]
+	Tessália: Pago vira o ovo. Não conversa com ele... [ID:TESSALIA_CERES_N3_1_R1_A]
+- Eu viro. E conto para eles onde a Madre foi. [#positiva] [ID:TESSALIA_CERES_N3_1_R2]
+	Tessália: Então anote: devagar, e a manta por cima. [ID:TESSALIA_CERES_N3_1_R2_A]
+- Posso ajudar, se a aula deixar. [#neutra] [ID:TESSALIA_CERES_N3_1_R3]
+	Tessália: Se deixar, venha. Se não, eu não falto. [ID:TESSALIA_CERES_N3_1_R3_A]
+=> END
+
+~ n3_2
+if raca == "fada"
+	Tessália: Seu povo canta para semente brotar. Cante para este. [ID:TESSALIA_CERES_N3_2_A_FAD]
+elif raca == "elfo"
+	Tessália: Temos séculos pela frente. Não os gaste com pressa. [ID:TESSALIA_CERES_N3_2_A_ELF]
+elif raca == "orc"
+	Tessália: Chamam orc de bruto. Aqui você nunca trincou nada. [ID:TESSALIA_CERES_N3_2_A_ORC]
+elif raca == "goblinoide"
+	Tessália: Desconfiam das suas mãos? As minhas entregam ovos a elas. [ID:TESSALIA_CERES_N3_2_A_GOB]
+else
+	Tessália: Suas mãos aprenderam. Já não preciso olhar por cima. [ID:TESSALIA_CERES_N3_2_A_OUT]
+Tessália: Perdi uma criatura por pressa minha. Faz muito tempo. [ID:TESSALIA_CERES_N3_2_B]
+Tessália: Ainda peço desculpa a ela. Acha que adianta? [ID:TESSALIA_CERES_N3_2_C]
+- Não sei. Talvez alivie quem pede. [#neutra] [ID:TESSALIA_CERES_N3_2_R1]
+	Tessália: Alivia um bocadinho. Depois pesa de novo, devagar. [ID:TESSALIA_CERES_N3_2_R1_A]
+- Adianta. E os ovos de hoje ganham paciência. [#positiva] [ID:TESSALIA_CERES_N3_2_R2]
+	Tessália: Ganharam. Cada um leva um pedaço do perdão. [ID:TESSALIA_CERES_N3_2_R2_A]
+- Não adianta. O que passou, passou. [#negativa] [ID:TESSALIA_CERES_N3_2_R3]
+	Tessália: Passou para o calendário. Aqui dentro, não. [ID:TESSALIA_CERES_N3_2_R3_A]
+=> END
+
+~ n3_3
+if raca == "humano"
+	Tessália: Vida curta, a sua. Por isso cada manhã vale. [ID:TESSALIA_CERES_N3_3_A_HUM]
+elif raca == "anao"
+	Tessália: Você tem paciência de quem lapida. Vi desde cedo. [ID:TESSALIA_CERES_N3_3_A_ANA]
+elif raca == "amaldicoado"
+	Tessália: Há quem tema seu toque. O ovo se aconchega nele. [ID:TESSALIA_CERES_N3_3_A_AMA]
+elif raca == "semi_criatura"
+	Tessália: Metade bicho, dizem. Ótimo, bicho sabe cuidar. [ID:TESSALIA_CERES_N3_3_A_SEM]
+else
+	Tessália: Tem gente que passa. Você ficou, e reparei. [ID:TESSALIA_CERES_N3_3_A_OUT]
+Tessália: A Vida não pede templo. Pede alguém por perto. [ID:TESSALIA_CERES_N3_3_B]
+Tessália: O que é cuidar, para você? Diga sem pressa. [ID:TESSALIA_CERES_N3_3_C]
+- Ficar, mesmo quando parece que nada acontece. [#positiva] [ID:TESSALIA_CERES_N3_3_R1]
+	Tessália: Ah... agora posso cochilar. Ele está bem acompanhado. [ID:TESSALIA_CERES_N3_3_R1_A]
+- É deixar forte, para se virar sem ninguém. [#negativa] [ID:TESSALIA_CERES_N3_3_R2]
+	Tessália: Forte, sim. Sem ninguém, nunca. Pense mais, tesoro. [ID:TESSALIA_CERES_N3_3_R2_A]
+- Dar comida, calor e um lugar seguro. [#neutra] [ID:TESSALIA_CERES_N3_3_R3]
+	Tessália: É o começo da lista. Falta a companhia. [ID:TESSALIA_CERES_N3_3_R3_A]
+=> END
+
+# Papo: a conversa que não vale pontos.
+~ papo
+if ambicao == "militar"
+	Tessália: Agora não. E sem marchar perto das cascas, sim? [ID:TESSALIA_CERES_PAPO_A_MIL]
+else
+	Tessália: Shh... ele está quase dormindo. Volte depois, tesoro. [ID:TESSALIA_CERES_PAPO_A_OUT]
+=> END
+
+# Missão de grau 1 -> 2: levar dois chás gelados.
+~ g1_pedido
+Tessália: Este calor das lâmpadas me seca a garganta. [ID:TESSALIA_CERES_G1_PEDIDO_A]
+Tessália: Não posso sair de perto deles agora. [ID:TESSALIA_CERES_G1_PEDIDO_B]
+Tessália: Traz dois chás gelados da loja, tesoro? [ID:TESSALIA_CERES_G1_PEDIDO_C]
+=> END
+
+~ g1_espera
+Tessália: Os dois chás... sem pressa. Minha garganta espera. [ID:TESSALIA_CERES_G1_ESPERA_A]
+=> END
+
+~ g1_feito
+Tessália: Ah, geladinho. Um para agora, outro para depois. [ID:TESSALIA_CERES_G1_FEITO_A]
+Tessália: Quando quiser incubar, use as minhas. Sem pagar nada. [ID:TESSALIA_CERES_G1_FEITO_B]
+=> END
+
+# Missão de grau 2 -> 3: velar os ovos.
+~ g2_pedido
+Tessália: Hoje eles estão inquietos. Todos de uma vez. [ID:TESSALIA_CERES_G2_PEDIDO_A]
+Tessália: Meus braços não alcançam as duas fileiras. [ID:TESSALIA_CERES_G2_PEDIDO_B]
+Tessália: Vela comigo um período? Volte quando puder. [ID:TESSALIA_CERES_G2_PEDIDO_C]
+=> END
+
+~ g2_espera
+Tessália: A cadeira ao lado continua guardada. Eles também. [ID:TESSALIA_CERES_G2_ESPERA_A]
+=> END
+
+~ g2_feito
+Tessália: Dormiram, todos. Sua companhia acalmou cada um deles. [ID:TESSALIA_CERES_G2_FEITO_A]
+Tessália: Leve estas poções. Quem cuida também precisa de cuidado. [ID:TESSALIA_CERES_G2_FEITO_B]
+=> END
