@@ -116,11 +116,11 @@ func _point_errors(cell: Vector2i, map_id: StringName = NpcData.MAP_SCHOOL, obje
 
 
 func test_points_stay_apart_and_on_the_map() -> void:
-	assert_str(_point_errors(Vector2i(19, 0), NpcData.MAP_SCHOOL, Vector2i(19, 19))).is_empty()
-	assert_str(_point_errors(Vector2i(15, 2))).contains("perto demais")
+	assert_str(_point_errors(Vector2i(9, 0), NpcData.MAP_SCHOOL, Vector2i(22, 22))).is_empty()
+	assert_str(_point_errors(Vector2i(20, 4))).contains("perto demais")
 	assert_str(_point_errors(Vector2i(25, 0))).contains("fora do mapa")
-	assert_str(_point_errors(Vector2i(19, 0), &"lua")).contains("mapa que nao existe")
-	assert_str(_point_errors(Vector2i(19, 0), NpcData.MAP_SCHOOL, Vector2i(19, 1))).contains("perto demais")
+	assert_str(_point_errors(Vector2i(9, 0), &"lua")).contains("mapa que nao existe")
+	assert_str(_point_errors(Vector2i(9, 0), NpcData.MAP_SCHOOL, Vector2i(9, 1))).contains("perto demais")
 	assert_str(_point_errors(Vector2i(8, 23), &"litoral")).contains("perto demais")
 	assert_str(_point_errors(Vector2i(0, 31), &"litoral")).contains("onde nao se anda")
 

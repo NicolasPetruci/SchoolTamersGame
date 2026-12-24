@@ -33,8 +33,10 @@ func test_every_id_has_one_row() -> void:
 	for i in range(1, rows.size()):
 		keys[rows[i][0]] = true
 	assert_int(keys.size()).is_equal(rows.size() - 1)
-	var ids := DialogueCatalog.static_ids(ContentDB.npc(&"teo_malaquias").dialogue.lines)
-	assert_int(keys.size()).is_equal(ids.size())
+	var total := 0
+	for npc in ContentDB.npcs():
+		total += DialogueCatalog.static_ids(npc.dialogue.lines).size()
+	assert_int(keys.size()).is_equal(total)
 
 
 func test_export_keeps_filled_translations_and_drops_old_keys() -> void:

@@ -98,15 +98,7 @@ func _name_key() -> String:
 
 
 func _draw() -> void:
-	NpcFigure.draw_person(self, npc.cloth_color, npc.skin_color)
-	NpcFigure.draw_ellipse(self, Vector2(0, -35), Vector2(8, 4), npc.hair_color)
-	match npc.mark:
-		&"horns":
-			for side: float in [-1.0, 1.0]:
-				draw_colored_polygon(PackedVector2Array([Vector2(3 * side, -36), Vector2(9 * side, -46), Vector2(8 * side, -33)]), npc.hair_color)
-		&"glasses":
-			for side: float in [-1.0, 1.0]:
-				draw_arc(Vector2(2.5 * side, -30), 2.5, 0.0, TAU, 12, COLOR_INK, 1.0)
+	NpcFigure.draw_npc(self, npc)
 	_draw_plaque(-62.0)
 	if _bubble:
 		_draw_bubble()

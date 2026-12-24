@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=18
+type="Resource"
+uid="uid://d02csxekcwarl"
+path="res://.godot/imported/tessalia_ceres.dialogue-720e8b7f9562e5892bfd7bd848953d48.tres"
+
+[deps]
+
+source_file="res://data/dialogue/npcs/tessalia_ceres.dialogue"
+dest_files=["res://.godot/imported/tessalia_ceres.dialogue-720e8b7f9562e5892bfd7bd848953d48.tres"]
+
+[params]
+
+defaults=true

@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=18
+type="Resource"
+uid="uid://bl8ry0w6gxhu3"
+path="res://.godot/imported/marina_lume.dialogue-c0ba06cf90a4c74b4a5e02cc62a9230e.tres"
+
+[deps]
+
+source_file="res://data/dialogue/npcs/marina_lume.dialogue"
+dest_files=["res://.godot/imported/marina_lume.dialogue-c0ba06cf90a4c74b4a5e02cc62a9230e.tres"]
+
+[params]
+
+defaults=true

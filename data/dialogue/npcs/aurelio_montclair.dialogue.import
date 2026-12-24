@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=18
+type="Resource"
+uid="uid://b0hfe4c5tjl2m"
+path="res://.godot/imported/aurelio_montclair.dialogue-492d81a6f428e6794df6019d9e946082.tres"
+
+[deps]
+
+source_file="res://data/dialogue/npcs/aurelio_montclair.dialogue"
+dest_files=["res://.godot/imported/aurelio_montclair.dialogue-492d81a6f428e6794df6019d9e946082.tres"]
+
+[params]
+
+defaults=true

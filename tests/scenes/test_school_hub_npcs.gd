@@ -48,6 +48,10 @@ func _actors(hub: Node) -> Array:
 	return hub.get_children().filter(func(n: Node) -> bool: return n is ActorScript)
 
 
+func _teo_actor(hub: Node) -> ActorScript:
+	return _actors(hub).filter(func(n: Node) -> bool: return n.place_id == &"teo_malaquias")[0]
+
+
 func _box(hub: Node) -> BoxScript:
 	for child in hub.get_children():
 		if child is BoxScript and not child.is_queued_for_deletion():
@@ -77,8 +81,8 @@ func test_school_npcs_keep_distance_and_fit_the_grid() -> void:
 
 func test_teo_stands_near_the_shop_and_opens_with_interact() -> void:
 	var hub := _hub()
-	assert_int(_actors(hub).size()).is_equal(1)
-	var teo: ActorScript = _actors(hub)[0]
+	assert_int(_actors(hub).size()).is_equal(4)
+	var teo: ActorScript = _teo_actor(hub)
 	assert_str(teo.place_name()).is_equal("Teo Malaquias")
 	var shop: Vector2 = HubScript.cell_to_iso(HubScript.PLACES[&"shop"])
 	assert_float(teo.position.distance_to(shop)).is_less(200.0)
@@ -183,7 +187,7 @@ func test_neutral_answer_with_affinities_goes_up() -> void:
 
 func test_bubble_follows_the_answer_and_the_day() -> void:
 	var hub := _hub()
-	var teo: ActorScript = _actors(hub)[0]
+	var teo: ActorScript = _teo_actor(hub)
 	assert_bool(teo.has_bubble()).is_true()
 	var box := _talk(hub)
 	assert_bool(teo.has_bubble()).is_true()
@@ -196,7 +200,7 @@ func test_bubble_follows_the_answer_and_the_day() -> void:
 ## O limite do período é de todos: conversar com outro NPC tira o balão do Teo.
 func test_bubble_hides_at_the_period_limit_and_comes_back() -> void:
 	var hub := _hub()
-	var teo: ActorScript = _actors(hub)[0]
+	var teo: ActorScript = _teo_actor(hub)
 	var other := ContentDB.npc(&"teo_malaquias").duplicate() as NpcData
 	other.id = &"outro"
 	Friendship.answer(other, &"neutra", _player)

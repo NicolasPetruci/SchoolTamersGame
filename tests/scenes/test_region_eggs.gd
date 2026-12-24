@@ -78,6 +78,22 @@ func _world(cell: Vector2i) -> Vector2:
 	return IsoGrid.to_world(cell.x, cell.y)
 
 
+## Tira as rivalidades das espécies (os .tres ficam em cache) e devolve o que tirou.
+func _take_rivals() -> Dictionary:
+	var taken := {}
+	for file in DirAccess.get_files_at("res://data/species/litoral"):
+		var species := ContentDB.species(StringName(file.get_basename()))
+		if species != null:
+			taken[species] = species.rivals.duplicate()
+			species.rivals.clear()
+	return taken
+
+
+func _give_back_rivals(taken: Dictionary) -> void:
+	for species: CreatureData in taken:
+		species.rivals.assign(taken[species])
+
+
 ## Começa o encontro escondido pisando em duas células de mato vizinhas.
 func _encounter(region: Node2D) -> CanvasLayer:
 	for cell in region.map.cells_of(MapData.BUSH):
@@ -242,7 +258,11 @@ func test_victory_rolls_each_female_and_grants_the_egg_once() -> void:
 	BalanceConfig.current().litter_die = 1
 	BalanceConfig.current().mixed_group_chance = 1.0
 	var region := _region()
+	## A rivalidade (Story 5.4) passa um dos dois para o lado do jogador antes do
+	## primeiro turno, conforme o sorteio do misto: aqui os dois têm de ficar.
+	var rivals := _take_rivals()
 	var combat := _encounter(region)
+	_give_back_rivals(rivals)
 	BalanceConfig.current().litter_die = previous_die
 	var enemies := _enemies(combat)
 	assert_int(enemies.size()).is_greater(1)

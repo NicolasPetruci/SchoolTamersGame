@@ -1,0 +1,219 @@
+# Diretor Montclair: pausado, frases curtas, cavalaria; severo e paternal.
+# Formato: ver systems/social/dialogue_catalog.gd.
+
+~ n1_1
+if ambicao == "militar"
+	Montclair: Postura de quartel. Alguém já quer montar pela coroa. [ID:AURELIO_MONTCLAIR_N1_1_A_MIL]
+elif ambicao == "domador"
+	Montclair: Maior domador do mundo. Um galope longo, esse seu. [ID:AURELIO_MONTCLAIR_N1_1_A_DOM]
+else
+	Montclair: Só estudar. Montaria difícil. Poucos ficam até o fim. [ID:AURELIO_MONTCLAIR_N1_1_A_OUT]
+Montclair: Sou Montclair. Dirijo esta casa. Antes, eu cavalgava. [ID:AURELIO_MONTCLAIR_N1_1_B]
+Montclair: Diga. O que se aprende primeiro em uma sela? [ID:AURELIO_MONTCLAIR_N1_1_C]
+- Acho que é segurar as rédeas com firmeza. [#neutra] [ID:AURELIO_MONTCLAIR_N1_1_R1]
+	Montclair: Firmeza ajuda. Mão dura demais, porém, machuca. [ID:AURELIO_MONTCLAIR_N1_1_R1_A]
+- A conhecer quem vai levar a gente. [#positiva] [ID:AURELIO_MONTCLAIR_N1_1_R2]
+	Montclair: Sim. Primeiro a criatura. Depois a estrada. [ID:AURELIO_MONTCLAIR_N1_1_R2_A]
+- A mandar. Montaria boa obedece sem discutir. [#negativa] [ID:AURELIO_MONTCLAIR_N1_1_R3]
+	Montclair: Não. Quem só manda, cai. Guarde isso. [ID:AURELIO_MONTCLAIR_N1_1_R3_A]
+=> END
+
+~ n1_2
+if raca == "humano"
+	Montclair: Gente de casa comum também monta bem. Eu sou prova. [ID:AURELIO_MONTCLAIR_N1_2_A_HUM]
+elif raca == "elfo"
+	Montclair: Elfos contam o tempo devagar. Aqui o sino não espera. [ID:AURELIO_MONTCLAIR_N1_2_A_ELF]
+elif raca == "anao"
+	Montclair: Anões fazem o melhor estribo que já pisei. Respeito isso. [ID:AURELIO_MONTCLAIR_N1_2_A_ANA]
+elif raca == "fada"
+	Montclair: Há fadas que dispensam sela. Ainda assim, peço cinto. [ID:AURELIO_MONTCLAIR_N1_2_A_FAD]
+else
+	Montclair: Raça não segura ninguém na sela. Treino segura. [ID:AURELIO_MONTCLAIR_N1_2_A_OUT]
+Montclair: Zéfiro nos carrega há muito tempo. Sem cobrar nada. [ID:AURELIO_MONTCLAIR_N1_2_B]
+Montclair: Às vezes, de manhã, agradeço a ele. Acha estranho? [ID:AURELIO_MONTCLAIR_N1_2_C]
+- Um pouco. Dragão não deve nem escutar. [#negativa] [ID:AURELIO_MONTCLAIR_N1_2_R1]
+	Montclair: Escuta mais do que certos alunos. Pode ir. [ID:AURELIO_MONTCLAIR_N1_2_R1_A]
+- Não. Quem carrega a gente merece um obrigado. [#positiva] [ID:AURELIO_MONTCLAIR_N1_2_R2]
+	Montclair: Merece. Poucos lembram. Fico contente que lembre. [ID:AURELIO_MONTCLAIR_N1_2_R2_A]
+- Cada um tem seu costume, diretor. [#neutra] [ID:AURELIO_MONTCLAIR_N1_2_R3]
+	Montclair: É um costume, sim. Velho como minhas botas. [ID:AURELIO_MONTCLAIR_N1_2_R3_A]
+=> END
+
+~ n1_3
+if raca == "orc"
+	Montclair: Força de orc vira portão. Aqui, ensinamos a abrir. [ID:AURELIO_MONTCLAIR_N1_3_A_ORC]
+elif raca == "goblinoide"
+	Montclair: Goblinoides acham o atalho. Mostre também o caminho seguro. [ID:AURELIO_MONTCLAIR_N1_3_A_GOB]
+elif raca == "amaldicoado"
+	Montclair: Ouvi cochichos sobre maldições. Nesta casa, eu não cochicho. [ID:AURELIO_MONTCLAIR_N1_3_A_AMA]
+elif raca == "semi_criatura"
+	Montclair: Um pé em cada mundo. Há sela para isso também. [ID:AURELIO_MONTCLAIR_N1_3_A_SEM]
+else
+	Montclair: Todos entram pelo mesmo portão. E comem à mesma mesa. [ID:AURELIO_MONTCLAIR_N1_3_A_OUT]
+Montclair: Hoje separei uma briga por causa de um lugar. [ID:AURELIO_MONTCLAIR_N1_3_B]
+Montclair: Um banco. No refeitório. O que você faria? [ID:AURELIO_MONTCLAIR_N1_3_C]
+- Procuraria outro lugar e deixaria para lá. [#neutra] [ID:AURELIO_MONTCLAIR_N1_3_R1]
+	Montclair: Evita a queda. Mas a cerca continua quebrada. [ID:AURELIO_MONTCLAIR_N1_3_R1_A]
+- Quem chegou primeiro fica. O resto que aceite. [#negativa] [ID:AURELIO_MONTCLAIR_N1_3_R2]
+	Montclair: Regra sem escuta é freio apertado demais. [ID:AURELIO_MONTCLAIR_N1_3_R2_A]
+- Puxaria mais um banco. Cabe todo mundo. [#positiva] [ID:AURELIO_MONTCLAIR_N1_3_R3]
+	Montclair: Simples. Bom cavaleiro abre espaço na fileira. [ID:AURELIO_MONTCLAIR_N1_3_R3_A]
+=> END
+
+~ n2_1
+Montclair: Tive uma égua chamada Brisa. Teimosa como poucas. [ID:AURELIO_MONTCLAIR_N2_1_A]
+if ambicao == "militar"
+	Montclair: Fizemos campanha juntos. Guerra não é desfile, cadete. [ID:AURELIO_MONTCLAIR_N2_1_B_MIL]
+elif ambicao == "domador"
+	Montclair: Ela nunca ganhou fita. Foi a melhor que conheci. [ID:AURELIO_MONTCLAIR_N2_1_B_DOM]
+else
+	Montclair: Eu estudava deitado na baia dela. Ela deixava. [ID:AURELIO_MONTCLAIR_N2_1_B_OUT]
+Montclair: Guardo a manta dela. Um velho pode ter manias? [ID:AURELIO_MONTCLAIR_N2_1_C]
+- Pode. É um jeito de ela continuar por perto. [#positiva] [ID:AURELIO_MONTCLAIR_N2_1_R1]
+	Montclair: É. Sente-se um pouco. Vou contar como mordia. [ID:AURELIO_MONTCLAIR_N2_1_R1_A]
+- Manta velha só junta poeira, diretor. [#negativa] [ID:AURELIO_MONTCLAIR_N2_1_R2]
+	Montclair: Junta. E memória. Essa parte você não viu. [ID:AURELIO_MONTCLAIR_N2_1_R2_A]
+- Acho que todo mundo guarda alguma coisa. [#neutra] [ID:AURELIO_MONTCLAIR_N2_1_R3]
+	Montclair: Guarda. Uns em baús. Outros no peito. [ID:AURELIO_MONTCLAIR_N2_1_R3_A]
+=> END
+
+~ n2_2
+if raca == "humano"
+	Montclair: Cresci em sítio. Meu primeiro cavalo puxava arado. [ID:AURELIO_MONTCLAIR_N2_2_A_HUM]
+elif raca == "elfo"
+	Montclair: Um elfo me ensinou a apear sem assustar a montaria. [ID:AURELIO_MONTCLAIR_N2_2_A_ELF]
+elif raca == "anao"
+	Montclair: Um anão ferrador salvou minha perna. Devo essa até hoje. [ID:AURELIO_MONTCLAIR_N2_2_A_ANA]
+elif raca == "fada"
+	Montclair: Uma fada costurou minha primeira bandeira. Ficou torta. Linda. [ID:AURELIO_MONTCLAIR_N2_2_A_FAD]
+else
+	Montclair: Aprendi muito com gente diferente de mim. Quase tudo. [ID:AURELIO_MONTCLAIR_N2_2_A_OUT]
+Montclair: O joelho dói quando o vento vira. Finjo que não. [ID:AURELIO_MONTCLAIR_N2_2_B]
+Montclair: Os alunos reparam. Acha que um diretor pode mancar? [ID:AURELIO_MONTCLAIR_N2_2_C]
+- Se não atrapalhar o serviço, tanto faz. [#neutra] [ID:AURELIO_MONTCLAIR_N2_2_R1]
+	Montclair: Ainda não atrapalha. O passo só ficou curto. [ID:AURELIO_MONTCLAIR_N2_2_R1_A]
+- Pode. Mostra que ninguém precisa esconder dor. [#positiva] [ID:AURELIO_MONTCLAIR_N2_2_R2]
+	Montclair: Hum. Talvez eu use a bengala. Talvez. [ID:AURELIO_MONTCLAIR_N2_2_R2_A]
+- Melhor esconder. Chefe tem que parecer forte. [#negativa] [ID:AURELIO_MONTCLAIR_N2_2_R3]
+	Montclair: Pensei assim por anos. O joelho discordou. [ID:AURELIO_MONTCLAIR_N2_2_R3_A]
+=> END
+
+~ n2_3
+if raca == "orc"
+	Montclair: Havia uma orc na minha tropa. Cantava para acalmar montarias. [ID:AURELIO_MONTCLAIR_N2_3_A_ORC]
+elif raca == "goblinoide"
+	Montclair: Meu escudeiro era goblinoide. Contava as ferraduras duas vezes. [ID:AURELIO_MONTCLAIR_N2_3_A_GOB]
+elif raca == "amaldicoado"
+	Montclair: Cavalguei com gente amaldiçoada. Nunca me largaram no caminho. [ID:AURELIO_MONTCLAIR_N2_3_A_AMA]
+elif raca == "semi_criatura"
+	Montclair: Um colega semi-criatura farejava tempestade antes de todos nós. [ID:AURELIO_MONTCLAIR_N2_3_A_SEM]
+else
+	Montclair: Na tropa, o nome importava. O resto ficava fora. [ID:AURELIO_MONTCLAIR_N2_3_A_OUT]
+Montclair: Escrevo cartas às famílias quando um aluno vai bem. [ID:AURELIO_MONTCLAIR_N2_3_B]
+Montclair: Pensei na sua. O que devo contar primeiro? [ID:AURELIO_MONTCLAIR_N2_3_C]
+- Nada. Carta de escola só gera cobrança. [#negativa] [ID:AURELIO_MONTCLAIR_N2_3_R1]
+	Montclair: Cobrança existe. Silêncio pesa mais. Penso depois. [ID:AURELIO_MONTCLAIR_N2_3_R1_A]
+- As notas, acho. É o que perguntam sempre. [#neutra] [ID:AURELIO_MONTCLAIR_N2_3_R2]
+	Montclair: Notas, então. Seco como relatório de estábulo. [ID:AURELIO_MONTCLAIR_N2_3_R2_A]
+- Que estou aprendendo a cuidar de alguém. [#positiva] [ID:AURELIO_MONTCLAIR_N2_3_R3]
+	Montclair: Boa frase. Vai inteira, com a sua assinatura. [ID:AURELIO_MONTCLAIR_N2_3_R3_A]
+=> END
+
+~ n3_1
+Montclair: Perdi gente sob meu comando. Lembro cada nome. [ID:AURELIO_MONTCLAIR_N3_1_A]
+if ambicao == "militar"
+	Montclair: Você quer a farda. Prometa voltar para contar. [ID:AURELIO_MONTCLAIR_N3_1_B_MIL]
+elif ambicao == "domador"
+	Montclair: Fama atrai. Só não deixe atrás quem vem com você. [ID:AURELIO_MONTCLAIR_N3_1_B_DOM]
+else
+	Montclair: Uma vida tranquila é honrada. Não se desculpe por ela. [ID:AURELIO_MONTCLAIR_N3_1_B_OUT]
+Montclair: Por isso sou duro. Você acha que exagero? [ID:AURELIO_MONTCLAIR_N3_1_C]
+- Às vezes. Mas entendo de onde vem. [#neutra] [ID:AURELIO_MONTCLAIR_N3_1_R1]
+	Montclair: Basta entender. Concordar é outra estrada. [ID:AURELIO_MONTCLAIR_N3_1_R1_A]
+- Sim. Aluno não é soldado seu. [#negativa] [ID:AURELIO_MONTCLAIR_N3_1_R2]
+	Montclair: Não é. Mesmo assim, não solto a rédea. [ID:AURELIO_MONTCLAIR_N3_1_R2_A]
+- É duro, mas a gente sente que protege. [#positiva] [ID:AURELIO_MONTCLAIR_N3_1_R3]
+	Montclair: Era o que eu precisava ouvir. Não espalhe. [ID:AURELIO_MONTCLAIR_N3_1_R3_A]
+=> END
+
+~ n3_2
+if raca == "humano"
+	Montclair: Humano como eu. Temos pouco tempo e muita pressa. [ID:AURELIO_MONTCLAIR_N3_2_A_HUM]
+elif raca == "elfo"
+	Montclair: Você verá esta casa envelhecer. Cuide bem dela. [ID:AURELIO_MONTCLAIR_N3_2_A_ELF]
+elif raca == "anao"
+	Montclair: Anão constrói para durar. Preciso desse olhar aqui. [ID:AURELIO_MONTCLAIR_N3_2_A_ANA]
+elif raca == "fada"
+	Montclair: Voe alto. Só deixe uma janela acesa para voltar. [ID:AURELIO_MONTCLAIR_N3_2_A_FAD]
+else
+	Montclair: Esta casa também é sua. Falo sério quando digo. [ID:AURELIO_MONTCLAIR_N3_2_A_OUT]
+Montclair: Um dia passo as rédeas. Ainda não sei quando. [ID:AURELIO_MONTCLAIR_N3_2_B]
+Montclair: Que escola você gostaria de deixar para os próximos? [ID:AURELIO_MONTCLAIR_N3_2_C]
+- Uma onde pedir ajuda não seja vergonha. [#positiva] [ID:AURELIO_MONTCLAIR_N3_2_R1]
+	Montclair: Essa eu assino. Começo pela minha porta aberta. [ID:AURELIO_MONTCLAIR_N3_2_R1_A]
+- Igual a esta, com menos fila na cantina. [#neutra] [ID:AURELIO_MONTCLAIR_N3_2_R2]
+	Montclair: Fila se resolve. Vou anotar, sem prometer. [ID:AURELIO_MONTCLAIR_N3_2_R2_A]
+- Uma só para quem aguenta o tranco. [#negativa] [ID:AURELIO_MONTCLAIR_N3_2_R3]
+	Montclair: Então seria um quartel. Eu quis um lar. [ID:AURELIO_MONTCLAIR_N3_2_R3_A]
+=> END
+
+~ n3_3
+if raca == "orc"
+	Montclair: Disseram que orc não serve para sentinela. Erraram feio. [ID:AURELIO_MONTCLAIR_N3_3_A_ORC]
+elif raca == "goblinoide"
+	Montclair: Há quem tranque o cofre ao ver goblinoides. Aqui, não. [ID:AURELIO_MONTCLAIR_N3_3_A_GOB]
+elif raca == "amaldicoado"
+	Montclair: Se alguém usar a maldição contra você, venha direto. [ID:AURELIO_MONTCLAIR_N3_3_A_AMA]
+elif raca == "semi_criatura"
+	Montclair: Nenhum formulário daqui pede metade. Você conta por um. [ID:AURELIO_MONTCLAIR_N3_3_A_SEM]
+else
+	Montclair: Enquanto eu dirigir, ninguém aqui cavalga sem retaguarda. [ID:AURELIO_MONTCLAIR_N3_3_A_OUT]
+Montclair: Há noites em que penso se ainda sirvo. [ID:AURELIO_MONTCLAIR_N3_3_B]
+Montclair: Um cavalo velho conhece o caminho. Basta isso? [ID:AURELIO_MONTCLAIR_N3_3_C]
+- Se cansou, talvez seja hora de parar. [#negativa] [ID:AURELIO_MONTCLAIR_N3_3_R1]
+	Montclair: Talvez. Mas não se apeia no meio do rio. [ID:AURELIO_MONTCLAIR_N3_3_R1_A]
+- Basta, se ele deixar os novos caminharem junto. [#positiva] [ID:AURELIO_MONTCLAIR_N3_3_R2]
+	Montclair: Junto. Sim. Nesta ilha ninguém monta sozinho. [ID:AURELIO_MONTCLAIR_N3_3_R2_A]
+- Depende do caminho, eu acho. [#neutra] [ID:AURELIO_MONTCLAIR_N3_3_R3]
+	Montclair: Depende. Resposta prudente. Já ouvi piores de generais. [ID:AURELIO_MONTCLAIR_N3_3_R3_A]
+=> END
+
+# Papo: a conversa que não vale pontos.
+~ papo
+if ambicao == "militar"
+	Montclair: Descansar, cadete. Agora tenho papéis. Muitos. [ID:AURELIO_MONTCLAIR_PAPO_A_MIL]
+else
+	Montclair: Agora não. Os papéis me cercaram. Depois conversamos. [ID:AURELIO_MONTCLAIR_PAPO_A_OUT]
+=> END
+
+# Missão de grau 1 -> 2: achar a fivela da sela antiga.
+~ g1_pedido
+Montclair: Perdi uma fivela. Da minha sela antiga. [ID:AURELIO_MONTCLAIR_G1_PEDIDO_A]
+Montclair: Caiu pela escola. Perto do estábulo, talvez. [ID:AURELIO_MONTCLAIR_G1_PEDIDO_B]
+Montclair: Meu joelho não se abaixa. Procura para mim? [ID:AURELIO_MONTCLAIR_G1_PEDIDO_C]
+=> END
+
+~ g1_espera
+Montclair: A fivela ainda falta. Olhe junto ao estábulo. [ID:AURELIO_MONTCLAIR_G1_ESPERA_A]
+=> END
+
+~ g1_feito
+Montclair: É ela. Gasta no mesmo canto de sempre. [ID:AURELIO_MONTCLAIR_G1_FEITO_A]
+Montclair: Você procurou com cuidado. Leve estas poções de vigor. [ID:AURELIO_MONTCLAIR_G1_FEITO_B]
+=> END
+
+# Missão de grau 2 -> 3: acompanhar uma ronda.
+~ g2_pedido
+Montclair: Faço uma ronda pela ilha. A pé, hoje. [ID:AURELIO_MONTCLAIR_G2_PEDIDO_A]
+Montclair: Portões, baias, janelas. Sempre na mesma ordem. [ID:AURELIO_MONTCLAIR_G2_PEDIDO_B]
+Montclair: Venha comigo um período. Volte quando puder. [ID:AURELIO_MONTCLAIR_G2_PEDIDO_C]
+=> END
+
+~ g2_espera
+Montclair: A ronda espera. Portão não se confere sozinho. [ID:AURELIO_MONTCLAIR_G2_ESPERA_A]
+=> END
+
+~ g2_feito
+Montclair: Feito. Você reparou na tranca solta. Eu não. [ID:AURELIO_MONTCLAIR_G2_FEITO_A]
+Montclair: Ronda em dupla rende mais. Tome. Para a energia. [ID:AURELIO_MONTCLAIR_G2_FEITO_B]
+=> END
