@@ -1,7 +1,6 @@
 extends GdUnitTestSuite
-## Os NPCs principais da escola (Story 6.5): os dados contra a tabela da
-## narrativa, as conversas até o fim com todo tipo de aluno e o lugar de cada um
-## no mapa.
+## Os NPCs principais (Stories 6.5 e 6.6): os dados contra a tabela da narrativa,
+## as conversas até o fim com todo tipo de aluno e o lugar de cada um no mapa.
 
 const SchoolLayout := preload("res://resources/school/school_layout.gd")
 const MissionScript := preload("res://resources/npc/grade_mission_data.gd")
@@ -16,6 +15,10 @@ const TABLE := {
 	&"tessalia_ceres": [&"elfo", [&"fada"], [], [DOMADOR], [MILITAR]],
 	&"teo_malaquias": [&"amaldicoado", [&"amaldicoado"], [], [ESTUDANTE], []],
 	&"marina_lume": [&"fada", [], [], [], []],
+	&"shaula": [&"humano", [], [&"amaldicoado"], [MILITAR], []],
+	&"dabih": [&"amaldicoado", [&"amaldicoado"], [], [ESTUDANTE], [MILITAR]],
+	&"sadal": [&"orc", [&"orc", &"fada"], [], [], [DOMADOR]],
+	&"tobias_brisamar": [&"semi_criatura", [&"semi_criatura"], [], [DOMADOR], []],
 }
 const RACE_SUFFIXES := {
 	&"humano": "_HUM", &"elfo": "_ELF", &"anao": "_ANA", &"fada": "_FAD",
@@ -77,7 +80,7 @@ func test_attitudes_and_races_match_the_narrative_table() -> void:
 		assert_array(Array(npc.race_aversions)).is_equal(row[2])
 		assert_array(Array(npc.ambition_affinities)).is_equal(row[3])
 		assert_array(Array(npc.ambition_aversions)).is_equal(row[4])
-		assert_str(String(npc.map_id)).is_equal("school")
+		assert_str(String(npc.map_id)).is_equal("litoral" if id == &"tobias_brisamar" else "school")
 
 
 func test_portraits_differ_by_shape() -> void:
@@ -174,29 +177,45 @@ func test_no_line_is_shared_between_two_conversations() -> void:
 			seen[text] = true
 
 
-func test_presents_are_sold_by_the_school_shop() -> void:
+## Cada presente tem de se comprar na loja do mapa do NPC: a do Teo na escola e a
+## barraca na vila.
+func test_presents_are_sold_by_the_shop_of_the_npc_map() -> void:
 	for id: StringName in TABLE:
-		for mission in ContentDB.npc(id).grade_missions:
+		var npc := ContentDB.npc(id)
+		var stock: RegionMapData = ContentDB.region(npc.map_id) if npc.map_id != NpcData.MAP_SCHOOL else null
+		for mission in npc.grade_missions:
 			if mission.kind == MissionScript.Kind.PRESENTE and id != &"teo_malaquias":
-				assert_int(Shop.price_of(mission.item_id)).override_failure_message(String(id)).is_greater(0)
+				assert_int(Shop.price_of(mission.item_id, stock.shop if stock != null else null)) \
+						.override_failure_message(String(id)).is_greater(0)
 
 
-func test_missions_and_rewards_of_the_three_new_npcs() -> void:
+func test_missions_and_rewards_of_each_npc() -> void:
 	var kinds := {
 		&"aurelio_montclair": [MissionScript.Kind.PEGAR, MissionScript.Kind.TEMPO],
 		&"tessalia_ceres": [MissionScript.Kind.PRESENTE, MissionScript.Kind.TEMPO],
 		&"marina_lume": [MissionScript.Kind.PRESENTE, MissionScript.Kind.PEGAR],
+		&"shaula": [MissionScript.Kind.PEGAR, MissionScript.Kind.TEMPO],
+		&"dabih": [MissionScript.Kind.LUTAR, MissionScript.Kind.PRESENTE],
+		&"sadal": [MissionScript.Kind.PRESENTE, MissionScript.Kind.PEGAR],
+		&"tobias_brisamar": [MissionScript.Kind.PRESENTE, MissionScript.Kind.TEMPO],
 	}
 	for id: StringName in kinds:
 		var npc := ContentDB.npc(id)
 		assert_int(npc.mission_at(1).kind).is_equal(kinds[id][0])
 		assert_int(npc.mission_at(2).kind).is_equal(kinds[id][1])
-	assert_dict(ContentDB.npc(&"aurelio_montclair").reward_at(2).items).is_equal({&"pocao_de_vigor": 2})
-	assert_dict(ContentDB.npc(&"aurelio_montclair").reward_at(3).items).is_equal({&"pocao_de_energia": 3})
+	var rewards := {
+		&"aurelio_montclair": [{&"pocao_de_vigor": 2}, {&"pocao_de_energia": 3}],
+		&"marina_lume": [{&"cha_de_ervas": 2}, {&"pocao_de_vigor": 3}],
+		&"shaula": [{&"pocao_de_energia": 2}, {&"pocao_pequena": 3}],
+		&"dabih": [{&"pocao_de_vigor": 2}, {&"pocao_de_vigor": 3}],
+		&"sadal": [{&"pocao_de_energia": 2}, {&"pocao_de_energia": 3}],
+		&"tobias_brisamar": [{&"peixe_na_brasa": 2}, {&"pocao_pequena": 3}],
+	}
+	for id: StringName in rewards:
+		assert_dict(ContentDB.npc(id).reward_at(2).items).is_equal(rewards[id][0])
+		assert_dict(ContentDB.npc(id).reward_at(3).items).is_equal(rewards[id][1])
 	assert_str(String(ContentDB.npc(&"tessalia_ceres").reward_at(2).service_id)).is_equal("incubator_loan")
 	assert_dict(ContentDB.npc(&"tessalia_ceres").reward_at(3).items).is_equal({&"pocao_pequena": 3})
-	assert_dict(ContentDB.npc(&"marina_lume").reward_at(2).items).is_equal({&"cha_de_ervas": 2})
-	assert_dict(ContentDB.npc(&"marina_lume").reward_at(3).items).is_equal({&"pocao_de_vigor": 3})
 
 
 func test_every_school_point_is_out_of_reach_of_the_others() -> void:

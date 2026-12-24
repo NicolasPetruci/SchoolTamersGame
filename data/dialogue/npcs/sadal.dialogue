@@ -1,0 +1,219 @@
+# Prof. Sadal: brilhante, esgotado e sincero demais; verba, publicação e ecologia.
+# Formato: ver systems/social/dialogue_catalog.gd.
+
+~ n1_1
+Sadal: Cochilei em cima do herbário. Sou o Sadal. [ID:SADAL_N1_1_A]
+if ambicao == "militar"
+	Sadal: Vai ser militar? Um favor: não marche no mangue. [ID:SADAL_N1_1_B_MIL]
+elif ambicao == "domador"
+	Sadal: Maior domador... Alguém já perguntou a opinião das criaturas? [ID:SADAL_N1_1_B_DOM]
+else
+	Sadal: Só estudar! Quase ninguém mais estuda só por estudar. [ID:SADAL_N1_1_B_OUT]
+Sadal: Este caranguejo na caixa anda de lado. Por quê? [ID:SADAL_N1_1_C]
+- Posso soltar na mesa e observar? [#positiva] [ID:SADAL_N1_1_R1]
+	Sadal: Observar antes de chutar. Quase chorei agora. [ID:SADAL_N1_1_R1_A]
+- Deve ser o jeito das pernas. [#neutra] [ID:SADAL_N1_1_R2]
+	Sadal: É. As juntas dobram para o lado. Boa. [ID:SADAL_N1_1_R2_A]
+- Faz diferença? É só um caranguejo. [#negativa] [ID:SADAL_N1_1_R3]
+	Sadal: «Só». Ele limpa meia praia sem cobrar nada. [ID:SADAL_N1_1_R3_A]
+=> END
+
+~ n1_2
+if raca == "fada"
+	Sadal: Uma fada! Já polinizou alguma coisa? Péssima primeira pergunta. [ID:SADAL_N1_2_A_FAD]
+elif raca == "orc"
+	Sadal: Outro orc! A cadeira grande finalmente tem serventia. [ID:SADAL_N1_2_A_ORC]
+elif raca == "humano"
+	Sadal: A banca, toda humana, só pergunta quanto rende. Pergunte coisa melhor. [ID:SADAL_N1_2_A_HUM]
+elif raca == "elfo"
+	Sadal: Você talvez veja esta floresta daqui a séculos. Inveja. [ID:SADAL_N1_2_A_ELF]
+else
+	Sadal: Cuidado com os potes. Quase tudo ali está vivo. [ID:SADAL_N1_2_A_OUT]
+Sadal: Derramei chá em três meses de anotações. [ID:SADAL_N1_2_B]
+Sadal: Reescrevo de memória ou refaço a coleta? [ID:SADAL_N1_2_C]
+- Inventa o que faltar. Ninguém vai conferir. [#negativa] [ID:SADAL_N1_2_R1]
+	Sadal: Alguém acredita e planta no lugar errado. Não. [ID:SADAL_N1_2_R1_A]
+- Refaz a coleta, se der tempo. [#neutra] [ID:SADAL_N1_2_R2]
+	Sadal: Não dá. Mas é bonito você achar que dá. [ID:SADAL_N1_2_R2_A]
+- Reescreve e marca tudo o que for chute. [#positiva] [ID:SADAL_N1_2_R3]
+	Sadal: Marcar o chute. Mais honesto que muita revista. [ID:SADAL_N1_2_R3_A]
+=> END
+
+~ n1_3
+if raca == "anao"
+	Sadal: Trouxe alguma pedra no bolso? Quase sempre alguém traz. [ID:SADAL_N1_3_A_ANA]
+elif raca == "goblinoide"
+	Sadal: Nos censos, goblinoide vira «outros». Ciência malfeita, essa. [ID:SADAL_N1_3_A_GOB]
+elif raca == "amaldicoado"
+	Sadal: Li um estudo sobre maldições. Nenhuma entrevista. Péssimo. [ID:SADAL_N1_3_A_AMA]
+elif raca == "semi_criatura"
+	Sadal: Você sente a maré mudar? Posso anotar? Só se quiser. [ID:SADAL_N1_3_A_SEM]
+else
+	Sadal: Chegou na hora de contar sementes. Meus pêsames. [ID:SADAL_N1_3_A_OUT]
+Sadal: Tiraram os ouriços de uma enseada inteira. [ID:SADAL_N1_3_B]
+Sadal: Adivinha o que aconteceu com as algas? [ID:SADAL_N1_3_C]
+- Foram embora junto com eles? [#neutra] [ID:SADAL_N1_3_R1]
+	Sadal: O contrário. Mas o chute foi honesto. [ID:SADAL_N1_3_R1_A]
+- Cresceram demais, porque ninguém mais as comia. [#positiva] [ID:SADAL_N1_3_R2]
+	Sadal: Isso. Uma peça sai e o resto escorrega. [ID:SADAL_N1_3_R2_A]
+- Tanto faz. Alga é mato de praia. [#negativa] [ID:SADAL_N1_3_R3]
+	Sadal: «Mato». É berçário de peixe. Respira, Sadal. [ID:SADAL_N1_3_R3_A]
+=> END
+
+~ n2_1
+Sadal: Recusaram meu artigo sobre sapos. Terceira vez. [ID:SADAL_N2_1_A]
+if ambicao == "militar"
+	Sadal: Se fosse sobre armaduras, publicavam na mesma semana. [ID:SADAL_N2_1_B_MIL]
+elif ambicao == "domador"
+	Sadal: Você quer fama. Fama ajuda sapo? Pergunto a sério. [ID:SADAL_N2_1_B_DOM]
+else
+	Sadal: Estude sem virar contador de páginas. Eu virei. [ID:SADAL_N2_1_B_OUT]
+Sadal: Troco os sapos por um bicho famoso? [ID:SADAL_N2_1_C]
+- Troca. Bicho famoso traz nome e verba. [#negativa] [ID:SADAL_N2_1_R1]
+	Sadal: Traz. E o sapo some sem testemunha. [ID:SADAL_N2_1_R1_A]
+- Dá para escrever sobre os dois? [#neutra] [ID:SADAL_N2_1_R2]
+	Sadal: Dá, perdendo mais duas noites. Aceito a ideia. [ID:SADAL_N2_1_R2_A]
+- Fica com eles e mostra o que some sem sapo. [#positiva] [ID:SADAL_N2_1_R3]
+	Sadal: Mostrar a falta deles... Isso abre um artigo. [ID:SADAL_N2_1_R3_A]
+=> END
+
+~ n2_2
+if raca == "fada"
+	Sadal: Uma fada me corrigiu sobre musgo. Tinha razão. [ID:SADAL_N2_2_A_FAD]
+elif raca == "orc"
+	Sadal: Sua gente pede licença à árvore? A minha pedia. [ID:SADAL_N2_2_A_ORC]
+elif raca == "humano"
+	Sadal: Uma vila humana replantou um mangue inteiro. Guardo o desenho. [ID:SADAL_N2_2_A_HUM]
+elif raca == "elfo"
+	Sadal: Um elfo me emprestou notas de duzentos anos. Tremi. [ID:SADAL_N2_2_A_ELF]
+else
+	Sadal: Gosto de quem pergunta o nome das plantas. [ID:SADAL_N2_2_A_OUT]
+Sadal: Há quatro anos não volto à minha mata. [ID:SADAL_N2_2_B]
+Sadal: Sempre há um prazo. Isso é desculpa? [ID:SADAL_N2_2_C]
+- É um motivo. Mas dá para marcar a volta. [#positiva] [ID:SADAL_N2_2_R1]
+	Sadal: Marcar... Vou pôr na agenda antes dos prazos. [ID:SADAL_N2_2_R1_A]
+- É, sim. Quem quer de verdade vai. [#negativa] [ID:SADAL_N2_2_R2]
+	Sadal: Cruel e justo. Vou pensar nisso acordado. [ID:SADAL_N2_2_R2_A]
+- Só o senhor sabe o peso dos prazos. [#neutra] [ID:SADAL_N2_2_R3]
+	Sadal: Pesam um armário. Aquele ali, para ser exato. [ID:SADAL_N2_2_R3_A]
+=> END
+
+~ n2_3
+if raca == "anao"
+	Sadal: Uma mestra anã da banca salvou meu microscópio. [ID:SADAL_N2_3_A_ANA]
+elif raca == "goblinoide"
+	Sadal: Uma colega goblinoide revisa minhas contas. Sem ela, eu me perco. [ID:SADAL_N2_3_A_GOB]
+elif raca == "amaldicoado"
+	Sadal: Cortaram primeiro a verba de uma colega amaldiçoada. Briguei. [ID:SADAL_N2_3_A_AMA]
+elif raca == "semi_criatura"
+	Sadal: Pediram uma semi-criatura como «amostra». Rasguei o pedido. [ID:SADAL_N2_3_A_SEM]
+else
+	Sadal: A reunião de verba durou seis horas e um biscoito. [ID:SADAL_N2_3_A_OUT]
+Sadal: Pagam se eu prometer um remédio milagroso. [ID:SADAL_N2_3_B]
+Sadal: Prometo? [ID:SADAL_N2_3_C]
+- Depende do tamanho do exagero. [#neutra] [ID:SADAL_N2_3_R1]
+	Sadal: Exagero por verba nunca fica pequeno. Acho. [ID:SADAL_N2_3_R1_A]
+- Promete só o que dá para cumprir, por escrito. [#positiva] [ID:SADAL_N2_3_R2]
+	Sadal: Menos moedas, noites melhores. Talvez compense. [ID:SADAL_N2_3_R2_A]
+- Promete. Depois o senhor inventa uma desculpa. [#negativa] [ID:SADAL_N2_3_R3]
+	Sadal: Depois é laboratório vazio e meu nome sujo. [ID:SADAL_N2_3_R3_A]
+=> END
+
+~ n3_1
+Sadal: Às vezes estudo coisas que só vão acabar. [ID:SADAL_N3_1_A]
+if ambicao == "militar"
+	Sadal: Se você for à guerra, leve um caderno. Registre. [ID:SADAL_N3_1_B_MIL]
+elif ambicao == "domador"
+	Sadal: Achei que você só queria aplauso. Julguei depressa. [ID:SADAL_N3_1_B_DOM]
+else
+	Sadal: Você estuda sem pressa. Um dia me ensina? [ID:SADAL_N3_1_B_OUT]
+Sadal: Para que medir o que ninguém vai salvar? [ID:SADAL_N3_1_C]
+- Quem aprender com o senhor pode salvar depois. [#positiva] [ID:SADAL_N3_1_R1]
+	Sadal: Depois... Faz tempo que não planejo um depois. [ID:SADAL_N3_1_R1_A]
+- Talvez nem tudo acabe. [#neutra] [ID:SADAL_N3_1_R2]
+	Sadal: Talvez. A palavra mais honesta da ciência. [ID:SADAL_N3_1_R2_A]
+- Se não tem jeito, descansa e esquece. [#negativa] [ID:SADAL_N3_1_R3]
+	Sadal: Tentei. Não consigo parar de olhar. [ID:SADAL_N3_1_R3_A]
+=> END
+
+~ n3_2
+if raca == "fada"
+	Sadal: Você repara em inseto pequeno. Isso não se ensina. [ID:SADAL_N3_2_A_FAD]
+elif raca == "orc"
+	Sadal: Entre nós: chorei quando derrubaram minha figueira de estudo. [ID:SADAL_N3_2_A_ORC]
+elif raca == "humano"
+	Sadal: Você fez a pergunta que nenhuma banca fez. [ID:SADAL_N3_2_A_HUM]
+elif raca == "elfo"
+	Sadal: Guarde uma cópia dos meus dados. Você dura mais. [ID:SADAL_N3_2_A_ELF]
+else
+	Sadal: Você volta, mesmo quando falo demais. Por quê? [ID:SADAL_N3_2_A_OUT]
+Sadal: Quero pôr seu nome no meu próximo artigo. [ID:SADAL_N3_2_B]
+Sadal: Quem ajuda a contar assina. Aceita? [ID:SADAL_N3_2_C]
+- Se não vale nota, não vejo motivo. [#negativa] [ID:SADAL_N3_2_R1]
+	Sadal: Não vale nota. Vale ter estado lá. [ID:SADAL_N3_2_R1_A]
+- Aceito, se eu puder ajudar a contar outra vez. [#positiva] [ID:SADAL_N3_2_R2]
+	Sadal: Fechado. Traga botas, a lama é coisa séria. [ID:SADAL_N3_2_R2_A]
+- Posso pensar um pouco? [#neutra] [ID:SADAL_N3_2_R3]
+	Sadal: Pode. A revista demora um ano mesmo. [ID:SADAL_N3_2_R3_A]
+=> END
+
+~ n3_3
+if raca == "anao"
+	Sadal: Você mandou eu dormir e ficou vigiando. Funcionou. [ID:SADAL_N3_3_A_ANA]
+elif raca == "goblinoide"
+	Sadal: Você achou o erro na minha conta. Sem rir. [ID:SADAL_N3_3_A_GOB]
+elif raca == "amaldicoado"
+	Sadal: Nunca perguntei da sua marca. Se quiser contar, ouço. [ID:SADAL_N3_3_A_AMA]
+elif raca == "semi_criatura"
+	Sadal: Aprendi mais sobre faro com você que em três livros. [ID:SADAL_N3_3_A_SEM]
+else
+	Sadal: Você me viu no pior estado e trouxe água. [ID:SADAL_N3_3_A_OUT]
+Sadal: Dormi oito horas seguidas e acordei com culpa. [ID:SADAL_N3_3_B]
+Sadal: Isso tem cura? [ID:SADAL_N3_3_C]
+- Dizem que chá ajuda. [#neutra] [ID:SADAL_N3_3_R1]
+	Sadal: Foi com chá que cheguei aqui. Boa tentativa. [ID:SADAL_N3_3_R1_A]
+- A culpa é justa. Tem trabalho parado. [#negativa] [ID:SADAL_N3_3_R2]
+	Sadal: Tem. Sempre vai ter. É esse o problema. [ID:SADAL_N3_3_R2_A]
+- Durma de novo. O mangue vai continuar lá. [#positiva] [ID:SADAL_N3_3_R3]
+	Sadal: E os sapos sem mim? Que bichos independentes. [ID:SADAL_N3_3_R3_A]
+=> END
+
+# Papo: a conversa que não vale pontos.
+~ papo
+if ambicao == "domador"
+	Sadal: Agora não, futura lenda. Perdi a conta das larvas. [ID:SADAL_PAPO_A_DOM]
+else
+	Sadal: Contando larvas. Quarenta e um, quarenta e... Depois, sim? [ID:SADAL_PAPO_A_OUT]
+=> END
+
+# Missão de grau 1 -> 2: levar três chás gelados.
+~ g1_pedido
+Sadal: Três relatórios vencem. Meus olhos venceram antes. [ID:SADAL_G1_PEDIDO_A]
+Sadal: Chá gelado mantém um orc de pé. Três bastam. [ID:SADAL_G1_PEDIDO_B]
+Sadal: A loja vende. Você traz? [ID:SADAL_G1_PEDIDO_C]
+=> END
+
+~ g1_espera
+Sadal: Sigo piscando devagar. Três chás gelados, quando puder. [ID:SADAL_G1_ESPERA_A]
+=> END
+
+~ g1_feito
+Sadal: Gelado! Acordei até a ponta das presas. [ID:SADAL_G1_FEITO_A]
+Sadal: Leve poções de energia. Funcionam em criatura, não em mim. [ID:SADAL_G1_FEITO_B]
+=> END
+
+# Missão de grau 2 -> 3: buscar o frasco de amostra no litoral.
+~ g2_pedido
+Sadal: Preciso de areia molhada da Vila Allegria. [ID:SADAL_G2_PEDIDO_A]
+Sadal: Deixei um frasco enterrado na praia, longe do cais. [ID:SADAL_G2_PEDIDO_B]
+Sadal: Busca para mim? Não agite, tem gente pequena dentro. [ID:SADAL_G2_PEDIDO_C]
+=> END
+
+~ g2_espera
+Sadal: O frasco segue no litoral. Os moradores dele esperam. [ID:SADAL_G2_ESPERA_A]
+=> END
+
+~ g2_feito
+Sadal: Intactos. Três bichinhos que eu só conhecia por desenho. [ID:SADAL_G2_FEITO_A]
+Sadal: Tome. Energia para quem carrega ciência no bolso. [ID:SADAL_G2_FEITO_B]
+=> END

@@ -1,0 +1,216 @@
+# Profa. Shaula: seca, pergunta como quem interroga e lê as pessoas como pegadas.
+# Formato: ver systems/social/dialogue_catalog.gd.
+
+~ n1_1
+Shaula: Tinta no dedo, capim na barra. Você veio pelo pátio. [ID:SHAULA_N1_1_A]
+if ambicao == "militar"
+	Shaula: Quer farda. Postura já tem. Falta saber duvidar de ordem. [ID:SHAULA_N1_1_B_MIL]
+elif ambicao == "domador"
+	Shaula: Maior domador, é? Falta alguém confirmar essa versão. [ID:SHAULA_N1_1_B_DOM]
+else
+	Shaula: Só estudar. Ambição discreta costuma esconder outra. Ou não. [ID:SHAULA_N1_1_B_OUT]
+Shaula: Sou Shaula. O que você viu na porta ao entrar? [ID:SHAULA_N1_1_C]
+- Uma porta. Fechava direito, eu acho. [#neutra] [ID:SHAULA_N1_1_R1]
+	Shaula: «Acho» é pegada rasa. Mas já é pegada. [ID:SHAULA_N1_1_R1_A]
+- A maçaneta está gasta só de um lado. [#positiva] [ID:SHAULA_N1_1_R2]
+	Shaula: Canhotos abrem por ali há anos. Continue olhando. [ID:SHAULA_N1_1_R2_A]
+- Nada. Porta é porta, professora. [#negativa] [ID:SHAULA_N1_1_R3]
+	Shaula: Quem não pergunta ao lugar, acredita no primeiro suspeito. [ID:SHAULA_N1_1_R3_A]
+=> END
+
+~ n1_2
+if raca == "humano"
+	Shaula: Gente humana, como eu. Somos quem melhor disfarça. [ID:SHAULA_N1_2_A_HUM]
+elif raca == "elfo"
+	Shaula: Elfos quase não piscam. Atrapalha meu ofício, confesso. [ID:SHAULA_N1_2_A_ELF]
+elif raca == "anao"
+	Shaula: Anões olham a dobradiça antes da porta. Noto isso. [ID:SHAULA_N1_2_A_ANA]
+elif raca == "amaldicoado"
+	Shaula: Marca de maldição. Li muitas em relatórios. Vou observar. [ID:SHAULA_N1_2_A_AMA]
+else
+	Shaula: Cada um esconde as mãos de um jeito diferente. [ID:SHAULA_N1_2_A_OUT]
+Shaula: Achei um bilhete sem assinatura: «desculpa pela tinta». [ID:SHAULA_N1_2_B]
+Shaula: Caiu no corredor. O que você faz com ele? [ID:SHAULA_N1_2_C]
+- Leio em voz alta até alguém ficar vermelho. [#negativa] [ID:SHAULA_N1_2_R1]
+	Shaula: Arranca uma confissão. E estraga a pessoa junto. [ID:SHAULA_N1_2_R1_A]
+- Deixo onde estava. Não é comigo. [#neutra] [ID:SHAULA_N1_2_R2]
+	Shaula: Talvez não seja. Você ainda não sabe para quem era. [ID:SHAULA_N1_2_R2_A]
+- Procuro a mesma tinta nos cadernos, sem alarde. [#positiva] [ID:SHAULA_N1_2_R3]
+	Shaula: Método e discrição. Raro nessa idade. Raro em qualquer uma. [ID:SHAULA_N1_2_R3_A]
+=> END
+
+~ n1_3
+if raca == "fada"
+	Shaula: Suas asas levantam meus papéis. Fale daí mesmo. [ID:SHAULA_N1_3_A_FAD]
+elif raca == "orc"
+	Shaula: Orcs costumam responder sem rodeio. Poupa meia hora. [ID:SHAULA_N1_3_A_ORC]
+elif raca == "goblinoide"
+	Shaula: Você conferiu as duas saídas antes de sentar. Eu também. [ID:SHAULA_N1_3_A_GOB]
+elif raca == "semi_criatura"
+	Shaula: Você deve ouvir através de parede. Cuidado com o que escuta. [ID:SHAULA_N1_3_A_SEM]
+else
+	Shaula: Sente. Não, essa cadeira range. A outra. [ID:SHAULA_N1_3_A_OUT]
+Shaula: Pergunta de rotina. Você já mentiu hoje? [ID:SHAULA_N1_3_B]
+- Já. Elogiei uma sopa horrível. [#positiva] [ID:SHAULA_N1_3_R1]
+	Shaula: Confissão espontânea, motivo gentil. Gostei do depoimento. [ID:SHAULA_N1_3_R1_A]
+- Nunca minto. Para ninguém, em hora nenhuma. [#negativa] [ID:SHAULA_N1_3_R2]
+	Shaula: Acabou de mentir. Começamos bem. [ID:SHAULA_N1_3_R2_A]
+- Depende do que conta como mentira. [#neutra] [ID:SHAULA_N1_3_R3]
+	Shaula: Resposta de advogado. Fica registrada em ata. [ID:SHAULA_N1_3_R3_A]
+=> END
+
+~ n2_1
+Shaula: Guardei meus cadernos da guarda. Não devia. [ID:SHAULA_N2_1_A]
+if ambicao == "militar"
+	Shaula: Você quer servir. Servir também é recusar um relatório malfeito. [ID:SHAULA_N2_1_B_MIL]
+elif ambicao == "domador"
+	Shaula: Quer fama? Caso famoso é o que mais sai errado. [ID:SHAULA_N2_1_B_DOM]
+else
+	Shaula: Estudar é isso: reler até o papel confessar. [ID:SHAULA_N2_1_B_OUT]
+Shaula: Releio um quando não durmo. É método ou teimosia? [ID:SHAULA_N2_1_C]
+- Teimosia. Caso fechado está fechado. [#negativa] [ID:SHAULA_N2_1_R1]
+	Shaula: Fechado por quem tinha pressa. Eu sentava nessa mesa. [ID:SHAULA_N2_1_R1_A]
+- Método, se a senhora aceitar mudar de ideia. [#positiva] [ID:SHAULA_N2_1_R2]
+	Shaula: Aceito. Rangendo os dentes, mas aceito. [ID:SHAULA_N2_1_R2_A]
+- Um pouco de cada, pelo visto. [#neutra] [ID:SHAULA_N2_1_R3]
+	Shaula: Diplomático. Não esclarece nada, mas também não borra. [ID:SHAULA_N2_1_R3_A]
+=> END
+
+~ n2_2
+if raca == "humano"
+	Shaula: Nossa gente esquece depressa. Por isso eu anoto tudo. [ID:SHAULA_N2_2_A_HUM]
+elif raca == "elfo"
+	Shaula: Você terá tempo de ver meus erros virarem aula. [ID:SHAULA_N2_2_A_ELF]
+elif raca == "anao"
+	Shaula: Um anão me ensinou a ler ferrugem. Devo muito. [ID:SHAULA_N2_2_A_ANA]
+elif raca == "amaldicoado"
+	Shaula: Reli o que escrevi sobre maldições. Escrevi com pressa. [ID:SHAULA_N2_2_A_AMA]
+else
+	Shaula: Todo mundo esconde alguma coisa. Eu escondo um olho. [ID:SHAULA_N2_2_A_OUT]
+Shaula: Todos perguntam do tapa-olho. Você ainda não. Por quê? [ID:SHAULA_N2_2_B]
+- Nem tinha pensado nisso. [#neutra] [ID:SHAULA_N2_2_R1]
+	Shaula: Pensou. Olhou duas vezes só nesta conversa. [ID:SHAULA_N2_2_R1_A]
+- Se quiser contar, conta. Não é depoimento. [#positiva] [ID:SHAULA_N2_2_R2]
+	Shaula: Usou meu próprio método contra mim. Aprovado. [ID:SHAULA_N2_2_R2_A]
+- Já ouvi os boatos. Duelo, monstro, essas coisas. [#negativa] [ID:SHAULA_N2_2_R3]
+	Shaula: Boato é testemunha sem rosto. Não assine embaixo. [ID:SHAULA_N2_2_R3_A]
+=> END
+
+~ n2_3
+if raca == "fada"
+	Shaula: Uma fada foi minha melhor testemunha. Via do alto. [ID:SHAULA_N2_3_A_FAD]
+elif raca == "orc"
+	Shaula: Já suspeitei de um orc pelo tamanho. Errei feio. [ID:SHAULA_N2_3_A_ORC]
+elif raca == "goblinoide"
+	Shaula: Na guarda revistavam goblinoides primeiro. Demorei a protestar. [ID:SHAULA_N2_3_A_GOB]
+elif raca == "semi_criatura"
+	Shaula: Uma semi-criatura farejou o que três peritos não viram. [ID:SHAULA_N2_3_A_SEM]
+else
+	Shaula: Na guarda me chamavam de paciente. Não era elogio. [ID:SHAULA_N2_3_A_OUT]
+Shaula: Eu interrogava até a pessoa desmontar na cadeira. [ID:SHAULA_N2_3_B]
+Shaula: Quase sempre funcionava. Isso torna certo? [ID:SHAULA_N2_3_C]
+- Não. Com medo, a pessoa diz qualquer coisa. [#positiva] [ID:SHAULA_N2_3_R1]
+	Shaula: Você entendeu num minuto. Eu levei anos. [ID:SHAULA_N2_3_R1_A]
+- Depende de quem estava na cadeira. [#neutra] [ID:SHAULA_N2_3_R2]
+	Shaula: Era o que eu dizia. Péssima desculpa, aliás. [ID:SHAULA_N2_3_R2_A]
+- Se a verdade apareceu, valeu a pena. [#negativa] [ID:SHAULA_N2_3_R3]
+	Shaula: Apareciam respostas. Nem sempre eram a verdade. [ID:SHAULA_N2_3_R3_A]
+=> END
+
+~ n3_1
+Shaula: Saí da guarda depois de acusar a pessoa errada. [ID:SHAULA_N3_1_A]
+if ambicao == "militar"
+	Shaula: Você preza a ordem. Lembre que ordem também erra. [ID:SHAULA_N3_1_B_MIL]
+elif ambicao == "domador"
+	Shaula: Quando virar lenda, desconfie de quem nunca discorda. [ID:SHAULA_N3_1_B_DOM]
+else
+	Shaula: Essa calma de quem estuda teria me salvado lá. [ID:SHAULA_N3_1_B_OUT]
+Shaula: Nunca pedi desculpa a essa pessoa. Ainda dá tempo? [ID:SHAULA_N3_1_C]
+- Só a senhora conhece o caso inteiro. [#neutra] [ID:SHAULA_N3_1_R1]
+	Shaula: Conheço. E essa é a parte ruim. [ID:SHAULA_N3_1_R1_A]
+- Passou. Remexer só machuca as duas pessoas. [#negativa] [ID:SHAULA_N3_1_R2]
+	Shaula: Repito isso há anos. Soa pior na sua voz. [ID:SHAULA_N3_1_R2_A]
+- Dá, se a senhora não cobrar perdão de volta. [#positiva] [ID:SHAULA_N3_1_R3]
+	Shaula: Sem cobrar... Vou escrever a carta. Sem anexos. [ID:SHAULA_N3_1_R3_A]
+=> END
+
+~ n3_2
+if raca == "humano"
+	Shaula: Entre humanos a gente se lê fácil. Você não disfarça. [ID:SHAULA_N3_2_A_HUM]
+elif raca == "elfo"
+	Shaula: Você escuta até o fim antes de falar. Aprendi olhando. [ID:SHAULA_N3_2_A_ELF]
+elif raca == "anao"
+	Shaula: Sua palavra é de anão. Conferi mesmo assim. [ID:SHAULA_N3_2_A_ANA]
+elif raca == "amaldicoado"
+	Shaula: Julguei você pela marca antes de ouvir. Errei. Registre. [ID:SHAULA_N3_2_A_AMA]
+else
+	Shaula: Testei sua versão três vezes. Fechou em todas. [ID:SHAULA_N3_2_A_OUT]
+Shaula: Se eu descobrir um segredo seu, o que faço? [ID:SHAULA_N3_2_B]
+- Guarda para usar quando precisar. [#negativa] [ID:SHAULA_N3_2_R1]
+	Shaula: Isso é chantagem com outro nome. Não sou dessas. [ID:SHAULA_N3_2_R1_A]
+- Pergunta para mim antes de concluir qualquer coisa. [#positiva] [ID:SHAULA_N3_2_R2]
+	Shaula: Combinado. Você será a primeira pessoa consultada. [ID:SHAULA_N3_2_R2_A]
+- Depende do tamanho do segredo. [#neutra] [ID:SHAULA_N3_2_R3]
+	Shaula: Justo. Se for sobre meias, prometo ignorar. [ID:SHAULA_N3_2_R3_A]
+=> END
+
+~ n3_3
+if raca == "fada"
+	Shaula: Você viu meu cansaço e não fez alarde. Anotei. [ID:SHAULA_N3_3_A_FAD]
+elif raca == "orc"
+	Shaula: Você espera com paciência. Minha antiga equipe nunca esperou. [ID:SHAULA_N3_3_A_ORC]
+elif raca == "goblinoide"
+	Shaula: Você achou a gaveta falsa. Ninguém tinha achado. [ID:SHAULA_N3_3_A_GOB]
+elif raca == "semi_criatura"
+	Shaula: Seu faro sabe quando não dormi. Não negue. [ID:SHAULA_N3_3_A_SEM]
+else
+	Shaula: Decorei seus passos no corredor. Sem querer, juro. [ID:SHAULA_N3_3_A_OUT]
+Shaula: Leio todo mundo. Quase ninguém tenta me ler. [ID:SHAULA_N3_3_B]
+Shaula: O que você já percebeu em mim? [ID:SHAULA_N3_3_C]
+- A senhora testa as pessoas por medo de errar. [#positiva] [ID:SHAULA_N3_3_R1]
+	Shaula: Essa doeu no lugar certo. Correto. [ID:SHAULA_N3_3_R1_A]
+- Que seu chá está sempre frio. [#neutra] [ID:SHAULA_N3_3_R2]
+	Shaula: Porque esqueço dele. Boa pista. Inútil, mas boa. [ID:SHAULA_N3_3_R2_A]
+- Que desconfia de todo mundo, sem exceção. [#negativa] [ID:SHAULA_N3_3_R3]
+	Shaula: Havia uma exceção. Vou revisar o relatório. [ID:SHAULA_N3_3_R3_A]
+=> END
+
+# Papo: a conversa que não vale pontos.
+~ papo
+if ambicao == "militar"
+	Shaula: Agora não, recruta. Relatório aberto. Circulando. [ID:SHAULA_PAPO_A_MIL]
+else
+	Shaula: Estou no meio de um raciocínio. Se interromper, perco. [ID:SHAULA_PAPO_A_OUT]
+=> END
+
+# Missão de grau 1 -> 2: achar a lupa que ela escondeu.
+~ g1_pedido
+Shaula: Minha lupa sumiu. Ou eu a escondi. [ID:SHAULA_G1_PEDIDO_A]
+Shaula: Faz diferença para o seu esforço? Espero que não. [ID:SHAULA_G1_PEDIDO_B]
+Shaula: Procure pela escola, além das salas. Traga inteira. [ID:SHAULA_G1_PEDIDO_C]
+=> END
+
+~ g1_espera
+Shaula: A lupa não anda. Pense como quem esconde. [ID:SHAULA_G1_ESPERA_A]
+=> END
+
+~ g1_feito
+Shaula: Achou. Procurou onde eu procuraria. Isso me preocupa. [ID:SHAULA_G1_FEITO_A]
+Shaula: Confesso: escondi para testar. Leve estas poções de energia. [ID:SHAULA_G1_FEITO_B]
+=> END
+
+# Missão de grau 2 -> 3: rever um caso antigo com ela.
+~ g2_pedido
+Shaula: Tenho um caso antigo: uma queda numa escada. [ID:SHAULA_G2_PEDIDO_A]
+Shaula: Escreveram «acidente» depressa demais. Preciso de olhos novos. [ID:SHAULA_G2_PEDIDO_B]
+Shaula: Senta comigo um período e relê as folhas? [ID:SHAULA_G2_PEDIDO_C]
+=> END
+
+~ g2_espera
+Shaula: O caso segue aberto na mesa. Volte com tempo. [ID:SHAULA_G2_ESPERA_A]
+=> END
+
+~ g2_feito
+Shaula: Você notou a data rasurada. Eu sempre pulava. [ID:SHAULA_G2_FEITO_A]
+Shaula: Obrigada. Tome, para quando sua equipe se machucar. [ID:SHAULA_G2_FEITO_B]
+=> END

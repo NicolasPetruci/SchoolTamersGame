@@ -1,0 +1,59 @@
+[gd_resource type="Resource" script_class="NpcData" format=3]
+
+[ext_resource type="Script" path="res://resources/npc/npc_data.gd" id="1"]
+[ext_resource type="Resource" path="res://data/dialogue/npcs/sadal.dialogue" id="2"]
+[ext_resource type="Script" path="res://resources/npc/grade_mission_data.gd" id="3"]
+[ext_resource type="Script" path="res://resources/npc/friendship_reward_data.gd" id="4"]
+
+[sub_resource type="Resource" id="missao_1"]
+script = ExtResource("3")
+level = 1
+kind = 0
+summary_key = "FRIEND.MISSION.SADAL_1"
+item_id = &"cha_gelado"
+amount = 3
+
+[sub_resource type="Resource" id="missao_2"]
+script = ExtResource("3")
+level = 2
+kind = 1
+summary_key = "FRIEND.MISSION.SADAL_2"
+map_id = &"litoral"
+cell = Vector2i(28, 25)
+object_name_key = "FRIEND.OBJECT.SADAL_SAMPLE"
+
+[sub_resource type="Resource" id="nivel_2"]
+script = ExtResource("4")
+level = 2
+items = {
+&"pocao_de_energia": 2
+}
+description_key = "FRIEND.REWARD.SADAL_2"
+
+[sub_resource type="Resource" id="nivel_3"]
+script = ExtResource("4")
+level = 3
+items = {
+&"pocao_de_energia": 3
+}
+description_key = "FRIEND.REWARD.SADAL_3"
+
+[resource]
+script = ExtResource("1")
+id = &"sadal"
+name_key = "NPC.SADAL.NAME"
+race_id = &"orc"
+dialogue = ExtResource("2")
+race_affinities = Array[StringName]([&"orc", &"fada"])
+race_aversions = Array[StringName]([])
+ambition_affinities = Array[int]([])
+ambition_aversions = Array[int]([0])
+grade_missions = Array[ExtResource("3")]([SubResource("missao_1"), SubResource("missao_2")])
+friendship_rewards = Array[ExtResource("4")]([SubResource("nivel_2"), SubResource("nivel_3")])
+map_id = &"school"
+cell = Vector2i(0, 22)
+cloth_color = Color(0.247, 0.416, 0.502, 1)
+skin_color = Color(0.498, 0.624, 0.373, 1)
+hair_color = Color(0.227, 0.165, 0.102, 1)
+marks = Array[StringName]([&"tusks", &"glasses"])
+expression = &""

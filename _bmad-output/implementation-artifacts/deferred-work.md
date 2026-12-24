@@ -271,3 +271,9 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 ## Deferred from: Story 6.5 (2026-12-24)
 
 - Revisão das falas pelo Nicolas (tom de cada personagem).
+
+## Deferred from: Story 6.6 (2026-12-24)
+
+- Pedida depois de a região fechar, a missão 2 do Sadal ainda manda buscar na praia; a conversa seguinte já oferece a entrega.
+- Recompensa do Xamã que não coube na mochila se perde se a região fechar.
+- A luta do Dabih depende muito da criatura inicial; conferir no playtest.

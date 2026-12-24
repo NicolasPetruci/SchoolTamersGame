@@ -295,6 +295,13 @@ func _show(npc: NpcData) -> void:
 		_progress_label.text = tr("FRIENDS.PROGRESS_FULL" if mission != null else "FRIENDS.CONTINUES")
 	_mission_title.text = tr("FRIENDS.MISSION")
 	_mission.text = _mission_text(npc, mission)
+	## Quem ficou numa região fechada: sem barra cheia prometendo nada (Story 6.6).
+	var reachable := Friendship.is_map_open(npc.map_id, _data)
+	_mission_title.visible = reachable
+	_mission.visible = reachable
+	if not reachable:
+		_progress.visible = false
+		_progress_label.text = tr("FRIENDS.REGION_CLOSED").format({"name": tr(npc.name_key)})
 	_unlocked_title.text = tr("FRIENDS.UNLOCKED")
 	_unlocked.text = _unlocked_text(npc, level)
 
@@ -305,8 +312,11 @@ func _mission_text(npc: NpcData, mission: MissionScript) -> String:
 	if not Friendship.mission_in_progress(npc, _data):
 		return tr("FRIENDS.MISSION_ASK").format({"name": tr(npc.name_key)})
 	var text := tr(mission.summary_key)
-	if mission.kind == MissionScript.Kind.PEGAR and not Friendship.wants_object(npc, _data):
-		text += " " + tr("FRIENDS.FOUND")
+	if mission.kind == MissionScript.Kind.PEGAR:
+		if not Friendship.wants_object(npc, _data):
+			text += " " + tr("FRIENDS.FOUND")
+		elif not Friendship.is_map_open(mission.map_id, _data):
+			text += " " + tr("FRIENDS.OBJECT_SAVED")
 	return text
 
 

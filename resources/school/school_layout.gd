@@ -6,9 +6,9 @@ extends RefCounted
 ## Tamanho da grade do hub (maior que o da região): todos os pontos precisam ficar
 ## a mais de MIN_POINT_DISTANCE uns dos outros, para o E de perto de um não
 ## abrir outro. São 12 lugares, 11 NPCs (o Xamã mora na região) e os objetos de
-## missão; a 23 é a menor grade em que todos couberam perto do lugar que
-## combina com cada um (Story 6.5; antes era 20).
-const GRID_SIZE := 23
+## missão; a 25 é a menor grade em que todos couberam perto do lugar que
+## combina com cada um (Story 6.6, com o objeto da Profa. Shaula; antes era 23).
+const GRID_SIZE := 25
 
 ## Célula (coluna, linha) de cada lugar: os 11 da escola e o cais. Sem sorteio:
 ## o hub não usa o Dice.world.
@@ -31,13 +31,10 @@ const PLACES := {
 ## cada um copia a célula para o `cell` dele e a tira daqui. Ficam perto do lugar
 ## que combina (ver o comentário de cada linha) e já contam na distância mínima.
 const RESERVED_NPC_CELLS := {
-	&"shaula": Vector2i(22, 22),  ## salas
-	&"dabih": Vector2i(9, 0),  ## arenas
-	&"sadal": Vector2i(0, 22),  ## observatório
 	&"agatha": Vector2i(4, 10),  ## pátio
 	&"guto": Vector2i(6, 7),  ## refeitório
-	&"icaro": Vector2i(5, 22),  ## biblioteca
-	&"cassio": Vector2i(22, 9),  ## estábulo
+	&"icaro": Vector2i(6, 23),  ## biblioteca
+	&"cassio": Vector2i(24, 9),  ## estábulo
 }
 
 ## Distância mínima (px) entre dois pontos de interação: o dobro do alcance do E

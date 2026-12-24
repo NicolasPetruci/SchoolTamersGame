@@ -1,0 +1,56 @@
+[gd_resource type="Resource" script_class="NpcData" format=3]
+
+[ext_resource type="Script" path="res://resources/npc/npc_data.gd" id="1"]
+[ext_resource type="Resource" path="res://data/dialogue/npcs/tobias_brisamar.dialogue" id="2"]
+[ext_resource type="Script" path="res://resources/npc/grade_mission_data.gd" id="3"]
+[ext_resource type="Script" path="res://resources/npc/friendship_reward_data.gd" id="4"]
+
+[sub_resource type="Resource" id="missao_1"]
+script = ExtResource("3")
+level = 1
+kind = 0
+summary_key = "FRIEND.MISSION.TOBIAS_1"
+item_id = &"agua_de_coco"
+amount = 2
+
+[sub_resource type="Resource" id="missao_2"]
+script = ExtResource("3")
+level = 2
+kind = 3
+summary_key = "FRIEND.MISSION.TOBIAS_2"
+
+[sub_resource type="Resource" id="nivel_2"]
+script = ExtResource("4")
+level = 2
+items = {
+&"peixe_na_brasa": 2
+}
+description_key = "FRIEND.REWARD.TOBIAS_2"
+
+[sub_resource type="Resource" id="nivel_3"]
+script = ExtResource("4")
+level = 3
+items = {
+&"pocao_pequena": 3
+}
+description_key = "FRIEND.REWARD.TOBIAS_3"
+
+[resource]
+script = ExtResource("1")
+id = &"tobias_brisamar"
+name_key = "NPC.TOBIAS_BRISAMAR.NAME"
+race_id = &"semi_criatura"
+dialogue = ExtResource("2")
+race_affinities = Array[StringName]([&"semi_criatura"])
+race_aversions = Array[StringName]([])
+ambition_affinities = Array[int]([0])
+ambition_aversions = Array[int]([])
+grade_missions = Array[ExtResource("3")]([SubResource("missao_1"), SubResource("missao_2")])
+friendship_rewards = Array[ExtResource("4")]([SubResource("nivel_2"), SubResource("nivel_3")])
+map_id = &"litoral"
+cell = Vector2i(12, 14)
+cloth_color = Color(0.122, 0.561, 0.541, 1)
+skin_color = Color(0.498, 0.722, 0.769, 1)
+hair_color = Color(0.122, 0.373, 0.435, 1)
+marks = Array[StringName]([&"gills", &"crest"])
+expression = &"smile"

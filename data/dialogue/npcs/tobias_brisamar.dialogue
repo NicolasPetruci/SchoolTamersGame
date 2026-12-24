@@ -1,0 +1,219 @@
+# Xamã Tobias: tritão alegre e brincalhão, ri fácil e fala com metáforas do mar.
+# Formato: ver systems/social/dialogue_catalog.gd.
+
+~ n1_1
+Tobias: Há! Cheiro de vento alto. Você veio da ilha! [ID:TOBIAS_BRISAMAR_N1_1_A]
+if ambicao == "militar"
+	Tobias: Vai ser militar? Navio de guerra também precisa saber voltar. [ID:TOBIAS_BRISAMAR_N1_1_B_MIL]
+elif ambicao == "domador"
+	Tobias: Maior domador do mundo? Adoro! Sonho pequeno encalha. [ID:TOBIAS_BRISAMAR_N1_1_B_DOM]
+else
+	Tobias: Só estudar? Maré mansa também chega bem longe! [ID:TOBIAS_BRISAMAR_N1_1_B_OUT]
+Tobias: Escute as ondas. O que o Mar está dizendo? [ID:TOBIAS_BRISAMAR_N1_1_C]
+- Nada. É só água batendo na areia. [#negativa] [ID:TOBIAS_BRISAMAR_N1_1_R1]
+	Tobias: Só água! Ela engoliu sua resposta e riu. [ID:TOBIAS_BRISAMAR_N1_1_R1_A]
+- Ainda não entendo. Posso ficar ouvindo? [#positiva] [ID:TOBIAS_BRISAMAR_N1_1_R2]
+	Tobias: Pode! Quem pede para ouvir já sabe metade! [ID:TOBIAS_BRISAMAR_N1_1_R2_A]
+- Que vai chover, talvez. [#neutra] [ID:TOBIAS_BRISAMAR_N1_1_R3]
+	Tobias: Talvez! O Mar adora enganar quem aposta. [ID:TOBIAS_BRISAMAR_N1_1_R3_A]
+=> END
+
+~ n1_2
+if raca == "humano"
+	Tobias: Gente de pé seco! Tire a bota, a areia conversa. [ID:TOBIAS_BRISAMAR_N1_2_A_HUM]
+elif raca == "elfo"
+	Tobias: Elfo na praia! Aqui o tempo anda de canoa. [ID:TOBIAS_BRISAMAR_N1_2_A_ELF]
+elif raca == "anao"
+	Tobias: Anão no litoral! Você boia? Vamos descobrir no raso! [ID:TOBIAS_BRISAMAR_N1_2_A_ANA]
+elif raca == "semi_criatura"
+	Tobias: Guelra cumprimenta pelo, pena ou escama. Chegue mais, parente! [ID:TOBIAS_BRISAMAR_N1_2_A_SEM]
+else
+	Tobias: Chegue mais! A sombra é de graça e o riso também. [ID:TOBIAS_BRISAMAR_N1_2_A_OUT]
+Tobias: Achei uma concha enorme, mas tem alguém morando. [ID:TOBIAS_BRISAMAR_N1_2_B]
+Tobias: Levo para enfeitar a cabana? [ID:TOBIAS_BRISAMAR_N1_2_C]
+- Devolve. Quem mora nela não pediu mudança. [#positiva] [ID:TOBIAS_BRISAMAR_N1_2_R1]
+	Tobias: Devolvi! O inquilino nem agradeceu, o malcriado! [ID:TOBIAS_BRISAMAR_N1_2_R1_A]
+- Depende do quanto ela é bonita. [#neutra] [ID:TOBIAS_BRISAMAR_N1_2_R2]
+	Tobias: Lindíssima! Por isso está tão difícil largar. [ID:TOBIAS_BRISAMAR_N1_2_R2_A]
+- Leva. Tem concha de sobra por aí. [#negativa] [ID:TOBIAS_BRISAMAR_N1_2_R3]
+	Tobias: De sobra, sim. A casa daquele ali é uma só. [ID:TOBIAS_BRISAMAR_N1_2_R3_A]
+=> END
+
+~ n1_3
+if raca == "fada"
+	Tobias: Asa e maresia! O sal não pesa nas suas? [ID:TOBIAS_BRISAMAR_N1_3_A_FAD]
+elif raca == "orc"
+	Tobias: Com esse fôlego, aposto que mergulha até o fundo! [ID:TOBIAS_BRISAMAR_N1_3_A_ORC]
+elif raca == "goblinoide"
+	Tobias: Você tem cara de quem sabe um jogo novo. Ensina! [ID:TOBIAS_BRISAMAR_N1_3_A_GOB]
+elif raca == "amaldicoado"
+	Tobias: Essa marca? O Mar molha todo mundo do mesmo jeito. [ID:TOBIAS_BRISAMAR_N1_3_A_AMA]
+else
+	Tobias: Senta que lá vem história, e ela é quase verdade! [ID:TOBIAS_BRISAMAR_N1_3_A_OUT]
+Tobias: No meu primeiro mergulho, chorei. Eu, um tritão! [ID:TOBIAS_BRISAMAR_N1_3_B]
+Tobias: E você, já teve medo de água? [ID:TOBIAS_BRISAMAR_N1_3_C]
+- Prefiro ficar na beirada. [#neutra] [ID:TOBIAS_BRISAMAR_N1_3_R1]
+	Tobias: A beirada é linda. Um dia ela puxa você! [ID:TOBIAS_BRISAMAR_N1_3_R1_A]
+- Nunca. Medo é coisa de quem não treina. [#negativa] [ID:TOBIAS_BRISAMAR_N1_3_R2]
+	Tobias: Há! O Mar adora essa frase. Cuidado com ele. [ID:TOBIAS_BRISAMAR_N1_3_R2_A]
+- Já tive. Do fundo ainda tenho um pouco. [#positiva] [ID:TOBIAS_BRISAMAR_N1_3_R3]
+	Tobias: Ótimo! Um pouco de medo é boia das boas! [ID:TOBIAS_BRISAMAR_N1_3_R3_A]
+=> END
+
+~ n2_1
+Tobias: Saí do recife de casa atrás de uma corrente quente. [ID:TOBIAS_BRISAMAR_N2_1_A]
+if ambicao == "militar"
+	Tobias: Tropa vira família. A de casa fica esperando carta. [ID:TOBIAS_BRISAMAR_N2_1_B_MIL]
+elif ambicao == "domador"
+	Tobias: Quem quer o topo também deixa a praia natal. [ID:TOBIAS_BRISAMAR_N2_1_B_DOM]
+else
+	Tobias: Você estuda longe dos seus. Sente o puxão também? [ID:TOBIAS_BRISAMAR_N2_1_B_OUT]
+Tobias: Minha irmã não me escreve. Será que me perdoa? [ID:TOBIAS_BRISAMAR_N2_1_C]
+- Só ela pode responder isso. [#neutra] [ID:TOBIAS_BRISAMAR_N2_1_R1]
+	Tobias: Pois é. E eu aqui, fugindo de perguntar. [ID:TOBIAS_BRISAMAR_N2_1_R1_A]
+- Mande notícias. Perdão gosta de ter assunto. [#positiva] [ID:TOBIAS_BRISAMAR_N2_1_R2]
+	Tobias: Uma garrafa com carta! Antiquado e perfeito. [ID:TOBIAS_BRISAMAR_N2_1_R2_A]
+- Quem vai embora não pode esperar resposta. [#negativa] [ID:TOBIAS_BRISAMAR_N2_1_R3]
+	Tobias: Esperar não custa concha. Onda também volta, sabe. [ID:TOBIAS_BRISAMAR_N2_1_R3_A]
+=> END
+
+~ n2_2
+if raca == "humano"
+	Tobias: Tem pescador humano que reza baixinho e jura que não. [ID:TOBIAS_BRISAMAR_N2_2_A_HUM]
+elif raca == "elfo"
+	Tobias: Elfo reza comprido. O Mar até puxa uma cadeira! [ID:TOBIAS_BRISAMAR_N2_2_A_ELF]
+elif raca == "anao"
+	Tobias: Um anão me ensinou um nó que nem ressaca solta. [ID:TOBIAS_BRISAMAR_N2_2_A_ANA]
+elif raca == "semi_criatura"
+	Tobias: Em terra sou meio peixe, na água meio gente. Conhece? [ID:TOBIAS_BRISAMAR_N2_2_A_SEM]
+else
+	Tobias: Cada um reza de um jeito. O meu é molhado. [ID:TOBIAS_BRISAMAR_N2_2_A_OUT]
+Tobias: Pedi ao Mar redes cheias. Ele mandou meia. [ID:TOBIAS_BRISAMAR_N2_2_B]
+Tobias: Reclamo ou agradeço? [ID:TOBIAS_BRISAMAR_N2_2_C]
+- Reclama. Mar que não atende não merece reza. [#negativa] [ID:TOBIAS_BRISAMAR_N2_2_R1]
+	Tobias: Tentei! Ganhei uma onda bem no meio da cara. [ID:TOBIAS_BRISAMAR_N2_2_R1_A]
+- As duas coisas, por garantia. [#neutra] [ID:TOBIAS_BRISAMAR_N2_2_R2]
+	Tobias: Reclamar agradecendo! Sou mestre nisso, há! [ID:TOBIAS_BRISAMAR_N2_2_R2_A]
+- Agradece. A outra metade ficou lá crescendo. [#positiva] [ID:TOBIAS_BRISAMAR_N2_2_R3]
+	Tobias: Crescendo! Você falou como gente de maré! [ID:TOBIAS_BRISAMAR_N2_2_R3_A]
+=> END
+
+~ n2_3
+if raca == "fada"
+	Tobias: Uma fada da maré me ensinou a assobiar para cardume. [ID:TOBIAS_BRISAMAR_N2_3_A_FAD]
+elif raca == "orc"
+	Tobias: Um orc do porto limpa a praia sem cobrar. [ID:TOBIAS_BRISAMAR_N2_3_A_ORC]
+elif raca == "goblinoide"
+	Tobias: Uma goblinoide daqui remenda rede muito melhor que eu. [ID:TOBIAS_BRISAMAR_N2_3_A_GOB]
+elif raca == "amaldicoado"
+	Tobias: Tem quem fuja de maldição. Na minha canoa sobra lugar. [ID:TOBIAS_BRISAMAR_N2_3_A_AMA]
+else
+	Tobias: Tem visitante que deixa a praia pior do que achou. [ID:TOBIAS_BRISAMAR_N2_3_A_OUT]
+Tobias: Um peixe-boi engoliu um pedaço de pano. [ID:TOBIAS_BRISAMAR_N2_3_B]
+Tobias: Você ajudaria a cuidar da areia? [ID:TOBIAS_BRISAMAR_N2_3_C]
+- Ajudo, catando até o que não for meu. [#positiva] [ID:TOBIAS_BRISAMAR_N2_3_R1]
+	Tobias: Essa é onda boa! Muitas juntas viram ressaca. [ID:TOBIAS_BRISAMAR_N2_3_R1_A]
+- O mar é enorme. Um pano some nele. [#negativa] [ID:TOBIAS_BRISAMAR_N2_3_R2]
+	Tobias: Some dentro de alguém. Disso eu não rio. [ID:TOBIAS_BRISAMAR_N2_3_R2_A]
+- Se me pedirem, ajudo. [#neutra] [ID:TOBIAS_BRISAMAR_N2_3_R3]
+	Tobias: Estou pedindo! Viu como foi fácil? Há! [ID:TOBIAS_BRISAMAR_N2_3_R3_A]
+=> END
+
+~ n3_1
+Tobias: A vila só conhece o meu riso. [ID:TOBIAS_BRISAMAR_N3_1_A]
+if ambicao == "militar"
+	Tobias: Ordem e ressaca arrastam igual. Escolha bem a sua. [ID:TOBIAS_BRISAMAR_N3_1_B_MIL]
+elif ambicao == "domador"
+	Tobias: Quando todos olharem você, guarde um canto para chorar. [ID:TOBIAS_BRISAMAR_N3_1_B_DOM]
+else
+	Tobias: Sua vida calma é um porto. Não a chame de pouca. [ID:TOBIAS_BRISAMAR_N3_1_B_OUT]
+Tobias: Posso mostrar a ressaca para você também? [ID:TOBIAS_BRISAMAR_N3_1_C]
+- Melhor não. Xamã tem que animar os outros. [#negativa] [ID:TOBIAS_BRISAMAR_N3_1_R1]
+	Tobias: Tem, né... Guardo essa onda para depois. [ID:TOBIAS_BRISAMAR_N3_1_R1_A]
+- Pode. Fico até ela baixar, sem pressa. [#positiva] [ID:TOBIAS_BRISAMAR_N3_1_R2]
+	Tobias: Então fico também. Sem piada por um minutinho. [ID:TOBIAS_BRISAMAR_N3_1_R2_A]
+- Se isso fizer bem ao senhor. [#neutra] [ID:TOBIAS_BRISAMAR_N3_1_R3]
+	Tobias: Faz. Só de poder mostrar, já faz. [ID:TOBIAS_BRISAMAR_N3_1_R3_A]
+=> END
+
+~ n3_2
+if raca == "humano"
+	Tobias: Você tem fome de horizonte. Conheço bem essa doença! [ID:TOBIAS_BRISAMAR_N3_2_A_HUM]
+elif raca == "elfo"
+	Tobias: Quando eu virar espuma, lembre minhas piadas ruins. [ID:TOBIAS_BRISAMAR_N3_2_A_ELF]
+elif raca == "anao"
+	Tobias: Você cumpre o que diz. Isso é âncora das boas. [ID:TOBIAS_BRISAMAR_N3_2_A_ANA]
+elif raca == "semi_criatura"
+	Tobias: Pertencer a duas águas também é ter casa. Ouviu? [ID:TOBIAS_BRISAMAR_N3_2_A_SEM]
+else
+	Tobias: Você voltou tantas vezes que a areia já reconhece. [ID:TOBIAS_BRISAMAR_N3_2_A_OUT]
+Tobias: Um dia passo o cajado a alguém da vila. [ID:TOBIAS_BRISAMAR_N3_2_B]
+Tobias: O que essa pessoa precisa saber? [ID:TOBIAS_BRISAMAR_N3_2_C]
+- Nadar bem, pelo menos. [#neutra] [ID:TOBIAS_BRISAMAR_N3_2_R1]
+	Tobias: Pelo menos! Já tive candidato que só boiava. [ID:TOBIAS_BRISAMAR_N3_2_R1_A]
+- Mandar. Senão ninguém na vila obedece. [#negativa] [ID:TOBIAS_BRISAMAR_N3_2_R2]
+	Tobias: O Mar não obedece. Xamã mandão encalha cedo. [ID:TOBIAS_BRISAMAR_N3_2_R2_A]
+- Ouvir a vila antes de falar pelo Mar. [#positiva] [ID:TOBIAS_BRISAMAR_N3_2_R3]
+	Tobias: Anotado! Eu costumo falar antes. Há, há! [ID:TOBIAS_BRISAMAR_N3_2_R3_A]
+=> END
+
+~ n3_3
+if raca == "fada"
+	Tobias: Você voa alto. Só venha molhar os pés comigo. [ID:TOBIAS_BRISAMAR_N3_3_A_FAD]
+elif raca == "orc"
+	Tobias: Você aguenta como um rochedo. Rochedo também pede sol. [ID:TOBIAS_BRISAMAR_N3_3_A_ORC]
+elif raca == "goblinoide"
+	Tobias: Você acha saída para tudo. Ache também a volta. [ID:TOBIAS_BRISAMAR_N3_3_A_GOB]
+elif raca == "amaldicoado"
+	Tobias: Chamam de maldição. Eu vi coragem de aparecer. [ID:TOBIAS_BRISAMAR_N3_3_A_AMA]
+else
+	Tobias: Você já é de casa. Só falta reclamar do tempero! [ID:TOBIAS_BRISAMAR_N3_3_A_OUT]
+Tobias: Sua corrente é forte e vai levar você longe. [ID:TOBIAS_BRISAMAR_N3_3_B]
+Tobias: O que vai deixar aqui na praia? [ID:TOBIAS_BRISAMAR_N3_3_C]
+- A promessa de voltar com uma história nova. [#positiva] [ID:TOBIAS_BRISAMAR_N3_3_R1]
+	Tobias: Combinado! Eu trago a esteira, você traz o assunto. [ID:TOBIAS_BRISAMAR_N3_3_R1_A]
+- Nada. Quem olha para trás se afoga. [#negativa] [ID:TOBIAS_BRISAMAR_N3_3_R2]
+	Tobias: Quem nunca olha também. Pense nisso boiando. [ID:TOBIAS_BRISAMAR_N3_3_R2_A]
+- Minhas pegadas, até a água levar. [#neutra] [ID:TOBIAS_BRISAMAR_N3_3_R3]
+	Tobias: Bonito e triste. O Mar guarda uma, prometo. [ID:TOBIAS_BRISAMAR_N3_3_R3_A]
+=> END
+
+# Papo: a conversa que não vale pontos.
+~ papo
+if ambicao == "domador"
+	Tobias: Sem tempo, lenda do futuro! A rede está me chamando! [ID:TOBIAS_BRISAMAR_PAPO_A_DOM]
+else
+	Tobias: Estou trançando rede. Dedo ocupado, orelha também. Há! [ID:TOBIAS_BRISAMAR_PAPO_A_OUT]
+=> END
+
+# Missão de grau 1 -> 2: levar duas águas de coco da barraca.
+~ g1_pedido
+Tobias: Garganta de tritão fora da água vira areia. [ID:TOBIAS_BRISAMAR_G1_PEDIDO_A]
+Tobias: Traz duas águas de coco da barraca para mim? [ID:TOBIAS_BRISAMAR_G1_PEDIDO_B]
+Tobias: Prometo não cantar enquanto bebo. Quase prometo. [ID:TOBIAS_BRISAMAR_G1_PEDIDO_C]
+=> END
+
+~ g1_espera
+Tobias: Minha garganta segue em maré baixa. Duas águas de coco! [ID:TOBIAS_BRISAMAR_G1_ESPERA_A]
+=> END
+
+~ g1_feito
+Tobias: Glub, glub! Voltei a ser molhado por dentro. [ID:TOBIAS_BRISAMAR_G1_FEITO_A]
+Tobias: Peixe na brasa para sua equipe. Cheiro de festa! [ID:TOBIAS_BRISAMAR_G1_FEITO_B]
+=> END
+
+# Missão de grau 2 -> 3: ver a maré com ele.
+~ g2_pedido
+Tobias: A água vai recuar. Quero que você veja. [ID:TOBIAS_BRISAMAR_G2_PEDIDO_A]
+Tobias: Sem lição nenhuma: a gente senta e olha. [ID:TOBIAS_BRISAMAR_G2_PEDIDO_B]
+Tobias: Me empresta um período? [ID:TOBIAS_BRISAMAR_G2_PEDIDO_C]
+=> END
+
+~ g2_espera
+Tobias: A pedra do xamã tem lugar para dois. Venha! [ID:TOBIAS_BRISAMAR_G2_ESPERA_A]
+=> END
+
+~ g2_feito
+Tobias: Viu os caranguejos saindo quando a água recuou? [ID:TOBIAS_BRISAMAR_G2_FEITO_A]
+Tobias: Você esperou sem reclamar. Leve estas poções de cura. [ID:TOBIAS_BRISAMAR_G2_FEITO_B]
+=> END

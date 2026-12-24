@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=18
+type="Resource"
+uid="uid://dqbngdpe27bvv"
+path="res://.godot/imported/dabih.dialogue-efceec82ef47b82942df52f603a0f30c.tres"
+
+[deps]
+
+source_file="res://data/dialogue/npcs/dabih.dialogue"
+dest_files=["res://.godot/imported/dabih.dialogue-efceec82ef47b82942df52f603a0f30c.tres"]
+
+[params]
+
+defaults=true

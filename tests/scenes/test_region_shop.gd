@@ -184,7 +184,7 @@ func test_nothing_else_opens_under_the_shop() -> void:
 	_key(KEY_TAB)
 	_key(KEY_SPACE)
 	assert_bool(region.notebook_ui.is_open()).is_false()
-	region._on_villager_open_requested(&"xama")
+	region._talk_flow.talk(&"tobias_brisamar")
 	assert_bool(OverworldUi.dialog_open(get_tree())).is_false()
 	region._start_debug_combat()
 	assert_bool(region.in_combat).is_false()

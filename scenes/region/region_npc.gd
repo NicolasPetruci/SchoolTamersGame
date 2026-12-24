@@ -8,7 +8,6 @@ const QuestMark := preload("res://scenes/common/quest_mark.gd")
 
 ## Chave do nome de cada um.
 const NAME_KEYS := {
-	&"xama": "REGION.NPC.XAMA",
 	&"fisher": "REGION.NPC.FISHER",
 	&"resident": "REGION.NPC.RESIDENT",
 	&"boy": "REGION.NPC.BOY",
@@ -17,13 +16,11 @@ const NAME_KEYS := {
 }
 ## Roupa e pele das pessoas.
 const CLOTHES := {
-	&"xama": Color("#1f8f8a"),
 	&"fisher": Color("#d6a23a"),
 	&"resident": Color("#a8476b"),
 	&"boy": Color("#e06a3c"),
 }
 const SKINS := {
-	&"xama": Color("#7fb8c4"),
 	&"fisher": Color("#c98e62"),
 	&"resident": Color("#e2b48c"),
 	&"boy": Color("#b97a52"),
@@ -100,11 +97,6 @@ func _draw_person() -> void:
 	var tall := 0.78 if place_id == &"boy" else 1.0
 	NpcFigure.draw_person(self, cloth, skin, tall)
 	match place_id:
-		&"xama":
-			## Cajado com uma concha e a crista de tritão.
-			draw_line(Vector2(13, 4), Vector2(13, -36), WOOD, 3.0)
-			draw_circle(Vector2(13, -38), 5.0, Color("#f2d6c8"))
-			draw_colored_polygon(PackedVector2Array([Vector2(-4, -36), Vector2(0, -46), Vector2(4, -36)]), Color("#2f6f9e"))
 		&"fisher":
 			draw_rect(Rect2(-11, -37, 22, 3), Color("#e8d28a"))
 			draw_rect(Rect2(-6, -43, 12, 7), Color("#e8d28a"))

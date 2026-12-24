@@ -108,12 +108,14 @@ func test_houses_are_whole_two_by_two_blocks() -> void:
 
 func test_every_place_is_walkable_and_reachable_from_the_pier() -> void:
 	var map := _map()
-	assert_array(map.places.keys()).contains([&"dock_return", &"xama", &"fisher", &"resident", &"boy", &"stall", &"bridge"])
+	assert_array(map.places.keys()).contains([&"dock_return", &"fisher", &"resident", &"boy", &"stall", &"bridge"])
 	assert_bool(map.is_walkable(map.arrival_cell)).is_true()
 	## Lugares são sólidos: o caminho não passa por dentro deles.
 	var solid := {}
 	for cell: Vector2i in map.places.values():
 		solid[cell] = true
+	var shaman := ContentDB.npc(&"tobias_brisamar")
+	solid[shaman.cell] = true
 	var seen := {map.arrival_cell: true}
 	var queue: Array[Vector2i] = [map.arrival_cell]
 	while not queue.is_empty():
@@ -130,6 +132,8 @@ func test_every_place_is_walkable_and_reachable_from_the_pier() -> void:
 		for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 			beside = beside or seen.has(cell + step)
 		assert_bool(beside).override_failure_message(String(id)).is_true()
+	assert_bool([Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN].any(
+			func(step: Vector2i) -> bool: return seen.has(shaman.cell + step))).is_true()
 	## O outro lado da ponte fica fora do alcance.
 	assert_bool(seen.has(Vector2i(15, 0))).is_false()
 
@@ -211,23 +215,31 @@ func test_return_and_faint_still_ask_for_the_hub() -> void:
 func test_village_has_the_shaman_three_residents_the_stall_and_the_bridge() -> void:
 	var region := _region()
 	var map := _map()
-	for id: StringName in [&"xama", &"fisher", &"resident", &"boy", &"stall", &"bridge"]:
+	for id: StringName in [&"fisher", &"resident", &"boy", &"stall", &"bridge"]:
 		var npc := _npc(region, id)
 		assert_object(npc).override_failure_message(String(id)).is_not_null()
 		assert_vector(npc.position).is_equal(_world(map.places[id]))
-	assert_str(_npc(region, &"xama").place_name()).is_equal("Xamã Tobias")
+	var shaman := _npc(region, &"tobias_brisamar")
+	assert_vector(shaman.position).is_equal(_world(ContentDB.npc(&"tobias_brisamar").cell))
+	assert_str(shaman.place_name()).is_equal("Xamã Tobias")
 	assert_str(_npc(region, &"boy").place_name()).is_equal("Menino da praia")
 	assert_object(_npc(region, &"dock_return")).is_not_null()
 
 
 func test_villager_lines_rotate_during_the_visit() -> void:
 	var region := _region()
+	## Sem missão a oferecer, a moradora volta às frases de sempre.
+	for quest in ContentDB.quests():
+		if quest.giver_id == &"resident":
+			var state := QuestState.new()
+			state.state = QuestState.State.COMPLETED
+			GameState.player.quests[quest.id] = state
 	var heard: Array[String] = []
 	for i in 4:
-		region._on_villager_open_requested(&"xama")
+		region._on_villager_open_requested(&"resident")
 		heard.append(_dialog_text(region))
 		OverworldUi.cancel_dialogs(get_tree())
-	assert_str(heard[0]).starts_with("Xamã Tobias\n\n")
+	assert_str(heard[0]).starts_with("Moradora\n\n")
 	assert_bool(heard[0] != heard[1] and heard[1] != heard[2]).is_true()
 	assert_str(heard[3]).is_equal(heard[0])
 
@@ -258,7 +270,7 @@ func test_fog_starts_closed_and_opens_around_the_player() -> void:
 	var region := _region()
 	var map := _map()
 	assert_bool(region.is_fogged(map.arrival_cell)).is_false()
-	assert_bool(region.is_fogged(map.places[&"xama"])).is_true()
+	assert_bool(region.is_fogged(ContentDB.npc(&"tobias_brisamar").cell)).is_true()
 	assert_bool(region.fog.collision_enabled).is_false()
 	assert_int(region.fog.tile_set.get_physics_layers_count()).is_equal(0)
 	assert_int(region.fog.z_index).is_greater(int(_world(Vector2i(31, 31)).y))
@@ -269,10 +281,10 @@ func test_fog_opens_when_the_player_changes_cell_and_stays_open() -> void:
 	var map := _map()
 	region.player.position = _world(Vector2i(13, 14))
 	region._process(0.016)
-	assert_bool(region.is_fogged(map.places[&"xama"])).is_false()
+	assert_bool(region.is_fogged(ContentDB.npc(&"tobias_brisamar").cell)).is_false()
 	region.player.position = _world(map.arrival_cell)
 	region._process(0.016)
-	assert_bool(region.is_fogged(map.places[&"xama"])).is_false()
+	assert_bool(region.is_fogged(ContentDB.npc(&"tobias_brisamar").cell)).is_false()
 	assert_bool(region.is_fogged(map.places[&"bridge"])).is_true()
 
 
