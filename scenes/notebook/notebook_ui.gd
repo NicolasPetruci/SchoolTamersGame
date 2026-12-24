@@ -14,6 +14,7 @@ extends "res://scenes/common/modal_screen.gd"
 ## Story 4.10: a aba 6 hospeda a Biblioteca (o bilhete e as cartas dos pais).
 ## Story 5.6: a aba 2 hospeda as Criaturas (o equipamento do aluno e do time).
 ## Story 6.3: a aba 4 hospeda as Amizades.
+## Story 6.4: a aba 5 hospeda as Missões.
 
 ## Telas do mapa: acima da bolsa (10), abaixo do diálogo (15).
 const LAYER := 12
@@ -23,11 +24,13 @@ const BagPageScript := preload("res://scenes/notebook/bag_page.gd")
 const LibraryPageScript := preload("res://scenes/notebook/library_page.gd")
 const CreaturesPageScript := preload("res://scenes/notebook/creatures_page.gd")
 const FriendsPageScript := preload("res://scenes/notebook/friends_page.gd")
+const QuestsPageScript := preload("res://scenes/notebook/quests_page.gd")
 ## As abas que têm página própria.
 const TAB_CALENDAR := 0
 const TAB_BAG := 1
 const TAB_CREATURES := 2
 const TAB_FRIENDS := 4
+const TAB_QUESTS := 5
 const TAB_LIBRARY := 6
 ## Cores da DESIGN.md.
 const COLOR_PAPER := Color("#efe4c8")        ## paper
@@ -87,6 +90,7 @@ var _bag_page: Control
 var _library_page: Control
 var _creatures_page: Control
 var _friends_page: Control
+var _quests_page: Control
 var _page_rects: Array[Rect2] = [Rect2(), Rect2()]
 ## Os sinais do GameEvents ligados enquanto aberto: pares [sinal, callable].
 var _signal_links: Array = []
@@ -170,6 +174,10 @@ func creatures_page() -> Control:
 
 func friends_page() -> Control:
 	return _friends_page
+
+
+func quests_page() -> Control:
+	return _quests_page
 
 
 ## Os retângulos das duas páginas do livro onde as páginas de conteúdo se encaixam: [esquerda
@@ -294,6 +302,7 @@ func apply_layout(viewport_size: Vector2) -> void:
 		_library_page.layout(_page_rects[0], _page_rects[1])
 		_creatures_page.layout(_page_rects[0], _page_rects[1])
 		_friends_page.layout(_page_rects[0], _page_rects[1])
+		_quests_page.layout(_page_rects[0], _page_rects[1])
 
 
 # --- Ganchos da ModalScreen ---
@@ -383,6 +392,9 @@ func _build_content() -> void:
 	_friends_page = FriendsPageScript.new()
 	_friends_page.setup(make_button, _on_cancel)
 	_root.add_child(_friends_page)
+	_quests_page = QuestsPageScript.new()
+	_quests_page.setup(make_button, _on_cancel)
+	_root.add_child(_quests_page)
 	link_focus(ring)
 
 
@@ -489,6 +501,8 @@ func _active_page() -> Control:
 			return _creatures_page
 		TAB_FRIENDS:
 			return _friends_page
+		TAB_QUESTS:
+			return _quests_page
 	return null
 
 
@@ -529,6 +543,8 @@ func _connect_signals() -> void:
 		[GameEvents.letter_received, _on_data_changed],
 		[GameEvents.friendship_points_changed, _on_data_changed.unbind(2)],
 		[GameEvents.friendship_level_changed, _on_data_changed.unbind(2)],
+		[GameEvents.quest_state_changed, _on_data_changed.unbind(2)],
+		[GameEvents.quest_progressed, _on_data_changed.unbind(1)],
 	]
 	for link in links:
 		var game_signal: Signal = link[0]
@@ -626,13 +642,15 @@ func _refresh() -> void:
 	_hint.text = tr("NOTEBOOK.HINT")
 	## As abas com página escondem o estado vazio (o texto fica guardado).
 	_empty.visible = active != TAB_CALENDAR and active != TAB_BAG \
-			and active != TAB_CREATURES and active != TAB_LIBRARY and active != TAB_FRIENDS
+			and active != TAB_CREATURES and active != TAB_LIBRARY and active != TAB_FRIENDS \
+			and active != TAB_QUESTS
 	if _calendar_page != null:
 		_calendar_page.visible = active == TAB_CALENDAR
 		_bag_page.visible = active == TAB_BAG
 		_library_page.visible = active == TAB_LIBRARY
 		_creatures_page.visible = active == TAB_CREATURES
 		_friends_page.visible = active == TAB_FRIENDS
+		_quests_page.visible = active == TAB_QUESTS
 		_refresh_page()
 	_layout_tabs()
 

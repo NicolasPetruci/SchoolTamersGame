@@ -39,6 +39,7 @@ const NotebookUiScript := preload("res://scenes/notebook/notebook_ui.gd")
 const ShopUiScript := preload("res://scenes/shop/shop_ui.gd")
 const LetterUiScript := preload("res://scenes/mail/letter_ui.gd")
 const NpcTalkFlowScript := preload("res://scenes/common/npc_talk_flow.gd")
+const QuestText := preload("res://scenes/common/quest_text.gd")
 const SchoolLayout := preload("res://resources/school/school_layout.gd")
 
 ## Grade e células dos lugares (SchoolLayout, que o validador também lê).
@@ -628,7 +629,7 @@ func _has_queue_work(data: PlayerData) -> bool:
 		return true
 	if data == null or data.calendar == null:
 		return false
-	if _has_allowance_notice(data) or ParentsMail.next_unread(data) != null:
+	if _has_allowance_notice(data) or ParentsMail.next_unread(data) != null or Quests.next_notice(data) != null:
 		return true
 	var calendar := data.calendar
 	if _has_region_warning(calendar):
@@ -649,7 +650,7 @@ func _has_priority_notice(data: PlayerData) -> bool:
 	var calendar := data.calendar
 	return _needs_detention_announcement(calendar) or calendar.warnings > calendar.warnings_seen \
 			or WarningServiceScript.must_choose_creature(calendar) or _has_allowance_notice(data) \
-			or ParentsMail.next_unread(data) != null or _has_region_warning(calendar)
+			or ParentsMail.next_unread(data) != null or _has_region_warning(calendar) or Quests.next_notice(data) != null
 
 
 ## Aviso de região perto de fechar ainda não visto (Story 5.7).
@@ -666,7 +667,7 @@ func _has_allowance_notice(data: PlayerData) -> bool:
 ## `_overlay_blocked`. Ordem: aviso antes de faltar -> dormitório -> punição começou ->
 ## advertências novas -> escolha da criatura (ou o "voltou comigo" que vem dela) ->
 ## pontos de atributo (só na chegada) -> mesada -> cartas dos pais -> região que vai
-## fechar -> beat -> evento.
+## fechar -> avisos de missão -> beat -> evento.
 func _advance_queue() -> void:
 	if is_instance_valid(_beat_dialog) or _overlay_blocked():
 		return
@@ -707,11 +708,22 @@ func _advance_queue() -> void:
 	if _has_region_warning(calendar):
 		_show_region_warning(calendar)
 		return
+	var quest := Quests.next_notice(data)
+	if quest != null:
+		_open_choice(QuestText.notice(quest, data), [tr("COMMON.OK")], _on_quest_notice_chosen.bind(quest.id))
+		return
 	if not calendar.pending_beats.is_empty():
 		_show_next_beat()
 		return
 	if LessonService.current_event(calendar) != null:
 		_show_next_event()
+
+
+## Falha, conclusão ou expiração que aconteceu longe (Story 6.4): sai da fila ao
+## fechar.
+func _on_quest_notice_chosen(_index: int, id: StringName) -> void:
+	Quests.clear_notice(id)
+	_advance_queue.call_deferred()
 
 
 func _show_detention_started(calendar: CalendarState) -> void:

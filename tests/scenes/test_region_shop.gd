@@ -33,6 +33,10 @@ func before_test() -> void:
 	_player = PlayerData.new()
 	_player.inventory.tamed_creatures.append(CreatureFactory.from_species(&"lobo_negro_do_mar"))
 	Economy.ensure_state(_player).coins = 500
+	## A barraca sem assunto de missão (Story 6.4) abre direto a loja.
+	var errand := QuestState.new()
+	errand.state = QuestState.State.COMPLETED
+	_player.quests[&"barraca_recado"] = errand
 
 
 func after_test() -> void:

@@ -31,6 +31,10 @@ func before_test() -> void:
 	_calls = []
 	_player = PlayerData.new()
 	_player.inventory.tamed_creatures.append(CreatureFactory.from_species(&"lobo_negro_do_mar"))
+	## A barraca sem assunto de missão (Story 6.4) abre direto a loja.
+	var errand := QuestState.new()
+	errand.state = QuestState.State.COMPLETED
+	_player.quests[&"barraca_recado"] = errand
 	## Resistente: se uma luta começar por engano, ela não acaba sozinha.
 	var vida: Stat = _player.inventory.tamed_creatures[0].vida
 	vida.max_value = 9999

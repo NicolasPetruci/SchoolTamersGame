@@ -7,6 +7,7 @@ extends "res://scenes/school/school_place.gd"
 ## travados e missão de grau (Story 6.3), no lugar dele vai um losango com "!".
 
 const NpcFigure := preload("res://scenes/common/npc_figure.gd")
+const QuestMark := preload("res://scenes/common/quest_mark.gd")
 
 ## O balão fica acima da placa (topo em -62), com a ponta quase a tocando.
 const BUBBLE := Rect2(-13, -87, 26, 18)
@@ -15,6 +16,9 @@ const COLOR_MARK := Color("#f2c14e")
 var npc: NpcData
 var _bubble := false
 var _mission_mark := false
+## Marca de missão de NPC (Story 6.4): Quests.Interaction. Ao lado do balão ou
+## do losango, sem tirar nenhum.
+var _quest_mark := 0
 
 
 ## Chamar antes do add_child.
@@ -32,12 +36,18 @@ func _enter_tree() -> void:
 	if not GameEvents.period_changed.is_connected(_on_game_events_period_changed):
 		GameEvents.period_changed.connect(_on_game_events_period_changed)
 		GameEvents.friendship_points_changed.connect(_on_game_events_friendship_points_changed)
+		GameEvents.quest_state_changed.connect(_on_game_events_quest_state_changed)
+		GameEvents.quest_progressed.connect(_on_game_events_quest_progressed)
+		GameEvents.inventory_changed.connect(refresh_bubble)
 
 
 func _exit_tree() -> void:
 	if GameEvents.period_changed.is_connected(_on_game_events_period_changed):
 		GameEvents.period_changed.disconnect(_on_game_events_period_changed)
 		GameEvents.friendship_points_changed.disconnect(_on_game_events_friendship_points_changed)
+		GameEvents.quest_state_changed.disconnect(_on_game_events_quest_state_changed)
+		GameEvents.quest_progressed.disconnect(_on_game_events_quest_progressed)
+		GameEvents.inventory_changed.disconnect(refresh_bubble)
 
 
 func has_bubble() -> bool:
@@ -48,14 +58,20 @@ func has_mission_mark() -> bool:
 	return _mission_mark
 
 
+func quest_mark() -> int:
+	return _quest_mark
+
+
 ## Também chamado por quem cria o boneco antes de o jogador (ou o save
 ## carregado) estar registrado.
 func refresh_bubble() -> void:
 	var value := npc != null and Friendship.can_earn(npc.id)
 	var mark := npc != null and Friendship.mission_of(npc) != null
-	if value != _bubble or mark != _mission_mark:
+	var quest: int = Quests.mark_for(npc.id) if npc != null else 0
+	if value != _bubble or mark != _mission_mark or quest != _quest_mark:
 		_bubble = value
 		_mission_mark = mark
+		_quest_mark = quest
 		queue_redraw()
 
 
@@ -66,6 +82,14 @@ func _on_game_events_period_changed(_day: int, _period: int) -> void:
 
 ## Qualquer NPC: o limite do período é de todos juntos.
 func _on_game_events_friendship_points_changed(_npc_id: StringName, _points: int) -> void:
+	refresh_bubble()
+
+
+func _on_game_events_quest_state_changed(_quest_id: StringName, _state: int) -> void:
+	refresh_bubble()
+
+
+func _on_game_events_quest_progressed(_quest_id: StringName) -> void:
 	refresh_bubble()
 
 
@@ -88,6 +112,8 @@ func _draw() -> void:
 		_draw_bubble()
 	if _mission_mark:
 		_draw_mission_mark()
+	var beside := 28.0 if _bubble or _mission_mark else 0.0
+	QuestMark.draw(self, Vector2(beside, BUBBLE.get_center().y - 2.0), _quest_mark)
 
 
 ## Balão de fala com três pontos: a forma diz o que é, sem depender de cor.

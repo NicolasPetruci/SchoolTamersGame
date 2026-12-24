@@ -15,6 +15,7 @@ const OverworldUiScript := preload("res://scenes/common/overworld_ui.gd")
 const TrainingFightScript := preload("res://scenes/common/training_fight.gd")
 const LessonFlowScript := preload("res://scenes/school/lesson_flow.gd")
 const MissionScript := preload("res://resources/npc/grade_mission_data.gd")
+const QuestFlowScript := preload("res://scenes/common/quest_flow.gd")
 
 ## Preparo do mapa para uma luta por cima dele e a volta.
 var enter_combat := Callable()
@@ -25,6 +26,8 @@ var _map_id: StringName = &""
 var _can_open := Callable()
 var _busy := false
 var _objects: Array[Node] = []
+## As missões de NPC (Story 6.4) de quem é NPC.
+var quest_flow: QuestFlowScript
 
 
 ## Cria os NPCs de `map_id` como filhos de `host`. `can_open` é a guarda dos
@@ -33,6 +36,9 @@ func setup(host: Node2D, map_id: StringName, can_open: Callable) -> void:
 	_host = host
 	_map_id = map_id
 	_can_open = can_open
+	quest_flow = QuestFlowScript.new()
+	add_child(quest_flow)
+	quest_flow.setup(host)
 	for npc in ContentDB.npcs():
 		if npc.map_id != map_id:
 			continue
@@ -57,8 +63,10 @@ func refresh() -> void:
 	_refresh_objects()
 
 
-## Fala com o NPC: missão de grau, se os pontos travaram; senão, a conversa do
-## nível em rodízio, ou o papo.
+## Fala com o NPC. Ordem: itens de amizade guardados; a missão de NPC (Story 6.4:
+## oferta, lembrete, entrega ou a fala de quem foi procurado); e, ao fechar, a
+## missão de grau (se os pontos travaram), a conversa do nível em rodízio ou o
+## papo. Uma não esconde a outra.
 func talk(id: StringName) -> void:
 	if _busy or not _allowed():
 		return
@@ -71,8 +79,13 @@ func talk(id: StringName) -> void:
 	var got := Friendship.deliver_pending(npc)
 	var list := _reward_list(got["items"], got["skills"])
 	if list != "":
-		_notice(tr("FRIEND.DELIVERED").format({"name": tr(npc.name_key), "list": list}), _converse.bind(npc))
+		_notice(tr("FRIEND.DELIVERED").format({"name": tr(npc.name_key), "list": list}), _quest_then_converse.bind(npc))
 	else:
+		_quest_then_converse(npc)
+
+
+func _quest_then_converse(npc: NpcData) -> void:
+	if not quest_flow.talk(npc.id, _converse.bind(npc)):
 		_converse(npc)
 
 

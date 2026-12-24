@@ -46,6 +46,7 @@ static func player_to_dict(player: PlayerData) -> Dictionary:
 		"revealed_areas": _ids_to_strings(player.revealed_areas),
 		"nests_taken": _nests_to_dict(player.nests_taken),
 		"friendship": _friendship_to_dict(player.friendship),
+		"quests": _quests_to_dict(player.quests),
 	}
 	if player.student != null:
 		d["student"] = student_to_dict(player.student)
@@ -144,6 +145,9 @@ static func player_from_dict(d: Dictionary) -> PlayerData:
 	## Chave opcional (Story 6.2): save sem ela abre sem amizades. Também não sobe a
 	## versão do save.
 	player.friendship = _friendship_from(_dict(d.get("friendship")), calendar)
+	## Chave opcional (Story 6.4): save sem ela abre sem missões. Também não sobe a
+	## versão do save.
+	player.quests = _quests_from(_dict(d.get("quests")), calendar)
 	player.hatchery = hatchery_from_dict(_dict(d.get("hatchery")))
 	Hatchery.ensure_state(player)
 	return player
@@ -272,6 +276,70 @@ static func _mission_from(npc: NpcFriendshipState, data: NpcData, raw: Dictionar
 			var skill_id := _id(value)
 			if ContentDB.has_student_skill(skill_id) and not npc.pending_skills.has(skill_id):
 				npc.pending_skills.append(skill_id)
+
+
+# --- Missões ---
+
+static func _quests_to_dict(quests: Dictionary) -> Dictionary:
+	var d := {}
+	for id: StringName in quests:
+		var entry: QuestState = quests[id]
+		var out := {"state": int(entry.state), "progress": entry.progress, "accepted_day": entry.accepted_day, "heard": entry.heard}
+		if not entry.talked.is_empty():
+			out["talked"] = _ids_to_strings(entry.talked)
+		if entry.notice:
+			out["notice"] = true
+		if not entry.pending_items.is_empty():
+			var items := {}
+			for item_id: StringName in entry.pending_items:
+				items[String(item_id)] = entry.pending_items[item_id]
+			out["pending_items"] = items
+		d[String(id)] = out
+	return d
+
+
+## Missão que saiu do conteúdo, ou com estado que não existe, fica de fora (volta a
+## disponível). Números fora da faixa caem no padrão. Ativa numa região já fechada
+## expira; escolta ativa não existe num save (só se salva na escola, e sair da
+## região a encerra), então também volta a disponível, sem cobrar.
+static func _quests_from(d: Dictionary, calendar: CalendarState) -> Dictionary:
+	var quests := {}
+	for key in d:
+		var id := _id(key)
+		if not ContentDB.has_quest(id) or not d[key] is Dictionary:
+			continue
+		var raw: Dictionary = d[key]
+		var quest := ContentDB.quest(id)
+		var state := _int(raw.get("state"), -1)
+		if not QuestState.State.values().has(state):
+			continue
+		var entry := QuestState.new()
+		entry.state = state
+		entry.heard = maxi(0, _int(raw.get("heard"), 0))
+		entry.progress = clampi(_int(raw.get("progress"), 0), 0, quest.needed())
+		var day := _int(raw.get("accepted_day"), 0)
+		entry.accepted_day = day if day >= 0 and day <= calendar.day else calendar.day
+		for value: Variant in _array(raw.get("talked")):
+			var target := _id(value)
+			if quest.talk_targets.has(target) and not entry.talked.has(target):
+				entry.talked.append(target)
+		var notice: Variant = raw.get("notice")
+		entry.notice = notice is bool and notice
+		var items := _dict(raw.get("pending_items"))
+		for item_key in items:
+			var item_id := _id(item_key)
+			var amount := _int(items[item_key], 0)
+			if amount > 0 and ContentDB.has_item(item_id):
+				entry.pending_items[item_id] = amount
+		if entry.state == QuestState.State.ACTIVE:
+			if ContentDB.has_region(quest.region_id) \
+					and not RegionScheduleScript.is_open(ContentDB.region(quest.region_id), calendar.day):
+				entry.state = QuestState.State.EXPIRED
+				entry.notice = true
+			elif quest.kind == QuestData.Kind.ESCORT:
+				entry.state = QuestState.State.AVAILABLE
+		quests[id] = entry
+	return quests
 
 
 # --- Criatura ---
@@ -578,10 +646,11 @@ static func _economy_to_dict(e: EconomyState) -> Dictionary:
 	return {"coins": e.coins, "allowance_notice": e.allowance_notice}
 
 
-## Valor de tipo errado cai no padrão e negativo vira 0.
+## Valor de tipo errado cai no padrão. O saldo negativo é dívida de indenização
+## (Story 6.4) e fica; o aviso da mesada negativo vira 0.
 static func _economy_from(d: Dictionary) -> EconomyState:
 	var e := EconomyState.new()
-	e.coins = maxi(0, _int(d.get("coins"), BalanceConfig.current().starting_coins))
+	e.coins = _int(d.get("coins"), BalanceConfig.current().starting_coins)
 	e.allowance_notice = maxi(0, _int(d.get("allowance_notice"), 0))
 	return e
 

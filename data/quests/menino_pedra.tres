@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://resources/quest/quest_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"menino_pedra"
+region_id = &"litoral"
+giver_id = &"boy"
+kind = 5
+reward_coins = 220
+cell = Vector2i(27, 24)
+radius = 1
+title_key = "QUEST.MENINO_PEDRA.TITLE"
+offer_key = "QUEST.MENINO_PEDRA.OFFER"
+objective_key = "QUEST.MENINO_PEDRA.OBJECTIVE"
+reminder_key = "QUEST.MENINO_PEDRA.REMINDER"
+done_key = "QUEST.MENINO_PEDRA.DONE"

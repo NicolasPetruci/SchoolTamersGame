@@ -262,3 +262,8 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 ## Deferred from: Story 6.2 (2026-12-24)
 
 - Numa tela montada em 640×360 a faixa do calendário pode cobrir o balãozinho do NPC.
+
+## Deferred from: Story 6.4 (2026-12-24)
+
+- Decidir com o designer o que mais a dívida bloqueia, além das compras.
+- Enquanto a barraca tem missão, abrir a loja pede um clique a mais.

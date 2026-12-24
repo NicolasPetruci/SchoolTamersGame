@@ -19,6 +19,8 @@ const EggDropScript := preload("res://systems/exploration/egg_drop.gd")
 const ShopUiScript := preload("res://scenes/shop/shop_ui.gd")
 const RegionScheduleScript := preload("res://systems/exploration/region_schedule.gd")
 const NpcTalkFlowScript := preload("res://scenes/common/npc_talk_flow.gd")
+const QuestFlowScript := preload("res://scenes/common/quest_flow.gd")
+const CompanionScript := preload("res://scenes/region/escort_companion.gd")
 
 const MAP_PATH := "res://data/regions/region_1/litoral.tres"
 ## Acima de tudo do mapa (que usa z = y) e abaixo das telas (CanvasLayer).
@@ -51,6 +53,10 @@ var _hidden_fight := false
 var _warned_exhausted := false
 ## Os NPCs (NpcData) deste mapa e as missões de grau (Story 6.3).
 var _talk_flow: NpcTalkFlowScript
+## As missões dos moradores e a fila de avisos (Story 6.4).
+var _quest_flow: QuestFlowScript
+## Quem o aluno está escoltando; nulo sem escolta.
+var companion: CompanionScript
 
 
 func _ready() -> void:
@@ -61,8 +67,13 @@ func _ready() -> void:
 	_restart_grace()
 	shop_ui = ShopUiScript.new()
 	add_child(shop_ui)
+	_quest_flow = QuestFlowScript.new()
+	add_child(_quest_flow)
+	_quest_flow.setup(self)
 	_spawn_villagers()
 	_spawn_npcs()
+	_refresh_escort()
+	GameEvents.quest_state_changed.connect(_on_game_events_quest_state_changed)
 	_spawn_nests()
 	_build_fog()
 	GameEvents.area_revealed.connect(_on_game_events_area_revealed)
@@ -76,6 +87,8 @@ func _exit_tree() -> void:
 		GameEvents.area_revealed.disconnect(_on_game_events_area_revealed)
 	if GameEvents.day_advanced.is_connected(_on_game_events_day_advanced):
 		GameEvents.day_advanced.disconnect(_on_game_events_day_advanced)
+	if GameEvents.quest_state_changed.is_connected(_on_game_events_quest_state_changed):
+		GameEvents.quest_state_changed.disconnect(_on_game_events_quest_state_changed)
 
 
 ## A névoa e o encontro só mudam quando o aluno troca de célula: parado, ou
@@ -86,6 +99,7 @@ func _process(_delta: float) -> void:
 		_step_cell = cell
 		_on_cell_entered(cell)
 	_update_fog()
+	_show_quest_notice()
 
 
 # --- Ganchos do main.gd ---
@@ -120,16 +134,88 @@ func _on_combat_finished(victory: bool, combat: CanvasLayer, wild_monster: Chara
 	## Tirados do combate antes de tudo: cada drop vira ovo uma vez só.
 	var drops: Array[StringName] = combat.egg_drops
 	combat.egg_drops = [] as Array[StringName]
+	var defeated: Array[StringName] = []
+	if hidden and outcome == CombatScript.Outcome.VITORIA:
+		defeated = _defeated_species(combat)
 	super._on_combat_finished(victory, combat, wild_monster)
 	_hidden_fight = false
 	_restart_grace()
 	if hidden and outcome == CombatScript.Outcome.DERROTA:
 		_faint()
 	elif hidden and outcome == CombatScript.Outcome.VITORIA:
+		Quests.report_defeated(map.id, defeated)
 		var eggs := EggDropScript.grant(GameState.player, drops)
 		if not eggs.is_empty():
 			var key := "REGION.EGG_DROP_ONE" if eggs.size() == 1 else "REGION.EGG_DROP_MANY"
 			_show_notice(tr(key).format({"n": eggs.size()}))
+
+
+## As espécies dos selvagens que caíram na luta (Story 6.4).
+func _defeated_species(combat: CanvasLayer) -> Array[StringName]:
+	var found: Array[StringName] = []
+	for unit: CombatUnit in combat.units:
+		if unit.team == CombatScript.TEAM_ENEMY and not unit.creature.is_alive():
+			found.append(unit.creature.species_id)
+	return found
+
+
+## Desmaiar ou voltar para a escola encerra a escolta, antes de o tempo passar.
+func _faint() -> void:
+	if not _traveling:
+		Quests.report_left(map.id)
+	super._faint()
+
+
+func _on_return_dialog_chosen(index: int) -> void:
+	if index == 0 and not _traveling and not in_combat:
+		Quests.report_left(map.id)
+	super._on_return_dialog_chosen(index)
+
+
+## Com alguém sendo escoltado, voltar avisa o que se perde, com o "Não" no foco.
+func _on_return_point_open_requested() -> void:
+	var escort := Quests.escort_of(map.id)
+	if escort == null:
+		super._on_return_point_open_requested()
+	elif _can_open_return_point():
+		var text := "%s\n\n%s" % [tr("TRAVEL.RETURN_PROMPT"),
+				tr("QUEST.LEAVE_ESCORT").format({"name": tr(escort.companion_name_key), "n": escort.indemnity})]
+		_open_choice(text, [tr("COMMON.NO"), tr("COMMON.YES")], _on_escort_return_chosen)
+
+
+func _on_escort_return_chosen(index: int) -> void:
+	if index == 1:
+		_on_return_dialog_chosen(0)
+
+
+# --- Missões (Story 6.4) ---
+
+## Um aviso da fila por vez, só com o mapa livre.
+func _show_quest_notice() -> void:
+	if _quest_flow == null or Quests.next_notice() == null or not _can_open_return_point():
+		return
+	if (_overworld_ui != null and _overworld_ui.has_banner()) or not OverworldUiScript.bag_toggle_allowed(get_tree()):
+		return
+	_quest_flow.show_next_notice()
+
+
+## O acompanhante existe enquanto a escolta está ativa: sai de perto de quem pediu.
+func _refresh_escort() -> void:
+	var quest := Quests.escort_of(map.id)
+	if companion != null and (quest == null or companion.quest != quest):
+		remove_child(companion)
+		companion.queue_free()
+		companion = null
+	if quest == null or companion != null:
+		return
+	var cell: Vector2i = map.places.get(quest.giver_id, _player_cell())
+	companion = CompanionScript.new()
+	companion.setup(quest, player, IsoGrid.to_world(cell.x, cell.y) + Vector2(36, 8))
+	add_child(companion)
+
+
+func _on_game_events_quest_state_changed(_quest_id: StringName, _state: int) -> void:
+	_refresh_escort()
 
 
 ## A loja aberta segura o ponto de volta, os moradores e os ninhos, também pelo
@@ -137,12 +223,14 @@ func _on_combat_finished(victory: bool, combat: CanvasLayer, wild_monster: Chara
 func _can_open_return_point() -> bool:
 	if _talk_flow != null and _talk_flow.is_busy():
 		return false
+	if _quest_flow != null and _quest_flow.is_busy():
+		return false
 	return not _shop_open() and super._can_open_return_point()
 
 
-## Nem a luta de debug abre por baixo da loja.
+## Nem a luta de debug abre por baixo da loja ou do questionário.
 func _start_debug_combat() -> void:
-	if not _shop_open():
+	if not _shop_open() and not (_quest_flow != null and _quest_flow.is_busy()):
 		super._start_debug_combat()
 
 
@@ -225,6 +313,8 @@ func _restart_grace() -> void:
 
 ## Um passo no mato: gasta a folga e, sem ela, sorteia o encontro.
 func _on_cell_entered(cell: Vector2i) -> void:
+	## Lugar achado e escolta entregue (Story 6.4).
+	Quests.report_cell(map.id, cell)
 	if map.tile_at(cell) != MapData.BUSH:
 		return
 	if _grace_left > 0:
@@ -312,7 +402,11 @@ func _on_villager_open_requested(id: StringName) -> void:
 		if not _region_open():
 			_open_choice(tr("REGION.STALL_CLOSED"), [tr("COMMON.OK")])
 			return
-		shop_ui.open_for(GameState.player, map.shop)
+		if not _quest_flow.talk(id, Callable(), tr("QUEST.BUTTON.SHOP"), _open_shop):
+			_open_shop()
+		return
+	## Com assunto de missão (Story 6.4) as frases de sempre ficam para depois.
+	if _quest_flow.talk(id):
 		return
 	var index: int = _next_line.get(id, 0)
 	_next_line[id] = (index + 1) % int(LINE_COUNTS[id])
@@ -320,6 +414,10 @@ func _on_villager_open_requested(id: StringName) -> void:
 	if not SIGNS.has(id):
 		text = "%s\n\n%s" % [tr(NpcScript.NAME_KEYS[id]), text]
 	_open_choice(text, [tr("COMMON.OK")])
+
+
+func _open_shop() -> void:
+	shop_ui.open_for(GameState.player, map.shop)
 
 
 # --- Ninhos ---
@@ -350,6 +448,7 @@ func _on_nest_open_requested(nest: NestScript) -> void:
 		if egg == null:
 			return
 		text = tr("REGION.NEST.EGG").format({"species": ContentDB.species(egg.species_id).species})
+		Quests.report_nest(map.id)
 	else:
 		var days := NestSpawnerScript.days_left(data, id)
 		text = tr("REGION.NEST.EMPTY_ONE" if days == 1 else "REGION.NEST.EMPTY_MANY").format({"n": days})

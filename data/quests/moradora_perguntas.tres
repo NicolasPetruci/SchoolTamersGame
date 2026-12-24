@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://resources/quest/quest_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"moradora_perguntas"
+region_id = &"litoral"
+giver_id = &"resident"
+kind = 4
+reward_coins = 230
+indemnity = 80
+questions = Array[Dictionary]([{
+"question": "QUEST.MORADORA_PERGUNTAS.Q1",
+"answers": ["QUEST.MORADORA_PERGUNTAS.Q1_A", "QUEST.MORADORA_PERGUNTAS.Q1_B", "QUEST.MORADORA_PERGUNTAS.Q1_C"]
+}, {
+"question": "QUEST.MORADORA_PERGUNTAS.Q2",
+"answers": ["QUEST.MORADORA_PERGUNTAS.Q2_A", "QUEST.MORADORA_PERGUNTAS.Q2_B", "QUEST.MORADORA_PERGUNTAS.Q2_C"]
+}, {
+"question": "QUEST.MORADORA_PERGUNTAS.Q3",
+"answers": ["QUEST.MORADORA_PERGUNTAS.Q3_A", "QUEST.MORADORA_PERGUNTAS.Q3_B", "QUEST.MORADORA_PERGUNTAS.Q3_C"]
+}])
+min_correct = 2
+title_key = "QUEST.MORADORA_PERGUNTAS.TITLE"
+offer_key = "QUEST.MORADORA_PERGUNTAS.OFFER"
+objective_key = "QUEST.MORADORA_PERGUNTAS.OBJECTIVE"
+reminder_key = "QUEST.MORADORA_PERGUNTAS.REMINDER"
+done_key = "QUEST.MORADORA_PERGUNTAS.DONE"
+fail_key = "QUEST.MORADORA_PERGUNTAS.FAIL"

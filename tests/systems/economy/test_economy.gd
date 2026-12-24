@@ -140,7 +140,8 @@ func test_old_save_opens_with_starting_coins_and_bad_values_are_clamped() -> voi
 	for raw: Variant in [null, "x", [], {"coins": "muitas", "allowance_notice": null}]:
 		old["economy"] = raw
 		assert_int(SaveSerializer.player_from_dict(old).economy.coins).is_equal(200)
+	## Saldo negativo é dívida (Story 6.4) e fica.
 	old["economy"] = {"coins": -30, "allowance_notice": -1}
 	loaded = SaveSerializer.player_from_dict(old)
-	assert_int(loaded.economy.coins).is_equal(0)
+	assert_int(loaded.economy.coins).is_equal(-30)
 	assert_int(loaded.economy.allowance_notice).is_equal(0)
