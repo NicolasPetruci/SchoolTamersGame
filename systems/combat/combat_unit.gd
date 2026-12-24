@@ -1,6 +1,8 @@
 class_name CombatUnit
 extends RefCounted
 
+const EquipmentServiceScript := preload("res://systems/progression/equipment_service.gd")
+
 var creature: CreatureData
 var team: int = 0
 var grid_pos: Vector2i = Vector2i.ZERO
@@ -195,8 +197,11 @@ func reset_battle_state() -> void:
 func is_alive() -> bool:
 	return creature.is_alive() and not has_fled
 
+## O atributo que a luta usa: base + equipamento (Story 5.6, sem o teto de +5,
+## que é só do atributo base) + modificador temporário. Todo acerto, dano,
+## defesa e iniciativa da criatura passa por aqui.
 func get_attribute(attr: CombatAttributes.AttributeType) -> int:
-	var base := creature.attributes.get_value(attr)
+	var base := EquipmentServiceScript.attribute_total(creature, attr)
 	if _modifiers.has(attr):
 		base += _modifiers[attr].amount
 	return base

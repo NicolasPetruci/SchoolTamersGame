@@ -282,4 +282,4 @@ func test_bag_shows_the_bonus_of_a_piece() -> void:
 	page.layout(Rect2(0, 0, 200, 300), Rect2(210, 0, 300, 300))
 	page.select_pocket(BagPageScript.Pocket.GENERAL)
 	page.content_buttons()[0].pressed.emit()
-	assert_str(page.info_text()).is_equal("Ponta farpada, feita para peixe grande.\nAluno · Arma principal · Combate +1")
+	assert_str(page.info_text()).is_equal("Ponta farpada, feita para peixe grande.\nAluno · Arma principal · Combate +1\nEquipe na aba Criaturas do Caderno.")

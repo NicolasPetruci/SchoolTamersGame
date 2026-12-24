@@ -29,6 +29,9 @@ enum Sex { NONE, MALE, FEMALE }
 @export var portrait: Texture2D
 
 @export var attributes: CombatAttributes = CombatAttributes.new()
+## Peças vestidas (Story 5.6): espaço (StringName) -> id do item. Vai junto
+## para o estábulo e para o confisco, porque mora na própria criatura.
+@export var equipment: Dictionary = {}
 
 const MAX_LEVEL := 30
 const ATTRIBUTE_BONUS_LEVELS := [5, 10, 15, 20, 25, 30]

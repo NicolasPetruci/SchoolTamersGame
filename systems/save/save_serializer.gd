@@ -12,6 +12,7 @@ extends RefCounted
 
 const ATTRIBUTE_KEYS: Array[String] = ["combate", "magia", "conhecimento", "pericia", "resistencia", "carisma", "fortuna", "sentidos"]
 const ENERGY_KEYS: Array[String] = ["mana", "ki", "usos", "runas", "bruxarias", "feiticarias"]
+const EquipmentServiceScript := preload("res://systems/progression/equipment_service.gd")
 const ITEM_LISTS: Array[String] = ["healing_items", "general_items", "key_items"]
 
 
@@ -55,7 +56,10 @@ static func player_from_dict(d: Dictionary) -> PlayerData:
 	player.player_name = _str(d.get("player_name"))
 	player.inventory = inventory_from_dict(_dict(d.get("inventory")))
 	if d.get("student") is Dictionary:
-		player.student = student_from_dict(d["student"])
+		var returned: Array[ItemData] = []
+		player.student = student_from_dict(d["student"], returned)
+		for item in returned:
+			player.inventory.add_item(item)
 	var calendar := CalendarState.new()
 	calendar.day = maxi(1, _int(_dict(d.get("calendar")).get("day"), 1))
 	## Chave opcional com padrão (Story 4.2): save sem `period` ou com valor
@@ -173,15 +177,19 @@ static func creature_to_dict(c: CreatureData) -> Dictionary:
 	}
 	for key in ENERGY_KEYS:
 		d["energia"][key] = _stat_to_dict(c.energia.get(key))
+	_equipment_to_dict(d, c.equipment)
 	return d
 
 
 ## A espécie no nível salvo (crescimento e evolução da fábrica) e, por cima,
-## os números da instância. Espécie desconhecida → null (com aviso).
-static func creature_from_dict(d: Dictionary) -> CreatureData:
+## os números da instância. Espécie desconhecida → null (com aviso). `returned`
+## recebe as peças que têm de voltar para a Bolsa (Story 5.6).
+static func creature_from_dict(d: Dictionary, returned: Array[ItemData] = []) -> CreatureData:
 	var species_id := _id(d.get("species_id"))
 	if not ContentDB.has_species(species_id):
 		Log.warn("save", "Espécie '%s' não existe mais: '%s' fica de fora" % [species_id, _str(d.get("creature_name"))])
+		## A criatura sai, mas as peças dela não: voltam para a Bolsa.
+		_equipment_from(d.get("equipment"), [], returned)
 		return null
 	## 0 = nível do modelo; acima do teto, o teto.
 	var level := clampi(_int(d.get("level"), 0), 0, CreatureData.MAX_LEVEL)
@@ -198,6 +206,7 @@ static func creature_from_dict(d: Dictionary) -> CreatureData:
 		_stat_from_dict(c.energia.get(key), energia.get(key))
 	c.birth_adornment_id = _id(d.get("birth_adornment_id"))
 	_reapply_birth_skill(c)
+	c.equipment = _equipment_from(d.get("equipment"), EquipmentServiceScript.slots_of(c), returned)
 	XpCurve.settle(c)
 	return c
 
@@ -236,12 +245,13 @@ static func student_to_dict(s: StudentData) -> Dictionary:
 		var stat: Stat = s.get(key)
 		if stat != null:
 			d[key] = _stat_to_dict(stat)
+	_equipment_to_dict(d, s.equipment)
 	return d
 
 
 ## Raça/classe desconhecida fica com aviso (o aluno não some); skill
 ## desconhecida sai do repertório. Sem recursos: os da classe (2.3).
-static func student_from_dict(d: Dictionary) -> StudentData:
+static func student_from_dict(d: Dictionary, returned: Array[ItemData] = []) -> StudentData:
 	var s := StudentData.new()
 	s.student_name = _str(d.get("student_name"))
 	s.appearance_index = clampi(_int(d.get("appearance_index"), 0), 0, StudentData.APPEARANCE_COUNT - 1)
@@ -281,6 +291,7 @@ static func student_from_dict(d: Dictionary) -> StudentData:
 			_stat_from_dict(stat, d[key])
 			s.set(key, stat)
 	StudentProgression.ensure_resources(s)
+	s.equipment = _equipment_from(d.get("equipment"), EquipmentServiceScript.slots_of(s), returned)
 	return s
 
 
@@ -297,6 +308,44 @@ static func _known_skills(raw: Variant, warn := true) -> Array[StringName]:
 		if not ids.has(id):
 			ids.append(id)
 	return ids
+
+
+# --- Equipamento (Story 5.6) ---
+
+## Chave opcional `equipment`: sem peça nenhuma, nem entra no dicionário. Não
+## sobe a versão do save.
+static func _equipment_to_dict(d: Dictionary, equipment: Dictionary) -> void:
+	if equipment.is_empty():
+		return
+	var out := {}
+	for slot: StringName in equipment:
+		out[String(slot)] = String(equipment[slot])
+	d["equipment"] = out
+
+
+## Só fica vestido o que cabe num espaço de `slots`. Lixo e id que saiu do
+## conteúdo somem com aviso; item que existe mas não cabe (ou está num espaço
+## que não há) vai para `returned`, porque nada pode se perder.
+static func _equipment_from(raw: Variant, slots: Array[StringName], returned: Array[ItemData]) -> Dictionary:
+	var equipment := {}
+	if raw == null:
+		return equipment
+	if not raw is Dictionary:
+		Log.warn("save", "Equipamento ilegível no save: fica sem peças")
+		return equipment
+	for key in raw:
+		var slot := _id(key)
+		var id := _id(raw[key])
+		if not ContentDB.has_item(id):
+			Log.warn("save", "Peça '%s' do espaço '%s' não existe mais: sai do equipamento" % [id, slot])
+			continue
+		var item := ContentDB.item(id)
+		if slots.has(slot) and EquipmentServiceScript.fits(item, EquipmentServiceScript.wearer_of_slots(slots), slot):
+			equipment[slot] = id
+		else:
+			Log.warn("save", "Peça '%s' não cabe no espaço '%s': volta para a bolsa" % [id, slot])
+			returned.append(item)
+	return equipment
 
 
 # --- Bolsa ---
@@ -324,19 +373,20 @@ static func inventory_to_dict(inv: InventoryData) -> Dictionary:
 static func inventory_from_dict(d: Dictionary) -> InventoryData:
 	var inv := InventoryData.new()
 	var overflow: Array[CreatureData] = []
+	var returned: Array[ItemData] = []
 	for raw in _array(d.get("tamed_creatures")):
-		var c := creature_from_dict(raw) if raw is Dictionary else null
+		var c := creature_from_dict(raw, returned) if raw is Dictionary else null
 		if c == null:
 			continue
 		if not inv.add_creature(c):
 			overflow.append(c)
 	for raw in _array(d.get("stable_creatures")):
-		var c := creature_from_dict(raw) if raw is Dictionary else null
+		var c := creature_from_dict(raw, returned) if raw is Dictionary else null
 		if c != null:
 			inv.stable_creatures.append(c)
 	## Confiscadas (Story 4.6): mesma leitura do estábulo; save antigo abre sem nenhuma.
 	for raw in _array(d.get("seized_creatures")):
-		var seized := creature_from_dict(raw) if raw is Dictionary else null
+		var seized := creature_from_dict(raw, returned) if raw is Dictionary else null
 		if seized != null:
 			inv.seized_creatures.append(seized)
 	if not overflow.is_empty():
@@ -355,6 +405,9 @@ static func inventory_from_dict(d: Dictionary) -> InventoryData:
 				Log.warn("save", "Pilha de '%s' com quantidade %d: sai da bolsa" % [id, quantity])
 				continue
 			inv.add_item(ContentDB.item(id), quantity)
+	## Depois das pilhas salvas, para a peça devolvida juntar na pilha dela.
+	for item in returned:
+		inv.add_item(item)
 	return inv
 
 

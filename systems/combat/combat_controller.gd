@@ -13,6 +13,8 @@ extends RefCounted
 ## por sinais (turn_ready, turn_ending); as reversões dos efeitos expirados
 ## vão direto para o CombatEffects.
 
+const EquipmentServiceScript := preload("res://systems/progression/equipment_service.gd")
+
 ## REACTION_WINDOW (Story 2.5, arquitetura P1): a janela de reação do aluno
 ## está aberta e o combate espera a resposta (no fim: valor novo, enum por int).
 enum Phase { TURN_START, AWAITING_COMMAND, RESOLVING, TURN_END, FINISHED, REACTION_WINDOW }
@@ -576,6 +578,12 @@ func _student_charm(skill: StudentSkillData, target: CombatUnit) -> bool:
 	return resolve_charm(Dice.roll(20), target, skill)
 
 
+## O atributo do aluno na luta: base + equipamento (Story 5.6). Todo teste dele
+## passa por aqui; progressão e ficha seguem no atributo base.
+func _student_attribute(attribute: int) -> int:
+	return EquipmentServiceScript.attribute_total(state.student, attribute)
+
+
 ## Teste de 1d20 + atributo da skill (Carisma) contra a CD do alvo. 20 natural
 ## sempre convence e 1 sempre falha; o custo é pago nos dois casos. `natural` é
 ## rolado por quem chama (teste com valor fixo). false = nada aconteceu.
@@ -583,7 +591,7 @@ func resolve_charm(natural: int, target: CombatUnit, skill: StudentSkillData) ->
 	if charm_block_reason() != "" or not _is_student_enemy_target(target) or not student_can_pay(state.student, skill):
 		return false
 	_student_spend(skill)
-	var attr := state.student.attributes.get_value(skill.attack_attribute)
+	var attr := _student_attribute(skill.attack_attribute)
 	var total := natural + attr
 	var dc := BalanceConfig.current().charm_dc(target.creature.level)
 	var success := total >= dc
@@ -671,7 +679,7 @@ func resolve_student_attack(natural: int, target: CombatUnit, attribute: int, da
 	if skill != null and not student_can_pay(student, skill):
 		_say_no_resource(skill)
 		return false
-	var attr := student.attributes.get_value(attribute)
+	var attr := _student_attribute(attribute)
 	var action_label := tr(skill.name_key) if skill != null else tr("COMBAT.STUDENT.ATTACK")
 	var texts := {"student": student.student_name, "action": action_label, "target": target.creature.creature_name}
 
@@ -957,7 +965,7 @@ func _quick_defense_blocks(attacker: CombatUnit, target: CombatUnit, natural: in
 	for term in terms:
 		attack_total += int(term.value)
 	var def_natural := Dice.roll(20)
-	var attr := state.student.attributes.get_value(skill.attack_attribute)
+	var attr := _student_attribute(skill.attack_attribute)
 	var def_total := def_natural + attr
 	var blocked := CombatRules.quick_defense_wins(def_natural, def_total, attack_total)
 	events.roll_made.emit({

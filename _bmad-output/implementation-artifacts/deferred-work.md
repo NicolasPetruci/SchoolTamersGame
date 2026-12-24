@@ -239,3 +239,8 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 - O mapa de botões do UX pede A para interagir e X para abrir a Bolsa. Hoje interagir é X e a Bolsa não tem botão no controle. A e B já confirmam e voltam.
 - Os ovos da barraca aparecem com o nome provisório da espécie, sem dizer se é slime, fera ou lobo. Resolve com o bestiário.
 - Só o arpão e o peixe na brasa têm ícone.
+
+## Story 5.6 (2026-12-24)
+
+- Na bolsa aberta durante a luta, a ficha de uma criatura do banco mostra o atributo base, sem o equipamento. A criatura em campo mostra o valor certo.
+- No coop as criaturas são montadas pela espécie nas duas pontas e não levam equipamento.

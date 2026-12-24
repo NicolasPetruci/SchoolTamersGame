@@ -26,6 +26,13 @@ func summary() -> String:
 		tr("EQUIP.WEARER_" + String(Wearer.keys()[wearer])),
 		tr("EQUIP.SLOT_" + String(Slot.keys()[slot])),
 	]
+	parts.append(bonus_text())
+	return " · ".join(parts)
+
+
+## Só os bônus, "Combate +1 · Magia +1" (a lista de peças do Caderno).
+func bonus_text() -> String:
+	var parts: Array[String] = []
 	var keys := bonuses.keys()
 	keys.sort()
 	for attr: int in keys:
