@@ -464,9 +464,15 @@ func _start_solo_combat(species_id: StringName, extras_pool: Array[StringName], 
 		## vitória instantânea sem inimigos.
 		Log.warn("content", "Encontro sem especie conhecida ('%s'); usando o proprio monstro" % species_id)
 		enemy_team.append(wild_monster.creature.duplicate(true))
+	_prepare_enemy_team(enemy_team)
 	combat.student = _current_student()
 	combat.start_combat(player_team, enemy_team)
 	return combat
+
+## Gancho para ajustar o grupo inimigo depois de montado e antes da luta: só a
+## região usa (o sexo das criaturas, Story 5.3). Aqui não gasta rolagem.
+func _prepare_enemy_team(_enemy_team: Array[CreatureData]) -> void:
+	pass
 
 ## So' o CLIENTE recebe isso. O nome/especie exibido da criatura inimiga
 ## (o monstro selvagem) e' so' um placeholder aqui — combat.gd ja sincroniza

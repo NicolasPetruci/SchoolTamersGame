@@ -181,6 +181,11 @@ const SYNERGY_MAX := 3
 ## Raio (células) que a névoa da região abre em volta do aluno (Story 5.1).
 @export var fog_reveal_radius: int = 7
 
+## Dias para um ninho colhido ter ovo de novo (Story 5.3; [ASSUMPTION]).
+@export var nest_refill_days: int = 7
+## Chance de cada criatura do encontro escondido ser fêmea (Story 5.3).
+@export_range(0.0, 1.0) var wild_female_chance: float = 0.5
+
 @export_group("Debug")
 ## Combate de debug (tecla C): criatura do jogador contra a do inimigo.
 @export var debug_player_species: StringName = &"slime"

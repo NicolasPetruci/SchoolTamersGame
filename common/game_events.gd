@@ -39,3 +39,6 @@ signal coins_changed(total: int)
 signal letter_received()
 ## Um mapa revelou a área (Story 5.1); a região tira a névoa na hora.
 signal area_revealed(area_id: StringName)
+## Um ovo novo entrou na incubadora vindo da natureza (Story 5.3); `source` é
+## &"nest" (ninho) ou &"drop" (fêmea derrotada).
+signal egg_found(egg: EggState, source: StringName)

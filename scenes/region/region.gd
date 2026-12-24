@@ -13,6 +13,9 @@ const HouseScript := preload("res://scenes/region/region_house.gd")
 const AreaMapScript := preload("res://systems/exploration/area_map.gd")
 const LitReceiverScript := preload("res://common/lit_receiver.gd")
 const EncounterTableScript := preload("res://systems/exploration/encounter_table.gd")
+const NestScript := preload("res://scenes/region/region_nest.gd")
+const NestSpawnerScript := preload("res://systems/exploration/nest_spawner.gd")
+const EggDropScript := preload("res://systems/exploration/egg_drop.gd")
 
 const MAP_PATH := "res://data/regions/region_1/litoral.tres"
 ## Acima de tudo do mapa (que usa z = y) e abaixo das telas (CanvasLayer).
@@ -35,9 +38,10 @@ var _next_line := {}
 var _step_cell := Vector2i.ZERO
 ## Células de mato que ainda faltam pisar antes de poder vir um encontro.
 var _grace_left := 0
-## A luta do encontro escondido em andamento (para desmaiar na derrota); a de
-## debug não entra aqui.
-var _encounter_combat: CanvasLayer
+## A luta em andamento é de um encontro escondido (para desmaiar na derrota); a de
+## debug não. Marcado antes de a luta começar: o inimigo pode agir primeiro e
+## acabar com ela dentro do próprio start_combat.
+var _hidden_fight := false
 ## O aviso de time sem forças aparece uma vez por visita.
 var _warned_exhausted := false
 
@@ -49,8 +53,10 @@ func _ready() -> void:
 	## Chegar não é pisar: a folga começa cheia.
 	_restart_grace()
 	_spawn_villagers()
+	_spawn_nests()
 	_build_fog()
 	GameEvents.area_revealed.connect(_on_game_events_area_revealed)
+	GameEvents.day_advanced.connect(_on_game_events_day_advanced)
 
 
 ## Volta a grade ao padrão: a cena seguinte sai da árvore antiga antes de entrar.
@@ -58,6 +64,8 @@ func _exit_tree() -> void:
 	IsoGrid.bounds_size = IsoGrid.GRID_SIZE
 	if GameEvents.area_revealed.is_connected(_on_game_events_area_revealed):
 		GameEvents.area_revealed.disconnect(_on_game_events_area_revealed)
+	if GameEvents.day_advanced.is_connected(_on_game_events_day_advanced):
+		GameEvents.day_advanced.disconnect(_on_game_events_day_advanced)
 
 
 ## A névoa e o encontro só mudam quando o aluno troca de célula: parado, ou
@@ -97,13 +105,27 @@ func _setup_wild_spawn_timer() -> void:
 ## Toda luta (a de debug também) recomeça a folga; só o encontro escondido
 ## desmaia na derrota, que o main.gd não trata sem monstro no mapa.
 func _on_combat_finished(victory: bool, combat: CanvasLayer, wild_monster: CharacterBody2D) -> void:
-	var hidden := combat == _encounter_combat
+	var hidden := _hidden_fight
 	var outcome: int = combat.outcome
+	## Tirados do combate antes de tudo: cada drop vira ovo uma vez só.
+	var drops: Array[StringName] = combat.egg_drops
+	combat.egg_drops = [] as Array[StringName]
 	super._on_combat_finished(victory, combat, wild_monster)
-	_encounter_combat = null
+	_hidden_fight = false
 	_restart_grace()
 	if hidden and outcome == CombatScript.Outcome.DERROTA:
 		_faint()
+	elif hidden and outcome == CombatScript.Outcome.VITORIA:
+		var eggs := EggDropScript.grant(GameState.player, drops)
+		if not eggs.is_empty():
+			var key := "REGION.EGG_DROP_ONE" if eggs.size() == 1 else "REGION.EGG_DROP_MANY"
+			_show_notice(tr(key).format({"n": eggs.size()}))
+
+
+## O sexo é sorteado depois do grupo montado, para o sorteio do encontro não
+## mudar (Story 5.3).
+func _prepare_enemy_team(enemy_team: Array[CreatureData]) -> void:
+	EggDropScript.assign_sexes(enemy_team, Dice.world)
 
 
 func _build_ground() -> void:
@@ -185,7 +207,8 @@ func _on_cell_entered(cell: Vector2i) -> void:
 			_warned_exhausted = true
 			_show_notice(tr("REGION.TEAM_EXHAUSTED"))
 		return
-	_encounter_combat = _start_solo_combat(species_id, map.ecosystem.species_for(period))
+	_hidden_fight = true
+	_start_solo_combat(species_id, map.ecosystem.species_for(period))
 
 
 ## Nada de luta em combate ou viagem, com o Caderno, a bolsa, uma conversa ou
@@ -227,6 +250,46 @@ func _on_villager_open_requested(id: StringName) -> void:
 	if not SIGNS.has(id):
 		text = "%s\n\n%s" % [tr(NpcScript.NAME_KEYS[id]), text]
 	_open_choice(text, [tr("COMMON.OK")])
+
+
+# --- Ninhos ---
+
+func _spawn_nests() -> void:
+	for id: StringName in map.nests:
+		var nest: StaticBody2D = NestScript.new()
+		nest.place_id = id
+		var cell: Vector2i = map.nests[id]
+		nest.position = IsoGrid.to_world(cell.x, cell.y)
+		nest.z_index = int(nest.position.y)
+		nest.full = NestSpawnerScript.is_full(GameState.player, id)
+		nest.can_open = _can_open_return_point
+		nest.open_requested.connect(_on_nest_open_requested.bind(nest))
+		add_child(nest)
+
+
+func _on_nest_open_requested(nest: NestScript) -> void:
+	if not _can_open_return_point():
+		return
+	var id: StringName = nest.place_id
+	var data := GameState.player
+	var text := ""
+	if NestSpawnerScript.is_full(data, id):
+		var egg := NestSpawnerScript.take(data, id, map.ecosystem, Dice.world)
+		if egg == null:
+			return
+		text = tr("REGION.NEST.EGG").format({"species": ContentDB.species(egg.species_id).species})
+	else:
+		var days := NestSpawnerScript.days_left(data, id)
+		text = tr("REGION.NEST.EMPTY_ONE" if days == 1 else "REGION.NEST.EMPTY_MANY").format({"n": days})
+	nest.set_full(NestSpawnerScript.is_full(data, id))
+	_open_choice(text, [tr("COMMON.OK")])
+
+
+## A tecla de debug passa o tempo com o aluno aqui: os ninhos se redesenham.
+func _on_game_events_day_advanced(_day: int) -> void:
+	for child in get_children():
+		if child is NestScript:
+			child.set_full(NestSpawnerScript.is_full(GameState.player, child.place_id))
 
 
 # --- Névoa ---

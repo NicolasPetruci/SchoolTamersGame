@@ -135,6 +135,14 @@ var _player_creatures_used: Dictionary:
 var _level_up_events: Array = []
 ## Banner aberto no fim da vitória (null sem subida/evolução).
 var level_up_banner: LevelUpBanner
+## Ovos que as fêmeas derrotadas deixaram nesta vitória (Story 5.3): só os ids
+## das espécies; quem mexe no PlayerData é a região, no fim da luta.
+var egg_drops: Array[StringName] = []
+## Quanto a luta espera em cada rolagem de ovo, para o popup ser lido.
+var egg_roll_seconds := DicePopup.SHOW_SECONDS
+## A vitória já foi tratada: XP e rolagens acontecem uma vez só, mesmo que o fim
+## seja conferido de novo enquanto os popups passam.
+var _victory_resolved := false
 var turn_order: Array[CombatUnit]:
 	get: return state.turn_order
 	set(value): state.turn_order = value
@@ -1187,6 +1195,17 @@ func _diamond_points(hw: float, hh: float) -> PackedVector2Array:
 
 const MARKER_SIZE := 11.0
 
+## O quadrado da unidade, com o sexo na silhueta (Story 5.3): nada de texto nem
+## só cor. Sem sexo, o quadrado de sempre.
+func _unit_shape(unit: CombatUnit) -> String:
+	match unit.creature.sex:
+		CreatureData.Sex.MALE:
+			return "crest"
+		CreatureData.Sex.FEMALE:
+			return "tail"
+	return "square"
+
+
 ## Forma do icone de cada celula (ver cell_markers/_refresh_grid_ui) — reforca
 ## a cor com uma silhueta tambem, pra dar pra distinguir sem depender so' de
 ## cor (util tambem pra daltonismo, ja que jogador/inimigo so' diferiam antes
@@ -1196,6 +1215,18 @@ func _marker_shape_points(shape: String) -> PackedVector2Array:
 	match shape:
 		"square":
 			return PackedVector2Array([Vector2(-s, -s), Vector2(s, -s), Vector2(s, s), Vector2(-s, s)])
+		"crest":
+			## Macho: o quadrado com uma crista de três pontas.
+			return PackedVector2Array([Vector2(-s, s), Vector2(-s, -s), Vector2(-s * 1.15, -s * 2.0),
+					Vector2(-s * 0.4, -s * 1.15), Vector2(0, -s * 2.4), Vector2(s * 0.4, -s * 1.15),
+					Vector2(s * 1.15, -s * 2.0), Vector2(s, -s), Vector2(s, s)])
+		"tail":
+			## Fêmea: o quadrado com uma cauda que sobe em curva. Fica curta para
+			## não entrar no quadrado da célula ao lado.
+			return PackedVector2Array([Vector2(-s, -s), Vector2(s, -s), Vector2(s, s * 0.1),
+					Vector2(s * 1.3, -s * 0.1), Vector2(s * 1.45, -s), Vector2(s * 1.05, -s * 1.6),
+					Vector2(s * 1.6, -s * 1.85), Vector2(s * 2.1, -s), Vector2(s * 1.95, s * 0.35),
+					Vector2(s * 1.45, s * 0.8), Vector2(s, s * 0.75), Vector2(s, s), Vector2(-s, s)])
 		"triangle":
 			return PackedVector2Array([Vector2(0, -s * 1.15), Vector2(s, s * 0.75), Vector2(-s, s * 0.75)])
 		"circle":
@@ -1534,8 +1565,11 @@ func rpc_apply_state(snapshot: Dictionary) -> void:
 ## Fim de luta (FR12): a regra é o CombatState.battle_outcome (vitória antes
 ## da derrota); aqui ficam o texto, o XP, o painel e o aviso para o main/rede.
 func _check_victory() -> bool:
+	if _victory_resolved:
+		return true
 	var result := state.battle_outcome()
 	if result == &"victory":
+		_victory_resolved = true
 		## Inimigo fugindo (Portal do Fim do selvagem) tambem cai aqui: conta
 		## como vitoria com XP, como sempre foi.
 		outcome = Outcome.VITORIA
@@ -1545,12 +1579,7 @@ func _check_victory() -> bool:
 			child.queue_free()
 		if network_mode == "host":
 			_broadcast_state_to_client()
-		## Subiu ou evoluiu (Story 3.5): o banner segura o fim da luta até o
-		## jogador fechar. Só no modo local; o coop segue só com o log.
-		if network_mode == "local" and not _level_up_events.is_empty():
-			_show_level_up_banner()
-		else:
-			finished.emit(true)
+		_finish_victory()
 		return true
 
 	if result == &"fled" or result == &"defeat":
@@ -1567,6 +1596,61 @@ func _check_victory() -> bool:
 		return true
 
 	return false
+
+## O resto da vitória: as rolagens de ovo (Story 5.3), o banner e o aviso de
+## fim. Sem fêmea derrotada não espera nada.
+func _finish_victory() -> void:
+	var females := _defeated_females()
+	if not females.is_empty():
+		## Nada do combate responde enquanto as rolagens passam.
+		_block_input()
+		for unit in females:
+			_roll_egg_drop(unit)
+			await get_tree().create_timer(egg_roll_seconds).timeout
+	## Subiu ou evoluiu (Story 3.5): o banner segura o fim da luta até o jogador
+	## fechar. Só no modo local; o coop segue só com o log.
+	if network_mode == "local" and not _level_up_events.is_empty():
+		_show_level_up_banner()
+	else:
+		finished.emit(true)
+
+
+## Fêmeas inimigas que caíram (a que fugiu não conta), na ordem do time. O sexo
+## só existe no encontro escondido do solo.
+func _defeated_females() -> Array[CombatUnit]:
+	var out: Array[CombatUnit] = []
+	if network_mode != "local":
+		return out
+	for u in units:
+		if u.team == TEAM_ENEMY and u.creature.sex == CreatureData.Sex.FEMALE \
+				and not u.creature.is_alive() and u.creature.egg_drop_chance > 0:
+			out.append(u)
+	return out
+
+
+func _roll_egg_drop(unit: CombatUnit) -> void:
+	var result := EggDrop.roll(unit.creature, Dice.combat_rng())
+	if result.success:
+		egg_drops.append(unit.creature.species_id)
+	var roll := {"kind": &"egg_drop", "actor": unit, "target": null, "natural": result.natural, "terms": [],
+			"total": result.natural, "against": {"label": &"egg_chance", "value": result.chance},
+			"outcome": &"egg" if result.success else &"no_egg"}
+	events.roll_made.emit(roll)
+	_log(RollText.format(roll))
+
+
+func _block_input() -> void:
+	pending_mode = ""
+	for child in main_action_menu.get_children():
+		child.queue_free()
+	var blocker := Control.new()
+	blocker.name = "VictoryBlocker"
+	blocker.set_anchors_preset(Control.PRESET_FULL_RECT)
+	blocker.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(blocker)
+	if is_inside_tree():
+		get_viewport().gui_release_focus()
+
 
 ## Um inimigo de nivel N vale XpCurve.victory_xp(N) = 10% de (N x 100) (FR31; ex:
 ## nivel 1 = 10 XP), somado entre todos os inimigos da luta. Em modo local,
@@ -1753,10 +1837,14 @@ func _refresh_grid_ui() -> void:
 		## _marker_shape_points). Fica escondido em celulas vazias, arvore
 		## caida ou tronco extra.
 		marker.visible = true
+		marker.z_index = 0
 		if occupant != null:
 			var base_color := Color(0.45, 0.7, 1.0) if occupant.team == TEAM_PLAYER else Color(1.0, 0.45, 0.45)
 			polygon.color = _apply_highlight_tint(base_color, highlight)
-			marker.polygon = _marker_shape_points("square")
+			marker.polygon = _marker_shape_points(_unit_shape(occupant))
+			## A crista e a cauda passam do losango: por cima das células vizinhas.
+			if occupant.creature.sex != CreatureData.Sex.NONE:
+				marker.z_index = 1
 			marker.color = Color(0.15, 0.4, 0.95) if occupant.team == TEAM_PLAYER else Color(0.85, 0.15, 0.15)
 		else:
 			match terrain_obstacles.get(pos, ""):

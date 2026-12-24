@@ -120,6 +120,9 @@ func show_roll(roll: Dictionary) -> void:
 	_log_label.text = "\n".join(history)
 
 	_set_die(_die_attacker, roll.get("natural", 0))
+	## No 1d100 do ovo (Story 5.3) não há crítico: ouro só quando veio o ovo.
+	if roll.get("kind", &"") == &"egg_drop":
+		_die_attacker.add_theme_color_override("font_color", COLOR_NATURAL_20 if roll.get("outcome") == &"egg" else COLOR_TEXT)
 	var against: Dictionary = roll.get("against", {})
 	var opposed: bool = roll.get("kind", &"") == &"opposed"
 	_die_defender.visible = opposed

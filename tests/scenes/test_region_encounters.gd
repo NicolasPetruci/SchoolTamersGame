@@ -7,6 +7,7 @@ const MapData := preload("res://resources/region/region_map_data.gd")
 const CombatScript := preload("res://scenes/combat/combat.gd")
 const MAP_PATH := "res://data/regions/region_1/litoral.tres"
 const HUB_SCENE := "res://scenes/school/school_hub.tscn"
+const StubCombat := preload("res://tests/fixtures/scenes/stub_combat.gd")
 
 var _previous_player: PlayerData
 var _previous_at_school := false
@@ -36,6 +37,11 @@ func before_test() -> void:
 	_next = 0
 	_player = PlayerData.new()
 	_player.inventory.tamed_creatures.append(CreatureFactory.from_species(&"lobo_negro_do_mar"))
+	## Resistente: numa luta de verdade o inimigo pode agir primeiro e vencer na
+	## hora, e o teste que só quer ver a luta começar dependeria da sorte.
+	var vida: Stat = _player.inventory.tamed_creatures[0].vida
+	vida.max_value = 9999
+	vida.current_value = 9999
 
 
 func after_test() -> void:
@@ -301,10 +307,36 @@ func test_losing_a_hidden_encounter_faints() -> void:
 
 func test_the_debug_fight_still_works_and_losing_it_does_not_faint() -> void:
 	var region := _region()
+	region.combat_scene = _stub_combat()
 	region._start_debug_combat()
 	assert_bool(region.in_combat).is_true()
 	var combat: CanvasLayer = region.get_children().filter(func(n: Node) -> bool: return n is CombatScript)[0]
 	combat.outcome = CombatScript.Outcome.DERROTA
 	region._on_combat_finished(false, combat, null)
+	assert_bool(region.in_combat).is_false()
+	assert_array(_calls).is_empty()
+
+
+## Cena de luta de teste: parada, ou que acaba na hora com `outcome`.
+func _stub_combat(outcome: int = -1) -> PackedScene:
+	var combat: CanvasLayer = auto_free(StubCombat.new())
+	combat.instant_outcome = outcome
+	var scene := PackedScene.new()
+	scene.pack(combat)
+	return scene
+
+
+func test_a_defeat_inside_the_start_of_the_fight_still_faints() -> void:
+	var region := _region()
+	region.combat_scene = _stub_combat(CombatScript.Outcome.DERROTA)
+	_step(region)
+	assert_bool(region.in_combat).is_false()
+	assert_array(_calls).has_size(1)
+
+
+func test_an_instant_debug_defeat_does_not_faint() -> void:
+	var region := _region()
+	region.combat_scene = _stub_combat(CombatScript.Outcome.DERROTA)
+	region._start_debug_combat()
 	assert_bool(region.in_combat).is_false()
 	assert_array(_calls).is_empty()

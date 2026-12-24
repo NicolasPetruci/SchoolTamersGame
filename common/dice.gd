@@ -68,6 +68,12 @@ static func pick(options: Array) -> Variant:
 	return options[_rng.randi_range(0, options.size() - 1)]
 
 
+## O RNG do combate, para funções puras que recebem o RNG por parâmetro (Story
+## 5.3): a rolagem continua presa ao seed da luta.
+static func combat_rng() -> RandomNumberGenerator:
+	return _rng
+
+
 static func set_seed(value: int) -> void:
 	_rng.seed = value
 
