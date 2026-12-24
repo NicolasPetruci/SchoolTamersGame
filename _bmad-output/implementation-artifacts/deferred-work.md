@@ -289,3 +289,8 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 
 - A Serpente sozinha quase não vence a Provação (3% a 15%). Rever no playtest ou no bestiário final.
 - Em 640×360, os painéis do combate cobrem parte da grade e do log: resolver na 9.5 (HUD de combate final).
+
+## Deferred from: Story 7.3 (2026-12-24)
+
+- Na última semana da região, a fala de derrota do Xamã ainda diz "volte"; ao falar de novo, ele avisa que a ilha zarpa antes.
+- Em 640×360, a linha "último dia: Litoral da Vila Allegria" do Calendário é cortada com reticências.

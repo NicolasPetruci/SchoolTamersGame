@@ -1,6 +1,6 @@
 extends Node
-## A Provação no mapa (Story 7.1): a escolha ao falar com o xamã, a confirmação
-## com as regras, o banner, a luta, a fala dele na volta e a rolagem dos pontos
+## A Provação no mapa (Story 7.1): a escolha ao falar com o xamã (ou a oferta
+## obrigatória da primeira vez, 7.3), a confirmação com as regras, o banner, a luta, a fala dele na volta e a rolagem dos pontos
 ## da maestria (7.2). É filho do
 ## NpcTalkFlow, que segura o mapa até `done`. A regra é do TrialService.
 
@@ -38,15 +38,36 @@ func setup(host: Node) -> void:
 ## Conversar, Provação ou nada: a conversa e a missão do xamã seguem em
 ## `converse`, a Provação não as substitui. `enter` e `exit` preparam o mapa
 ## para a luta; `done` é chamado quando a Provação (ou a recusa) acaba.
+## Na espera da semana a escolha continua, e "Provação" diz quando voltar.
 func open(npc: NpcData, trial: TrialScript, converse: Callable, enter: Callable, exit: Callable, done: Callable) -> void:
+	_prepare(npc, trial, enter, exit, done)
+	_converse = converse
+	var key := trial.offer_key
+	if TrialServiceScript.status(GameState.player, trial) == TrialServiceScript.Status.AVAILABLE \
+			and TrialServiceScript.last_attempt_day(GameState.player, trial) > 0:
+		key = trial.retry_key
+	OverworldUiScript.open_choice(_host, _spoken(key),
+			[tr("TRIAL.BUTTON.TALK"), tr("TRIAL.BUTTON.TRIAL"), tr("FRIEND.BUTTON.NOT_NOW")], _on_offer_chosen)
+
+
+## A primeira tentativa (Story 7.3): as regras e só "Encarar". Cancelar também
+## começa a luta.
+func open_mandatory(npc: NpcData, trial: TrialScript, enter: Callable, exit: Callable, done: Callable) -> void:
+	_prepare(npc, trial, enter, exit, done)
+	OverworldUiScript.open_choice(_host, "%s\n\n%s" % [_spoken(trial.first_key), tr("TRIAL.RULES")],
+			[tr("TRIAL.BUTTON.ACCEPT")], _on_mandatory_chosen)
+
+
+func _prepare(npc: NpcData, trial: TrialScript, enter: Callable, exit: Callable, done: Callable) -> void:
 	_npc = npc
 	_trial = trial
-	_converse = converse
 	_enter = enter
 	_exit = exit
 	_done = done
-	OverworldUiScript.open_choice(_host, _spoken(trial.offer_key),
-			[tr("TRIAL.BUTTON.TALK"), tr("TRIAL.BUTTON.TRIAL"), tr("FRIEND.BUTTON.NOT_NOW")], _on_offer_chosen)
+
+
+func _on_mandatory_chosen(_index: int) -> void:
+	_start.call_deferred()
 
 
 func _on_offer_chosen(index: int) -> void:
@@ -54,9 +75,17 @@ func _on_offer_chosen(index: int) -> void:
 		0:
 			_converse.call_deferred()
 		1:
-			_confirm.call_deferred()
+			if TrialServiceScript.status(GameState.player, _trial) == TrialServiceScript.Status.WAIT_WEEK:
+				_show_wait.call_deferred()
+			else:
+				_confirm.call_deferred()
 		_:
 			_done.call_deferred()
+
+
+func _show_wait() -> void:
+	var key := _trial.last_key if TrialServiceScript.is_last_week(GameState.player, _trial) else _trial.wait_key
+	OverworldUiScript.open_choice(_host, _spoken(key), [tr("COMMON.OK")], _on_result_chosen)
 
 
 func _confirm() -> void:
@@ -79,6 +108,7 @@ func _start() -> void:
 		_done.call()
 		return
 	_enemies = enemies
+	TrialServiceScript.register_attempt(GameState.player, _trial)
 	## Antes da luta: o inimigo pode agir primeiro e acabá-la dentro do start.
 	banner = BannerScript.new()
 	add_child(banner)

@@ -30,8 +30,17 @@ func before_test() -> void:
 	_player.inventory.tamed_creatures.append(creature)
 	_player.student = StudentData.new()
 	_player.student.student_name = "Lia"
+	## Beat visto e a obrigatória (semana 3) já feita: a oferta é a livre.
+	_player.calendar.day = 22
+	_player.calendar.fired_beats.append(&"provacao")
+	_new_week()
 	_player.calendar.schedule_week = CalendarRules.week_of(_player.calendar.day)
 	GameState.player = _player
+
+
+## A tentativa anterior fica na semana passada.
+func _new_week() -> void:
+	_player.trials.last_attempt_days = {&"vila_allegria": 17}
 
 
 func after_test() -> void:
@@ -81,7 +90,7 @@ func test_shaman_offers_talk_trial_or_later_and_cancel_keeps_everything() -> voi
 	var region := _region()
 	await _talk(region)
 	var trial := Service.trial_of(TOBIAS)
-	assert_str(_dialog(region).text()).contains(tr(trial.offer_key))
+	assert_str(_dialog(region).text()).contains(tr(trial.retry_key))
 	assert_array(_labels(_dialog(region))).is_equal(["Conversar", "Provação", "Agora não"])
 	await _press(region, 2)
 	assert_object(_dialog(region)).is_null()
@@ -136,6 +145,7 @@ func test_trial_fight_has_banner_alpha_and_no_items() -> void:
 func test_each_outcome_has_the_shaman_line_and_frees_the_map() -> void:
 	var trial := Service.trial_of(TOBIAS)
 	for case: Array in [[CombatScript.Outcome.VITORIA, trial.won_key], [CombatScript.Outcome.DERROTA, trial.lost_key]]:
+		_new_week()
 		var region := _region()
 		var combat := await _enter_the_trial(region)
 		combat.outcome = case[0]
@@ -181,6 +191,7 @@ func test_mastery_gives_the_points_shows_the_die_and_ends_the_offer() -> void:
 func test_no_mastery_without_victory_or_with_a_shaman_creature_standing() -> void:
 	for case: Array in [[CombatScript.Outcome.FUGA, true], [CombatScript.Outcome.DERROTA, true],
 			[CombatScript.Outcome.VITORIA, false]]:
+		_new_week()
 		var region := _region()
 		var combat := await _enter_the_trial(region)
 		if case[1]:
