@@ -94,27 +94,122 @@ func test_teo_stands_near_the_shop_and_opens_with_interact() -> void:
 	box.close()
 
 
-func test_talking_holds_everything_and_rotates() -> void:
+func _talk(hub: Node) -> BoxScript:
+	hub._on_npc_talk_requested(&"teo_malaquias")
+	return _box(hub)
+
+
+func test_talking_holds_everything() -> void:
+	var hub := _hub()
+	var box := _talk(hub)
+	assert_object(box).is_not_null()
+	assert_bool(hub._can_open_place()).is_false()
+	assert_bool(hub._can_open_notebook()).is_false()
+	assert_bool(hub._can_toggle_bag()).is_false()
+	assert_bool(get_tree().get_first_node_in_group(&"blocks_player_movement") != null).is_true()
+	## Pedir de novo com a caixa aberta não abre outra.
+	hub._on_npc_talk_requested(&"teo_malaquias")
+	assert_object(_box(hub)).is_same(box)
+	_finish(box)
+	assert_bool(box.is_open()).is_false()
+	await await_idle_frame()
+	assert_bool(hub._can_open_place()).is_true()
+
+
+func test_one_conversation_a_day_then_small_talk_and_rotation() -> void:
+	## Sem beats: virar os dias não põe aviso nenhum na frente da conversa.
+	var no_beats: Array[StoryBeatData] = []
+	StoryDirector.beats_override = no_beats
 	var hub := _hub()
 	var seen: Array = []
 	for i in 4:
-		hub._on_npc_talk_requested(&"teo_malaquias")
-		var box := _box(hub)
-		assert_object(box).is_not_null()
+		var box := _talk(hub)
 		seen.append(box.text())
-		assert_bool(hub._can_open_place()).is_false()
-		assert_bool(hub._can_open_notebook()).is_false()
-		assert_bool(hub._can_toggle_bag()).is_false()
-		assert_bool(get_tree().get_first_node_in_group(&"blocks_player_movement") != null).is_true()
-		## Pedir de novo com a caixa aberta não abre outra.
-		hub._on_npc_talk_requested(&"teo_malaquias")
-		assert_int(_player.talk_rotation[&"teo_malaquias"]).is_equal(i + 1)
 		_finish(box)
-		assert_bool(box.is_open()).is_false()
 		await await_idle_frame()
+		assert_int(Friendship.turn_of(&"teo_malaquias", _player)).is_equal(i + 1)
+		## No mesmo dia só sai o papo: uma fala, sem escolha, e nada muda.
+		var points := Friendship.points_of(&"teo_malaquias", _player)
+		var chat := _talk(hub)
+		assert_str(chat.text()).is_equal("Tô contando o troco, colega. Passa depois!")
+		chat.advance()
+		assert_bool(chat.is_open()).is_false()
+		assert_int(Friendship.turn_of(&"teo_malaquias", _player)).is_equal(i + 1)
+		assert_int(Friendship.points_of(&"teo_malaquias", _player)).is_equal(points)
+		await await_idle_frame()
+		Calendar.advance_to_next_day(_player)
 	assert_str(seen[3]).is_equal(seen[0])
 	assert_str(seen[1]).is_not_equal(seen[0])
-	assert_bool(hub._can_open_place()).is_true()
+
+
+## Sem resposta (a luta que começa fecha a caixa) nada é gasto nem anda.
+func test_unanswered_conversation_is_not_spent() -> void:
+	var hub := _hub()
+	var box := _talk(hub)
+	var first := box.text()
+	OverworldUi.cancel_dialogs(get_tree())
+	await await_idle_frame()
+	assert_bool(Friendship.can_earn(&"teo_malaquias", _player)).is_true()
+	assert_str(_talk(hub).text()).is_equal(first)
+
+
+func test_answer_gives_points_and_the_icon_follows_them() -> void:
+	var hub := _hub()
+	var box := _talk(hub)
+	while not box.is_choosing():
+		box.advance()
+	## Sem aluno, a resposta vale o da linha sem atitudes: positiva = +1.
+	box.choose(1)
+	assert_int(Friendship.points_of(&"teo_malaquias", _player)).is_equal(1)
+	assert_int(box.portrait().mood()).is_equal(1)
+
+
+## Amaldiçoado e estudante: duas afinidades fazem a resposta neutra render.
+func test_neutral_answer_with_affinities_goes_up() -> void:
+	_player.student = StudentData.new()
+	_player.student.race_id = &"amaldicoado"
+	_player.student.ambition = StudentData.Ambition.ESTUDANTE_COMUM
+	StudentProgression.ensure_resources(_player.student)
+	var hub := _hub()
+	var box := _talk(hub)
+	while not box.is_choosing():
+		box.advance()
+	box.choose(0)
+	assert_int(Friendship.points_of(&"teo_malaquias", _player)).is_equal(2)
+	assert_int(box.portrait().mood()).is_equal(1)
+
+
+# --- Balãozinho (Story 6.2) ---
+
+func test_bubble_follows_the_answer_and_the_day() -> void:
+	var hub := _hub()
+	var teo: ActorScript = _actors(hub)[0]
+	assert_bool(teo.has_bubble()).is_true()
+	var box := _talk(hub)
+	assert_bool(teo.has_bubble()).is_true()
+	_finish(box)
+	assert_bool(teo.has_bubble()).is_false()
+	Calendar.advance_to_next_day(_player)
+	assert_bool(teo.has_bubble()).is_true()
+
+
+## O limite do período é de todos: conversar com outro NPC tira o balão do Teo.
+func test_bubble_hides_at_the_period_limit_and_comes_back() -> void:
+	var hub := _hub()
+	var teo: ActorScript = _actors(hub)[0]
+	var other := ContentDB.npc(&"teo_malaquias").duplicate() as NpcData
+	other.id = &"outro"
+	Friendship.answer(other, &"neutra", _player)
+	assert_bool(teo.has_bubble()).is_false()
+	Calendar.advance_period(_player)
+	assert_bool(teo.has_bubble()).is_true()
+
+
+## Jogo que já conversou hoje (o carregado): o hub abre sem o balão.
+func test_hub_opens_without_bubble_when_already_talked() -> void:
+	Friendship.answer(ContentDB.npc(&"teo_malaquias"), &"neutra", _player)
+	var hub := _hub()
+	assert_bool((_actors(hub)[0] as ActorScript).has_bubble()).is_false()
 
 
 func test_queue_waits_for_the_conversation_and_comes_back() -> void:

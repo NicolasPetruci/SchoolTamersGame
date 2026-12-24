@@ -190,6 +190,23 @@ const SYNERGY_MAX := 3
 ## Chance de cada criatura do encontro escondido ser fêmea (Story 5.3).
 @export_range(0.0, 1.0) var wild_female_chance: float = 0.5
 
+@export_group("Amizade")
+## Pontos por resposta (FR46). Linha = saldo de atitudes (afinidades menos
+## aversões) de -2 a +2; colunas x, y, z = resposta negativa, neutra e positiva.
+@export var friendship_points: Array[Vector3i] = [
+	Vector3i(-4, -2, 1),
+	Vector3i(-2, -1, 1),
+	Vector3i(-1, 0, 1),
+	Vector3i(-1, 1, 2),
+	Vector3i(-1, 2, 4),
+]
+## Com quantos NPCs uma conversa vale pontos no toque de recolher e em cada um
+## dos outros períodos (FR48); por NPC é sempre uma por dia.
+@export var friendship_talks_night: int = 3
+@export var friendship_talks_day: int = 1
+## Nível de amizade a partir do qual a aversão de raça do NPC some (FR47).
+@export var friendship_aversion_fade_level: int = 5
+
 @export_group("Debug")
 ## Combate de debug (tecla C): criatura do jogador contra a do inimigo.
 @export var debug_player_species: StringName = &"slime"

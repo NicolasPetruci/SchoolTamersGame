@@ -39,6 +39,18 @@ func test_real_content_is_valid() -> void:
 	assert_array(Array(errors)).is_empty()
 
 
+func test_validator_flags_a_bad_friendship_balance() -> void:
+	var config := BalanceConfig.new()
+	assert_array(Array(ContentDB.validate_friendship(config))).is_empty()
+	config.friendship_points = [Vector3i.ZERO]
+	config.friendship_talks_day = 0
+	config.friendship_aversion_fade_level = 8
+	var text := "\n".join(ContentDB.validate_friendship(config))
+	assert_str(text).contains("friendship_points com 1 linhas")
+	assert_str(text).contains("limite de conversas")
+	assert_str(text).contains("friendship_aversion_fade_level 8")
+
+
 func test_validator_flags_bad_duplicate_and_wrong_type() -> void:
 	var errors := ContentDB.validate(FIXTURES)
 	var text := "\n".join(errors)

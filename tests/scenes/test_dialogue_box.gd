@@ -27,6 +27,9 @@ func _make(size: Vector2i = Vector2i(1152, 648)) -> void:
 	_view.size = size
 	add_child(_view)
 	_box = BoxScript.new()
+	## Quem abre decide o ícone; aqui o sinal dos pontos acompanha o tom.
+	_box.mood_resolver = func(_id: StringName, tone: StringName) -> int:
+		return 1 if tone == &"positiva" else (-1 if tone == &"negativa" else 0)
 	_view.add_child(_box)
 	_box.answered.connect(func(id: StringName, tone: StringName) -> void: _answers.append([id, tone]))
 	_box.closed.connect(func() -> void: _closed += 1)
@@ -165,6 +168,27 @@ func test_negative_goes_down_and_neutral_shows_nothing() -> void:
 	_to_choice()
 	_box.buttons()[0].pressed.emit()
 	assert_array(_answers[1]).is_equal([&"teo_malaquias", &"neutra"])
+	assert_int(_box.portrait().mood()).is_equal(0)
+
+
+## O ícone segue os pontos devolvidos, e não o tom (Story 6.2).
+func test_icon_follows_the_points_and_not_the_tone() -> void:
+	_open()
+	var asked: Array = []
+	_box.mood_resolver = func(id: StringName, tone: StringName) -> int:
+		asked.append([id, tone])
+		return -1
+	_to_choice()
+	_box.buttons()[1].pressed.emit()
+	assert_array(asked).is_equal([[&"teo_malaquias", &"positiva"]])
+	assert_int(_box.portrait().mood()).is_equal(-1)
+
+
+func test_without_a_resolver_there_is_no_icon() -> void:
+	_open()
+	_box.mood_resolver = Callable()
+	_to_choice()
+	_box.buttons()[1].pressed.emit()
 	assert_int(_box.portrait().mood()).is_equal(0)
 
 

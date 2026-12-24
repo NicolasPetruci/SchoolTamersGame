@@ -3,7 +3,8 @@ extends "res://scenes/common/modal_screen.gd"
 ## esquerda, plaqueta com o nome, a fala e as respostas em lista. Confirmar (ou
 ## clicar) avança; nas respostas, escolhe. Cancelar nunca foge da escolha nem
 ## escolhe: durante as falas também avança, e nas respostas é engolido. A caixa
-## só informa o tom escolhido (`answered`); pontos são das stories 6.2 e 6.3.
+## só informa o tom escolhido (`answered`): quem abre decide o que ele rende e,
+## por `mood_resolver`, qual ícone o retrato mostra (Story 6.2).
 ## Entra por preload.
 
 ## Sai uma vez por conversa, na escolha. `tone`: &"negativa", &"neutra" ou &"positiva".
@@ -37,6 +38,10 @@ const SMALL_PORTRAIT := Vector2(72, 90)
 ## Quem busca a próxima fala: `func(key: String) -> DialogueLine`. Vazio = o
 ## Dialogue Manager; os testes injetam um lento.
 var line_source := Callable()
+## `func(npc_id: StringName, tone: StringName) -> int`, chamado uma vez na
+## escolha: -1, 0 ou 1 é o ícone do retrato (perdeu, nada, ganhou pontos). Vazio
+## = sem ícone. A caixa não conhece a amizade.
+var mood_resolver := Callable()
 
 var _npc: NpcData
 var _context: DialogueContext
@@ -139,7 +144,10 @@ func choose(index: int) -> void:
 		if DialogueCatalog.TONES.has(tag):
 			tone = StringName(tag)
 	_clear_responses()
-	_portrait.set_mood(tone)
+	var mood := NpcPortrait.MOOD_NONE
+	if mood_resolver.is_valid():
+		mood = mood_resolver.call(_npc.id, tone)
+	_portrait.set_mood(mood)
 	var generation := _generation
 	answered.emit(_npc.id, tone)
 	## Quem ouviu pode ter fechado a caixa.
