@@ -6,10 +6,20 @@ extends "res://scenes/common/modal_screen.gd"
 ## foco, ui_cancel, clique direito); aqui ficam as abas, o visual e a memória da aba.
 ## Q/E, LB/RB e o direcional trocam de aba (dando a volta); Tab/Start fecham. A aba e o
 ## cursor de cada aba ficam em GameState (estado de execução, fora do save).
+## Story 4.8: a aba 0 hospeda a página do Calendário e a aba 1 a da Bolsa (as outras seguem
+## com o estado vazio); o título continua desenhado aqui. A direita, a partir das abas, entra
+## na página; a esquerda e o B voltam um nível (primeiro o da página, depois as abas), e o
+## B nas abas fecha. O Espaço (`toggle_bag`) fecha. A página aberta se refaz nos sinais do
+## GameEvents enquanto o Caderno está aberto.
 
 ## Telas do mapa: acima da bolsa (10), abaixo do diálogo (15).
 const LAYER := 12
 const TAB_COUNT := 8
+const CalendarPageScript := preload("res://scenes/notebook/calendar_page.gd")
+const BagPageScript := preload("res://scenes/notebook/bag_page.gd")
+## As abas que têm página própria.
+const TAB_CALENDAR := 0
+const TAB_BAG := 1
 ## Cores da DESIGN.md.
 const COLOR_PAPER := Color("#efe4c8")        ## paper
 const COLOR_PAPER_SHADE := Color("#d9caa3")  ## paper-shade
@@ -63,6 +73,11 @@ var _tab_font_size := TAB_FONT_SIZE
 ## A janela que avisa mudança de tamanho enquanto o Caderno está aberto.
 var _watched_viewport: Viewport
 var _selecting := false
+var _calendar_page: Control
+var _bag_page: Control
+var _page_rects: Array[Rect2] = [Rect2(), Rect2()]
+## Os sinais do GameEvents ligados enquanto aberto: pares [sinal, callable].
+var _signal_links: Array = []
 
 
 func _init() -> void:
@@ -111,6 +126,32 @@ func cursor_of(tab: int) -> int:
 ## Avança (`delta` > 0) ou volta a aba, dando a volta nas pontas.
 func cycle_tab(delta: int) -> void:
 	select_tab(posmod(current_tab() + delta, TAB_COUNT))
+
+
+## Abre já na aba `tab` (o Espaço abre na Bolsa). Aberto, só troca de aba. Fora de 0 a 7,
+## não faz nada.
+func open_on(tab: int) -> void:
+	if tab < 0 or tab >= TAB_COUNT:
+		return
+	if is_open():
+		select_tab(tab)
+		return
+	GameState.notebook_tab = tab
+	open()
+
+
+func calendar_page() -> Control:
+	return _calendar_page
+
+
+func bag_page() -> Control:
+	return _bag_page
+
+
+## Os retângulos das duas páginas do livro onde as páginas de conteúdo se encaixam: [esquerda
+## (abaixo do título), direita], em coordenadas da tela.
+func page_rects() -> Array[Rect2]:
+	return _page_rects.duplicate()
 
 
 func tab_buttons() -> Array[Button]:
@@ -216,6 +257,17 @@ func apply_layout(viewport_size: Vector2) -> void:
 	_tab_top = clampf((book_h - tabs_needed) * 0.5, 0.0, 12.0)
 	_layout_tabs()
 
+	var top_left := y0 + PAGE_PADDING + 34.0
+	var top_right := y0 + PAGE_PADDING
+	var bottom := footer_y - 4.0
+	_page_rects = [
+		Rect2(x0 + PAGE_PADDING, top_left, page_w, maxf(bottom - top_left, 0.0)),
+		Rect2(x0 + half + 12.0, top_right, page_w, maxf(bottom - top_right, 0.0)),
+	]
+	if _calendar_page != null:
+		_calendar_page.layout(_page_rects[0], _page_rects[1])
+		_bag_page.layout(_page_rects[0], _page_rects[1])
+
 
 # --- Ganchos da ModalScreen ---
 
@@ -290,6 +342,11 @@ func _build_content() -> void:
 	## As labels entram depois das abas e do livro, por cima da página.
 	for label in [_title, _empty, _footer_left, _footer_right, _hint]:
 		_root.add_child(label)
+	_calendar_page = CalendarPageScript.new()
+	_root.add_child(_calendar_page)
+	_bag_page = BagPageScript.new()
+	_bag_page.setup(make_button)
+	_root.add_child(_bag_page)
 	link_focus(ring)
 
 
@@ -302,14 +359,28 @@ func _on_opened() -> void:
 		_watch_viewport(get_viewport())
 	apply_layout(size)
 	_refresh()
+	_connect_signals()
 
 
 func _on_closed() -> void:
 	_watch_viewport(null)
+	_disconnect_signals()
+	## O repertório é de outra camada: fecha junto, sem aplicar.
+	if _bag_page != null and _bag_page.overlay_open():
+		_bag_page.close_overlay()
 
 
 func _exit_tree() -> void:
 	_watch_viewport(null)
+	_disconnect_signals()
+
+
+## Com o repertório aberto por cima, o Caderno não reage a tecla nenhuma (o ui_cancel é do
+## repertório): a base nem chega a ler o evento.
+func _input(event: InputEvent) -> void:
+	if _bag_page != null and _bag_page.overlay_open():
+		return
+	super(event)
 
 
 func _first_focus() -> Control:
@@ -331,6 +402,23 @@ func _handle_input(event: InputEvent) -> bool:
 		if event.is_pressed() and not event.is_echo():
 			cycle_tab(1)
 		return true
+	## O Espaço também fecha (o hub e o main o abrem na Bolsa pelo mesmo botão).
+	if event.is_action(&"toggle_bag"):
+		if event.is_pressed() and not event.is_echo():
+			close()
+		return true
+	if event.is_action_pressed(&"ui_right") and not event.is_echo():
+		var page := _active_page()
+		if page != null and page.has_method("first_focus") and _focus_on_tab():
+			var target: Control = page.first_focus()
+			if target != null:
+				target.grab_focus()
+				return true
+	if event.is_action_pressed(&"ui_left") and not event.is_echo() and _focus_in_page():
+		var page := _active_page()
+		if not page.handle_left():
+			_focus_active_tab()
+		return true
 	## O interagir (E / X) e o intervir (R / Y) não passam: o mapa por baixo abriria a
 	## estação. Vem depois das abas porque o E é das duas ações (a aba seguinte ganha).
 	if event.is_action(&"interact") or event.is_action(&"student_intervene"):
@@ -338,7 +426,92 @@ func _handle_input(event: InputEvent) -> bool:
 	return false
 
 
+## B/Esc e o clique direito: dentro da página voltam um nível (o da página, depois as
+## abas); nas abas fecham.
+func _on_cancel() -> void:
+	if _focus_in_page():
+		var page := _active_page()
+		if page.has_method("handle_back") and page.handle_back():
+			return
+		_focus_active_tab()
+		return
+	super()
+
+
 # --- Interno ---
+
+## A página da aba aberta (null nas abas sem página).
+func _active_page() -> Control:
+	match current_tab():
+		TAB_CALENDAR:
+			return _calendar_page
+		TAB_BAG:
+			return _bag_page
+	return null
+
+
+func _focus_on_tab() -> bool:
+	return is_inside_tree() and _tab_buttons.has(get_viewport().gui_get_focus_owner())
+
+
+func _focus_in_page() -> bool:
+	var page := _active_page()
+	if page == null or not is_inside_tree():
+		return false
+	var owner := get_viewport().gui_get_focus_owner()
+	return owner != null and page.is_ancestor_of(owner)
+
+
+func _focus_active_tab() -> void:
+	var button := _tab_buttons[current_tab()]
+	if is_inside_tree() and get_viewport().gui_get_focus_owner() != button:
+		_selecting = true
+		button.grab_focus()
+		_selecting = false
+
+
+## Liga os sinais que mudam o que as páginas mostram (só enquanto aberto).
+func _connect_signals() -> void:
+	_disconnect_signals()
+	var links: Array = [
+		[GameEvents.inventory_changed, _on_data_changed],
+		[GameEvents.day_advanced, _on_data_changed.unbind(1)],
+		[GameEvents.week_started, _on_data_changed.unbind(1)],
+		[GameEvents.period_changed, _on_data_changed.unbind(2)],
+		[GameEvents.lesson_attended, _on_data_changed.unbind(1)],
+		[GameEvents.lesson_missed, _on_data_changed.unbind(1)],
+		[GameEvents.warnings_changed, _on_data_changed.unbind(1)],
+		[GameEvents.detention_started, _on_data_changed.unbind(1)],
+		[GameEvents.detention_ended, _on_data_changed],
+		[GameEvents.beat_triggered, _on_data_changed.unbind(1)],
+	]
+	for link in links:
+		var game_signal: Signal = link[0]
+		var callable: Callable = link[1]
+		game_signal.connect(callable)
+		_signal_links.append(link)
+
+
+func _disconnect_signals() -> void:
+	for link in _signal_links:
+		var game_signal: Signal = link[0]
+		var callable: Callable = link[1]
+		if game_signal.is_connected(callable):
+			game_signal.disconnect(callable)
+	_signal_links.clear()
+
+
+func _on_data_changed() -> void:
+	if is_open():
+		_refresh_page()
+
+
+## Refaz a página da aba aberta com o jogador de agora.
+func _refresh_page() -> void:
+	var page := _active_page()
+	if page != null:
+		page.refresh(GameState.player)
+
 
 ## Liga o aviso de tamanho da janela só enquanto aberto (`null` desliga).
 func _watch_viewport(viewport: Viewport) -> void:
@@ -406,6 +579,12 @@ func _refresh() -> void:
 	_footer_left.text = tr("NOTEBOOK.PAGE").format({"n": 2 * active + 1})
 	_footer_right.text = tr("NOTEBOOK.PAGE").format({"n": 2 * active + 2})
 	_hint.text = tr("NOTEBOOK.HINT")
+	## As abas com página escondem o estado vazio (o texto fica guardado).
+	_empty.visible = active != TAB_CALENDAR and active != TAB_BAG
+	if _calendar_page != null:
+		_calendar_page.visible = active == TAB_CALENDAR
+		_bag_page.visible = active == TAB_BAG
+		_refresh_page()
 	_layout_tabs()
 
 

@@ -55,6 +55,21 @@ static func is_detained(calendar: CalendarState) -> bool:
 	return calendar != null and calendar.detention_until > 0 and calendar.day <= calendar.detention_until
 
 
+## Dias de punição que faltam (Story 4.6; o hub e o Caderno leem daqui). A punição
+## começa no dia seguinte à décima advertência, então `detention_until - day` já conta os dias futuros; hoje entra
+## com +1 só se já é dia de punição, o que se vê pela aula obrigatória na grade
+## (cada dia de punição tem uma). Sem calendário ou sem punição, 0.
+static func detention_days_left(calendar: CalendarState) -> int:
+	if calendar == null or calendar.detention_until <= 0:
+		return 0
+	var left := calendar.detention_until - calendar.day
+	for lesson in calendar.lessons:
+		if lesson.mandatory and lesson.day == calendar.day:
+			left += 1
+			break
+	return maxi(left, 0)
+
+
 ## A punição acabou e falta o jogador escolher a criatura que volta.
 static func must_choose_creature(calendar: CalendarState) -> bool:
 	return calendar != null and calendar.detention_until > 0 and calendar.day > calendar.detention_until

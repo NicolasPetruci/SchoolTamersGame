@@ -1,0 +1,323 @@
+extends GdUnitTestSuite
+## Página Bolsa do Caderno (Story 4.8, T3): os 4 bolsos, troca por clique e foco do
+## teclado (nunca pelo mouse passando), cursor por bolso, bolso vazio, a ficha e os pontos
+## do bolso Criaturas, o repertório por cima, o uso da Poção de Cura (escolha da criatura,
+## linhas recusadas desabilitadas com o motivo, resultado na página) e o B que volta um nível.
+
+const BagPageScript := preload("res://scenes/notebook/bag_page.gd")
+
+var _previous_locale := ""
+var _previous_player: PlayerData
+var _previous_at_school := false
+var _previous_cursors: Dictionary = {}
+var _page: Control
+var _data: PlayerData
+
+
+func before_test() -> void:
+	_previous_locale = TranslationServer.get_locale()
+	TranslationServer.set_locale("pt_BR")
+	_previous_player = GameState.player
+	_previous_at_school = GameState.at_school()
+	_previous_cursors = GameState.notebook_cursors.duplicate()
+	GameState.notebook_cursors = {}
+	GameState.set_at_school(true)
+	_data = PlayerData.new()
+	_data.student = _student()
+	GameState.player = _data
+
+
+func after_test() -> void:
+	TranslationServer.set_locale(_previous_locale)
+	GameState.player = _previous_player
+	GameState.set_at_school(_previous_at_school)
+	GameState.notebook_cursors = _previous_cursors
+
+
+func _student() -> StudentData:
+	var s := StudentData.new()
+	s.student_name = "Lia"
+	s.student_class_id = &"espadachim"
+	s.vida = Stat.new(10)
+	s.vigor = Stat.new(6)
+	s.energia = Stat.new(4)
+	return s
+
+
+func _creature(name: String, max_life: int, current: int) -> CreatureData:
+	var c := CreatureFactory.from_species(&"lobo_negro_do_mar", 3)
+	c.creature_name = name
+	c.vida = Stat.new(max_life, current)
+	return c
+
+
+func _potion(effect_type: int = EffectData.EffectType.CURA) -> HealingItemData:
+	var item := HealingItemData.new()
+	item.id = &"pocao_teste"
+	item.item_name = "Poção de Teste"
+	item.description = "Cura um pouco."
+	item.effect = EffectData.new()
+	item.effect.effect_type = effect_type
+	item.effect.uses_dice = false
+	item.effect.magnitude = 12
+	return item
+
+
+func _open_page(left: Rect2 = Rect2(20, 52, 260, 240), right: Rect2 = Rect2(300, 40, 300, 260)) -> Control:
+	_page = auto_free(BagPageScript.new())
+	add_child(_page)
+	_page.layout(left, right)
+	_page.refresh(_data)
+	return _page
+
+
+func _texts(buttons: Array[Button]) -> Array[String]:
+	var found: Array[String] = []
+	for button in buttons:
+		found.append(button.text)
+	return found
+
+
+func test_four_pockets_in_order_with_counts() -> void:
+	_data.inventory.add_item(_potion(), 2)
+	_data.inventory.add_creature(_creature("Fagulha", 30, 30))
+	var page := _open_page()
+	var buttons: Array[Button] = page.pocket_buttons()
+	assert_int(buttons.size()).is_equal(4)
+	assert_str(buttons[0].text).contains("Criaturas (1)")
+	assert_str(buttons[1].text).contains("Cura (1)")
+	assert_str(buttons[2].text).contains("Gerais (0)")
+	assert_str(buttons[3].text).contains("Chave (0)")
+	assert_str(buttons[0].text).contains("▸")
+	assert_bool(buttons[1].text.contains("▸")).is_false()
+	assert_int(page.current_pocket()).is_equal(0)
+
+
+func test_click_selects_pocket_but_hover_does_not() -> void:
+	var page := _open_page()
+	var buttons: Array[Button] = page.pocket_buttons()
+	buttons[2].mouse_entered.emit()
+	assert_int(page.current_pocket()).is_equal(0)
+	buttons[2].pressed.emit()
+	assert_int(page.current_pocket()).is_equal(2)
+	assert_str(page.pocket_buttons()[2].text).contains("▸")
+
+
+func test_keyboard_focus_on_a_pocket_selects_it() -> void:
+	var page := _open_page()
+	page.pocket_buttons()[1].grab_focus()
+	assert_int(page.current_pocket()).is_equal(1)
+	assert_bool(page.pocket_buttons()[1].has_focus()).is_true()
+
+
+func test_empty_pocket_says_so() -> void:
+	var page := _open_page()
+	page.select_pocket(1)
+	assert_str(page.empty_text()).is_equal("Bolso vazio.")
+	page.select_pocket(2)
+	assert_str(page.empty_text()).is_equal("Bolso vazio.")
+	page.select_pocket(3)
+	assert_str(page.empty_text()).is_equal("Bolso vazio.")
+
+
+func test_each_pocket_keeps_its_own_cursor() -> void:
+	_data.inventory.add_item(_potion(), 1)
+	var general := ItemData.new()
+	general.item_name = "Corda"
+	_data.inventory.add_item(general, 1)
+	var other := ItemData.new()
+	other.item_name = "Pedra"
+	_data.inventory.add_item(other, 1)
+	var page := _open_page()
+	page.select_pocket(2)
+	page.content_buttons()[1].grab_focus()
+	page.select_pocket(1)
+	assert_int(int(GameState.notebook_cursors.get("bag_pocket", -1))).is_equal(1)
+	assert_int(int(GameState.notebook_cursors.get("bag_cursor_2", -1))).is_equal(1)
+	page.select_pocket(2)
+	assert_int(page.cursor_of_pocket(2)).is_equal(1)
+	assert_bool(GameState.notebook_cursors.has(1)).is_false()
+
+
+func test_healing_item_opens_the_team_choice_with_refused_rows_disabled() -> void:
+	_data.inventory.add_item(_potion(), 2)
+	_data.inventory.add_creature(_creature("Fagulha", 30, 10))
+	_data.inventory.add_creature(_creature("Brisa", 30, 0))
+	_data.inventory.add_creature(_creature("Cheia", 30, 30))
+	var page := _open_page()
+	page.select_pocket(1)
+	page.content_buttons()[0].pressed.emit()
+	assert_bool(page.choice_open()).is_true()
+	var rows: Array[Button] = page.choice_rows()
+	assert_int(rows.size()).is_equal(3)
+	assert_bool(rows[0].disabled).is_false()
+	assert_bool(rows[1].disabled).is_true()
+	assert_str(rows[1].text).contains("Desmaiada")
+	assert_bool(rows[2].disabled).is_true()
+	assert_str(rows[2].text).contains("Vida cheia")
+
+
+func test_choosing_a_creature_heals_spends_one_and_shows_the_result() -> void:
+	var item := _potion()
+	_data.inventory.add_item(item, 2)
+	var fagulha := _creature("Fagulha", 30, 10)
+	_data.inventory.add_creature(fagulha)
+	var page := _open_page()
+	page.select_pocket(1)
+	page.content_buttons()[0].pressed.emit()
+	page.choice_rows()[0].pressed.emit()
+	assert_int(fagulha.vida.current_value).is_equal(22)
+	assert_int(_data.inventory.count_of(item)).is_equal(1)
+	assert_str(page.result_text()).is_equal("Fagulha recuperou 12 de vida.")
+	assert_bool(page.choice_open()).is_false()
+	assert_int(page.content_buttons().size()).is_equal(1)
+
+
+func test_using_the_last_one_empties_the_pocket_and_keeps_the_result() -> void:
+	_data.inventory.add_item(_potion(), 1)
+	_data.inventory.add_creature(_creature("Fagulha", 30, 10))
+	var page := _open_page()
+	page.select_pocket(1)
+	page.content_buttons()[0].pressed.emit()
+	page.choice_rows()[0].pressed.emit()
+	assert_str(page.empty_text()).is_equal("Bolso vazio.")
+	assert_str(page.result_text()).is_equal("Fagulha recuperou 12 de vida.")
+
+
+func test_back_in_the_choice_returns_to_the_item_list_not_to_the_tabs() -> void:
+	var item := _potion()
+	_data.inventory.add_item(item, 2)
+	_data.inventory.add_creature(_creature("Fagulha", 30, 10))
+	var page := _open_page()
+	page.select_pocket(1)
+	page.content_buttons()[0].pressed.emit()
+	assert_bool(page.handle_back()).is_true()
+	assert_bool(page.choice_open()).is_false()
+	assert_int(_data.inventory.count_of(item)).is_equal(2)
+	assert_bool(page.handle_back()).is_false()
+
+
+func test_choice_has_a_back_row_and_focus_goes_to_it_when_everyone_is_refused() -> void:
+	_data.inventory.add_item(_potion(), 1)
+	_data.inventory.add_creature(_creature("Cheia", 30, 30))
+	var page := _open_page()
+	page.select_pocket(1)
+	page.content_buttons()[0].pressed.emit()
+	assert_bool(page.focus_inside()).is_true()
+	assert_bool(page.back_button().has_focus()).is_true()
+	page.back_button().pressed.emit()
+	assert_bool(page.choice_open()).is_false()
+
+
+func test_items_without_effect_outside_combat_show_the_description() -> void:
+	var buff := _potion(EffectData.EffectType.BUFF_ATAQUE)
+	buff.item_name = "Tônico"
+	buff.description = "Dá força na luta."
+	_data.inventory.add_item(buff, 1)
+	var general := ItemData.new()
+	general.item_name = "Corda"
+	general.description = "Serve para amarrar."
+	_data.inventory.add_item(general, 1)
+	var page := _open_page()
+	page.select_pocket(1)
+	page.content_buttons()[0].pressed.emit()
+	assert_bool(page.choice_open()).is_false()
+	assert_str(page.info_text()).contains("Dá força na luta.")
+	page.select_pocket(2)
+	page.content_buttons()[0].pressed.emit()
+	assert_str(page.info_text()).contains("Serve para amarrar.")
+	assert_bool(page.choice_open()).is_false()
+
+
+func test_creatures_pocket_lists_the_team_and_shows_the_sheet() -> void:
+	_data.inventory.add_creature(_creature("Fagulha", 30, 25))
+	_data.inventory.add_creature(_creature("Brisa", 20, 20))
+	var page := _open_page()
+	var rows: Array[Button] = page.content_buttons()
+	assert_int(rows.size()).is_equal(2)
+	assert_str(rows[0].text).contains("Fagulha")
+	assert_bool(page.sheet_text().is_empty()).is_true()
+	rows[0].pressed.emit()
+	assert_str(page.sheet_text()).contains("Vida: 25/30")
+	assert_str(page.sheet_text()).contains("Atributos")
+
+
+func test_pending_attribute_points_show_buttons_and_apply() -> void:
+	var fagulha := _creature("Fagulha", 30, 30)
+	fagulha.pending_attribute_points = 2
+	_data.inventory.add_creature(fagulha)
+	var page := _open_page()
+	assert_str(page.content_buttons()[0].text).contains("[+2 ponto(s)!]")
+	page.content_buttons()[0].pressed.emit()
+	var points: Array[Button] = page.point_buttons()
+	assert_int(points.size()).is_greater(0)
+	assert_str(points[0].text).contains("+1")
+	points[0].pressed.emit()
+	assert_int(fagulha.pending_attribute_points).is_equal(1)
+
+
+func test_repertoire_button_opens_the_repertoire_over_the_page() -> void:
+	var page := _open_page()
+	var button: Button = page.repertoire_button()
+	assert_bool(button.visible).is_true()
+	assert_bool(page.overlay_open()).is_false()
+	button.pressed.emit()
+	assert_bool(page.overlay_open()).is_true()
+	page.repertoire_ui().close()
+	assert_bool(page.overlay_open()).is_false()
+
+
+func test_repertoire_button_is_hidden_outside_the_school_or_other_pockets() -> void:
+	GameState.set_at_school(false)
+	var page := _open_page()
+	assert_bool(page.repertoire_button().visible).is_false()
+	GameState.set_at_school(true)
+	page.refresh(_data)
+	assert_bool(page.repertoire_button().visible).is_true()
+	page.select_pocket(1)
+	assert_bool(page.repertoire_button().visible).is_false()
+
+
+func test_refresh_follows_the_inventory_and_keeps_focus_in_the_page() -> void:
+	var item := _potion()
+	_data.inventory.add_item(item, 1)
+	var page := _open_page()
+	page.select_pocket(1)
+	page.content_buttons()[0].grab_focus()
+	_data.inventory.add_item(ItemData.new(), 1)
+	var more := _potion()
+	more.item_name = "Outra"
+	_data.inventory.add_item(more, 1)
+	page.refresh(_data)
+	assert_int(page.content_buttons().size()).is_equal(2)
+	assert_bool(page.focus_inside()).is_true()
+
+
+func test_first_focus_is_the_current_pocket_and_left_goes_back_to_it() -> void:
+	_data.inventory.add_item(_potion(), 1)
+	var page := _open_page()
+	page.select_pocket(1)
+	assert_object(page.first_focus()).is_same(page.pocket_buttons()[1])
+	page.content_buttons()[0].grab_focus()
+	assert_bool(page.handle_left()).is_true()
+	assert_bool(page.pocket_buttons()[1].has_focus()).is_true()
+	assert_bool(page.handle_left()).is_false()
+
+
+func test_null_data_does_not_break() -> void:
+	_page = auto_free(BagPageScript.new())
+	add_child(_page)
+	_page.layout(Rect2(0, 0, 200, 200), Rect2(210, 0, 200, 200))
+	_page.refresh(null)
+	assert_int(_page.pocket_buttons().size()).is_equal(4)
+
+
+func test_fits_the_640x360_rects() -> void:
+	_data.inventory.add_creature(_creature("Fagulha", 30, 25))
+	var left := Rect2(32, 56, 226, 190)
+	var right := Rect2(270, 40, 226, 230)
+	var page := _open_page(left, right)
+	await await_idle_frame()
+	for button in page.pocket_buttons():
+		assert_bool(left.encloses(Rect2(button.global_position, button.size))).is_true()
+	assert_bool(right.encloses(page.right_content_rect())).is_true()

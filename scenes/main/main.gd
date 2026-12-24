@@ -142,10 +142,16 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("open_notebook") and not event.is_echo() and _can_open_notebook():
 		get_viewport().set_input_as_handled()
 		notebook_ui.open()
+	## Story 4.8: no solo o Espaço abre o Caderno na Bolsa, sob a mesma guarda do Tab. Com ele
+	## aberto, o Caderno fecha no próprio Espaço e este `_input` nem roda.
+	elif event.is_action_pressed("toggle_bag") and not event.is_echo() and _can_open_notebook():
+		get_viewport().set_input_as_handled()
+		notebook_ui.open_on(NotebookUiScript.TAB_BAG)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("toggle_bag") and _can_toggle_bag():
+	## A bolsa antiga só alterna onde o Caderno não existe (multiplayer).
+	if event.is_action_pressed("toggle_bag") and notebook_ui == null and _can_toggle_bag():
 		bag_ui.toggle()
 	if event.is_action_pressed("debug_combat") and not _is_multiplayer_active() \
 			and not (notebook_ui != null and notebook_ui.is_open()):
