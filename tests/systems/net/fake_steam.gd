@@ -29,7 +29,6 @@ class Peer extends OfflineMultiplayerPeer:
 var init_status := 0
 var running := true
 var online := true
-var persona := "Ana"
 var init_calls := 0
 var shutdown_calls := 0
 var callback_calls := 0
@@ -60,8 +59,9 @@ func make_peer() -> MultiplayerPeer:
 	return peer
 
 
-func add_lobby(id: int, host: String, members: int = 1, owner: int = 999, version: String = "", game: String = "school_tamers") -> void:
-	lobbies[id] = {"data": {"game": game, "version": ServiceScript.game_version() if version == "" else version, "host": host},
+## O segundo argumento é a liga da sala.
+func add_lobby(id: int, league: String, members: int = 1, owner: int = 999, version: String = "", game: String = "school_tamers") -> void:
+	lobbies[id] = {"data": {"game": game, "version": ServiceScript.game_version() if version == "" else version, "league": league, "range": "0"},
 			"members": members, "limit": 2, "owner": owner}
 
 
@@ -92,10 +92,6 @@ func initRelayNetworkAccess() -> void:
 
 func getSteamID() -> int:
 	return ME
-
-
-func getPersonaName() -> String:
-	return persona
 
 
 func createLobby(lobby_type: int, max_members: int) -> void:

@@ -44,6 +44,13 @@ func test_progression_values_story_3_5() -> void:
 	assert_int(b.creature_vigor_per_level).is_equal(1)
 
 
+func test_matchmaking_values_story_8_2() -> void:
+	var b := BalanceConfig.current()
+	assert_float(b.matchmaking_search_interval_sec).is_equal(5.0)
+	assert_float(b.matchmaking_widen_after_sec).is_equal(20.0)
+	assert_float(b.matchmaking_retry_room_sec).is_equal(30.0)
+
+
 func test_current_is_cached() -> void:
 	assert_object(BalanceConfig.current()).is_same(BalanceConfig.current())
 

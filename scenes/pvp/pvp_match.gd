@@ -4,13 +4,15 @@ extends Node
 ## caminho), e o combate dentro dele, "Combat".
 ##
 ## Ordem: cada lado avisa que carregou a cena (NetworkManager.announce_ready);
-## o cliente manda o time; o host responde com a seed da arena e os dois times;
-## o cliente monta o combate e avisa; só então o host monta o dele e a luta
+## o cliente manda a versão do jogo e o time; o host confere e responde com a
+## seed da arena e os dois times (ou com o motivo da recusa); o cliente confere,
+## monta o combate e avisa; só então o host monta o dele e a luta
 ## começa, para nenhum estado chegar antes da hora.
 
 const CombatScene := preload("res://scenes/combat/combat.tscn")
 const NetBridgeScript := preload("res://systems/net/combat_net_bridge.gd")
 const OverworldUiScript := preload("res://scenes/common/overworld_ui.gd")
+const SteamServiceScript := preload("res://systems/net/steam_service.gd")
 const MENU_SCENE := "res://scenes/main_menu/main_menu.tscn"
 ## Acima do combate (20) e do popup do dado (23).
 const DIALOG_LAYER := 28
@@ -24,6 +26,11 @@ var dialog: ChoiceDialog
 var leave_runner := Callable()
 ## A partida já teve um fim (resultado, recusa ou queda).
 var over := false
+## Jogos de versões diferentes não se enfrentam. Os testes trocam.
+var version := SteamServiceScript.game_version()
+## Os alunos dos dois lados (host, cliente), null em save sem aluno. Guardados
+## para a Story 8.5; ainda não entram na luta.
+var students: Array = []
 
 var _status: Label
 var _joined := false
@@ -63,35 +70,61 @@ func _on_peer_ready() -> void:
 	if NetworkManager.is_host or _joined or over:
 		return
 	_joined = true
-	rpc_join.rpc_id(1, GameState.pvp_team)
+	rpc_join.rpc_id(1, {"version": version, "team": GameState.pvp_team})
 
 
+## Variant de propósito: pedido torto é recusado, em vez de virar erro de RPC.
 @rpc("any_peer", "call_remote", "reliable")
-func rpc_join(raw_team: Variant) -> void:
+func rpc_join(raw: Variant) -> void:
 	if not NetworkManager.is_host or _joined or over:
 		return
 	_joined = true
-	var client_team := NetBridgeScript.read_team(raw_team)
-	var host_team := NetBridgeScript.read_team(GameState.pvp_team)
-	if client_team.is_empty() or host_team.is_empty():
-		Log.warn("net", "Partida recusada: time que nao abre (host %d, cliente %d)" % [host_team.size(), client_team.size()])
-		rpc_refused.rpc_id(multiplayer.get_remote_sender_id())
-		_finish_with_message(tr("PVP.BAD_TEAM"))
+	var sender := multiplayer.get_remote_sender_id()
+	var request: Dictionary = raw if raw is Dictionary else {}
+	var other := _text_of(request.get("version"))
+	if other != version:
+		Log.warn("net", "Partida recusada: versao '%s', a daqui e '%s'" % [other, version])
+		rpc_refused.rpc_id(sender, {"version": version})
+		_finish_with_message(_version_text(other))
+		return
+	var team: Variant = request.get("team")
+	var problem := TeamValidator.check(team)
+	var mine := TeamValidator.check(GameState.pvp_team)
+	if problem != "" or mine != "":
+		Log.warn("net", "Partida recusada: time do host '%s', do cliente '%s'" % [mine, problem])
+		## O lado é o dono do time recusado, do ponto de vista de quem recebe.
+		rpc_refused.rpc_id(sender, {"reason": problem if problem != "" else mine, "yours": problem != ""})
+		_finish_with_message(_refused_text(problem if problem != "" else mine, problem == ""))
 		return
 	## Times já cheios e limpos: os dois lados montam dos mesmos dicionários.
-	_teams = [NetBridgeScript.pack_team(host_team), NetBridgeScript.pack_team(client_team)]
+	_teams = [_clean_team(GameState.pvp_team), _clean_team(team)]
 	## Fonte própria, sem ligação com o RNG dos dados: conhecer a seed da arena
 	## não diz nada sobre as rolagens.
 	_arena_seed = Crypto.new().generate_random_bytes(4).decode_u32(0)
-	rpc_setup.rpc_id(multiplayer.get_remote_sender_id(), {"arena_seed": _arena_seed, "teams": _teams})
+	rpc_setup.rpc_id(sender, {"version": version, "arena_seed": _arena_seed, "teams": _teams})
 
 
+## O cliente também confere o que o host mandou antes de montar a luta.
 @rpc("authority", "call_remote", "reliable")
-func rpc_setup(data: Dictionary) -> void:
+func rpc_setup(raw: Variant) -> void:
 	if combat != null or over:
 		return
-	if not _start_combat("client", int(data.arena_seed), data.teams):
-		_finish_with_message(tr("PVP.BAD_TEAM"))
+	var data: Dictionary = raw if raw is Dictionary else {}
+	var other := _text_of(data.get("version"))
+	if other != version:
+		rpc_client_refused.rpc_id(1, {"version": version})
+		_finish_with_message(_version_text(other))
+		return
+	var teams: Variant = data.get("teams")
+	var problem := TeamValidator.ERR_SHAPE
+	if teams is Array and teams.size() == 2 and data.get("arena_seed") is int:
+		problem = TeamValidator.check(teams[0])
+		if problem == "":
+			problem = TeamValidator.check(teams[1])
+	if problem != "" or not _start_combat("client", data.arena_seed, teams):
+		problem = problem if problem != "" else TeamValidator.ERR_SHAPE
+		rpc_client_refused.rpc_id(1, {"reason": problem})
+		_finish_with_message(_refused_text(problem, false))
 		return
 	rpc_client_ready.rpc_id(1)
 
@@ -103,14 +136,56 @@ func rpc_client_ready() -> void:
 	_start_combat("host", _arena_seed, _teams)
 
 
+## O cliente não aceitou o que o host mandou (o time do host).
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_client_refused(raw: Variant) -> void:
+	if not NetworkManager.is_host or combat != null or over:
+		return
+	var data: Dictionary = raw if raw is Dictionary else {}
+	if data.has("version"):
+		_finish_with_message(_version_text(_text_of(data.version)))
+		return
+	_finish_with_message(_refused_text(_text_of(data.get("reason")), true))
+
+
+## Padrão nulo: um host de antes da 8.2 recusa sem mandar motivo.
 @rpc("authority", "call_remote", "reliable")
-func rpc_refused() -> void:
-	_finish_with_message(tr("PVP.BAD_TEAM"))
+func rpc_refused(raw: Variant = null) -> void:
+	var data: Dictionary = raw if raw is Dictionary else {}
+	if data.has("version"):
+		_finish_with_message(_version_text(_text_of(data.version)))
+		return
+	var yours: Variant = data.get("yours", true)
+	_finish_with_message(_refused_text(_text_of(data.get("reason")), yours is bool and yours))
+
+
+## Texto curto e limpo do que veio do outro lado.
+func _text_of(value: Variant) -> String:
+	return SteamServiceScript.clean_name(value) if value is String else ""
+
+
+func _version_text(other: String) -> String:
+	return tr("PVP.BAD_VERSION").format({"mine": version, "other": other if other != "" else "?"})
+
+
+## Só chave conhecida vira texto: o motivo pode vir de fora.
+func _refused_text(reason: String, yours: bool) -> String:
+	var key := reason if reason in TeamValidator.ERRORS else TeamValidator.ERR_SHAPE
+	return tr("PVP.REFUSED_YOURS" if yours else "PVP.REFUSED_OTHER").format({"reason": tr(key)})
+
+
+## O time como será jogado, sem o que veio a mais no dicionário.
+func _clean_team(team: Dictionary) -> Dictionary:
+	var student := TeamValidator.read_student(team)
+	return {
+		"student": {} if student == null else SaveSerializer.student_to_dict(student),
+		"creatures": NetBridgeScript.pack_team(NetBridgeScript.read_team(team.creatures)),
+	}
 
 
 func _start_combat(mode: String, arena_seed: int, teams: Array) -> bool:
-	var host_team := NetBridgeScript.read_team(teams[0])
-	var client_team := NetBridgeScript.read_team(teams[1])
+	var host_team := NetBridgeScript.read_team(teams[0].creatures)
+	var client_team := NetBridgeScript.read_team(teams[1].creatures)
 	if host_team.is_empty() or client_team.is_empty():
 		return false
 	var peers := multiplayer.get_peers()
@@ -126,6 +201,7 @@ func _start_combat(mode: String, arena_seed: int, teams: Array) -> bool:
 	if mode == "host":
 		## A seed dos dados fica só aqui.
 		combat.forced_seed = Crypto.new().generate_random_bytes(8).decode_s64(0) & 0x7FFFFFFFFFFFFFFF
+	students = [TeamValidator.read_student(teams[0]), TeamValidator.read_student(teams[1])]
 	combat.finished.connect(_on_combat_finished)
 	add_child(combat)
 	_status.text = ""

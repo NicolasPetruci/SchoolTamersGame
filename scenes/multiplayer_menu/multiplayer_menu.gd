@@ -1,8 +1,8 @@
 extends Control
 
-## Conexão do PvP: escolher o save cujo time vai lutar, criar uma sala ou entrar
-## numa da lista (Story 8.1, pelo NetworkManager) e, conectados, abrir a partida
-## 1v1 (scenes/pvp/pvp_match.tscn, Story 8.3). Cabe em 640×360.
+## Lobby do PvP: escolher o save cujo time vai lutar, ver o ranking dele e
+## procurar um oponente da liga (Story 8.2, Matchmaker). Conectados, abre a
+## partida 1v1 (scenes/pvp/pvp_match.tscn, Story 8.3). Cabe em 640×360.
 
 const PVP_SCENE := "res://scenes/pvp/pvp_match.tscn"
 const MENU_SCENE := "res://scenes/main_menu/main_menu.tscn"
@@ -10,29 +10,32 @@ const COLOR_FOCUS := Color("#f2c14e")
 const PANEL_WIDTH := 608.0
 
 ## O que a tela está fazendo; decide o que fica ligado.
-enum Mode { NO_STEAM, IDLE, LISTING, WAITING }
+enum Mode { NO_STEAM, IDLE, SEARCHING, WAITING }
 
 ## Trocar de cena. Vazio = pela árvore; os testes injetam o seu.
 var scene_runner := Callable()
 ## O teste local (127.0.0.1) só existe em build de debug.
 var local_tools := OS.is_debug_build()
 
+var matchmaker: Matchmaker
+
 var _mode := Mode.NO_STEAM
 var _steam_ready := false
+## Ranking do save escolhido; null sem save.
+var _ranked: RankedState
 ## Onde o foco estava quando a espera começou: volta para lá quando ela acaba.
 var _focus_before_wait: Button
 var _status_label: Label
-var _empty_label: Label
-var _create_button: Button
-var _refresh_button: Button
+var _league_label: Label
+var _points_label: Label
+var _streak_label: Label
+var _search_button: Button
 var _retry_button: Button
 var _cancel_button: Button
 var _back_button: Button
 var _local_row: HBoxContainer
 var _local_host_button: Button
 var _local_join_button: Button
-var _room_list: VBoxContainer
-var _room_buttons: Array[Button] = []
 ## slot -> botão de escolha do time (só os slots com criatura ficam ligados).
 var _slot_buttons: Dictionary = {}
 
@@ -40,24 +43,31 @@ var _slot_buttons: Dictionary = {}
 func _ready() -> void:
 	anchor_right = 1.0
 	anchor_bottom = 1.0
-	GameState.pvp_team = []
+	GameState.pvp_team = {}
 	_build_ui()
 	NetworkManager.host_ready.connect(_on_host_ready)
 	NetworkManager.player_connected.connect(_on_player_connected)
 	NetworkManager.connection_succeeded.connect(_on_connection_succeeded)
 	NetworkManager.connection_failed.connect(_on_connection_failed)
-	NetworkManager.rooms_listed.connect(_on_rooms_listed)
 	## Sobra de uma ida anterior não pode deixar sala aberta.
 	NetworkManager.disconnect_game()
+	matchmaker = Matchmaker.new(NetworkManager.steam)
+	matchmaker.stopped.connect(_on_search_stopped)
 	_select_first_slot()
 	_start_online()
+
+
+func _process(delta: float) -> void:
+	matchmaker.tick(delta)
+	if _mode == Mode.SEARCHING and matchmaker.active:
+		_show_search()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed(&"ui_cancel") or event.is_echo():
 		return
 	get_viewport().set_input_as_handled()
-	if _mode == Mode.WAITING or _mode == Mode.LISTING:
+	if _mode == Mode.WAITING or _mode == Mode.SEARCHING:
 		_on_cancel_pressed()
 	else:
 		_on_back_pressed()
@@ -94,25 +104,28 @@ func _build_ui() -> void:
 		_slot_buttons[slot] = button
 		_fill_slot(slot)
 
+	var card := PanelContainer.new()
+	panel.add_child(card)
+	var ranking := _add_row(card)
+	_league_label = _add_label(ranking, "")
+	_points_label = _add_label(ranking, "")
+	_streak_label = _add_label(ranking, "")
+	for label: Label in [_league_label, _points_label, _streak_label]:
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_show_ranking()
+
 	var actions := _add_row(panel)
-	_create_button = _add_button(actions, tr("MULTI.CREATE"), _on_create_pressed)
-	_refresh_button = _add_button(actions, tr("MULTI.REFRESH"), _start_online)
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	_search_button = _add_button(actions, tr("MATCH.START"), _on_search_pressed)
+	_cancel_button = _add_button(actions, tr("MULTI.CANCEL"), _on_cancel_pressed)
 	_retry_button = _add_button(actions, tr("MULTI.RETRY"), _start_online)
 
-	_add_label(panel, tr("MULTI.ROOMS"))
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.follow_focus = true
-	panel.add_child(scroll)
-	_room_list = VBoxContainer.new()
-	_room_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(_room_list)
-	_empty_label = _add_label(_room_list, tr("MULTI.NO_ROOMS"))
-
 	_status_label = _add_label(panel, "")
-	## Duas linhas guardadas: a tela não pula quando o aviso é longo.
-	_status_label.custom_minimum_size = Vector2(0, 48)
+	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	## Ocupa a sobra: o que vem embaixo não pula quando o aviso cresce.
+	_status_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 
 	_local_row = _add_row(panel)
 	var local_label := _add_label(_local_row, tr("MULTI.LOCAL"))
@@ -122,7 +135,6 @@ func _build_ui() -> void:
 	_local_row.visible = local_tools
 
 	var bottom := _add_row(panel)
-	_cancel_button = _add_button(bottom, tr("MULTI.CANCEL"), _on_cancel_pressed)
 	_back_button = _add_button(bottom, tr("COMMON.BACK"), _on_back_pressed)
 
 
@@ -158,23 +170,19 @@ func _add_button(parent: Node, text: String, callback: Callable) -> Button:
 
 ## Liga o que vale no modo atual, refaz o anel de foco e não deixa o foco sumir.
 func _set_mode(mode: Mode) -> void:
-	var was_busy := _mode == Mode.WAITING or _mode == Mode.LISTING
-	var busy := mode == Mode.WAITING or mode == Mode.LISTING
+	var was_busy := _mode == Mode.WAITING or _mode == Mode.SEARCHING
+	var busy := mode == Mode.WAITING or mode == Mode.SEARCHING
 	if busy and not was_busy and is_inside_tree():
 		_focus_before_wait = get_viewport().gui_get_focus_owner() as Button
 	_mode = mode
-	var waiting := mode == Mode.WAITING
-	var online := mode == Mode.IDLE or mode == Mode.LISTING
-	_create_button.disabled = not online
-	_refresh_button.disabled = mode != Mode.IDLE
-	_retry_button.visible = not _steam_ready and not waiting
-	_cancel_button.visible = waiting or mode == Mode.LISTING
-	_local_host_button.disabled = waiting
-	_local_join_button.disabled = waiting
+	_search_button.visible = not busy and _steam_ready
+	_search_button.disabled = mode != Mode.IDLE
+	_retry_button.visible = not _steam_ready and not busy
+	_cancel_button.visible = busy
+	_local_host_button.disabled = busy
+	_local_join_button.disabled = busy
 	for button: Button in _slot_buttons.values():
-		button.disabled = waiting or not button.get_meta(&"playable", false)
-	for button in _room_buttons:
-		button.disabled = not online
+		button.disabled = busy or not button.get_meta(&"playable", false)
 	_link_focus()
 	if was_busy and not busy and is_instance_valid(_focus_before_wait) and _focus_before_wait in _focus_ring():
 		_focus_before_wait.grab_focus()
@@ -185,17 +193,16 @@ func _set_mode(mode: Mode) -> void:
 func _focus_ring() -> Array[Button]:
 	var all: Array[Button] = []
 	all.assign(_slot_buttons.values())
-	all.append_array([_create_button, _refresh_button, _retry_button])
-	all.append_array(_room_buttons)
+	all.append_array([_search_button, _cancel_button, _retry_button])
 	if local_tools:
 		all.append_array([_local_host_button, _local_join_button])
-	all.append_array([_cancel_button, _back_button])
+	all.append(_back_button)
 	return all.filter(func(button: Button) -> bool: return button.visible and not button.disabled)
 
 
 func _link_focus() -> void:
 	var ring := _focus_ring()
-	for button: Button in _slot_buttons.values() + [_create_button, _refresh_button, _retry_button, _local_host_button, _local_join_button, _cancel_button, _back_button] + _room_buttons:
+	for button: Button in _slot_buttons.values() + [_search_button, _cancel_button, _retry_button, _local_host_button, _local_join_button, _back_button]:
 		button.focus_mode = Control.FOCUS_ALL if button in ring else Control.FOCUS_NONE
 	for i in ring.size():
 		var previous := ring[i].get_path_to(ring[(i - 1 + ring.size()) % ring.size()])
@@ -215,7 +222,7 @@ func _ensure_focus() -> void:
 	var current := get_viewport().gui_get_focus_owner()
 	if current is Button and current in ring:
 		return
-	for button: Button in [_cancel_button, _create_button, _retry_button]:
+	for button: Button in [_cancel_button, _search_button, _retry_button]:
 		if button in ring:
 			button.grab_focus()
 			return
@@ -249,15 +256,22 @@ func _select_first_slot() -> void:
 ## Lê o save e guarda o time em cópias: nada do PvP volta para o arquivo.
 func _select_slot(slot: int) -> void:
 	var data := SaveManager.load_slot(slot)
-	GameState.pvp_team = []
-	if data != null:
-		GameState.pvp_team = CombatNetBridge.pack_team(data.player_data.inventory.tamed_creatures)
+	GameState.pvp_team = {} if data == null else TeamValidator.pack(data.player_data)
+	_ranked = null if data == null else data.player_data.ranked
+	_show_ranking()
 	_slot_buttons[slot].button_pressed = not GameState.pvp_team.is_empty()
 	## Trocar de save não apaga o aviso do Steam.
 	if GameState.pvp_team.is_empty():
 		_status_label.text = tr("MULTI.NEED_TEAM")
 	elif _status_label.text == tr("MULTI.NEED_TEAM"):
 		_status_label.text = ""
+
+
+func _show_ranking() -> void:
+	var state := _ranked if _ranked != null else RankedState.new()
+	_league_label.text = tr("RANK.LEAGUE").format({"league": tr(RankedRules.name_key(state.league))})
+	_points_label.text = tr("RANK.POINTS").format({"n": state.points})
+	_streak_label.text = tr("RANK.STREAK").format({"n": state.streak})
 
 
 func _has_team() -> bool:
@@ -267,58 +281,46 @@ func _has_team() -> bool:
 	return true
 
 
-## Inicia o Steam (ou confere que ele continua aberto) e pede a lista de salas.
-## Serve ao abrir a tela, ao "Atualizar" e ao "Tentar de novo".
+## Inicia o Steam (ou confere que ele continua aberto). Serve ao abrir a tela e
+## ao "Tentar de novo".
 func _start_online() -> void:
 	var reason := NetworkManager.start_online()
 	_steam_ready = reason == ""
-	_clear_rooms()
-	_empty_label.visible = false
 	if not _steam_ready:
 		_status_label.text = tr(reason)
 		_set_mode(Mode.NO_STEAM)
 		return
-	_set_mode(Mode.IDLE)
-	if NetworkManager.refresh_rooms():
-		_status_label.text = tr("MULTI.SEARCHING")
-		_set_mode(Mode.LISTING)
-
-
-func _clear_rooms() -> void:
-	for button in _room_buttons:
-		_room_list.remove_child(button)
-		button.queue_free()
-	_room_buttons.clear()
-
-
-func _on_rooms_listed(rooms: Array[Dictionary]) -> void:
-	if _mode != Mode.LISTING:
-		return
-	_clear_rooms()
-	for room in rooms:
-		var host: String = room.host if room.host != "" else tr("MULTI.UNKNOWN_HOST")
-		var button := _add_button(_room_list, "", _on_room_pressed.bind(room.id))
-		## O nome é de outra pessoa: não pode ser tratado como chave de tradução.
-		button.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-		button.text = tr("MULTI.ROOM").format({"host": host})
-		button.clip_text = true
-		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		_room_buttons.append(button)
-	_empty_label.visible = rooms.is_empty()
 	_status_label.text = "" if not GameState.pvp_team.is_empty() else tr("MULTI.NEED_TEAM")
 	_set_mode(Mode.IDLE)
 
 
-func _on_create_pressed() -> void:
-	if not _has_team() or not NetworkManager.create_room():
+func _on_search_pressed() -> void:
+	if not _has_team():
 		return
-	_wait("MULTI.CREATING")
+	var reason := matchmaker.start(_ranked.league if _ranked != null else RankedRules.LEAGUES[0])
+	if reason != "":
+		_on_search_stopped(reason)
+		return
+	_set_mode(Mode.SEARCHING)
+	_show_search()
 
 
-func _on_room_pressed(room_id: int) -> void:
-	if not _has_team() or not NetworkManager.join_room(room_id):
-		return
-	_wait("MULTI.CONNECTING")
+## O tempo passado, o aviso das ligas vizinhas e a conexão em andamento.
+func _show_search() -> void:
+	var service := NetworkManager.steam
+	var seconds := int(matchmaker.elapsed)
+	var key := "MATCH.CONNECTING" if service.state in [service.State.JOINING, service.State.CONNECTING] else "MATCH.SEARCHING"
+	var text := tr(key).format({"time": "%d:%02d" % [seconds / 60, seconds % 60]})
+	if matchmaker.league_range > 0:
+		text += "\n" + tr("MATCH.WIDENED")
+	_status_label.text = text
+
+
+## Só a falta do Steam ou falhas seguidas param a procura.
+func _on_search_stopped(reason: String) -> void:
+	_steam_ready = NetworkManager.start_online() == ""
+	_status_label.text = tr(reason)
+	_set_mode(Mode.IDLE if _steam_ready else Mode.NO_STEAM)
 
 
 func _wait(status_key: String) -> void:
@@ -342,7 +344,7 @@ func _on_local_join_pressed() -> void:
 		_on_connection_failed("MULTI.ERR_CONNECT")
 
 
-## A sala do Steam ficou pronta depois de "Criando a sala...".
+## A sala da procura ficou pronta: quem mostra o estado é a própria procura.
 func _on_host_ready() -> void:
 	if _mode == Mode.WAITING:
 		_status_label.text = tr("MULTI.WAITING")
@@ -362,20 +364,23 @@ func _on_connection_succeeded() -> void:
 	_change_scene(PVP_SCENE)
 
 
+## Na procura, sala que encheu ou sumiu não vira aviso: o Matchmaker segue.
 func _on_connection_failed(reason: String) -> void:
+	if matchmaker.active:
+		return
 	_status_label.text = tr(reason)
-	_empty_label.visible = _steam_ready and _room_buttons.is_empty()
 	_set_mode(Mode.IDLE if _steam_ready else Mode.NO_STEAM)
 
 
 func _on_cancel_pressed() -> void:
+	matchmaker.cancel()
 	NetworkManager.disconnect_game()
 	_status_label.text = ""
-	_empty_label.visible = _steam_ready and _room_buttons.is_empty()
 	_set_mode(Mode.IDLE if _steam_ready else Mode.NO_STEAM)
 
 
 func _on_back_pressed() -> void:
+	matchmaker.cancel()
 	NetworkManager.disconnect_game()
 	_change_scene(MENU_SCENE)
 

@@ -37,7 +37,7 @@ func _host() -> void:
 
 func _connecting() -> void:
 	_start()
-	fake.add_lobby(ROOM, "Bia")
+	fake.add_lobby(ROOM, "ferro")
 	service.join_room(ROOM)
 	fake.lobby_joined.emit(ROOM, 0, false, 1)
 
@@ -101,7 +101,7 @@ func test_steam_closed_after_start_is_started_again() -> void:
 
 func test_no_room_actions_before_starting() -> void:
 	assert_bool(service.create_room()).is_false()
-	assert_bool(service.list_rooms()).is_false()
+	assert_bool(service.search()).is_false()
 	assert_bool(service.join_room(ROOM)).is_false()
 	service.leave()
 	assert_array(fake.left).is_empty()
@@ -111,12 +111,11 @@ func test_no_room_actions_before_starting() -> void:
 
 func test_create_publishes_the_room_and_hands_the_host_peer() -> void:
 	_start()
-	fake.persona = "  Ana\n\t"
 	assert_bool(service.create_room()).is_true()
 	assert_array(fake.created).is_equal([[2, 2]])
 	fake.lobby_created.emit(1, ROOM)
 	assert_int(service.state).is_equal(Service.State.HOSTING)
-	assert_dict(fake.lobbies[ROOM].data).is_equal({"game": "school_tamers", "version": "0.8.0", "host": "Ana"})
+	assert_dict(fake.lobbies[ROOM].data).is_equal({"game": "school_tamers", "version": "0.8.0", "league": "ferro", "range": "0"})
 	assert_int(fake.peers[0].hosted).is_equal(ROOM)
 	assert_array(transports).is_equal([true])
 
@@ -201,14 +200,14 @@ func test_leaving_the_tree_leaves_the_room() -> void:
 
 func test_list_asks_with_filters_and_keeps_only_rooms_with_space() -> void:
 	_start()
-	fake.add_lobby(1, "Bia")
-	fake.add_lobby(2, "Cheia", 2)
-	fake.add_lobby(3, "Velha", 1, 999, "0.1.0")
-	fake.add_lobby(4, "Outro jogo", 1, 999, "", "spacewar")
-	assert_bool(service.list_rooms()).is_true()
+	fake.add_lobby(1, "ferro")
+	fake.add_lobby(2, "ferro", 2)
+	fake.add_lobby(3, "ferro", 1, 999, "0.1.0")
+	fake.add_lobby(4, "ferro", 1, 999, "", "spacewar")
+	assert_bool(service.search()).is_true()
 	assert_array(fake.filters).contains([["string", "game", "school_tamers", 0], ["string", "version", "0.8.0", 0], ["slots", 1], ["distance", 3]])
 	fake.lobby_match_list.emit([1, 2, 3, 4])
-	assert_array(listed[0]).is_equal([{"id": 1, "host": "Bia"}])
+	assert_array(listed[0]).is_equal([{"id": 1, "league": &"ferro", "range": 0}])
 	assert_int(service.state).is_equal(Service.State.IDLE)
 
 
@@ -220,11 +219,11 @@ func test_malicious_name_is_cut_and_stripped() -> void:
 
 func test_list_timeout_and_cancel_ignore_the_late_answer() -> void:
 	_start()
-	service.list_rooms()
+	service.search()
 	service._process(20.0)
 	assert_array(reasons).is_equal(["MULTI.ERR_LIST"])
 	fake.lobby_match_list.emit([])
-	service.list_rooms()
+	service.search()
 	service.leave()
 	fake.lobby_match_list.emit([])
 	assert_array(listed).is_empty()
@@ -232,19 +231,63 @@ func test_list_timeout_and_cancel_ignore_the_late_answer() -> void:
 
 func test_create_while_listing_drops_the_list() -> void:
 	_start()
-	service.list_rooms()
+	service.search()
 	assert_bool(service.create_room()).is_true()
 	fake.lobby_match_list.emit([])
 	assert_array(listed).is_empty()
 	assert_int(service.state).is_equal(Service.State.CREATING)
 
 
-func test_probe_lists_own_room_while_hosting() -> void:
+func test_search_while_hosting_keeps_the_room() -> void:
 	_host()
-	service.probe_own_room()
+	assert_bool(service.search(&"ferro")).is_true()
+	assert_array(fake.filters).contains([["string", "league", "ferro", 0]])
 	fake.lobby_match_list.emit([ROOM])
-	assert_array(listed[0]).is_equal([{"id": ROOM, "host": "Ana"}])
+	assert_array(listed[0]).is_equal([{"id": ROOM, "league": &"ferro", "range": 0}])
 	assert_int(service.state).is_equal(Service.State.HOSTING)
+	## Resposta repetida, sem pedido à espera: ignorada.
+	fake.lobby_match_list.emit([ROOM])
+	assert_int(listed.size()).is_equal(1)
+	## A sala do próprio não traz o filtro de liga quando todas valem.
+	fake.filters.clear()
+	service.search()
+	assert_array(fake.filters).not_contains([["string", "league", "ferro", 0]])
+
+
+func test_room_metadata_and_members() -> void:
+	_start()
+	assert_int(service.room_members()).is_equal(0)
+	service.create_room(&"ouro", 1)
+	fake.lobby_created.emit(1, ROOM)
+	assert_str(fake.lobbies[ROOM].data.league).is_equal("ouro")
+	assert_str(fake.lobbies[ROOM].data.range).is_equal("1")
+	service.set_room_range(3)
+	assert_str(fake.lobbies[ROOM].data.range).is_equal("3")
+	assert_int(service.room_members()).is_equal(1)
+
+
+func test_hostile_room_data_is_bounded() -> void:
+	_start()
+	fake.add_lobby(1, "ferro")
+	fake.lobbies[1].data.league = "x".repeat(500)
+	fake.lobbies[1].data.range = "99999999999999999999"
+	service.search()
+	fake.lobby_match_list.emit([1])
+	assert_int(String(listed[0][0].league).length()).is_equal(24)
+	assert_int(listed[0][0].range).is_between(0, 5)
+
+
+func test_leaving_reports_only_a_delivered_transport() -> void:
+	var count := [0]
+	service.room_left.connect(func() -> void: count[0] += 1)
+	_start()
+	service.create_room()
+	service.leave()
+	assert_int(count[0]).is_equal(0)
+	_host()
+	service.leave()
+	service.leave()
+	assert_int(count[0]).is_equal(1)
 
 
 # --- Entrar ---
@@ -273,7 +316,7 @@ func test_join_refusals() -> void:
 
 func test_room_handed_over_to_us_is_gone() -> void:
 	_start()
-	fake.add_lobby(ROOM, "Bia", 1, FakeSteam.ME)
+	fake.add_lobby(ROOM, "ferro", 1, FakeSteam.ME)
 	service.join_room(ROOM)
 	fake.lobby_joined.emit(ROOM, 0, false, 1)
 	assert_array(reasons).is_equal(["MULTI.ERR_GONE"])
@@ -305,7 +348,7 @@ func test_timeout_while_joining_and_while_connecting() -> void:
 func test_cancel_while_joining_ignores_and_abandons_the_late_answer() -> void:
 	_start()
 	## Mesmo que o host tenha saído e a sala tenha virado nossa.
-	fake.add_lobby(ROOM, "Bia", 1, FakeSteam.ME)
+	fake.add_lobby(ROOM, "ferro", 1, FakeSteam.ME)
 	service.join_room(ROOM)
 	service.leave()
 	fake.left.clear()

@@ -266,8 +266,8 @@ static func pack_team(creatures: Array[CreatureData]) -> Array:
 
 ## Abre um time recebido pela rede, em cópias novas e com vida, vigor e
 ## energias cheios: o estado do save não dá vantagem. Qualquer criatura que não
-## abre recusa o time inteiro (devolve vazio). A validação completa (atributos,
-## nível) é da 8.2.
+## abre recusa o time inteiro (devolve vazio). Nível, atributos e o resto são
+## conferidos antes, pelo TeamValidator.
 static func read_team(raw: Variant) -> Array[CreatureData]:
 	var team: Array[CreatureData] = []
 	if not raw is Array or raw.is_empty() or raw.size() > InventoryData.MAX_TAMED_CREATURES:

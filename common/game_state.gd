@@ -10,8 +10,8 @@ var pending_student: StudentData = null
 var pending_starter: CreatureData = null
 
 ## Time escolhido para o PvP (Story 8.3), já em dicionários do save: cópias, para
-## a partida não tocar em save nenhum.
-var pvp_team: Array = []
+## a partida não tocar em save nenhum. {"student", "creatures"} (TeamValidator).
+var pvp_team: Dictionary = {}
 
 ## Estado de execução (não vai para o save): o jogador está na escola. O save
 ## só acontece na escola: o hub marca true e a região marca false.

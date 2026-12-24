@@ -3,6 +3,8 @@ extends SceneTree
 ##   godot --headless --path . -s tools/smoke/smoke_pvp.gd
 ##   godot --headless --path . -s tools/smoke/smoke_pvp.gd -- queda
 ## A segunda forma derruba o cliente no meio: o host tem de avisar e sair.
+## "-- recusa" manda um time impossível do cliente e "-- versao" uma versão
+## diferente: os dois lados têm de dizer o motivo sem começar a luta.
 ## Sem papel nos argumentos é o condutor: abre host e cliente em 127.0.0.1 (cada um com
 ## APPDATA próprio, nunca o do usuário), espera os dois e compara a arena, cada
 ## estado (o que o host tinha x o que o cliente aplicou), as rolagens e o save.
@@ -16,6 +18,8 @@ const PVP_SCENE := "res://scenes/pvp/pvp_match.tscn"
 
 var _role := ""
 var _drop := false
+## "", "recusa" ou "versao".
+var _refusal := ""
 var _dir := ""
 var _started_msec := 0
 var _pids: Array[int] = []
@@ -42,6 +46,9 @@ func _initialize() -> void:
 	_started_msec = Time.get_ticks_msec()
 	var args := OS.get_cmdline_user_args()
 	_drop = args.has("queda")
+	for mode in ["recusa", "versao"]:
+		if args.has(mode):
+			_refusal = mode
 	if args.size() >= 2:
 		_role = args[0]
 		_dir = args[1]
@@ -64,6 +71,7 @@ func _process(_delta: float) -> bool:
 		elif not _left and Time.get_ticks_msec() - _over_at > 300:
 			_left = true
 			_summary["result_text"] = _match.dialog.text() if _match.dialog != null else ""
+			_summary["students"] = _match.students.size()
 			_match.leave_runner = func() -> void: _write_result("")
 			_match.leave()
 		return _summary.has("done")
@@ -92,6 +100,8 @@ func _start_sides() -> void:
 				"--log-file", _dir.path_join(side + ".log"), "-s", "tools/smoke/smoke_pvp.gd", "--", side, _dir]
 		if _drop:
 			args.append("queda")
+		if _refusal != "":
+			args.append(_refusal)
 		var pid := OS.create_process(OS.get_executable_path(), args)
 		_pids.append(pid)
 	OS.set_environment("APPDATA", original)
@@ -131,12 +141,24 @@ func _compare() -> void:
 				problems.append("%s: %s" % [side, line.strip_edges()])
 	var host: Dictionary = sides.host
 	var client: Dictionary = sides.client
+	if _refusal != "":
+		print("SMOKE PVP %s: host '%s' / cliente '%s'" % [_refusal, host.result_text, client.result_text])
+		var expected := {"recusa": ["outro jogador não foi aceito", "seu time não foi aceito"], "versao": ["Versões diferentes", "Versões diferentes"]}
+		if not str(host.result_text).contains(expected[_refusal][0]) or not str(client.result_text).contains(expected[_refusal][1]):
+			problems.append("recusa sem o texto certo")
+		if not host.states.is_empty() or not client.states.is_empty():
+			problems.append("a luta comecou")
+		_report(problems)
+		return
 	if _drop:
 		print("SMOKE PVP queda: host '%s'" % host.result_text)
 		if not str(host.result_text).contains("saiu"):
 			problems.append("o host nao avisou a queda")
 		_report(problems)
 		return
+	for side in ["host", "client"]:
+		if int(sides[side].get("students", 0)) != 2:
+			problems.append("%s: os alunos nao chegaram" % side)
 	if host.arena != client.arena:
 		problems.append("arenas diferentes")
 	if host.states.size() != client.states.size() or host.states.is_empty():
@@ -172,19 +194,19 @@ func _setup_side() -> void:
 	## Save de verdade no APPDATA deste processo: o time sai dele como no menu.
 	var player: Resource = load("res://resources/player/player.gd").new()
 	var species: StringName = &"lobo_sombrio" if _role == "host" else &"slime"
-	var creature: Resource = load("res://common/creature_factory.gd").from_species(species)
-	## Vida e reservas folgadas: a partida dura o bastante para passar por todas
-	## as ações, e acaba na fuga do cliente.
-	for stat: Resource in [creature.vida, creature.vigor, creature.energia.mana, creature.energia.ki, creature.energia.usos]:
-		stat.max_value = 200
-		stat.current_value = 200
+	## Nível máximo: Vida e reservas folgadas dentro das regras (o host confere o
+	## time), para a partida passar por todas as ações e acabar na fuga do cliente.
+	var creature: Resource = load("res://common/creature_factory.gd").from_species(species, 30)
 	player.inventory.add_creature(creature)
+	player.student = load("res://systems/progression/student_factory.gd").create("Fumaça", 0, &"orc", [], [], &"mago", 0, {1: 1}, 1)
 	game_state.player = player
 	save_manager.save_game(1, Vector2.ZERO)
 	game_state.player = null
 	_summary["save_before"] = _save_hash()
 	var data: Resource = save_manager.load_slot(1)
-	game_state.pvp_team = load("res://systems/net/combat_net_bridge.gd").pack_team(data.player_data.inventory.tamed_creatures)
+	game_state.pvp_team = load("res://systems/net/team_validator.gd").pack(data.player_data)
+	if _refusal == "recusa" and _role == "client":
+		game_state.pvp_team.creatures[0].vida.max = 9999
 	if _role == "host":
 		_network.player_connected.connect(func(_id: int) -> void: _open_match.call_deferred())
 		if not _network.host_game(PORT):
@@ -202,6 +224,8 @@ func _save_hash() -> String:
 func _open_match() -> void:
 	_match = load(PVP_SCENE).instantiate()
 	_match.child_entered_tree.connect(_on_match_child)
+	if _refusal == "versao" and _role == "client":
+		_match.version = "0.0.1"
 	root.add_child(_match)
 
 

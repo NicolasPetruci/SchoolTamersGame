@@ -48,6 +48,7 @@ static func player_to_dict(player: PlayerData) -> Dictionary:
 		"friendship": _friendship_to_dict(player.friendship),
 		"quests": _quests_to_dict(player.quests),
 		"trials": _trials_to_dict(player.trials),
+		"ranked": RankedRules.to_dict(player.ranked),
 	}
 	if player.student != null:
 		d["student"] = student_to_dict(player.student)
@@ -152,6 +153,9 @@ static func player_from_dict(d: Dictionary) -> PlayerData:
 	## Chave opcional (Story 7.2): save sem ela abre com 0 pontos e nenhuma
 	## maestria. Também não sobe a versão do save.
 	player.trials = _trials_from(_dict(d.get("trials")), player.calendar.day)
+	## Chave opcional (Story 8.2): save sem ela abre em Ferro, 0 e 0. Também não
+	## sobe a versão do save.
+	player.ranked = RankedRules.from_dict(d.get("ranked"))
 	player.hatchery = hatchery_from_dict(_dict(d.get("hatchery")))
 	Hatchery.ensure_state(player)
 	return player
