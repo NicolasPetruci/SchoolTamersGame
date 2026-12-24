@@ -107,13 +107,6 @@ func test_disconnected_cells_are_detected() -> void:
 	assert_bool(CombatArena.is_arena_connected(islands)).is_true()
 
 
-func test_network_arena_is_plain_rectangle() -> void:
-	var state := CombatState.new()
-	CombatArena.default_rectangle(state)
-	assert_object(state.grid_size).is_equal(Vector2i(8, 6))
-	assert_int(state.valid_cells.size()).is_equal(48)
-
-
 # --- spawn e terreno ---
 
 func test_spawns_are_distinct_arena_cells() -> void:

@@ -38,9 +38,9 @@ const RESERVED_OLD_STABLE := Vector2i(6, 10)
 ## So' pra' ler o enum Outcome de combat.gd (ver _on_combat_finished).
 const CombatScript := preload("res://scenes/combat/combat.gd")
 
-## Criaturas do combate de debug, do coop e do pool selvagem: ids do
-## ContentDB no BalanceConfig (debug_*_species, coop_player_species,
-## wild_species_pool), criadas pela CreatureFactory (Story 1.11).
+## Criaturas do combate de debug e do pool selvagem: ids do ContentDB no
+## BalanceConfig (debug_*_species, wild_species_pool), criadas pela
+## CreatureFactory (Story 1.11).
 
 const SCENERY_MIN_PROPS := 10
 const SCENERY_MAX_PROPS := 18
@@ -68,10 +68,9 @@ const MIN_SPAWN_DISTANCE_FROM_PLAYER := 96.0
 var lit_ambient: LitCanvasModulate
 
 var bag_ui: CanvasLayer
-## O Caderno do Aluno (Story 4.7), só no solo; nulo no multiplayer.
+## O Caderno do Aluno (Story 4.7).
 var notebook_ui: NotebookUiScript
-## Sempre o avatar CONTROLADO LOCALMENTE (solo: o unico; multiplayer: o
-## deste peer especificamente — ver _setup_multiplayer_players()).
+## O avatar do jogador.
 var player: CharacterBody2D
 var wild_monsters: Array[CharacterBody2D] = []
 var in_combat: bool = false
@@ -81,7 +80,7 @@ var _wild_monster_next_id: int = 0
 ## Recarga (segundos) dada ao monstro quando a luta acaba sem vitoria ou nem
 ## comeca por falta de criatura viva — ver wild_monster.gd:start_cooldown.
 const MONSTER_COOLDOWN_SECONDS := 5.0
-## Faixa do calendário e banner de semana (Story 4.2), só no solo.
+## Faixa do calendário e banner de semana (Story 4.2).
 var _overworld_ui: Node
 ## Depois de confirmar a volta (ou desmaiar): nada mais abre nem luta até a
 ## troca de cena.
@@ -89,16 +88,6 @@ var _traveling := false
 ## Troca de cena com a transição: `func(text_key: String, scene_path: String)`.
 ## Vazio = a transição de verdade (TravelTransition); os testes injetam a deles.
 var travel_runner := Callable()
-
-## --- Multiplayer (Fase 1, MVP) ---
-## Se ha' uma sessao de rede ativa quando o overworld carrega (chegou aqui
-## via multiplayer_menu.gd), spawna um avatar por peer conectado, e so' o
-## HOST gera/controla o resto do mundo (monstro selvagem, cenario, gerador
-## periodico) — o cliente so' recebe copias por RPC. Ver resumo da
-## implementacao pras simplificacoes (sem terreno de combate na luta coop,
-## criaturas fixas em vez do time domado de cada jogador, etc).
-func _is_multiplayer_active() -> bool:
-	return multiplayer.multiplayer_peer != null
 
 func _ready() -> void:
 	## Sem isso o sinal input_event de CollisionObject2D (usado pelo ponto de
@@ -109,29 +98,23 @@ func _ready() -> void:
 	_setup_lighting()
 	_build_ground()
 
-	if _is_multiplayer_active():
-		_setup_multiplayer_players()
-	else:
-		_place_player()
+	_place_player()
 
 	_setup_bag_ui()
-	## A região nunca é a escola (nem no multiplayer): sem isso um at_school
-	## velho liberaria o repertório na região.
+	## A região nunca é a escola: sem isso um at_school velho liberaria o
+	## repertório na região.
 	GameState.set_at_school(false)
-	## Só no solo (no multiplayer não passa dia nem se volta à escola). A
-	## incubadora e o estábulo vivem no hub (Story 4.3); a contagem dos ovos é
-	## do autoload Calendar (Story 4.2).
-	if not _is_multiplayer_active():
-		## O jogador já se registrou no _ready dele (_place_player acima).
-		_overworld_ui = OverworldUiScript.new()
-		add_child(_overworld_ui)
-		_setup_notebook_ui()
-		_spawn_return_point()
+	## A incubadora e o estábulo vivem no hub (Story 4.3); a contagem dos ovos é
+	## do autoload Calendar (Story 4.2). O jogador já se registrou no _ready dele
+	## (_place_player acima).
+	_overworld_ui = OverworldUiScript.new()
+	add_child(_overworld_ui)
+	_setup_notebook_ui()
+	_spawn_return_point()
 
-	if not _is_multiplayer_active() or multiplayer.is_server():
-		_spawn_initial_wild()
-		_spawn_scenery()
-		_setup_wild_spawn_timer()
+	_spawn_initial_wild()
+	_spawn_scenery()
+	_setup_wild_spawn_timer()
 
 
 ## Start/Tab abre o Caderno no `_input`, não no `_unhandled_input`: a Tab física também é o
@@ -142,7 +125,7 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("open_notebook") and not event.is_echo() and _can_open_notebook():
 		get_viewport().set_input_as_handled()
 		notebook_ui.open()
-	## Story 4.8: no solo o Espaço abre o Caderno na Bolsa, sob a mesma guarda do Tab. Com ele
+	## Story 4.8: o Espaço abre o Caderno na Bolsa, sob a mesma guarda do Tab. Com ele
 	## aberto, o Caderno fecha no próprio Espaço e este `_input` nem roda.
 	elif event.is_action_pressed("toggle_bag") and not event.is_echo() and _can_open_notebook():
 		get_viewport().set_input_as_handled()
@@ -150,10 +133,10 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	## A bolsa antiga só alterna onde o Caderno não existe (multiplayer).
+	## A bolsa antiga só alterna onde o Caderno não existe.
 	if event.is_action_pressed("toggle_bag") and notebook_ui == null and _can_toggle_bag():
 		bag_ui.toggle()
-	if event.is_action_pressed("debug_combat") and not _is_multiplayer_active() \
+	if event.is_action_pressed("debug_combat") \
 			and not (notebook_ui != null and notebook_ui.is_open()):
 		_start_debug_combat()
 	## Os comandos de debug do dia, do período e do ovo (N, P, G, H) ficam só no
@@ -166,10 +149,10 @@ func _can_toggle_bag() -> bool:
 	return not _traveling and OverworldUiScript.bag_toggle_allowed(get_tree())
 
 
-## O Caderno abre só no solo, fora de combate e de viagem, com o mapa livre (sem
+## O Caderno abre fora de combate e de viagem, com o mapa livre (sem
 ## bolsa, diálogo, transição nem banner de semana na tela).
 func _can_open_notebook() -> bool:
-	if notebook_ui == null or notebook_ui.is_open() or _is_multiplayer_active():
+	if notebook_ui == null or notebook_ui.is_open():
 		return false
 	if in_combat or _traveling or GameState.player == null:
 		return false
@@ -216,7 +199,7 @@ func _setup_bag_ui() -> void:
 
 
 ## Ponto de volta para a escola (Story 4.3), no lugar do antigo curandeiro: o
-## mesmo lugar-porta do hub. Só no solo (o multiplayer não troca de cena).
+## mesmo lugar-porta do hub.
 func _spawn_return_point() -> void:
 	var point: StaticBody2D = SchoolPlaceScript.new()
 	point.place_id = &"dock_return"
@@ -316,43 +299,15 @@ func _start_debug_combat() -> void:
 
 	var player_team: Array[CreatureData] = [player_creature]
 	var enemy_team: Array[CreatureData] = [enemy_creature]
-	if not _is_multiplayer_active():
-		combat.student = _current_student()
+	combat.student = _current_student()
 	combat.start_combat(player_team, enemy_team)
 
-## Aluno do jogador para o combate solo (Story 2.3); null sem jogador ou sem
+## Aluno do jogador para o combate (Story 2.3); null sem jogador ou sem
 ## aluno (save de antes da 2.1, fumaças que abrem o main.tscn direto).
 func _current_student() -> StudentData:
 	if GameState.player == null:
 		return null
 	return GameState.player.student
-
-## Cria um avatar POR PEER ja conectado (host = sempre peer 1, mais quem
-## estiver em multiplayer.get_peers()). Cada avatar so' e' controlado
-## localmente por quem for o dono (ver player.gd:_is_locally_controlled()).
-## Nome deterministico ("Player<id>") pra' bater com o mesmo NodePath dos
-## dois lados — o RPC do Godot roteia por NodePath, entao isso e' essencial
-## pra' rpc_receive_position() chegar no avatar certo.
-## IMPORTANTE: do lado do CLIENTE, multiplayer.get_peers() TAMBEM inclui o
-## host (peer 1) — sem o "not peer_ids.has(id)" abaixo isso duplicava "Player1"
-## e quebrava o NodePath matching (o segundo avatar levava um nome diferente
-## do Godot pra evitar colisao, e o RPC de posicao parava de achar o no certo).
-func _setup_multiplayer_players() -> void:
-	var peer_ids: Array[int] = [1]
-	for id in multiplayer.get_peers():
-		if not peer_ids.has(id):
-			peer_ids.append(id)
-
-	var center := grid_size / 2
-	for i in peer_ids.size():
-		var id: int = peer_ids[i]
-		var avatar := player_scene.instantiate()
-		avatar.name = "Player%d" % id
-		avatar.peer_id = id
-		avatar.position = _grid_to_iso(center + i, center)
-		add_child(avatar)
-		if id == multiplayer.get_unique_id():
-			player = avatar
 
 ## Espécie desconhecida (id errado no BalanceConfig): não spawna (o
 ## ContentDB já registrou o erro) e devolve null.
@@ -368,30 +323,9 @@ func _spawn_wild_monster(species_id: StringName, spawn_position: Vector2) -> Cha
 	wild_monsters.append(monster)
 	add_child(monster)
 
-	if _is_multiplayer_active():
-		rpc_spawn_wild_monster.rpc(_wild_monster_next_id, String(species_id), spawn_position)
-
 	_wild_monster_next_id += 1
 	return monster
 
-## So' o CLIENTE recebe isso. Cria uma copia NAO-autoritativa (wild_monster.gd
-## ja se desliga de simular fisica/IA quando nao e' o host) so' pra existir
-## visualmente e receber a posicao via wild_monster.gd:rpc_receive_position.
-@rpc("authority", "call_remote", "reliable")
-func rpc_spawn_wild_monster(id: int, species_id: String, spawn_position: Vector2) -> void:
-	var creature := CreatureFactory.from_species(StringName(species_id))
-	if creature == null:
-		return
-	var monster := wild_monster_scene.instantiate()
-	monster.name = "WildMonster%d" % id
-	monster.creature = creature
-	monster.position = spawn_position
-	add_child(monster)
-
-## So' o HOST chama isso (bump so' e' detectado no lado autoritativo do
-## monstro). Em multiplayer monta uma luta COOP (as 2 criaturas fixas dos
-## jogadores contra o monstro, que fica sem dono = IA — ver combat.gd) e
-## avisa o cliente via RPC pra montar a mesma luta do lado dele.
 func _has_living_tamed_creature() -> bool:
 	return GameState.player != null and TravelRulesScript.has_living_team(GameState.player.inventory)
 
@@ -408,38 +342,15 @@ func _on_wild_monster_bumped(monster: CharacterBody2D) -> void:
 	if OverworldUiScript.dialog_open(get_tree()):
 		return
 
-	## Solo sem nenhuma criatura viva: nem comeca a luta (antes virava derrota
+	## Sem nenhuma criatura viva: nem comeca a luta (antes virava derrota
 	## instantanea que ainda apagava o monstro). Checado ANTES de _enter_combat
 	## pra' nao pausar nada que depois precisasse ser restaurado.
-	if not _is_multiplayer_active() and not _has_living_tamed_creature():
+	if not _has_living_tamed_creature():
 		monster.start_cooldown(MONSTER_COOLDOWN_SECONDS)
 		_show_notice(tr("REGION.TEAM_EXHAUSTED"))
 		return
 
-	if not _is_multiplayer_active():
-		_start_solo_combat(monster.creature.species_id, [], monster)
-		return
-
-	var combat := _open_combat(monster)
-	var host_id := multiplayer.get_unique_id()
-	var client_id := -1
-	for id in multiplayer.get_peers():
-		client_id = id
-		break
-
-	combat.network_mode = "host"
-	combat.remote_peer_id = client_id
-	combat.unit_owner_peer_by_index = {0: host_id, 1: client_id}
-
-	var player_team: Array[CreatureData] = []
-	for id in BalanceConfig.current().coop_player_species:
-		var ally := CreatureFactory.from_species(id)
-		if ally != null:
-			player_team.append(ally)
-	var enemy_team: Array[CreatureData] = [monster.creature.duplicate(true)]
-	combat.start_combat(player_team, enemy_team)
-
-	rpc_start_coop_combat.rpc_id(client_id, host_id, client_id)
+	_start_solo_combat(monster.creature.species_id, [], monster)
 
 ## Congela o mundo e põe o combate na tela, ainda sem os times. `wild_monster`
 ## é o monstro que esbarrou; nulo no encontro escondido (Story 5.2).
@@ -476,49 +387,9 @@ func _start_solo_combat(species_id: StringName, extras_pool: Array[StringName], 
 func _prepare_enemy_team(_enemy_team: Array[CreatureData]) -> void:
 	pass
 
-## So' o CLIENTE recebe isso. O nome/especie exibido da criatura inimiga
-## (o monstro selvagem) e' so' um placeholder aqui — combat.gd ja sincroniza
-## o nome de verdade no primeiro rpc_apply_state(), entao nao precisa bater
-## exatamente com o monstro real do host.
-@rpc("authority", "call_remote", "reliable")
-func rpc_start_coop_combat(host_id: int, client_id: int) -> void:
-	_close_bag_for_combat()
-	if player != null:
-		player.set_physics_process(false)
-	_set_all_torches_enabled(false)
-
-	var combat := combat_scene.instantiate()
-	combat.name = "Combat"
-	add_child(combat)
-	combat.network_mode = "client"
-	combat.remote_peer_id = host_id
-	combat.unit_owner_peer_by_index = {0: host_id, 1: client_id}
-	combat.finished.connect(_on_client_combat_finished.bind(combat))
-
-	## Placeholder: o estado real chega no primeiro rpc_apply_state do host.
-	var player_team: Array[CreatureData] = []
-	for id in BalanceConfig.current().coop_player_species:
-		var ally := CreatureFactory.from_species(id)
-		if ally != null:
-			player_team.append(ally)
-	var enemy_team: Array[CreatureData] = []
-	var placeholder := CreatureFactory.from_species(BalanceConfig.current().coop_client_enemy_placeholder)
-	if placeholder != null:
-		enemy_team.append(placeholder)
-	combat.start_combat(player_team, enemy_team)
-
-func _on_client_combat_finished(_victory: bool, combat: CanvasLayer) -> void:
-	combat.queue_free()
-	_restore_overworld_ambient()
-	_set_all_torches_enabled(true)
-	if player != null:
-		player.set_physics_process(true)
-
-## Chamado sempre que QUALQUER combate comeca (debug, selvagem solo, ou coop
-## quando somos o host): pausa nosso proprio avatar, todas as criaturas
-## selvagens (fisica) e o gerador periodico — nada se move nem nasce
-## enquanto uma luta estiver rolando. O avatar do OUTRO jogador (se houver)
-## e' pausado do lado dele mesmo, dentro de rpc_start_coop_combat().
+## Chamado sempre que QUALQUER combate comeca (debug ou selvagem): pausa o
+## avatar, todas as criaturas selvagens (fisica) e o gerador periodico — nada se
+## move nem nasce enquanto uma luta estiver rolando.
 func _enter_combat() -> void:
 	## O Caderno fecha antes: o descongelar dele roda ainda fora do combate, e depois
 	## o combate congela o mundo sem briga.
@@ -546,10 +417,9 @@ func _close_bag_for_combat() -> void:
 		bag_ui.close()
 
 ## A luz do addon Lit e' global (nao respeita CanvasLayer — ver
-## light_packer.gd), entao a tocha de QUALQUER avatar (o nosso ou, em
-## multiplayer, o do outro jogador) continuaria vazando pra' tela do combate
-## se nao fosse desligada explicitamente. Reaplicado em todo handler de fim
-## de combate (ver _on_combat_finished/_on_client_combat_finished).
+## light_packer.gd), entao a tocha do avatar continuaria vazando pra' tela do
+## combate se nao fosse desligada explicitamente. Religada no fim do combate
+## (ver _on_combat_finished).
 func _set_all_torches_enabled(value: bool) -> void:
 	for player_node in get_tree().get_nodes_in_group("player"):
 		if player_node.has_method("set_torch_enabled"):
@@ -558,9 +428,8 @@ func _set_all_torches_enabled(value: bool) -> void:
 ## wild_monster e' null no combate de debug e no encontro escondido (nenhum dos
 ## dois existe no mapa); o desmaio do encontro e' da regiao (region.gd).
 ## O monstro so' sai do mapa na VITORIA; fuga/derrota deixam ele com recarga.
-## Solo le combat.outcome (distingue fuga de derrota); o host coop so' tem o
-## bool (sem desmaio nem troca no coop — nao sincronizados).
-func _on_combat_finished(victory: bool, combat: CanvasLayer, wild_monster: CharacterBody2D) -> void:
+## Le combat.outcome, que distingue fuga de derrota (o bool do sinal nao).
+func _on_combat_finished(_victory: bool, combat: CanvasLayer, wild_monster: CharacterBody2D) -> void:
 	var outcome: int = combat.outcome
 	combat.queue_free()
 	_restore_overworld_ambient()
@@ -580,17 +449,13 @@ func _on_combat_finished(victory: bool, combat: CanvasLayer, wild_monster: Chara
 	if not is_instance_valid(wild_monster):
 		return
 
-	var monster_defeated := victory
-	if not _is_multiplayer_active():
-		monster_defeated = outcome == CombatScript.Outcome.VITORIA
-
-	if monster_defeated:
+	if outcome == CombatScript.Outcome.VITORIA:
 		wild_monsters.erase(wild_monster)
 		wild_monster.queue_free()
 		return
 
 	wild_monster.start_cooldown(MONSTER_COOLDOWN_SECONDS)
-	if not _is_multiplayer_active() and outcome == CombatScript.Outcome.DERROTA:
+	if outcome == CombatScript.Outcome.DERROTA:
 		_faint()
 
 ## O combate tem seu proprio LitCanvasModulate (mais escuro); ao ser liberado
@@ -656,9 +521,6 @@ func _find_wild_spawn_position() -> Vector2:
 ## Espalha pedras e arvores (SceneryProp) pelas celulas da grade isometrica,
 ## como obstaculos/decoracao que colidem com o jogador. Puramente visual/de
 ## colisao no overworld — nao ha altura aqui, so no grid tatico de combate.
-## Em multiplayer, so' o host sorteia; o cliente recebe a MESMA lista pronta
-## por RPC (uma vez so', no inicio — cenario nao se move, entao nao precisa
-## de sincronizacao continua como o monstro selvagem).
 func _spawn_scenery() -> void:
 	var occupied := {}
 	occupied[RESERVED_CENTER] = true
@@ -675,7 +537,6 @@ func _spawn_scenery() -> void:
 	var prop_count := Dice.world.randi_range(SCENERY_MIN_PROPS, SCENERY_MAX_PROPS)
 	var attempts := 0
 	var placed := 0
-	var placed_props := []
 	while placed < prop_count and attempts < prop_count * 20:
 		attempts += 1
 		var cell := Vector2i(Dice.world.randi_range(0, grid_size - 1), Dice.world.randi_range(0, grid_size - 1))
@@ -685,11 +546,7 @@ func _spawn_scenery() -> void:
 
 		var kind: int = SceneryProp.Kind.PEDRA if Dice.world.randf() < 0.5 else SceneryProp.Kind.ARVORE
 		_place_scenery_prop(kind, cell)
-		placed_props.append({"kind": kind, "cell": [cell.x, cell.y]})
 		placed += 1
-
-	if _is_multiplayer_active():
-		rpc_spawn_scenery.rpc(placed_props)
 
 func _place_scenery_prop(kind: int, cell: Vector2i) -> void:
 	var prop := SceneryProp.new()
@@ -697,14 +554,6 @@ func _place_scenery_prop(kind: int, cell: Vector2i) -> void:
 	prop.position = _grid_to_iso(cell.x, cell.y)
 	prop.z_index = int(prop.position.y)
 	add_child(prop)
-
-## So' o CLIENTE recebe isso.
-@rpc("authority", "call_remote", "reliable")
-func rpc_spawn_scenery(props: Array) -> void:
-	for entry in props:
-		var d: Dictionary = entry
-		var cell := Vector2i(int(d["cell"][0]), int(d["cell"][1]))
-		_place_scenery_prop(int(d["kind"]), cell)
 
 ## Fonte de escuridao ambiente do overworld — o addon Lit substitui o
 ## CanvasModulate nativo por isso (ver addons/lit/nodes/lit_canvas_modulate.gd).
@@ -766,7 +615,7 @@ func _start_cell() -> Vector2i:
 	return RESERVED_CENTER
 
 
-## O monstro que já começa no mapa (solo/host).
+## O monstro que já começa no mapa.
 func _spawn_initial_wild() -> void:
 	_spawn_wild_monster(BalanceConfig.current().initial_wild_species, _grid_to_iso(2, grid_size - 2))
 

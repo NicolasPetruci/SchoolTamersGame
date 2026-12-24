@@ -90,15 +90,6 @@ static func is_arena_connected(valid_cells: Dictionary) -> bool:
 	return seen.size() == valid_cells.size()
 
 
-## Rede: retângulo 8×6 sem cortes (host e cliente não sincronizam a forma).
-static func default_rectangle(state: CombatState) -> void:
-	state.grid_size = Vector2i(8, 6)
-	state.valid_cells.clear()
-	for y in state.grid_size.y:
-		for x in state.grid_size.x:
-			state.valid_cells[Vector2i(x, y)] = true
-
-
 ## Até `count` células da arena a partir da coluna, de cima para baixo; se a
 ## coluna não tiver células o bastante, segue para as colunas rumo ao centro.
 static func spawn_positions(state: CombatState, column: int, count: int) -> Array[Vector2i]:
@@ -152,6 +143,21 @@ static func generate_terrain(state: CombatState, excluded_positions: Array) -> v
 		placed += 1
 
 
+## Arena do PvP (Story 8.3): forma e terreno tirados de uma seed própria, a
+## única que vai ao cliente, para os dois lados montarem a mesma arena. O RNG
+## da luta volta ao ponto em que estava: a seed dos dados fica só no host.
+static func generate_seeded(state: CombatState, arena_seed: int) -> void:
+	var saved := Dice.save_state()
+	Dice.set_seed(arena_seed)
+	state.terrain_heights.clear()
+	state.terrain_obstacles.clear()
+	state.trees.clear()
+	generate_shape(state)
+	var spawns := spawn_positions(state, 0, 1) + spawn_positions(state, state.grid_size.x - 1, 1)
+	generate_terrain(state, spawns)
+	Dice.restore_state(saved)
+
+
 ## A árvore cai no sentido oposto a quem deu o golpe final.
 static func fall_direction(attacker_pos: Vector2i, tree_pos: Vector2i) -> Vector2i:
 	return Vector2i(clampi(tree_pos.x - attacker_pos.x, -1, 1), clampi(tree_pos.y - attacker_pos.y, -1, 1))
@@ -171,12 +177,12 @@ static func direction_name(dir: Vector2i) -> String:
 # --- Escuridão ---
 
 ## Fator de visão da célula (1.0 = limpa): o melhor entre as unidades vivas
-## do jogador, pela distância até a tocha de cada uma.
-static func vision_factor(state: CombatState, pos: Vector2i) -> float:
+## de `side` (no PvP cada lado vê pela própria tocha), pela distância.
+static func vision_factor(state: CombatState, pos: Vector2i, side: int = CombatState.TEAM_PLAYER) -> float:
 	var best := VISION_FACTOR_HIDDEN
 	for u in state.units:
 		## A ajudante não leva a tocha do aluno: não revela a arena.
-		if not CombatState.is_player_creature(u) or not u.is_alive():
+		if u.team != side or u.is_helper or not u.is_alive():
 			continue
 		var dist := CombatState.grid_distance(u.grid_pos, pos)
 		var factor := 1.0

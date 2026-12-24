@@ -9,6 +9,10 @@ var pending_student: StudentData = null
 ## a põe no time do jogo novo no lugar da Fagulha e zera aqui.
 var pending_starter: CreatureData = null
 
+## Time escolhido para o PvP (Story 8.3), já em dicionários do save: cópias, para
+## a partida não tocar em save nenhum.
+var pvp_team: Array = []
+
 ## Estado de execução (não vai para o save): o jogador está na escola. O save
 ## só acontece na escola: o hub marca true e a região marca false.
 var _at_school := false

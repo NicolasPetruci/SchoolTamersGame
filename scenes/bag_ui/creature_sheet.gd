@@ -1,6 +1,6 @@
 extends RefCounted
 ## A ficha da criatura e os botões de pontos de atributo, compartilhados pela bolsa
-## antiga (`bag_ui.gd`, usada no combate e no multiplayer) e pela página Bolsa do Caderno
+## antiga (`bag_ui.gd`, usada no combate) e pela página Bolsa do Caderno
 ## (Story 4.8). Só static: monta os controles dentro do container que recebe. Entra por
 ## preload. O `style` deixa a página do Caderno repintar em tinta sobre o papel e diminuir
 ## as fontes sem mexer na bolsa do combate: vazio = o visual de sempre da bolsa antiga.

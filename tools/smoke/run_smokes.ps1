@@ -57,7 +57,9 @@ foreach ($check in @(
 	@{ name = "smoke_attack"; extra = @("--", "bump"); want = "fim apos" },
 	@{ name = "smoke_bump"; extra = @(); want = "encontro terminou" },
 	@{ name = "smoke_rolls"; extra = @(); want = "SMOKE ROLL" },
-	@{ name = "smoke_popup_end"; extra = @(); want = "popups na raiz = 0" }
+	@{ name = "smoke_popup_end"; extra = @(); want = "popups na raiz = 0" },
+	@{ name = "smoke_pvp"; extra = @(); want = "SMOKE PVP: OK" },
+	@{ name = "smoke_pvp"; extra = @("--", "queda"); want = "SMOKE PVP: OK" }
 )) {
 	$out = Invoke-Smoke $check.name $check.extra
 	if (-not ($out | Where-Object { $_ -match [regex]::Escape($check.want) })) {

@@ -4,7 +4,7 @@ extends Node2D
 ## ficam nas células da tabela PLACES; incubadoras, estábulo, loja (Story 4.9),
 ## salas, dormitório e o cais funcionam, e os outros 6 só avisam que ainda estão
 ## fechados (as histórias deles chegam depois). A cena é só o nó raiz: tudo é montado em
-## código. Solo apenas (o multiplayer vai direto para a região).
+## código.
 ## Story 4.4: o hub também apresenta os beats da história (cena provisória: um
 ## ChoiceDialog por beat). A fila é a `pending_beats` salva no calendário: o hub
 ## mostra o próximo, e só ao fechar o diálogo o beat passa para visto

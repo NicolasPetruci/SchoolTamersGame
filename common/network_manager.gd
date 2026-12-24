@@ -13,8 +13,13 @@ signal player_disconnected(peer_id: int)
 signal connection_succeeded
 signal connection_failed
 signal host_ready
+## O outro lado já carregou a cena da partida (Story 8.3).
+signal peer_ready
 
 var is_host: bool = false
+## Vale até a próxima conexão. Mora no autoload porque ele existe nos dois
+## processos desde o começo: um RPC para uma cena ainda não carregada some.
+var remote_ready: bool = false
 
 func _ready() -> void:
 	multiplayer.peer_connected.connect(_on_peer_connected)
@@ -37,9 +42,11 @@ func get_lan_ip_candidates() -> Array[String]:
 				result.append(addr)
 	return result
 
-func host_game() -> bool:
+## `port` só muda nos testes e na fumaça de dois processos.
+func host_game(port: int = PORT) -> bool:
+	remote_ready = false
 	var peer := ENetMultiplayerPeer.new()
-	var err := peer.create_server(PORT, MAX_PEERS)
+	var err := peer.create_server(port, MAX_PEERS)
 	if err != OK:
 		return false
 	multiplayer.multiplayer_peer = peer
@@ -47,9 +54,10 @@ func host_game() -> bool:
 	host_ready.emit()
 	return true
 
-func join_game(ip: String) -> bool:
+func join_game(ip: String, port: int = PORT) -> bool:
+	remote_ready = false
 	var peer := ENetMultiplayerPeer.new()
-	var err := peer.create_client(ip, PORT)
+	var err := peer.create_client(ip, port)
 	if err != OK:
 		return false
 	multiplayer.multiplayer_peer = peer
@@ -61,11 +69,23 @@ func disconnect_game() -> void:
 		multiplayer.multiplayer_peer.close()
 		multiplayer.multiplayer_peer = null
 	is_host = false
+	remote_ready = false
+
+## Avisa o outro lado de que a cena da partida já pode receber RPC.
+func announce_ready() -> void:
+	if multiplayer.multiplayer_peer != null and not multiplayer.get_peers().is_empty():
+		rpc_peer_ready.rpc()
+
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_peer_ready() -> void:
+	remote_ready = true
+	peer_ready.emit()
 
 func _on_peer_connected(id: int) -> void:
 	player_connected.emit(id)
 
 func _on_peer_disconnected(id: int) -> void:
+	remote_ready = false
 	player_disconnected.emit(id)
 
 func _on_connected_to_server() -> void:

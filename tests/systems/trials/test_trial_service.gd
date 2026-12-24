@@ -76,7 +76,6 @@ func test_alpha_is_nowhere_but_the_trial() -> void:
 	assert_int(alpha.egg_drop_chance).is_equal(0)
 	var config := BalanceConfig.current()
 	assert_array(config.wild_species_pool).not_contains([ALPHA])
-	assert_array(config.coop_player_species).not_contains([ALPHA])
 	for region_id: StringName in [&"litoral"]:
 		var region := ContentDB.region(region_id)
 		assert_array(region.ecosystem.all_species()).not_contains([ALPHA])

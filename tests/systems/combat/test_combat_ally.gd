@@ -189,7 +189,7 @@ func test_not_a_wild_fight_never_switches() -> void:
 	assert_int(wolf.team).is_equal(CombatState.TEAM_ENEMY)
 
 
-func test_coop_never_switches() -> void:
+func test_network_never_switches() -> void:
 	state.network_mode = "host"
 	assert_object(controller.apply_rivalry()).is_null()
 	assert_bool(controller.side_switch(wolf, &"charm")).is_false()

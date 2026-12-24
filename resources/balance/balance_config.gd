@@ -225,10 +225,6 @@ const SYNERGY_MAX := 3
 ## Combate de debug (tecla C): criatura do jogador contra a do inimigo.
 @export var debug_player_species: StringName = &"slime"
 @export var debug_enemy_species: StringName = &"lobo_sombrio"
-## Luta coop em rede (MVP): as criaturas fixas dos dois jogadores.
-@export var coop_player_species: Array[StringName] = [&"slime", &"lobo_sombrio"]
-## Inimigo provisório do coop no cliente (o real chega no rpc_apply_state).
-@export var coop_client_enemy_placeholder: StringName = &"slime"
 
 static var _current: BalanceConfig
 

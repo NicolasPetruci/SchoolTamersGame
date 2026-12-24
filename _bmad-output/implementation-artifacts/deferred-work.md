@@ -299,3 +299,10 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 
 - `AttackData` não tem id: renomear um ataque da alfa, ou trocar o nome por chave de tradução (Story 10.7), apaga o ataque aprendido dos saves. Criar um id antes disso.
 - Submenu de ataques com 5 ou mais do mesmo tipo passa da largura da tela: resolver na 9.5.
+
+## Deferred from: Story 8.3 (2026-12-24)
+
+- O painel de log cobre a criatura do cliente, que nasce na direita (pior em 640×360): resolver no HUD final (9.5).
+- Sem limite de tempo por turno: quem fica parado segura a partida. Decidir com Nicolas.
+- Num `user://` novo, a compilação de shaders do Lit cobre a tela por uns 20 s no primeiro combate; no PvP o outro lado só vê a espera. Rever na 9.1.
+- O log do host vai em texto pronto: com idiomas diferentes o cliente leria no idioma do host. Rever na 10.7.

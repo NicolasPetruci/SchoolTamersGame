@@ -617,7 +617,7 @@ func resolve_charm(natural: int, target: CombatUnit, skill: StudentSkillData) ->
 
 
 ## Ninguém ataca a própria aliada: nem a criatura do jogador a ajudante, nem o
-## contrário. (O coop, sem ajudante, segue como antes.)
+## contrário. (O PvP não tem ajudante.)
 static func is_helper_friendly_fire(attacker: CombatUnit, target: CombatUnit) -> bool:
 	return attacker.team == target.team and (attacker.is_helper or target.is_helper)
 
