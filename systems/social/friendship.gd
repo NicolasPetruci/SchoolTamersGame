@@ -42,6 +42,18 @@ func turn_of(id: StringName, data: PlayerData = null) -> int:
 	return npc.rotation if npc != null else 0
 
 
+## A amizade ainda não abriu (Story 6.7): falta ver algum dos beats que o NPC
+## pede. Sem calendário, nada foi visto.
+func is_closed(id: StringName, data: PlayerData = null) -> bool:
+	data = _resolve(data)
+	if not ContentDB.has_npc(id):
+		return false
+	for beat in ContentDB.npc(id).unlock_beats:
+		if data == null or data.calendar == null or not data.calendar.fired_beats.has(beat):
+			return true
+	return false
+
+
 ## A conversa com o NPC ainda vale pontos? Uma por NPC por dia, e no período só
 ## até o limite da balança (FR48).
 func can_earn(id: StringName, data: PlayerData = null) -> bool:
@@ -49,7 +61,7 @@ func can_earn(id: StringName, data: PlayerData = null) -> bool:
 	if data == null or data.calendar == null:
 		return false
 	var npc := _npc_state(id, data)
-	if is_locked(id, data):
+	if is_closed(id, data) or is_locked(id, data):
 		return false
 	if npc != null and npc.last_talk_day == data.calendar.day:
 		return false
@@ -92,6 +104,9 @@ func answer(npc: NpcData, tone: StringName, data: PlayerData = null) -> int:
 ## O aluno conheceu o NPC (abriu uma conversa, mesmo o papo): ele entra no
 ## Caderno.
 func meet(id: StringName, data: PlayerData = null) -> void:
+	## Amizade trancada: ele não entra no Caderno.
+	if is_closed(id, data):
+		return
 	var state := ensure_state(data)
 	if state != null and not state.npcs.has(id):
 		state.npcs[id] = NpcFriendshipState.new()
@@ -112,7 +127,7 @@ func is_locked(id: StringName, data: PlayerData = null) -> bool:
 
 ## A missão de grau esperando o aluno (saldo travado e missão escrita).
 func mission_of(npc: NpcData, data: PlayerData = null) -> MissionScript:
-	if npc == null or not is_locked(npc.id, data):
+	if npc == null or is_closed(npc.id, data) or not is_locked(npc.id, data):
 		return null
 	return npc.mission_at(level_of(npc.id, data))
 
@@ -230,7 +245,7 @@ func complete_mission(npc: NpcData, data: PlayerData = null, fight_won: bool = f
 ## Devolve {"level", "items", "skills", "pending"}; {} sem subir.
 func level_up(npc: NpcData, data: PlayerData = null) -> Dictionary:
 	data = _resolve(data)
-	if npc == null or data == null:
+	if npc == null or data == null or is_closed(npc.id, data):
 		return {}
 	meet(npc.id, data)
 	var entry := _npc_state(npc.id, data)

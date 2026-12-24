@@ -142,7 +142,7 @@ func _draw_face() -> void:
 			## Olhos fechados de quem sorri.
 			draw_arc(eye + Vector2(0, 1), 3.0, PI + 0.3, TAU - 0.3, 8, COLOR_INK, 1.5)
 		else:
-			draw_circle(eye, 2.2, COLOR_INK)
+			draw_circle(eye, 2.2, _npc.eye_color)
 		if expression == &"dreamy":
 			## Pálpebra caída.
 			draw_line(eye + Vector2(-3.5, -1.5), eye + Vector2(3.5, -1.5), COLOR_INK, 1.5)

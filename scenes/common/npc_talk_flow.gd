@@ -26,6 +26,8 @@ var _map_id: StringName = &""
 var _can_open := Callable()
 var _busy := false
 var _objects: Array[Node] = []
+## Quantas vezes cada NPC trancado já provocou neste mapa (o rodízio das falas).
+var _taunts := {}
 ## As missões de NPC (Story 6.4) de quem é NPC.
 var quest_flow: QuestFlowScript
 
@@ -90,6 +92,9 @@ func _quest_then_converse(npc: NpcData) -> void:
 
 
 func _converse(npc: NpcData) -> void:
+	if Friendship.is_closed(npc.id):
+		_taunt(npc)
+		return
 	var level := Friendship.level_of(npc.id)
 	match Friendship.mission_status(npc):
 		Friendship.MissionStatus.NEW:
@@ -109,6 +114,14 @@ func _converse(npc: NpcData) -> void:
 			if Friendship.can_earn(npc.id):
 				cue = DialogueCatalog.cue_at(npc, level, Friendship.turn_of(npc.id))
 			_say(npc, cue, _end)
+
+
+## A amizade trancada: só falas, em rodízio, sem resposta nem pontos.
+func _taunt(npc: NpcData) -> void:
+	var cues := DialogueCatalog.closed_cues(npc.dialogue)
+	var turn: int = _taunts.get(npc.id, 0)
+	_taunts[npc.id] = turn + 1
+	_say(npc, cues[turn % cues.size()] if not cues.is_empty() else DialogueCatalog.PAPO_CUE, _end)
 
 
 # --- Missão de grau ---

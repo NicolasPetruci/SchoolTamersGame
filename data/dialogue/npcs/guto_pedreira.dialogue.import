@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=18
+type="Resource"
+uid="uid://cd3vc8d1gfjg6"
+path="res://.godot/imported/guto_pedreira.dialogue-101d2cea288ec77322ea210c6be9dc4e.tres"
+
+[deps]
+
+source_file="res://data/dialogue/npcs/guto_pedreira.dialogue"
+dest_files=["res://.godot/imported/guto_pedreira.dialogue-101d2cea288ec77322ea210c6be9dc4e.tres"]
+
+[params]
+
+defaults=true

@@ -1,0 +1,221 @@
+# Guto "Bolacha": explosivo, boca cheia, gírias leves e leal até o osso. Trata por "tu".
+# Formato: ver systems/social/dialogue_catalog.gd.
+
+~ n1_1
+Guto: Mmf... peraí. Engoli. Eu sou o Guto. [ID:GUTO_PEDREIRA_N1_1_A]
+if ambicao == "militar"
+	Guto: Vai de farda? Aí sim, gente que não corre. [ID:GUTO_PEDREIRA_N1_1_B_MIL]
+elif ambicao == "domador"
+	Guto: Maior do mundo? Curti. Sonho pequeno dá azia. [ID:GUTO_PEDREIRA_N1_1_B_DOM]
+else
+	Guto: Só estudar? Beleza, alguém tem que saber as respostas. [ID:GUTO_PEDREIRA_N1_1_B_OUT]
+Guto: Meu vizinho de beliche fala dormindo. Acordo ele? [ID:GUTO_PEDREIRA_N1_1_C]
+- Deixa dormir. Depois a gente arruma um tampão. [#positiva] [ID:GUTO_PEDREIRA_N1_1_R1]
+	Guto: Tu pensa antes de agir? Bizarro. Curti. [ID:GUTO_PEDREIRA_N1_1_R1_A]
+- Se incomoda tanto, vai chorar pra monitora. [#negativa] [ID:GUTO_PEDREIRA_N1_1_R2]
+	Guto: Chorar? Eu? Repete isso de boca vazia. [ID:GUTO_PEDREIRA_N1_1_R2_A]
+- Vira pro outro lado e tenta dormir. [#neutra] [ID:GUTO_PEDREIRA_N1_1_R3]
+	Guto: Virei. A falação virou junto. [ID:GUTO_PEDREIRA_N1_1_R3_A]
+=> END
+
+~ n1_2
+if raca == "humano"
+	Guto: Gente humana sempre pega a de chocolate. Já saquei. [ID:GUTO_PEDREIRA_N1_2_A_HUM]
+elif raca == "elfo"
+	Guto: Elfo? Minha vó ia me deserdar. Senta assim mesmo. [ID:GUTO_PEDREIRA_N1_2_A_ELF]
+elif raca == "anao"
+	Guto: Gente da montanha! Senta, tem bolacha dura das nossas. [ID:GUTO_PEDREIRA_N1_2_A_ANA]
+elif raca == "amaldicoado"
+	Guto: Mandaram eu não sentar perto. Sentei mais perto. [ID:GUTO_PEDREIRA_N1_2_A_AMA]
+else
+	Guto: Chega aí, tem bolacha sobrando. Quase nunca sobra. [ID:GUTO_PEDREIRA_N1_2_A_OUT]
+Guto: Tô fazendo um campeonato de bolacha. Coisa séria. [ID:GUTO_PEDREIRA_N1_2_B]
+Guto: Final: amanteigada contra gengibre. Teu voto? [ID:GUTO_PEDREIRA_N1_2_C]
+- As duas são boas, vai. [#neutra] [ID:GUTO_PEDREIRA_N1_2_R1]
+	Guto: Em cima do muro! Muro não ganha campeonato. [ID:GUTO_PEDREIRA_N1_2_R1_A]
+- Bolacha é bolacha. Que bobagem. [#negativa] [ID:GUTO_PEDREIRA_N1_2_R2]
+	Guto: Bobagem? Tira a mão do pote agora. [ID:GUTO_PEDREIRA_N1_2_R2_A]
+- Gengibre, mas só depois de provar as duas. [#positiva] [ID:GUTO_PEDREIRA_N1_2_R3]
+	Guto: Prova antes de votar. Isso é caráter, mano. [ID:GUTO_PEDREIRA_N1_2_R3_A]
+=> END
+
+~ n1_3
+if raca == "fada"
+	Guto: Fada! Se eu espirrar, tu sai voando? Brincadeira. [ID:GUTO_PEDREIRA_N1_3_A_FAD]
+elif raca == "orc"
+	Guto: Braço de orc! Bora uma queda de braço depois? [ID:GUTO_PEDREIRA_N1_3_A_ORC]
+elif raca == "goblinoide"
+	Guto: Tu pensa rápido, né? Me salva numa agora. [ID:GUTO_PEDREIRA_N1_3_A_GOB]
+elif raca == "semi_criatura"
+	Guto: Aposto que teu faro já achou meu estoque secreto. [ID:GUTO_PEDREIRA_N1_3_A_SEM]
+else
+	Guto: Cola aqui que a treta é séria. [ID:GUTO_PEDREIRA_N1_3_A_OUT]
+Guto: Rachei o boneco de treino no meio. Sem querer. [ID:GUTO_PEDREIRA_N1_3_B]
+Guto: Conto pro professor ou viro ele de costas? [ID:GUTO_PEDREIRA_N1_3_C]
+- Depende do humor do professor. [#neutra] [ID:GUTO_PEDREIRA_N1_3_R1]
+	Guto: O humor dele é sempre igual. Ruim. [ID:GUTO_PEDREIRA_N1_3_R1_A]
+- Conta. Eu vou junto e a gente ajuda a consertar. [#positiva] [ID:GUTO_PEDREIRA_N1_3_R2]
+	Guto: Vai junto? Então bora, antes que eu fuja. [ID:GUTO_PEDREIRA_N1_3_R2_A]
+- Vira de costas. Quem não viu, não viu. [#negativa] [ID:GUTO_PEDREIRA_N1_3_R3]
+	Guto: Ninguém viu, mas eu vi. Saco. [ID:GUTO_PEDREIRA_N1_3_R3_A]
+=> END
+
+~ n2_1
+Guto: Minha vó assava bolacha na boca da forja. Saudade braba. [ID:GUTO_PEDREIRA_N2_1_A]
+if ambicao == "domador"
+	Guto: Quando tu for lenda, vai sentir dessas saudades também. [ID:GUTO_PEDREIRA_N2_1_B_DOM]
+elif ambicao == "militar"
+	Guto: Na tropa, pote de casa vale mais que medalha. [ID:GUTO_PEDREIRA_N2_1_B_MIL]
+else
+	Guto: Tu relê carta de casa? Eu como enquanto releio. [ID:GUTO_PEDREIRA_N2_1_B_OUT]
+Guto: Tentei fazer igual e saiu pedra. Jogo fora? [ID:GUTO_PEDREIRA_N2_1_C]
+- Guarda uma e escreve pra ela pedindo o segredo. [#positiva] [ID:GUTO_PEDREIRA_N2_1_R1]
+	Guto: Escrever... Tá. Mas tu confere meus erros. [ID:GUTO_PEDREIRA_N2_1_R1_A]
+- Pedra também deve ter alguma serventia. [#neutra] [ID:GUTO_PEDREIRA_N2_1_R2]
+	Guto: Tem. Calço de mesa. Ela ficaria orgulhosa? [ID:GUTO_PEDREIRA_N2_1_R2_A]
+- Joga. Cozinha não é coisa pra ti. [#negativa] [ID:GUTO_PEDREIRA_N2_1_R3]
+	Guto: Não é pra mim? Agora faço mais cem. [ID:GUTO_PEDREIRA_N2_1_R3_A]
+=> END
+
+~ n2_2
+if raca == "humano"
+	Guto: Gente humana pede licença antes de brigar, é? [ID:GUTO_PEDREIRA_N2_2_A_HUM]
+elif raca == "elfo"
+	Guto: Elfo que escuta até o fim. Ninguém vai acreditar. [ID:GUTO_PEDREIRA_N2_2_A_ELF]
+elif raca == "anao"
+	Guto: Lá na forja, quem grita primeiro acha que ganhou. [ID:GUTO_PEDREIRA_N2_2_A_ANA]
+elif raca == "amaldicoado"
+	Guto: Ouvi o que disseram de ti. Quase voei neles. [ID:GUTO_PEDREIRA_N2_2_A_AMA]
+else
+	Guto: Levei bronca de novo. Adivinha por quê. [ID:GUTO_PEDREIRA_N2_2_A_OUT]
+Guto: Um riquinho zoou o Ícaro e eu já fui empurrando. [ID:GUTO_PEDREIRA_N2_2_B]
+Guto: O Ícaro ficou tremendo depois. Mandei mal? [ID:GUTO_PEDREIRA_N2_2_C]
+- Tu só queria uma desculpa pra brigar. [#negativa] [ID:GUTO_PEDREIRA_N2_2_R1]
+	Guto: Nem a pau. Ninguém ri de quem é meu. [ID:GUTO_PEDREIRA_N2_2_R1_A]
+- Defende, mas olha primeiro o que ele precisa. [#positiva] [ID:GUTO_PEDREIRA_N2_2_R2]
+	Guto: Olhar, no meio da raiva? Vou treinar isso. [ID:GUTO_PEDREIRA_N2_2_R2_A]
+- Difícil dizer. Cada briga é uma. [#neutra] [ID:GUTO_PEDREIRA_N2_2_R3]
+	Guto: Pois é. E eu coleciono. [ID:GUTO_PEDREIRA_N2_2_R3_A]
+=> END
+
+~ n2_3
+if raca == "fada"
+	Guto: Tu sai das brigas voando. Literalmente. Que inveja. [ID:GUTO_PEDREIRA_N2_3_A_FAD]
+elif raca == "orc"
+	Guto: Te chamam pra carregar caixa antes do bom-dia também? [ID:GUTO_PEDREIRA_N2_3_A_ORC]
+elif raca == "goblinoide"
+	Guto: Também acham que sabem quem tu é só de olhar? [ID:GUTO_PEDREIRA_N2_3_A_GOB]
+elif raca == "semi_criatura"
+	Guto: Encaram tu também, né? Eu encaro de volta. [ID:GUTO_PEDREIRA_N2_3_A_SEM]
+else
+	Guto: Papo reto, sem piada. Só dessa vez. [ID:GUTO_PEDREIRA_N2_3_A_OUT]
+Guto: Geral acha que eu só sirvo pra bater. [ID:GUTO_PEDREIRA_N2_3_B]
+Guto: Tirei nota boa em história e ninguém acreditou. [ID:GUTO_PEDREIRA_N2_3_C]
+- O povo demora pra mudar de ideia. [#neutra] [ID:GUTO_PEDREIRA_N2_3_R1]
+	Guto: Demora. Mais que forno de vó. [ID:GUTO_PEDREIRA_N2_3_R1_A]
+- Também, né? Tu vive batendo nos outros. [#negativa] [ID:GUTO_PEDREIRA_N2_3_R2]
+	Guto: Valeu. Achei que tu fosse diferente. [ID:GUTO_PEDREIRA_N2_3_R2_A]
+- Eu acredito. Me conta o que tu estudou. [#positiva] [ID:GUTO_PEDREIRA_N2_3_R3]
+	Guto: Sério? Teve um rei que perdeu por falta de almoço! [ID:GUTO_PEDREIRA_N2_3_R3_A]
+=> END
+
+~ n3_1
+Guto: Quero te pedir uma parada séria. Não ri. [ID:GUTO_PEDREIRA_N3_1_A]
+if ambicao == "militar"
+	Guto: Tu vai comandar um dia. Começa mandando em mim. [ID:GUTO_PEDREIRA_N3_1_B_MIL]
+elif ambicao == "domador"
+	Guto: Tu vai longe. Não deixa eu te puxar pra treta. [ID:GUTO_PEDREIRA_N3_1_B_DOM]
+else
+	Guto: Tu estuda com calma. Me empresta um pouco dela. [ID:GUTO_PEDREIRA_N3_1_B_OUT]
+Guto: Se eu perder a cabeça, tu me segura? [ID:GUTO_PEDREIRA_N3_1_C]
+- Te vira. Tua cabeça, teu problema. [#negativa] [ID:GUTO_PEDREIRA_N3_1_R1]
+	Guto: Beleza. Só que eu não te largaria assim. [ID:GUTO_PEDREIRA_N3_1_R1_A]
+- Seguro, e depois a gente resolve do jeito certo. [#positiva] [ID:GUTO_PEDREIRA_N3_1_R2]
+	Guto: Fechou. Palavra de anão, e essa não racha. [ID:GUTO_PEDREIRA_N3_1_R2_A]
+- Se eu estiver por perto, tento. [#neutra] [ID:GUTO_PEDREIRA_N3_1_R3]
+	Guto: Então fica por perto. Eu levo bolacha. [ID:GUTO_PEDREIRA_N3_1_R3_A]
+=> END
+
+~ n3_2
+if raca == "humano"
+	Guto: Na tua casa conversam na mesa? Na minha é berro. [ID:GUTO_PEDREIRA_N3_2_A_HUM]
+elif raca == "elfo"
+	Guto: Escrevi pra casa que tem elfo na minha mesa. [ID:GUTO_PEDREIRA_N3_2_A_ELF]
+elif raca == "anao"
+	Guto: Tu sabe como é: anão não chora, sua pelos olhos. [ID:GUTO_PEDREIRA_N3_2_A_ANA]
+elif raca == "amaldicoado"
+	Guto: Teu dia ruim eu aguento. Não finge perto de mim. [ID:GUTO_PEDREIRA_N3_2_A_AMA]
+else
+	Guto: Chegou carta de casa. Li três vezes. [ID:GUTO_PEDREIRA_N3_2_A_OUT]
+Guto: Meu irmão menor arrumou uma briga igualzinha às minhas. [ID:GUTO_PEDREIRA_N3_2_B]
+Guto: Disse que aprendeu comigo. A bolacha travou aqui. [ID:GUTO_PEDREIRA_N3_2_C]
+Guto: O que eu respondo pra ele? [ID:GUTO_PEDREIRA_N3_2_D]
+- Escreve que tá com saudade e pronto. [#neutra] [ID:GUTO_PEDREIRA_N3_2_R1]
+	Guto: Saudade eu boto. Mas e a briga? [ID:GUTO_PEDREIRA_N3_2_R1_A]
+- Conta uma vez em que tu parou antes de bater. [#positiva] [ID:GUTO_PEDREIRA_N3_2_R2]
+	Guto: Teve uma. Uma só. Vou caprichar nela. [ID:GUTO_PEDREIRA_N3_2_R2_A]
+- Fala que ele tá certo. Puxou a ti. [#negativa] [ID:GUTO_PEDREIRA_N3_2_R3]
+	Guto: Puxou mesmo. É isso que me dá medo. [ID:GUTO_PEDREIRA_N3_2_R3_A]
+=> END
+
+~ n3_3
+if raca == "fada"
+	Guto: Fiz bolacha com mel de flor. Prova e não mente. [ID:GUTO_PEDREIRA_N3_3_A_FAD]
+elif raca == "orc"
+	Guto: Tu podia me derrubar e nunca fez questão. [ID:GUTO_PEDREIRA_N3_3_A_ORC]
+elif raca == "goblinoide"
+	Guto: Tu sabe a senha do meu armário. Nem o Ícaro sabe. [ID:GUTO_PEDREIRA_N3_3_A_GOB]
+elif raca == "semi_criatura"
+	Guto: Te mostrei o esconderijo, mesmo que teu faro já soubesse. [ID:GUTO_PEDREIRA_N3_3_A_SEM]
+else
+	Guto: Última do pote. É tua. Anota essa data. [ID:GUTO_PEDREIRA_N3_3_A_OUT]
+Guto: Sabe o que eu quero? Ser guarda, mas dos bons. [ID:GUTO_PEDREIRA_N3_3_B]
+Guto: Daqueles que chegam e a briga acaba sem soco. Rola? [ID:GUTO_PEDREIRA_N3_3_C]
+- Rola. Tu já começou a perguntar antes de bater. [#positiva] [ID:GUTO_PEDREIRA_N3_3_R1]
+	Guto: Pergunto mesmo? Caramba. Nem vi acontecer. [ID:GUTO_PEDREIRA_N3_3_R1_A]
+- Guarda que não bate não assusta ninguém. [#negativa] [ID:GUTO_PEDREIRA_N3_3_R2]
+	Guto: Não quero assustar. Quero que o povo durma tranquilo. [ID:GUTO_PEDREIRA_N3_3_R2_A]
+- Só tentando pra descobrir. [#neutra] [ID:GUTO_PEDREIRA_N3_3_R3]
+	Guto: Então tento. Se der ruim, tem bolacha. [ID:GUTO_PEDREIRA_N3_3_R3_A]
+=> END
+
+# Papo: a conversa que não vale pontos.
+~ papo
+if ambicao == "militar"
+	Guto: Uma flexão, uma bolacha. Não me desconcentra. [ID:GUTO_PEDREIRA_PAPO_A_MIL]
+elif ambicao == "domador"
+	Guto: Treinando mastigar rápido. Recorde mundial, quase. [ID:GUTO_PEDREIRA_PAPO_A_DOM]
+else
+	Guto: Boca cheia. Volta depois. Mmf. [ID:GUTO_PEDREIRA_PAPO_A_OUT]
+=> END
+
+# Missão de grau 1 -> 2: levar dois Pratos do Dia.
+~ g1_pedido
+Guto: Me botaram pra varrer e perdi o almoço inteiro. [ID:GUTO_PEDREIRA_G1_PEDIDO_A]
+Guto: Arruma dois Pratos do Dia na loja? Pago em lealdade. [ID:GUTO_PEDREIRA_G1_PEDIDO_B]
+=> END
+
+~ g1_espera
+Guto: Minha barriga tá roncando que nem desmoronamento. Dois pratos! [ID:GUTO_PEDREIRA_G1_ESPERA_A]
+=> END
+
+~ g1_feito
+Guto: Dois pratos! Tu é gente fina demais. [ID:GUTO_PEDREIRA_G1_FEITO_A]
+Guto: Toma umas poções. Escondi debaixo do colchão. [ID:GUTO_PEDREIRA_G1_FEITO_B]
+=> END
+
+# Missão de grau 2 -> 3: vencer um treino.
+~ g2_pedido
+Guto: Bora treinar? Treino de verdade, sem moleza. [ID:GUTO_PEDREIRA_G2_PEDIDO_A]
+Guto: Meus bichos contra os teus. Quem perder não chora. [ID:GUTO_PEDREIRA_G2_PEDIDO_B]
+Guto: Uma tentativa por dia, que eu preciso almoçar. [ID:GUTO_PEDREIRA_G2_PEDIDO_C]
+=> END
+
+~ g2_espera
+Guto: Por hoje deu. Cuida da tua equipe e volta. [ID:GUTO_PEDREIRA_G2_ESPERA_A]
+=> END
+
+~ g2_feito
+Guto: Caí, e caí bonito! Tu luta com a cabeça. [ID:GUTO_PEDREIRA_G2_FEITO_A]
+Guto: Pega o vigor. Bicho cansado não ganha de ninguém. [ID:GUTO_PEDREIRA_G2_FEITO_B]
+=> END

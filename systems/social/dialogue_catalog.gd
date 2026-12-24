@@ -28,11 +28,20 @@ extends RefCounted
 ##
 ## com [ID:<NPC>_G<nível>_...].
 
+## Quem tem a amizade trancada (Story 6.7) provoca em rodízio, no formato do papo:
+##
+##     ~ fechado_<k>
+##     uma a três falas, sem respostas
+##     => END
+##
+## com [ID:<NPC>_FECHADO_<k>_...].
+
 ## Tom das respostas (tags), cada um uma vez por conversa.
 const TONES: Array[String] = ["negativa", "neutra", "positiva"]
 const CUE_PATTERN := "^n([1-9][0-9]*)_([1-9][0-9]*)$"
 const PAPO_CUE := "papo"
 const PAPO_MAX_LINES := 3
+const CLOSED_CUE_PATTERN := "^fechado_([1-9][0-9]*)$"
 const MISSION_CUE_PATTERN := "^g([1-9][0-9]*)_(pedido|espera|feito)$"
 const MISSION_STAGES: Array[String] = ["pedido", "espera", "feito"]
 const MISSION_MAX_LINES := 4
@@ -66,6 +75,19 @@ static func cue_at(npc: NpcData, level: int, turn: int) -> String:
 		if not cues.is_empty():
 			return cues[posmod(turn, cues.size())]
 	return ""
+
+
+## As falas de quem está com a amizade trancada, na ordem do número.
+static func closed_cues(dialogue: DialogueResource) -> PackedStringArray:
+	var result := PackedStringArray()
+	if dialogue == null:
+		return result
+	var pattern := RegEx.create_from_string(CLOSED_CUE_PATTERN)
+	for cue: String in dialogue.cues:
+		if pattern.search(cue) != null:
+			result.append(cue)
+	result.sort()
+	return result
 
 
 ## O cue de uma etapa da missão de grau que sai de `level`.
@@ -162,10 +184,14 @@ static func validate_lines(npc_id: StringName, cues: Dictionary, lines: Dictiona
 			errors.append("dialogo de '%s', linha %d: fala sorteada nao permitida" % [npc_id, number])
 	var pattern := RegEx.create_from_string(CUE_PATTERN)
 	var mission_pattern := RegEx.create_from_string(MISSION_CUE_PATTERN)
+	var closed_pattern := RegEx.create_from_string(CLOSED_CUE_PATTERN)
 	var first_level := false
 	for cue: String in cues:
 		if cue == PAPO_CUE:
 			errors.append_array(_speech_errors(npc_id, PAPO_CUE, id_prefix(npc_id, PAPO_CUE), PAPO_MAX_LINES, cues[cue], lines))
+			continue
+		if closed_pattern.search(cue) != null:
+			errors.append_array(_speech_errors(npc_id, cue, id_prefix(npc_id, cue), PAPO_MAX_LINES, cues[cue], lines))
 			continue
 		var mission := mission_pattern.search(cue)
 		if mission != null:

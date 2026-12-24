@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=18
+type="Resource"
+uid="uid://blxjuodo8bt1w"
+path="res://.godot/imported/agatha_belvedere.dialogue-2f617f9ec002772f813b3b1b9a68cada.tres"
+
+[deps]
+
+source_file="res://data/dialogue/npcs/agatha_belvedere.dialogue"
+dest_files=["res://.godot/imported/agatha_belvedere.dialogue-2f617f9ec002772f813b3b1b9a68cada.tres"]
+
+[params]
+
+defaults=true

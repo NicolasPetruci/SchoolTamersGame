@@ -1,0 +1,243 @@
+# Cássio Valmont: arrogante, carismático e competitivo. Trancado, só provoca (~ fechado_*).
+# As conversas de amizade são depois da derrota: orgulho ferido, respeito a contragosto e o
+# peso do pai. O aluno é "bolsista" até o nível 3, quando ele passa a usar o nome.
+# Formato: ver systems/social/dialogue_catalog.gd.
+
+~ fechado_1
+Cássio: Perdeu o caminho da cozinha, bolsista? [ID:CASSIO_VALMONT_FECHADO_1_A]
+if ambicao == "militar"
+	Cássio: Cavaleiro sem brasão vai montar o quê? Uma vassoura? [ID:CASSIO_VALMONT_FECHADO_1_B_MIL]
+elif ambicao == "domador"
+	Cássio: Maior do mundo? Nem cabe na minha sala de troféus. [ID:CASSIO_VALMONT_FECHADO_1_B_DOM]
+else
+	Cássio: Só estudar? Que bom que a bolsa paga o passeio. [ID:CASSIO_VALMONT_FECHADO_1_B_OUT]
+=> END
+
+~ fechado_2
+Cássio: Meu sobrenome abre portas. O seu abre o quê? [ID:CASSIO_VALMONT_FECHADO_2_A]
+Cássio: Nem responda. Já me entediei. [ID:CASSIO_VALMONT_FECHADO_2_B]
+=> END
+
+~ fechado_3
+Cássio: Cuidado onde pisa. Este canto tem dono. [ID:CASSIO_VALMONT_FECHADO_3_A]
+Cássio: A casa Valmont não divide sombra com bolsa de estudo. [ID:CASSIO_VALMONT_FECHADO_3_B]
+=> END
+
+~ n1_1
+Cássio: Veio cobrar a vitória, bolsista? Fala logo. [ID:CASSIO_VALMONT_N1_1_A]
+if ambicao == "militar"
+	Cássio: Você luta como oficial. Não vou repetir isso. [ID:CASSIO_VALMONT_N1_1_B_MIL]
+elif ambicao == "domador"
+	Cássio: Quer ser o maior? Depois daquilo, até entendo. [ID:CASSIO_VALMONT_N1_1_B_DOM]
+else
+	Cássio: E ainda diz que só veio estudar. Insultante. [ID:CASSIO_VALMONT_N1_1_B_OUT]
+Cássio: Anda, ria. No seu lugar eu riria. [ID:CASSIO_VALMONT_N1_1_C]
+- Rio mesmo. Você mereceu cada segundo. [#negativa] [ID:CASSIO_VALMONT_N1_1_R1]
+	Cássio: Mereci. E agora você soa igual a mim. [ID:CASSIO_VALMONT_N1_1_R1_A]
+- Não vim rir. Você lutou duro até o fim. [#positiva] [ID:CASSIO_VALMONT_N1_1_R2]
+	Cássio: Não esperava essa. Não se acostume. [ID:CASSIO_VALMONT_N1_1_R2_A]
+- Tenho coisa melhor para fazer. [#neutra] [ID:CASSIO_VALMONT_N1_1_R3]
+	Cássio: Indiferença ensaiada ou natural? Irrita das duas formas. [ID:CASSIO_VALMONT_N1_1_R3_A]
+=> END
+
+~ n1_2
+if raca == "humano"
+	Cássio: Dizem que gente como nós se entende. Duvido. [ID:CASSIO_VALMONT_N1_2_A_HUM]
+elif raca == "goblinoide"
+	Cássio: Meu pai não deixaria eu dividir banco com goblinoide. [ID:CASSIO_VALMONT_N1_2_A_GOB]
+elif raca == "semi_criatura"
+	Cássio: Lá em casa nunca receberam alguém como você. [ID:CASSIO_VALMONT_N1_2_A_SEM]
+elif raca == "amaldicoado"
+	Cássio: Ensinaram-me a trocar de banco perto de amaldiçoados. Fiquei. [ID:CASSIO_VALMONT_N1_2_A_AMA]
+else
+	Cássio: Sente, se quiser. Ao que parece, o banco não é meu. [ID:CASSIO_VALMONT_N1_2_A_OUT]
+Cássio: Meu pai escreveu: um Valmont não perde. [ID:CASSIO_VALMONT_N1_2_B]
+Cássio: Perdi. Então o que eu sou agora? [ID:CASSIO_VALMONT_N1_2_C]
+- Pergunta difícil para quem mal te conhece. [#neutra] [ID:CASSIO_VALMONT_N1_2_R1]
+	Cássio: E quem me conhece responde pior. [ID:CASSIO_VALMONT_N1_2_R1_A]
+- Alguém que perdeu uma luta e continua aqui. [#positiva] [ID:CASSIO_VALMONT_N1_2_R2]
+	Cássio: Continuo. Ninguém avisou que isso contava. [ID:CASSIO_VALMONT_N1_2_R2_A]
+- Nada. Sem ganhar, sobra pouca coisa em você. [#negativa] [ID:CASSIO_VALMONT_N1_2_R3]
+	Cássio: Falou como meu pai. Que talento horrível. [ID:CASSIO_VALMONT_N1_2_R3_A]
+=> END
+
+~ n1_3
+if raca == "fada"
+	Cássio: Fadas riem de tudo. Aviso que não sou piada. [ID:CASSIO_VALMONT_N1_3_A_FAD]
+elif raca == "orc"
+	Cássio: Esperei você me olhar de cima. Não olhou. [ID:CASSIO_VALMONT_N1_3_A_ORC]
+elif raca == "elfo"
+	Cássio: Elfos costumam fingir que não viram. Você veio direto. [ID:CASSIO_VALMONT_N1_3_A_ELF]
+elif raca == "anao"
+	Cássio: Dizem que anão cobra dívida. Devo me preocupar? [ID:CASSIO_VALMONT_N1_3_A_ANA]
+else
+	Cássio: Treino sozinho agora. Você reparou, suponho. [ID:CASSIO_VALMONT_N1_3_A_OUT]
+Cássio: Quem ria das minhas piadas mudou de mesa. [ID:CASSIO_VALMONT_N1_3_B]
+Cássio: Acha isso justo, bolsista? [ID:CASSIO_VALMONT_N1_3_C]
+- Cada um senta onde quer. [#neutra] [ID:CASSIO_VALMONT_N1_3_R1]
+	Cássio: Verdade. E ninguém quer sentar aqui. [ID:CASSIO_VALMONT_N1_3_R1_A]
+- Justíssimo. Colheu o que plantou. [#negativa] [ID:CASSIO_VALMONT_N1_3_R2]
+	Cássio: Bela frase. Mande bordar num lenço. [ID:CASSIO_VALMONT_N1_3_R2_A]
+- Não. Quem só ria não tinha amizade por você. [#positiva] [ID:CASSIO_VALMONT_N1_3_R3]
+	Cássio: Amizade... Nunca precisei conferir a diferença. [ID:CASSIO_VALMONT_N1_3_R3_A]
+=> END
+
+~ n2_1
+Cássio: Meu pai mandou carta. Três linhas, bolsista. [ID:CASSIO_VALMONT_N2_1_A]
+if ambicao == "militar"
+	Cássio: Ele quer um Valmont na cavalaria. Você quer também, não? [ID:CASSIO_VALMONT_N2_1_B_MIL]
+elif ambicao == "domador"
+	Cássio: Você escolheu o próprio sonho. O meu veio embrulhado. [ID:CASSIO_VALMONT_N2_1_B_DOM]
+else
+	Cássio: Para ele, estudar sem vencer é pura decoração. [ID:CASSIO_VALMONT_N2_1_B_OUT]
+Cássio: Respondo como? Ele só lê vitórias. [ID:CASSIO_VALMONT_N2_1_C]
+- Invente uma vitória. Ele nem vai conferir. [#negativa] [ID:CASSIO_VALMONT_N2_1_R1]
+	Cássio: Confere. Sempre confere. Péssimo conselho. [ID:CASSIO_VALMONT_N2_1_R1_A]
+- Três linhas pedem três linhas de volta. [#neutra] [ID:CASSIO_VALMONT_N2_1_R2]
+	Cássio: Resposta de contador. Prática, pelo menos. [ID:CASSIO_VALMONT_N2_1_R2_A]
+- Conte o que aprendeu, mesmo que ele não goste. [#positiva] [ID:CASSIO_VALMONT_N2_1_R3]
+	Cássio: Aprendi que bolsista bate forte. Ele vai adorar. [ID:CASSIO_VALMONT_N2_1_R3_A]
+=> END
+
+~ n2_2
+if raca == "humano"
+	Cássio: Nascemos parecidos, e você aguentou bem mais que eu. [ID:CASSIO_VALMONT_N2_2_A_HUM]
+elif raca == "goblinoide"
+	Cássio: Quase repeti uma frase do meu pai. Engoli. [ID:CASSIO_VALMONT_N2_2_A_GOB]
+elif raca == "semi_criatura"
+	Cássio: Percebi que afasto a cadeira quando você chega. Parei. [ID:CASSIO_VALMONT_N2_2_A_SEM]
+elif raca == "amaldicoado"
+	Cássio: Ia perguntar sobre sua maldição. Pensei antes. Novidade. [ID:CASSIO_VALMONT_N2_2_A_AMA]
+else
+	Cássio: Fiz uma coisa vergonhosa. Escute sem interromper. [ID:CASSIO_VALMONT_N2_2_A_OUT]
+Cássio: Pedi desculpa a alguém. Em voz alta. Com testemunha. [ID:CASSIO_VALMONT_N2_2_B]
+Cássio: Fiz direito? Nunca treinei essa parte. [ID:CASSIO_VALMONT_N2_2_C]
+- Se não veio um «mas» depois, fez direito. [#positiva] [ID:CASSIO_VALMONT_N2_2_R1]
+	Cássio: Veio um no final. Droga. Lá vou eu outra vez. [ID:CASSIO_VALMONT_N2_2_R1_A]
+- Desculpa vinda de você não vale muito. [#negativa] [ID:CASSIO_VALMONT_N2_2_R2]
+	Cássio: Talvez não. Vou repetir até valer. [ID:CASSIO_VALMONT_N2_2_R2_A]
+- Depende de como a pessoa recebeu. [#neutra] [ID:CASSIO_VALMONT_N2_2_R3]
+	Cássio: Olhou desconfiada. No lugar dela, eu também. [ID:CASSIO_VALMONT_N2_2_R3_A]
+=> END
+
+~ n2_3
+if raca == "fada"
+	Cássio: Você perde e ri em seguida. Como faz isso? [ID:CASSIO_VALMONT_N2_3_A_FAD]
+elif raca == "orc"
+	Cássio: Com a sua calma, eu teria perdido com elegância. [ID:CASSIO_VALMONT_N2_3_A_ORC]
+elif raca == "elfo"
+	Cássio: Você tem séculos para lembrar meus vexames. Ótimo. [ID:CASSIO_VALMONT_N2_3_A_ELF]
+elif raca == "anao"
+	Cássio: Anões consertam o que racha. Orgulho tem conserto? [ID:CASSIO_VALMONT_N2_3_A_ANA]
+else
+	Cássio: Não ria: uma coisa simples está me vencendo. [ID:CASSIO_VALMONT_N2_3_A_OUT]
+Cássio: Eu gritava a cada erro da minha criatura. [ID:CASSIO_VALMONT_N2_3_B]
+Cássio: Ela obedece, e só. Como se ganha o resto? [ID:CASSIO_VALMONT_N2_3_C]
+- Fique perto sem mandar nada. Deixe ela escolher. [#positiva] [ID:CASSIO_VALMONT_N2_3_R1]
+	Cássio: Sem uma ordem sequer? Vou tentar. Sem plateia. [ID:CASSIO_VALMONT_N2_3_R1_A]
+- Criatura é para obedecer. Está ótimo assim. [#negativa] [ID:CASSIO_VALMONT_N2_3_R2]
+	Cássio: Pensei assim por anos. Olhe onde cheguei. [ID:CASSIO_VALMONT_N2_3_R2_A]
+- O tempo deve ajudar um pouco. [#neutra] [ID:CASSIO_VALMONT_N2_3_R3]
+	Cássio: Tempo. Justo a coisa que meu pai não compra. [ID:CASSIO_VALMONT_N2_3_R3_A]
+=> END
+
+~ n3_1
+Cássio: {{nome}}. Viu? Falei o nome e sobrevivi. [ID:CASSIO_VALMONT_N3_1_A]
+if ambicao == "militar"
+	Cássio: Se um dia servirmos juntos, cubro seu flanco. De graça. [ID:CASSIO_VALMONT_N3_1_B_MIL]
+elif ambicao == "domador"
+	Cássio: Quando você chegar ao topo, quero disputar o lugar. [ID:CASSIO_VALMONT_N3_1_B_DOM]
+else
+	Cássio: Você veio só estudar e ainda me derrubou. [ID:CASSIO_VALMONT_N3_1_B_OUT]
+Cássio: Admito em voz alta: respeito você. E agora? [ID:CASSIO_VALMONT_N3_1_C]
+- Agora a gente treina, e ninguém finge nada. [#positiva] [ID:CASSIO_VALMONT_N3_1_R1]
+	Cássio: Sem fingir. Isso vai ser bem mais difícil. [ID:CASSIO_VALMONT_N3_1_R1_A]
+- Agora você se acostuma a dizer isso. [#neutra] [ID:CASSIO_VALMONT_N3_1_R2]
+	Cássio: Com calma. Uma confissão por estação. [ID:CASSIO_VALMONT_N3_1_R2_A]
+- Nada. Seu respeito não me serve. [#negativa] [ID:CASSIO_VALMONT_N3_1_R3]
+	Cássio: Fica aí mesmo assim. Não aceito devolução. [ID:CASSIO_VALMONT_N3_1_R3_A]
+=> END
+
+~ n3_2
+if raca == "humano"
+	Cássio: Somos da mesma raça, e eu olhava você de cima. [ID:CASSIO_VALMONT_N3_2_A_HUM]
+elif raca == "goblinoide"
+	Cássio: Meu pai erra sobre goblinoides. Estou conferindo o resto. [ID:CASSIO_VALMONT_N3_2_A_GOB]
+elif raca == "semi_criatura"
+	Cássio: Se visitar minha casa, vai entrar pela porta da frente. [ID:CASSIO_VALMONT_N3_2_A_SEM]
+elif raca == "amaldicoado"
+	Cássio: Sentei ao seu lado sem pensar. Só notei depois. [ID:CASSIO_VALMONT_N3_2_A_AMA]
+else
+	Cássio: Você não me teme nem me bajula. Que incômodo. [ID:CASSIO_VALMONT_N3_2_A_OUT]
+Cássio: Fiz coisas que não se fazem. Você sabe. [ID:CASSIO_VALMONT_N3_2_B]
+Cássio: Existe conserto para quem andou assim, {{nome}}? [ID:CASSIO_VALMONT_N3_2_C]
+- Conserto é palavra grande. Comece pelo próximo dia. [#neutra] [ID:CASSIO_VALMONT_N3_2_R1]
+	Cássio: O próximo dia. Isso cabe na minha agenda. [ID:CASSIO_VALMONT_N3_2_R1_A]
+- Não. Isso vai junto com você. [#negativa] [ID:CASSIO_VALMONT_N3_2_R2]
+	Cássio: Vai. Então carrego e sigo andando assim mesmo. [ID:CASSIO_VALMONT_N3_2_R2_A]
+- Existe, se continuar fazendo o certo sem plateia. [#positiva] [ID:CASSIO_VALMONT_N3_2_R3]
+	Cássio: Sem plateia. Logo eu. Aceito o castigo. [ID:CASSIO_VALMONT_N3_2_R3_A]
+=> END
+
+~ n3_3
+if raca == "fada"
+	Cássio: Você podia espalhar minha queda num voo. Não espalhou. [ID:CASSIO_VALMONT_N3_3_A_FAD]
+elif raca == "orc"
+	Cássio: Com essa força dava para me humilhar. Não fez. [ID:CASSIO_VALMONT_N3_3_A_ORC]
+elif raca == "elfo"
+	Cássio: Um dia você vai contar essa história. Conte inteira. [ID:CASSIO_VALMONT_N3_3_A_ELF]
+elif raca == "anao"
+	Cássio: Você não cobrou com juros. Meu pai cobraria. [ID:CASSIO_VALMONT_N3_3_A_ANA]
+else
+	Cássio: Guardei uma pergunta que não faço a ninguém. [ID:CASSIO_VALMONT_N3_3_A_OUT]
+Cássio: Meu pai quer um herdeiro. Não sei quem quero ser. [ID:CASSIO_VALMONT_N3_3_B]
+Cássio: Se eu decepcionar meu pai, sobra o quê? [ID:CASSIO_VALMONT_N3_3_C]
+- Sobra um mimado sem mesada. [#negativa] [ID:CASSIO_VALMONT_N3_3_R1]
+	Cássio: Ai. Eu esperava um golpe menos certeiro. [ID:CASSIO_VALMONT_N3_3_R1_A]
+- Sobra você, e tem gente aqui para ajudar. [#positiva] [ID:CASSIO_VALMONT_N3_3_R2]
+	Cássio: Gente, no caso, é você. Obrigado, {{nome}}. [ID:CASSIO_VALMONT_N3_3_R2_A]
+- Só vivendo para descobrir. [#neutra] [ID:CASSIO_VALMONT_N3_3_R3]
+	Cássio: Viver sem roteiro. Que coisa vulgar. Topo. [ID:CASSIO_VALMONT_N3_3_R3_A]
+=> END
+
+# Papo: a conversa que não vale pontos.
+~ papo
+if nivel >= 3
+	Cássio: Agora não, {{nome}}. Depois volto a ser sociável. [ID:CASSIO_VALMONT_PAPO_A_NIV]
+elif ambicao == "militar"
+	Cássio: Revisando formações. Não me distraia, recruta. [ID:CASSIO_VALMONT_PAPO_A_MIL]
+else
+	Cássio: Estou ocupado, bolsista. Volte quando eu estiver entediado. [ID:CASSIO_VALMONT_PAPO_A_OUT]
+=> END
+
+# Missão de grau 1 -> 2: a revanche.
+~ g1_pedido
+Cássio: Quero revanche, e justa: só uma criatura minha. [ID:CASSIO_VALMONT_G1_PEDIDO_A]
+Cássio: Sem plateia, sem truque e sem meu sobrenome no meio. [ID:CASSIO_VALMONT_G1_PEDIDO_B]
+Cássio: Se eu perder de novo, engulo calado. Talvez. [ID:CASSIO_VALMONT_G1_PEDIDO_C]
+=> END
+
+~ g1_espera
+Cássio: Por hoje chega. Volte com a equipe inteira, bolsista. [ID:CASSIO_VALMONT_G1_ESPERA_A]
+=> END
+
+~ g1_feito
+Cássio: Perdi outra vez. Desta vez não arrumo desculpa. [ID:CASSIO_VALMONT_G1_FEITO_A]
+Cássio: Tome estas poções. Não é suborno, é acerto de contas. [ID:CASSIO_VALMONT_G1_FEITO_B]
+=> END
+
+# Missão de grau 2 -> 3: treinar juntos sem plateia.
+~ g2_pedido
+Cássio: Preciso treinar o que faço mal: pedir ajuda. [ID:CASSIO_VALMONT_G2_PEDIDO_A]
+Cássio: E cuidar da criatura sem erguer a voz. [ID:CASSIO_VALMONT_G2_PEDIDO_B]
+Cássio: Um período, onde ninguém passa. Topa, bolsista? [ID:CASSIO_VALMONT_G2_PEDIDO_C]
+=> END
+
+~ g2_espera
+Cássio: O canto atrás do estábulo segue vazio. Estou esperando. [ID:CASSIO_VALMONT_G2_ESPERA_A]
+=> END
+
+~ g2_feito
+Cássio: Ela veio até mim sem ordem. Você viu, não viu? [ID:CASSIO_VALMONT_G2_FEITO_A]
+Cássio: Leve. Um Valmont paga o que deve... {{nome}}. [ID:CASSIO_VALMONT_G2_FEITO_B]
+=> END
