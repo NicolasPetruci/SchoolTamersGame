@@ -9,6 +9,9 @@ const ERR_ALREADY_EXPLORED := "travel.already_explored"
 const ERR_TEAM_EXHAUSTED := "travel.team_exhausted"
 ## O cais está fechado pela punição (Story 4.6): em curso, ou esperando a criatura.
 const ERR_DETAINED := "travel.detained"
+## A região do cais já fechou (Story 5.7).
+const ERR_REGION_CLOSED := "travel.region_closed"
+const RegionScheduleScript := preload("res://systems/exploration/region_schedule.gd")
 
 
 ## Há aula hoje na grade da semana, em qualquer situação (assistida, perdida ou
@@ -24,6 +27,11 @@ static func can_leave(calendar: CalendarState) -> Dictionary:
 	if calendar.last_exploration_day == calendar.day:
 		return {"ok": false, "error": ERR_ALREADY_EXPLORED}
 	return {"ok": true, "error": ""}
+
+
+## A chave do erro se `region` já fechou no dia do calendário; "" se recebe visita.
+static func destination_error(region: RegionMapData, calendar: CalendarState) -> String:
+	return "" if RegionScheduleScript.is_open(region, calendar.day) else ERR_REGION_CLOSED
 
 
 ## Grava que a exploração do dia já aconteceu.

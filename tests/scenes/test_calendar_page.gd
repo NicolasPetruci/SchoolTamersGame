@@ -256,3 +256,72 @@ func test_relayout_after_the_window_changes() -> void:
 	var small := Rect2(10, 10, 200, 160)
 	page.layout(small, Rect2(220, 10, 200, 160))
 	_fits(page, small, Rect2(220, 10, 200, 160))
+
+
+# --- Story 5.7: a região que fecha ---
+
+func test_region_line_counts_down_and_then_says_closed() -> void:
+	var data := PlayerData.new()
+	var page := _page_for(data)
+	var table := {
+		105: "", 106: "Litoral da Vila Allegria: faltam 7 dias", 110: "Litoral da Vila Allegria: faltam 3 dias",
+		112: "Litoral da Vila Allegria: falta 1 dia", 113: "Litoral da Vila Allegria: fechou",
+		400: "Litoral da Vila Allegria: fechou",
+	}
+	for day: int in table:
+		data.calendar.day = day
+		page.refresh(data)
+		assert_str(page.region_line()).override_failure_message(str(day)).is_equal(table[day])
+
+
+func test_the_last_open_day_is_listed_only_in_its_week() -> void:
+	var data := PlayerData.new()
+	data.calendar.day = 106
+	var page := _page_for(data)
+	assert_str(page.right_rows()[0]).is_equal("Dom · último dia: Litoral da Vila Allegria")
+	for day: int in [105, 113]:
+		data.calendar.day = day
+		page.refresh(data)
+		assert_bool("\n".join(page.right_rows()).contains("último dia")).override_failure_message(str(day)).is_false()
+
+
+## O pior caso da semana do fechamento: uma aula por dia, evento, advertências e punição.
+func _closing_week(day: int) -> PlayerData:
+	var data := PlayerData.new()
+	var calendar := data.calendar
+	calendar.day = day
+	calendar.schedule_week = CalendarRules.week_of(day)
+	var first := (calendar.schedule_week - 1) * CalendarRules.DAYS_PER_WEEK + 1
+	for i in CalendarRules.DAYS_PER_WEEK:
+		calendar.lessons.append(_lesson(first + i, P.MANHA, &"alquimia", S.PENDENTE, true))
+	var event := ScheduledEvent.new()
+	event.day = first + 2
+	event.period = P.NOITE
+	event.event_id = &"feira_da_cantina"
+	calendar.week_event = event
+	calendar.warnings = 10
+	calendar.detention_until = day + 5
+	return data
+
+
+## Nas páginas de verdade do Caderno, nas duas janelas, tudo aparece.
+func test_the_closing_week_fits_the_notebook_pages_at_both_sizes() -> void:
+	for viewport: Vector2 in [Vector2(1152, 648), Vector2(640, 360)]:
+		var notebook: CanvasLayer = auto_free(load("res://scenes/notebook/notebook_ui.gd").new())
+		add_child(notebook)
+		notebook.apply_layout(viewport)
+		var rects: Array = notebook.page_rects()
+		for day: int in [112, 113]:
+			var page := _page_for(_closing_week(day), rects[0], rects[1])
+			var where := "%s dia %d" % [viewport, day]
+			assert_str(page.region_line()).is_not_empty()
+			_fits(page, rects[0], rects[1])
+			for label_name: String in ["Quota", "Warnings", "Detention", "Region"]:
+				var label: Label = page.find_child(label_name, true, false)
+				assert_bool(label.visible).override_failure_message(where + " " + label_name).is_true()
+				var width := label.get_theme_default_font().get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+						label.get_theme_font_size("font_size")).x
+				assert_float(width).override_failure_message(where + " " + label_name).is_less_equal(label.size.x)
+			var shown := page.find_child("Right", true, false).get_children().filter(
+					func(n: Node) -> bool: return not n.is_queued_for_deletion() and n.visible)
+			assert_int(shown.size()).override_failure_message(where).is_equal(page.right_rows().size())

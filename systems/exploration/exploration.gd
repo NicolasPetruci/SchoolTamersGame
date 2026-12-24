@@ -5,14 +5,20 @@ extends RefCounted
 ## emite os sinais) e a cura pelo Stable. Data null não faz nada e não quebra.
 
 const ERR_NO_PLAYER := "travel.no_player"
+## A única região a que o cais leva por enquanto.
+const DESTINATION := &"litoral"
 
 
 ## Por que o aluno não pode sair agora: a chave do erro, ou "" se pode. Só confere,
 ## sem efeito: o hub usa para decidir se vale avisar da aula em risco antes de sair.
-## Ordem: sem jogador, punição (ERR_DETAINED), já explorou hoje, time caído.
+## Ordem: sem jogador, região fechada (vale para sempre, então vem antes dos
+## motivos passageiros), punição (ERR_DETAINED), já explorou hoje, time caído.
 static func leave_error(data: PlayerData) -> String:
 	if data == null:
 		return ERR_NO_PLAYER
+	var closed := TravelRules.destination_error(ContentDB.region(DESTINATION), data.calendar)
+	if closed != "":
+		return closed
 	## Punição (Story 4.6): o cais fica fechado, e a recusa não gasta o dia.
 	if WarningService.is_punished(data.calendar):
 		return TravelRules.ERR_DETAINED

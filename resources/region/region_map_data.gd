@@ -28,6 +28,9 @@ const WALKABLE: Array[String] = [SAND, BUSH, GRASS, PATH, PLAZA, PIER]
 @export var id: StringName = &""
 ## Chave de tradução do nome da região.
 @export var name_key: String = ""
+## Último dia em que a região recebe visita (Story 5.7); na virada seguinte ela
+## fecha. Sem padrão válido de propósito: o validador cobra o dado de cada região.
+@export var last_open_day: int = 0
 ## Uma linha por `row`, uma letra por `col`.
 @export var rows: PackedStringArray = PackedStringArray()
 ## Id do lugar (NPC, ponte, cais) -> célula (col, row).

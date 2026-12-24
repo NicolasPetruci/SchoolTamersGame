@@ -13,6 +13,7 @@ extends RefCounted
 const ATTRIBUTE_KEYS: Array[String] = ["combate", "magia", "conhecimento", "pericia", "resistencia", "carisma", "fortuna", "sentidos"]
 const ENERGY_KEYS: Array[String] = ["mana", "ki", "usos", "runas", "bruxarias", "feiticarias"]
 const EquipmentServiceScript := preload("res://systems/progression/equipment_service.gd")
+const RegionScheduleScript := preload("res://systems/exploration/region_schedule.gd")
 const ITEM_LISTS: Array[String] = ["healing_items", "general_items", "key_items"]
 
 
@@ -37,6 +38,7 @@ static func player_to_dict(player: PlayerData) -> Dictionary:
 			"warnings_seen": player.calendar.warnings_seen if player.calendar != null else 0,
 			"detention_until": player.calendar.detention_until if player.calendar != null else 0,
 			"detention_announced": player.calendar.detention_announced if player.calendar != null else false,
+			"region_warnings_seen": _region_warnings_to_dict(player.calendar.region_warnings_seen) if player.calendar != null else {},
 		},
 		"hatchery": hatchery_to_dict(player.hatchery),
 		"economy": _economy_to_dict(player.economy),
@@ -114,6 +116,9 @@ static func player_from_dict(d: Dictionary) -> PlayerData:
 	calendar.warnings_seen = clampi(_int(raw_calendar.get("warnings_seen"), 0), 0, calendar.warnings)
 	var announced: Variant = raw_calendar.get("detention_announced")
 	calendar.detention_announced = announced is bool and announced and calendar.detention_until > 0
+	## Chave opcional (Story 5.7): save sem ela não viu aviso de região. Também não
+	## sobe a versão do save.
+	calendar.region_warnings_seen = _region_warnings_from(raw_calendar.get("region_warnings_seen"), calendar.day)
 	player.calendar = calendar
 	## Punição vencida sem criatura recolhida (save editado ou perdido): não há o que
 	## escolher, então acaba aqui. Direto nos campos e sem sinal, porque o load não é
@@ -138,6 +143,28 @@ static func player_from_dict(d: Dictionary) -> PlayerData:
 	player.hatchery = hatchery_from_dict(_dict(d.get("hatchery")))
 	Hatchery.ensure_state(player)
 	return player
+
+
+static func _region_warnings_to_dict(seen: Dictionary) -> Dictionary:
+	var d := {}
+	for id: StringName in seen:
+		d[String(id)] = int(seen[id])
+	return d
+
+
+## Sai região que não existe, valor que não é um dos avisos e aviso que o dia
+## salvo ainda não alcançou (save mexido), para o aviso de verdade não sumir.
+static func _region_warnings_from(raw: Variant, today: int) -> Dictionary:
+	var seen := {}
+	var table := _dict(raw)
+	for key in table:
+		var id := _id(key)
+		var level := _int(table[key], 0)
+		if id == &"" or not ContentDB.has_region(id) or not RegionScheduleScript.WARNING_DAYS.has(level):
+			continue
+		if RegionScheduleScript.days_left(ContentDB.region(id), today) <= level:
+			seen[id] = level
+	return seen
 
 
 static func _nests_to_dict(nests: Dictionary) -> Dictionary:

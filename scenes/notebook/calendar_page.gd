@@ -8,10 +8,12 @@ extends Control
 ##   da fonte e a altura das linhas saem desses retângulos, com piso, para caber em 640x360.
 ## O Control em si não ocupa nada nem pega mouse: o clique direito chega ao fundo do Caderno.
 ## Esquerda: semana e dia, grade 7x3 (Seg a Dom por Manhã, Tarde, Noite) e o resumo (cota,
-## advertências e punição). Direita: as aulas da semana em ordem, o evento e os beats já
+## advertências, punição e a região que fecha, Story 5.7). Direita: o último dia da
+## região (na semana dele), as aulas da semana em ordem, o evento e os beats já
 ## disparados. Beats futuros ficam em segredo (decisão do Project Lead). Sem estado novo.
 
 const CalendarStripScript := preload("res://scenes/hud/calendar_strip.gd")
+const RegionScheduleScript := preload("res://systems/exploration/region_schedule.gd")
 
 ## Cores da DESIGN.md (as mesmas do Caderno). A aula é `#f7d98a`; o serpent-red nunca entra.
 const COLOR_PAPER := Color("#efe4c8")
@@ -49,6 +51,7 @@ var _today_style: StyleBoxFlat
 var _quota: Label
 var _warnings: Label
 var _detention: Label
+var _region: Label
 var _list_rows: Array[Label] = []
 var _row_texts: Array[String] = []
 var _cell_font_size := MAX_FONT_SIZE
@@ -115,7 +118,9 @@ func _init() -> void:
 	_warnings.name = "Warnings"
 	_detention = _make_label(COLOR_INK, MAX_FONT_SIZE)
 	_detention.name = "Detention"
-	for label in [_quota, _warnings, _detention]:
+	_region = _make_label(COLOR_INK, MAX_FONT_SIZE)
+	_region.name = "Region"
+	for label in [_quota, _warnings, _detention, _region]:
 		_left.add_child(label)
 
 
@@ -184,6 +189,11 @@ func warnings_line() -> String:
 ## "Punição: faltam N dias"; vazio fora da punição.
 func detention_line() -> String:
 	return _detention.text
+
+
+## Os dias que faltam para a região fechar, ou que ela fechou; vazio antes da janela.
+func region_line() -> String:
+	return _region.text
 
 
 ## As linhas da página direita, de cima para baixo (inclui os títulos das seções).
@@ -304,9 +314,30 @@ func _apply() -> void:
 	else:
 		_detention.text = TranslationServer.translate("CALENDAR_PAGE.DETENTION").format({"days": days_left})
 	_detention.visible = days_left > 0
+	_region.text = _region_text(calendar.day)
+	_region.visible = not _region.text.is_empty()
 
 	_build_right_rows(calendar, first_day, week, beats, event_here)
 	_place()
+
+
+## A região que fecha primeiro dentro da janela de aviso; sem nenhuma na janela, uma
+## que já fechou.
+func _region_text(day: int) -> String:
+	var closing: RegionMapData = null
+	var closed: RegionMapData = null
+	for region in ContentDB.regions():
+		if not RegionScheduleScript.is_open(region, day):
+			closed = region
+		elif RegionScheduleScript.warning_due(region, day) > 0 and (closing == null or region.last_open_day < closing.last_open_day):
+			closing = region
+	if closing != null:
+		var left := RegionScheduleScript.days_left(closing, day)
+		var key := "CALENDAR_PAGE.REGION_ONE" if left == 1 else "CALENDAR_PAGE.REGION_MANY"
+		return TranslationServer.translate(key).format({"region": TranslationServer.translate(closing.name_key), "n": left})
+	if closed != null:
+		return TranslationServer.translate("CALENDAR_PAGE.REGION_CLOSED").format({"region": TranslationServer.translate(closed.name_key)})
+	return ""
 
 
 ## ✓ assistida, ✗ faltada, nada se pendente; "!" na aula obrigatória da punição.
@@ -349,7 +380,14 @@ func _row(day: int, period: int, text: String) -> String:
 
 ## A lista da direita: cada aula da semana, o evento e os beats já disparados.
 func _build_right_rows(calendar: CalendarState, first_day: int, week: int, beats: Array[StoryBeatData], event_here: bool) -> void:
-	_row_texts = [TranslationServer.translate("CALENDAR_PAGE.LESSONS")]
+	_row_texts = []
+	## O último dia da região vem no topo: a lista corta o que não cabe, por baixo.
+	for region in ContentDB.regions():
+		if CalendarRules.week_of(region.last_open_day) == week:
+			_row_texts.append(TranslationServer.translate("CALENDAR_PAGE.REGION_LAST_DAY").format({
+				"day": TranslationServer.translate("CALENDAR.WEEKDAY_%d" % CalendarRules.weekday_of(region.last_open_day)),
+				"region": TranslationServer.translate(region.name_key)}))
+	_row_texts.append(TranslationServer.translate("CALENDAR_PAGE.LESSONS"))
 	var lessons: Array[ScheduledLesson] = []
 	for lesson in calendar.lessons:
 		if CalendarRules.week_of(lesson.day) == week:
@@ -404,6 +442,8 @@ func _place() -> void:
 	var summary: Array[Label] = [_quota, _warnings]
 	if _detention.visible:
 		summary.append(_detention)
+	if _region.visible:
+		summary.append(_region)
 
 	var fs := MAX_FONT_SIZE
 	var cfs := MAX_FONT_SIZE

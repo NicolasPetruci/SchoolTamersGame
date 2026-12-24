@@ -244,3 +244,9 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 
 - Na bolsa aberta durante a luta, a ficha de uma criatura do banco mostra o atributo base, sem o equipamento. A criatura em campo mostra o valor certo.
 - No coop as criaturas são montadas pela espécie nas duas pontas e não levam equipamento.
+
+## Story 5.7 (2026-12-24)
+
+- Epic 6: ouvir `GameEvents.region_closed` para expirar as missões e marcá-las no Calendário a partir de 7 dias antes.
+- A loja do Teo continua vendendo o mapa da Vila Allegria com a região fechada.
+- A ponte diz "até o fim do primeiro mês" também depois do primeiro mês.

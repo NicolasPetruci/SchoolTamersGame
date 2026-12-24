@@ -16,12 +16,15 @@ extends Node
 ##   ecossistemas (Story 5.2):     res://data/regions/ → EcosystemData (só o
 ##     validador lê: cada região aponta o dela pelo RegionMapData)
 ##   lojas de região (Story 5.5):  res://data/regions/ → RegionShopData (idem)
+##   regiões (Story 5.7):          res://data/regions/ → RegionMapData (os outros
+##     .tres da pasta ficam de fora do registro)
 ##
 ## Sem class_name de propósito: o nome do autoload já é global.
 
 const EcosystemScript := preload("res://resources/region/ecosystem_data.gd")
 const EquipmentScript := preload("res://resources/equipment/equipment_data.gd")
 const RegionShopScript := preload("res://resources/region/region_shop_data.gd")
+const RegionMapScript := preload("res://resources/region/region_map_data.gd")
 const SPECIES_DIR := "res://data/species/"
 const REGIONS_DIR := "res://data/regions/"
 ## Chocagem de 1 a 10 dias (FR28); 0 = espécie sem ovo.
@@ -54,6 +57,10 @@ var _items: Dictionary = {}  ## StringName -> ItemData (sem os adornos)
 var _beats: Dictionary = {}  ## StringName -> StoryBeatData
 var _lessons: Dictionary = {}  ## StringName -> LessonData
 var _school_events: Dictionary = {}  ## StringName -> SchoolEventData
+var _regions: Dictionary = {}  ## StringName -> RegionMapData
+## As regiões em ordem de id, montadas no load: a fila do hub consulta por quadro
+## e não pode alocar e ordenar a cada vez.
+var _region_list: Array[RegionMapData] = []
 
 
 func _ready() -> void:
@@ -75,12 +82,31 @@ func load_all() -> void:
 	_beats = _load_kind(STORY_BEATS_DIR, "StoryBeatData")
 	_lessons = _load_kind(LESSONS_DIR, "LessonData")
 	_school_events = _load_kind(SCHOOL_EVENTS_DIR, "SchoolEventData")
+	_regions = _load_kind(REGIONS_DIR, "RegionMapData")
+	_region_list = []
+	for id in _sorted_ids(_regions):
+		_region_list.append(_regions[id])
 
 
 ## (Re)carrega as espécies de `dir` (busca recursiva). Arquivo que não é
 ## CreatureData fica de fora (o validador acusa).
 func load_species(dir: String) -> void:
 	_species = _load_kind(dir, "CreatureData")
+
+
+# --- Regiões ---
+
+func region(id: StringName) -> RegionMapData:
+	return _lookup(_regions, id, "Regiao")
+
+
+func has_region(id: StringName) -> bool:
+	return _regions.has(id)
+
+
+## Todas as regiões, em ordem de id. A lista é do registro: não alterar.
+func regions() -> Array[RegionMapData]:
+	return _region_list
 
 
 # --- Espécies ---
@@ -262,6 +288,7 @@ func validate(dir: String = "") -> PackedStringArray:
 	errors.append_array(validate_class_skills(CLASSES_DIR))
 	errors.append_array(validate_ecosystems(REGIONS_DIR))
 	errors.append_array(validate_region_shops(REGIONS_DIR))
+	errors.append_array(validate_regions(REGIONS_DIR))
 	return errors
 
 
@@ -351,6 +378,41 @@ func validate_ecosystem(ecosystem: EcosystemScript, where: String = "") -> Packe
 			if seen.has(id):
 				errors.append("ecossistema '%s' repete a especie '%s'" % [where, id])
 			seen[id] = true
+	return errors
+
+
+## Toda região dentro de `dir` (Story 5.7): o id é o nome do arquivo, como o
+## registro a encontra, e as regras da lista (validate_region_list).
+func validate_regions(dir: String) -> PackedStringArray:
+	var errors := PackedStringArray()
+	var found: Array = []
+	for path in _resource_paths(dir):
+		var res := load(path)
+		if not res is RegionMapScript:
+			continue
+		found.append(res)
+		if res.id != &"" and res.id != StringName(_id_of(path)):
+			errors.append("'%s' tem id '%s' diferente do nome do arquivo" % [path, res.id])
+	errors.append_array(validate_region_list(found))
+	return errors
+
+
+## Id preenchido e sem repetição, nome preenchido e último dia a partir do 1
+## (sem ele a região nasceria fechada). Só lê propriedades.
+func validate_region_list(found: Array) -> PackedStringArray:
+	var errors := PackedStringArray()
+	var seen := {}
+	for map in found:
+		var id: StringName = map.id
+		if id == &"":
+			errors.append("regiao sem id (%s)" % map.resource_path)
+		elif seen.has(id):
+			errors.append("id de regiao repetido '%s'" % id)
+		seen[id] = true
+		if String(map.name_key).strip_edges().is_empty():
+			errors.append("regiao '%s' sem name_key" % id)
+		if int(map.last_open_day) < 1:
+			errors.append("regiao '%s' com last_open_day %d (use 1 ou mais)" % [id, map.last_open_day])
 	return errors
 
 
@@ -716,6 +778,7 @@ static func _is_type(res: Resource, type_name: String) -> bool:
 		"StoryBeatData": return res is StoryBeatData
 		"LessonData": return res is LessonData
 		"SchoolEventData": return res is SchoolEventData
+		"RegionMapData": return res is RegionMapScript
 	return false
 
 

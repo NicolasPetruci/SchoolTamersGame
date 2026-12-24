@@ -17,6 +17,7 @@ const NestScript := preload("res://scenes/region/region_nest.gd")
 const NestSpawnerScript := preload("res://systems/exploration/nest_spawner.gd")
 const EggDropScript := preload("res://systems/exploration/egg_drop.gd")
 const ShopUiScript := preload("res://scenes/shop/shop_ui.gd")
+const RegionScheduleScript := preload("res://systems/exploration/region_schedule.gd")
 
 const MAP_PATH := "res://data/regions/region_1/litoral.tres"
 ## Acima de tudo do mapa (que usa z = y) e abaixo das telas (CanvasLayer).
@@ -239,10 +240,17 @@ func _on_cell_entered(cell: Vector2i) -> void:
 	_start_solo_combat(species_id, map.ecosystem.species_for(period))
 
 
+## Fechada (Story 5.7): a cena aberta por outro caminho, ou o dia virado com o
+## aluno aqui, não tem encontro, ninho nem barraca.
+func _region_open() -> bool:
+	var data := GameState.player
+	return data != null and data.calendar != null and RegionScheduleScript.is_open(map, data.calendar.day)
+
+
 ## Nada de luta em combate ou viagem, com o Caderno, a bolsa, uma conversa ou
 ## outra tela aberta, nem com o banner da semana na tela.
 func _can_start_encounter() -> bool:
-	if in_combat or _traveling or GameState.player == null:
+	if in_combat or _traveling or not _region_open():
 		return false
 	if notebook_ui != null and notebook_ui.is_open():
 		return false
@@ -274,6 +282,9 @@ func _on_villager_open_requested(id: StringName) -> void:
 		return
 	## A barraca não fala: abre a loja da região (Story 5.5).
 	if id == &"stall":
+		if not _region_open():
+			_open_choice(tr("REGION.STALL_CLOSED"), [tr("COMMON.OK")])
+			return
 		shop_ui.open_for(GameState.player, map.shop)
 		return
 	var index: int = _next_line.get(id, 0)
@@ -287,6 +298,8 @@ func _on_villager_open_requested(id: StringName) -> void:
 # --- Ninhos ---
 
 func _spawn_nests() -> void:
+	if not _region_open():
+		return
 	for id: StringName in map.nests:
 		var nest: StaticBody2D = NestScript.new()
 		nest.place_id = id
@@ -300,7 +313,7 @@ func _spawn_nests() -> void:
 
 
 func _on_nest_open_requested(nest: NestScript) -> void:
-	if not _can_open_return_point():
+	if not _can_open_return_point() or not _region_open():
 		return
 	var id: StringName = nest.place_id
 	var data := GameState.player
@@ -317,10 +330,18 @@ func _on_nest_open_requested(nest: NestScript) -> void:
 	_open_choice(text, [tr("COMMON.OK")])
 
 
-## A tecla de debug passa o tempo com o aluno aqui: os ninhos se redesenham.
+## A tecla de debug passa o tempo com o aluno aqui: os ninhos se redesenham e, se
+## a região fechou nesta virada, saem junto com a loja.
 func _on_game_events_day_advanced(_day: int) -> void:
+	var open := _region_open()
+	if not open and _shop_open():
+		shop_ui.close()
 	for child in get_children():
 		if child is NestScript:
+			if not open:
+				remove_child(child)
+				child.queue_free()
+				continue
 			child.set_full(NestSpawnerScript.is_full(GameState.player, child.place_id))
 
 
