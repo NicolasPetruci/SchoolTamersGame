@@ -4,6 +4,9 @@ extends Resource
 ## Conteúdo em data/npcs/<id>.tres, lido pelo ContentDB. As próximas stories só
 ## acrescentam dado: o hub cria os NPCs cujo `map_id` é o dele.
 
+const GradeMissionScript := preload("res://resources/npc/grade_mission_data.gd")
+const RewardScript := preload("res://resources/npc/friendship_reward_data.gd")
+
 ## Mapa da ilha-escola.
 const MAP_SCHOOL := &"school"
 
@@ -22,6 +25,12 @@ const MAP_SCHOOL := &"school"
 @export var ambition_affinities: Array[StudentData.Ambition] = []
 @export var ambition_aversions: Array[StudentData.Ambition] = []
 
+@export_group("Grau")
+## Uma missão por nível de partida e o que cada nível alcançado libera (6.3).
+## Nível sem missão: os pontos travam no limiar e a amizade para ali.
+@export var grade_missions: Array[GradeMissionScript] = []
+@export var friendship_rewards: Array[RewardScript] = []
+
 @export_group("Lugar")
 @export var map_id: StringName = MAP_SCHOOL
 ## Célula (coluna, linha); longe dos outros pontos de interação (ver PLACES).
@@ -34,3 +43,19 @@ const MAP_SCHOOL := &"school"
 @export var hair_color: Color = Color("#4a2e22")
 ## Traço marcante: &"horns" (chifres), &"glasses" (óculos) ou vazio.
 @export var mark: StringName = &""
+
+
+## A missão que sai do nível `level`; null se não há.
+func mission_at(level: int) -> GradeMissionScript:
+	for mission in grade_missions:
+		if mission != null and mission.level == level:
+			return mission
+	return null
+
+
+## A recompensa do nível alcançado `level`; null se não há.
+func reward_at(level: int) -> RewardScript:
+	for reward in friendship_rewards:
+		if reward != null and reward.level == level:
+			return reward
+	return null

@@ -38,31 +38,12 @@ const BAG_UI_SCENE := preload("res://scenes/bag_ui/bag_ui.tscn")
 const NotebookUiScript := preload("res://scenes/notebook/notebook_ui.gd")
 const ShopUiScript := preload("res://scenes/shop/shop_ui.gd")
 const LetterUiScript := preload("res://scenes/mail/letter_ui.gd")
-const NpcActorScript := preload("res://scenes/common/npc_actor.gd")
-const DialogueBoxScript := preload("res://scenes/dialogue/dialogue_box.gd")
+const NpcTalkFlowScript := preload("res://scenes/common/npc_talk_flow.gd")
+const SchoolLayout := preload("res://resources/school/school_layout.gd")
 
-## Tamanho da grade do hub (maior que o da região): os 12 pontos precisam ficar
-## a mais de 2 × INTERACT_DISTANCE uns dos outros, para o E de perto de um não
-## abrir outro. Os NPCs (célula no NpcData) seguem a mesma regra; o 18×18 dos
-## lugares não tinha célula livre para nenhum, por isso a grade é 20 (Story 6.1).
-const GRID_SIZE := 20
-
-## Célula (coluna, linha) de cada lugar: os 11 da escola e o cais. Sem sorteio:
-## o hub não usa o Dice.world.
-const PLACES := {
-	&"classrooms": Vector2i(1, 4),
-	&"incubators": Vector2i(5, 1),
-	&"stable": Vector2i(10, 1),
-	&"shop": Vector2i(15, 1),
-	&"courtyard": Vector2i(10, 8),
-	&"library": Vector2i(6, 10),
-	&"canteen": Vector2i(1, 10),
-	&"dorm": Vector2i(6, 16),
-	&"observatory": Vector2i(1, 16),
-	&"arenas": Vector2i(16, 8),
-	&"principal": Vector2i(13, 16),
-	&"dock": Vector2i(16, 13),
-}
+## Grade e células dos lugares (SchoolLayout, que o validador também lê).
+const GRID_SIZE := SchoolLayout.GRID_SIZE
+const PLACES := SchoolLayout.PLACES
 ## Onde o aluno aparece em relação à porta do lugar: uma célula à frente.
 const SPAWN_OFFSET := Vector2i(0, 1)
 
@@ -111,8 +92,8 @@ var _pending_arrival_level_up := false
 var _creature_choice: CreatureChoiceUiScript = null
 ## Carta dos pais aberta (Story 4.10, camada 12).
 var _letter_ui: LetterUiScript = null
-## Conversa com um NPC aberta (Story 6.1, camada 15).
-var _dialogue_box: DialogueBoxScript = null
+## Os NPCs do mapa: conversas e missões de grau (Stories 6.1 e 6.3).
+var _talk_flow: NpcTalkFlowScript
 ## Aviso antes de faltar que espera a vez na fila (texto vazio = nenhum) e o que fazer
 ## com a resposta. Vai à frente de tudo: é a resposta direta ao que o jogador acabou de pedir.
 var _pending_skip_text := ""
@@ -158,7 +139,7 @@ func _ready() -> void:
 	var arrival := GameState.travel_arrival
 	_place_player(SaveManager.pending_load_data != null, arrival)
 	## Só agora o jogador (ou o save carregado) está registrado.
-	_refresh_npc_bubbles()
+	_talk_flow.refresh()
 	GameState.travel_arrival = TravelArrivalScript.NONE
 	LessonService.ensure_schedule(GameState.player)
 	bag_ui = BAG_UI_SCENE.instantiate()
@@ -224,7 +205,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		bag_ui.toggle()
 	## Comandos de debug do dia (N), do período (P), do ovo (G) e do adorno (H):
 	## só no hub (o tempo não passa explorando), sem outro menu aberto nem escolha pendente.
-	if OS.is_debug_build() and GameState.player != null and not _traveling and not _lesson_flow.is_busy() \
+	if OS.is_debug_build() and GameState.player != null and not _traveling and not _flow_busy() \
 			and not _must_choose_creature() \
 			and get_tree().get_first_node_in_group(&"blocks_player_movement") == null \
 			and not OverworldUiScript.dialog_open(get_tree()):
@@ -271,55 +252,25 @@ func _spawn_places() -> void:
 		add_child(place)
 
 
-# --- NPCs (Story 6.1) ---
+# --- NPCs (Stories 6.1 e 6.3) ---
 
 func _spawn_npcs() -> void:
-	for npc in ContentDB.npcs():
-		if npc.map_id != NpcData.MAP_SCHOOL:
-			continue
-		var actor: StaticBody2D = NpcActorScript.new()
-		actor.setup(npc)
-		actor.position = cell_to_iso(npc.cell)
-		actor.z_index = int(actor.position.y)
-		actor.can_open = _can_open_place
-		actor.open_requested.connect(_on_npc_talk_requested.bind(npc.id))
-		add_child(actor)
+	_talk_flow = NpcTalkFlowScript.new()
+	_talk_flow.enter_combat = _enter_combat
+	_talk_flow.exit_combat = _exit_combat
+	_talk_flow.finished.connect(_on_lesson_flow_finished)
+	add_child(_talk_flow)
+	_talk_flow.setup(self, NpcData.MAP_SCHOOL, _can_open_place)
 
 
-func _refresh_npc_bubbles() -> void:
-	for child in get_children():
-		if child is NpcActorScript:
-			child.refresh_bubble()
-
-
-## Se a conversa vale pontos, a próxima do nível em rodízio; se não, o papo.
+## Conversa ou missão de grau (NpcTalkFlow).
 func _on_npc_talk_requested(id: StringName) -> void:
-	if not _can_open_place():
-		return
-	var npc := ContentDB.npc(id)
-	var level := Friendship.level_of(id)
-	var cue := DialogueCatalog.PAPO_CUE
-	if Friendship.can_earn(id):
-		cue = DialogueCatalog.cue_at(npc, level, Friendship.turn_of(id))
-	if cue.is_empty():
-		return
-	_dialogue_box = DialogueBoxScript.new()
-	add_child(_dialogue_box)
-	_dialogue_box.closed.connect(_on_dialogue_box_closed.bind(_dialogue_box))
-	_dialogue_box.mood_resolver = _answer_npc
-	_dialogue_box.open_conversation(npc, cue, DialogueContext.from_player(GameState.player, level))
+	_talk_flow.talk(id)
 
 
-## A resposta vale pontos; o retrato só recebe o sinal deles.
-func _answer_npc(id: StringName, tone: StringName) -> int:
-	return signi(Friendship.answer(ContentDB.npc(id), tone))
-
-
-func _on_dialogue_box_closed(box: DialogueBoxScript) -> void:
-	_dialogue_box = null
-	box.queue_free()
-	## A caixa ainda está na árvore dentro do `closed`.
-	_advance_queue.call_deferred()
+## Uma aula (ou o evento) ou uma conversa com NPC em andamento.
+func _flow_busy() -> bool:
+	return _lesson_flow.is_busy() or _talk_flow.is_busy()
 
 
 ## Uma das telas das estações (incubadora, estábulo ou loja) está aberta.
@@ -340,7 +291,7 @@ func _must_choose_creature() -> bool:
 ## Os lugares só abrem sem outro menu do mapa (bolsa, estações, diálogo, tela de
 ## slots), sem escolha de criatura pendente e antes de a viagem começar (revisão da 3.2).
 func _can_open_place() -> bool:
-	if _traveling or GameState.player == null or _lesson_flow.is_busy() or _must_choose_creature():
+	if _traveling or GameState.player == null or _flow_busy() or _must_choose_creature():
 		return false
 	if _station_ui_open() or _save_slots_open():
 		return false
@@ -354,7 +305,7 @@ func _can_open_place() -> bool:
 ## A bolsa só alterna com o mapa livre: sem viagem, estação, slots, diálogo,
 ## escolha pendente, transição de chegada ou outra tela que segure o avatar.
 func _can_toggle_bag() -> bool:
-	return not _traveling and not _lesson_flow.is_busy() and not _must_choose_creature() \
+	return not _traveling and not _flow_busy() and not _must_choose_creature() \
 			and not _station_ui_open() and not _save_slots_open() \
 			and OverworldUiScript.bag_toggle_allowed(get_tree())
 
@@ -364,7 +315,7 @@ func _can_toggle_bag() -> bool:
 func _can_open_notebook() -> bool:
 	if notebook_ui == null or notebook_ui.is_open() or GameState.player == null:
 		return false
-	if _traveling or _lesson_flow.is_busy() or _must_choose_creature():
+	if _traveling or _flow_busy() or _must_choose_creature():
 		return false
 	## Aviso, beat ou evento esperando na fila (inclusive o que reabre no fim do quadro): a
 	## fila abre primeiro, no próximo `_process`, e o Caderno não passa na frente.
@@ -589,7 +540,7 @@ func _show_pending_skip_warning() -> void:
 func _can_confirm_skip(index: int, expected_day: int, expected_period: int) -> bool:
 	if index != 1 or GameState.player == null or GameState.player.calendar == null:
 		return false
-	if _traveling or _lesson_flow.is_busy() or _must_choose_creature():
+	if _traveling or _flow_busy() or _must_choose_creature():
 		return false
 	return GameState.player.calendar.day == expected_day and GameState.player.calendar.period == expected_period
 
@@ -904,7 +855,7 @@ func _show_next_beat() -> void:
 ## diálogo, uma transição, outra tela que segure o avatar, uma aula rolando ou o
 ## banner de semana nova (o diálogo abriria por baixo dele, já aceitando Enter e Esc).
 func _overlay_blocked() -> bool:
-	return not _arrival_done or _traveling or _lesson_flow.is_busy() \
+	return not _arrival_done or _traveling or _flow_busy() \
 			or (is_instance_valid(_overworld_ui) and _overworld_ui.has_banner()) \
 			or OverworldUiScript.dialog_open(get_tree()) \
 			or get_tree().get_first_node_in_group(&"blocks_player_movement") != null \

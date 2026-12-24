@@ -199,7 +199,20 @@ static func _friendship_to_dict(state: FriendshipState) -> Dictionary:
 	var npcs := {}
 	for id: StringName in state.npcs:
 		var npc: NpcFriendshipState = state.npcs[id]
-		npcs[String(id)] = {"level": npc.level, "points": npc.points, "last_talk_day": npc.last_talk_day, "rotation": npc.rotation}
+		var entry := {"level": npc.level, "points": npc.points, "last_talk_day": npc.last_talk_day, "rotation": npc.rotation}
+		## Story 6.3: chaves opcionais, só quando há o que guardar.
+		if npc.mission_level > 0:
+			entry["mission_level"] = npc.mission_level
+			entry["mission_found"] = npc.mission_found
+			entry["mission_fight_day"] = npc.mission_fight_day
+		if not npc.pending_items.is_empty():
+			var items := {}
+			for item_id: StringName in npc.pending_items:
+				items[String(item_id)] = npc.pending_items[item_id]
+			entry["pending_items"] = items
+		if not npc.pending_skills.is_empty():
+			entry["pending_skills"] = _ids_to_strings(npc.pending_skills)
+		npcs[String(id)] = entry
 	return {"npcs": npcs, "period_day": state.period_day, "period": state.period, "period_talks": state.period_talks}
 
 
@@ -220,6 +233,10 @@ static func _friendship_from(d: Dictionary, calendar: CalendarState) -> Friendsh
 		var day := _int(raw.get("last_talk_day"), 0)
 		npc.last_talk_day = day if day >= 0 and day <= calendar.day else 0
 		npc.rotation = maxi(0, _int(raw.get("rotation"), 0))
+		var threshold := FriendshipRules.threshold_of(npc.level)
+		if threshold > 0:
+			npc.points = mini(npc.points, threshold)
+		_mission_from(npc, ContentDB.npc(id), raw, calendar)
 		state.npcs[id] = npc
 	var day := _int(d.get("period_day"), 0)
 	var period := _int(d.get("period"), -1)
@@ -229,6 +246,32 @@ static func _friendship_from(d: Dictionary, calendar: CalendarState) -> Friendsh
 		state.period = period
 		state.period_talks = maxi(0, _int(d.get("period_talks"), 0))
 	return state
+
+
+## Missão em andamento e recompensas guardadas. Missão que não existe mais (ou de
+## outro nível, ou sem o saldo travado) é esquecida; item ou habilidade que saiu
+## do conteúdo também.
+static func _mission_from(npc: NpcFriendshipState, data: NpcData, raw: Dictionary, calendar: CalendarState) -> void:
+	var threshold := FriendshipRules.threshold_of(npc.level)
+	var mission := data.mission_at(npc.level)
+	if _int(raw.get("mission_level"), 0) == npc.level and mission != null and threshold > 0 and npc.points >= threshold:
+		npc.mission_level = npc.level
+		var found: Variant = raw.get("mission_found")
+		npc.mission_found = found is bool and found
+		var day := _int(raw.get("mission_fight_day"), 0)
+		npc.mission_fight_day = day if day >= 0 and day <= calendar.day else 0
+	var items := _dict(raw.get("pending_items"))
+	for key in items:
+		var item_id := _id(key)
+		var amount := _int(items[key], 0)
+		if amount > 0 and ContentDB.has_item(item_id):
+			npc.pending_items[item_id] = amount
+	var skills: Variant = raw.get("pending_skills")
+	if skills is Array:
+		for value: Variant in skills:
+			var skill_id := _id(value)
+			if ContentDB.has_student_skill(skill_id) and not npc.pending_skills.has(skill_id):
+				npc.pending_skills.append(skill_id)
 
 
 # --- Criatura ---

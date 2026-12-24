@@ -48,3 +48,5 @@ signal egg_found(egg: EggState, source: StringName)
 ## Uma conversa valeu pontos (Story 6.2); `points` é o saldo novo (pode ser o
 ## mesmo de antes).
 signal friendship_points_changed(npc_id: StringName, points: int)
+## A missão de grau foi cumprida (Story 6.3).
+signal friendship_level_changed(npc_id: StringName, new_level: int)

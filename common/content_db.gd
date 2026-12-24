@@ -27,6 +27,8 @@ const EcosystemScript := preload("res://resources/region/ecosystem_data.gd")
 const EquipmentScript := preload("res://resources/equipment/equipment_data.gd")
 const RegionShopScript := preload("res://resources/region/region_shop_data.gd")
 const RegionMapScript := preload("res://resources/region/region_map_data.gd")
+const SchoolLayout := preload("res://resources/school/school_layout.gd")
+const MissionScript := preload("res://resources/npc/grade_mission_data.gd")
 const SPECIES_DIR := "res://data/species/"
 const REGIONS_DIR := "res://data/regions/"
 ## Chocagem de 1 a 10 dias (FR28); 0 = espécie sem ovo.
@@ -333,6 +335,12 @@ func validate_friendship(config: BalanceConfig) -> PackedStringArray:
 		errors.append("limite de conversas por periodo menor que 1")
 	if config.friendship_aversion_fade_level < 1 or config.friendship_aversion_fade_level > FriendshipRules.MAX_LEVEL:
 		errors.append("friendship_aversion_fade_level %d fora de 1..%d" % [config.friendship_aversion_fade_level, FriendshipRules.MAX_LEVEL])
+	if config.friendship_thresholds.size() != FriendshipRules.MAX_LEVEL - 1:
+		errors.append("friendship_thresholds com %d valores (use %d)" % [config.friendship_thresholds.size(), FriendshipRules.MAX_LEVEL - 1])
+	if config.friendship_thresholds.any(func(value: int) -> bool: return value < 1):
+		errors.append("friendship_thresholds com limiar menor que 1")
+	if config.friendship_shop_discount_percent < 0 or config.friendship_shop_discount_percent > 99:
+		errors.append("friendship_shop_discount_percent %d fora de 0..99" % config.friendship_shop_discount_percent)
 	return errors
 
 
@@ -350,6 +358,59 @@ func validate_npcs(dir: String) -> PackedStringArray:
 			if owners.has(line_id) and owners[line_id] != id:
 				errors.append("id de fala '%s' repetido nos NPCs '%s' e '%s'" % [line_id, owners[line_id], id])
 			owners[line_id] = id
+	var found: Array[NpcData] = []
+	for path in _resource_paths(dir):
+		var res := load(path)
+		if res is NpcData:
+			found.append(res)
+	errors.append_array(validate_npc_points(found))
+	return errors
+
+
+## Células dos NPCs e dos objetos de missão (Story 6.3): num mapa que existe,
+## onde se anda e longe de todo outro ponto de interação dele.
+func validate_npc_points(found: Array[NpcData]) -> PackedStringArray:
+	var errors := PackedStringArray()
+	var taken := {}  ## mapa -> Array de [célula, dono, é objeto]
+	var points: Array = []  ## [mapa, célula, dono, rótulo, é objeto]
+	for data in found:
+		points.append([data.map_id, data.cell, data.id, "NPC '%s'" % data.id, false])
+		for mission in data.grade_missions:
+			if mission != null and mission.kind == MissionScript.Kind.PEGAR:
+				points.append([mission.map_id, mission.cell, data.id, "objeto do nivel %d do NPC '%s'" % [mission.level, data.id], true])
+	for point: Array in points:
+		var map_id: StringName = point[0]
+		var cell: Vector2i = point[1]
+		var label: String = point[3]
+		if not taken.has(map_id):
+			var fixed: Array = []
+			if map_id == NpcData.MAP_SCHOOL:
+				for place: Vector2i in SchoolLayout.PLACES.values():
+					fixed.append([place, &"", false])
+			elif _regions.has(map_id):
+				var region: RegionMapData = _regions[map_id]
+				for place: Vector2i in region.places.values() + region.nests.values() + [region.return_cell]:
+					fixed.append([place, &"", false])
+			else:
+				errors.append("%s num mapa que nao existe: '%s'" % [label, map_id])
+				continue
+			taken[map_id] = fixed
+		var walkable := false
+		if map_id == NpcData.MAP_SCHOOL:
+			walkable = cell.x >= 0 and cell.y >= 0 and cell.x < SchoolLayout.GRID_SIZE and cell.y < SchoolLayout.GRID_SIZE
+		else:
+			walkable = (_regions[map_id] as RegionMapData).is_walkable(cell)
+		if not walkable:
+			errors.append("%s em celula fora do mapa ou onde nao se anda: %s" % [label, cell])
+		var is_object: bool = point[4]
+		for other: Array in taken[map_id]:
+			## Os objetos de um mesmo NPC são de níveis diferentes: nunca estão juntos.
+			if is_object and other[2] and other[1] == point[2]:
+				continue
+			if IsoGrid.to_world(cell.x, cell.y).distance_to(IsoGrid.to_world(other[0].x, other[0].y)) <= SchoolLayout.MIN_POINT_DISTANCE:
+				errors.append("%s perto demais de outro ponto: %s e %s" % [label, cell, other[0]])
+				break
+		taken[map_id].append([cell, point[2], is_object])
 	return errors
 
 
@@ -374,7 +435,91 @@ func validate_npc(id: String, data: NpcData) -> PackedStringArray:
 		errors.append("NPC '%s' sem dialogo" % id)
 	else:
 		errors.append_array(DialogueCatalog.validate_dialogue(StringName(id), data.dialogue))
+	errors.append_array(_mission_errors(id, data))
+	errors.append_array(_reward_errors(id, data))
 	return errors
+
+
+## Missões de grau (Story 6.3): nível, o que cada tipo pede e as falas.
+func _mission_errors(id: String, data: NpcData) -> PackedStringArray:
+	var errors := PackedStringArray()
+	var levels := {}
+	for mission in data.grade_missions:
+		if mission == null:
+			errors.append("NPC '%s' com missao vazia" % id)
+			continue
+		var where := "NPC '%s', missao do nivel %d" % [id, mission.level]
+		if mission.level < 1 or mission.level >= FriendshipRules.MAX_LEVEL:
+			errors.append("%s: nivel fora de 1..%d" % [where, FriendshipRules.MAX_LEVEL - 1])
+		if levels.has(mission.level):
+			errors.append("%s: nivel repetido" % where)
+		levels[mission.level] = true
+		if mission.summary_key.strip_edges().is_empty():
+			errors.append("%s: sem summary_key" % where)
+		match mission.kind:
+			MissionScript.Kind.PRESENTE:
+				errors.append_array(_amount_errors(where, mission.item_id, mission.amount))
+			MissionScript.Kind.PEGAR:
+				if mission.object_name_key.strip_edges().is_empty():
+					errors.append("%s: sem object_name_key" % where)
+			MissionScript.Kind.LUTAR:
+				if not _species.has(mission.species_id):
+					errors.append("%s: especie '%s' nao existe" % [where, mission.species_id])
+				if mission.species_level < 1:
+					errors.append("%s: nivel da especie menor que 1" % where)
+				if mission.team_size < 1 or mission.team_size > BalanceConfig.current().max_wild_enemies:
+					errors.append("%s: time de %d fora de 1..%d" % [where, mission.team_size, BalanceConfig.current().max_wild_enemies])
+			MissionScript.Kind.TEMPO:
+				pass
+			_:
+				errors.append("%s: tipo %d desconhecido" % [where, mission.kind])
+	if data.dialogue == null:
+		return errors
+	for level: int in levels:
+		for stage in DialogueCatalog.MISSION_STAGES:
+			var cue := DialogueCatalog.mission_cue(level, stage)
+			if not data.dialogue.cues.has(cue):
+				errors.append("dialogo de '%s' sem o cue ~ %s da missao" % [id, cue])
+	for level in DialogueCatalog.mission_levels(data.dialogue):
+		if not levels.has(level):
+			errors.append("dialogo de '%s' com cues g%d_ sem missao no nivel %d" % [id, level, level])
+	return errors
+
+
+## Recompensas: nível alcançável, itens, habilidade e serviço conhecidos.
+func _reward_errors(id: String, data: NpcData) -> PackedStringArray:
+	var errors := PackedStringArray()
+	var levels := {}
+	for reward in data.friendship_rewards:
+		if reward == null:
+			errors.append("NPC '%s' com recompensa vazia" % id)
+			continue
+		var where := "NPC '%s', recompensa do nivel %d" % [id, reward.level]
+		if reward.level < 2 or reward.level > FriendshipRules.MAX_LEVEL:
+			errors.append("%s: nivel fora de 2..%d" % [where, FriendshipRules.MAX_LEVEL])
+		elif data.mission_at(reward.level - 1) == null:
+			errors.append("%s: sem a missao do nivel %d, nunca e' alcancada" % [where, reward.level - 1])
+		if levels.has(reward.level):
+			errors.append("%s: nivel repetido" % where)
+		levels[reward.level] = true
+		if reward.description_key.strip_edges().is_empty():
+			errors.append("%s: sem description_key" % where)
+		for key in reward.items:
+			errors.append_array(_amount_errors(where, StringName(key), int(reward.items[key])))
+		if reward.skill_id != &"" and not _skills.has(reward.skill_id):
+			errors.append("%s: habilidade '%s' nao existe" % [where, reward.skill_id])
+		if reward.service_id != &"" and not FriendshipRules.SERVICES.has(reward.service_id):
+			errors.append("%s: servico '%s' desconhecido" % [where, reward.service_id])
+	return errors
+
+
+func _amount_errors(where: String, item_id: StringName, amount: int) -> PackedStringArray:
+	if not has_item(item_id):
+		return PackedStringArray(["%s: item '%s' nao existe" % [where, item_id]])
+	var limit: int = item(item_id).max_stack
+	if amount < 1 or amount > limit:
+		return PackedStringArray(["%s: quantidade %d de '%s' fora de 1..%d" % [where, amount, item_id, limit]])
+	return PackedStringArray()
 
 
 ## Sem repetição numa lista e sem a mesma coisa como afinidade e aversão.
