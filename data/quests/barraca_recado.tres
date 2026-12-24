@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://resources/quest/quest_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"barraca_recado"
+region_id = &"litoral"
+giver_id = &"stall"
+kind = 6
+reward_coins = 210
+reward_items = {
+&"agua_de_coco": 2
+}
+talk_targets = Array[StringName]([&"fisher", &"resident", &"boy"])
+talk_line_keys = Array[String](["QUEST.BARRACA_RECADO.FISHER", "QUEST.BARRACA_RECADO.RESIDENT", "QUEST.BARRACA_RECADO.BOY"])
+title_key = "QUEST.BARRACA_RECADO.TITLE"
+offer_key = "QUEST.BARRACA_RECADO.OFFER"
+objective_key = "QUEST.BARRACA_RECADO.OBJECTIVE"
+reminder_key = "QUEST.BARRACA_RECADO.REMINDER"
+done_key = "QUEST.BARRACA_RECADO.DONE"

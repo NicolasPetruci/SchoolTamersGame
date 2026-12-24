@@ -20,6 +20,7 @@ extends Node
 ##     .tres da pasta ficam de fora do registro)
 ##   NPCs (Story 6.1):              res://data/npcs/     → NpcData (as conversas
 ##     ficam em res://data/dialogue/npcs/<id>.dialogue)
+##   missões (Story 6.4):           res://data/quests/   → QuestData
 ##
 ## Sem class_name de propósito: o nome do autoload já é global.
 
@@ -45,6 +46,7 @@ const STORY_BEATS_DIR := "res://data/story/beats/"
 const LESSONS_DIR := "res://data/lessons/"
 const SCHOOL_EVENTS_DIR := "res://data/school_events/"
 const NPCS_DIR := "res://data/npcs/"
+const QUESTS_DIR := "res://data/quests/"
 ## Dados reais do jogo (nunca 1d3): dado de dano de skill.
 const VALID_DICE: Array[int] = [2, 4, 6, 8, 10, 12, 20]
 ## snake_case ASCII: começa com letra, só minúsculas, dígitos e "_".
@@ -64,6 +66,9 @@ var _lessons: Dictionary = {}  ## StringName -> LessonData
 var _school_events: Dictionary = {}  ## StringName -> SchoolEventData
 var _regions: Dictionary = {}  ## StringName -> RegionMapData
 var _npcs: Dictionary = {}  ## StringName -> NpcData
+var _quests: Dictionary = {}  ## StringName -> QuestData
+## As missões em ordem de id; refeita quando o registro muda (os eventos consultam).
+var _quest_list: Array[QuestData] = []
 ## As regiões em ordem de id, montadas no load: a fila do hub consulta por quadro
 ## e não pode alocar e ordenar a cada vez.
 var _region_list: Array[RegionMapData] = []
@@ -90,6 +95,10 @@ func load_all() -> void:
 	_school_events = _load_kind(SCHOOL_EVENTS_DIR, "SchoolEventData")
 	_regions = _load_kind(REGIONS_DIR, "RegionMapData")
 	_npcs = _load_kind(NPCS_DIR, "NpcData")
+	_quests = _load_kind(QUESTS_DIR, "QuestData")
+	_quest_list = []
+	for id in _sorted_ids(_quests):
+		_quest_list.append(_quests[id])
 	_region_list = []
 	for id in _sorted_ids(_regions):
 		_region_list.append(_regions[id])
@@ -291,6 +300,22 @@ func npcs() -> Array[NpcData]:
 	return result
 
 
+# --- Missões (Story 6.4) ---
+
+## Missão pelo id. Id desconhecido: null com erro no log.
+func quest(id: StringName) -> QuestData:
+	return _lookup(_quests, id, "Missao")
+
+
+func has_quest(id: StringName) -> bool:
+	return _quests.has(id)
+
+
+## Todas as missões, em ordem de id. A lista é do registro: não alterar.
+func quests() -> Array[QuestData]:
+	return _quest_list
+
+
 # --- Validação ---
 
 ## Erros do conteúdo. Sem `dir`: valida as pastas (espécies, raças, classes,
@@ -320,6 +345,7 @@ func validate(dir: String = "") -> PackedStringArray:
 	errors.append_array(validate_region_shops(REGIONS_DIR))
 	errors.append_array(validate_regions(REGIONS_DIR))
 	errors.append_array(validate_npcs(NPCS_DIR))
+	errors.append_array(validate_quests(QUESTS_DIR))
 	errors.append_array(validate_friendship(BalanceConfig.current()))
 	return errors
 
@@ -411,6 +437,145 @@ func validate_npc_points(found: Array[NpcData]) -> PackedStringArray:
 				errors.append("%s perto demais de outro ponto: %s e %s" % [label, cell, other[0]])
 				break
 		taken[map_id].append([cell, point[2], is_object])
+	return errors
+
+
+## Missões de `dir` (Story 6.4): cada uma (validate_quest) e, juntas, as
+## exigências entre elas.
+func validate_quests(dir: String) -> PackedStringArray:
+	var errors := validate_kind(dir, "QuestData")
+	var found := {}  ## StringName -> QuestData
+	for path in _resource_paths(dir):
+		var res := load(path)
+		if res is QuestData:
+			found[StringName(_id_of(path))] = res
+	for id: StringName in found:
+		errors.append_array(validate_quest(found[id]))
+	errors.append_array(validate_quest_requirements(found))
+	return errors
+
+
+## Missão exigida que não existe, a própria missão ou um ciclo.
+func validate_quest_requirements(found: Dictionary) -> PackedStringArray:
+	var errors := PackedStringArray()
+	for id: StringName in found:
+		for required: StringName in found[id].requires:
+			if not found.has(required):
+				errors.append("missao '%s' exige '%s', que nao existe" % [id, required])
+		var seen := {}
+		var stack: Array = Array(found[id].requires)
+		while not stack.is_empty():
+			var current: StringName = stack.pop_back()
+			if current == id:
+				errors.append("missao '%s' esta' num ciclo de exigencias" % id)
+				break
+			if seen.has(current) or not found.has(current):
+				continue
+			seen[current] = true
+			stack.append_array(found[current].requires)
+	return errors
+
+
+## Uma missão: região, quem dá, recompensa, objetivo, indenização e textos.
+func validate_quest(data: QuestData) -> PackedStringArray:
+	var errors := PackedStringArray()
+	var where := "missao '%s'" % data.id
+	var map: RegionMapData = _regions.get(data.region_id)
+	if map == null:
+		errors.append("%s: regiao '%s' nao existe" % [where, data.region_id])
+		return errors
+	if not _is_quest_person(data.giver_id, map):
+		errors.append("%s: quem da' ('%s') nao esta' na regiao" % [where, data.giver_id])
+	## Recompensa maior que a mesada, ou em itens ou ovo (FR50).
+	if data.reward_coins <= BalanceConfig.current().monthly_allowance and data.reward_items.is_empty() and data.reward_egg == &"":
+		errors.append("%s: recompensa nao passa da mesada e nao tem item nem ovo" % where)
+	if data.reward_coins < 0:
+		errors.append("%s: recompensa negativa" % where)
+	for key in data.reward_items:
+		errors.append_array(_amount_errors(where, StringName(key), int(data.reward_items[key])))
+	if data.reward_egg != &"" and (not _species.has(data.reward_egg) or _species[data.reward_egg].hatch_days <= 0):
+		errors.append("%s: ovo da especie '%s', que nao existe ou nao choca" % [where, data.reward_egg])
+	if data.deadline_days < 0:
+		errors.append("%s: prazo negativo" % where)
+	if data.indemnity < 0 or (data.indemnity > 0 and not data.can_fail()):
+		errors.append("%s: indenizacao so' em missao que pode falhar, e nunca negativa" % where)
+	if data.amount < 1:
+		errors.append("%s: quantidade menor que 1" % where)
+	match data.kind:
+		QuestData.Kind.DEFEAT:
+			if data.species_id != &"" and not _species.has(data.species_id):
+				errors.append("%s: especie '%s' nao existe" % [where, data.species_id])
+		QuestData.Kind.DELIVER:
+			errors.append_array(_amount_errors(where, data.item_id, data.amount))
+		QuestData.Kind.ESCORT, QuestData.Kind.PLACE:
+			if not map.is_walkable(data.cell):
+				errors.append("%s: celula %s onde nao se anda" % [where, data.cell])
+			elif not _is_reachable(map, data.cell):
+				errors.append("%s: celula %s sem caminho desde a chegada" % [where, data.cell])
+			if data.radius < 0:
+				errors.append("%s: raio negativo" % where)
+			if data.kind == QuestData.Kind.ESCORT:
+				errors.append_array(_quest_text_errors(where, [data.companion_name_key]))
+		QuestData.Kind.QUIZ:
+			if data.questions.is_empty() or data.min_correct < 1 or data.min_correct > data.questions.size():
+				errors.append("%s: minimo de acertos %d para %d perguntas" % [where, data.min_correct, data.questions.size()])
+			for question: Dictionary in data.questions:
+				var answers: Array = question.get("answers", [])
+				if answers.size() != QuestData.ANSWERS_PER_QUESTION:
+					errors.append("%s: pergunta sem %d respostas" % [where, QuestData.ANSWERS_PER_QUESTION])
+				errors.append_array(_quest_text_errors(where, [str(question.get("question", ""))] + answers))
+		QuestData.Kind.TALK:
+			if data.talk_targets.is_empty() or data.talk_targets.size() != data.talk_line_keys.size():
+				errors.append("%s: falar pede uma fala por pessoa" % where)
+			for i in data.talk_targets.size():
+				var target := data.talk_targets[i]
+				if not _is_quest_person(target, map) or target == data.giver_id or data.talk_targets.find(target) != i:
+					errors.append("%s: pessoa '%s' repetida, fora da regiao ou quem deu" % [where, target])
+			errors.append_array(_quest_text_errors(where, data.talk_line_keys))
+		QuestData.Kind.NEST:
+			if map.nests.is_empty():
+				errors.append("%s: regiao sem ninho" % where)
+		_:
+			errors.append("%s: tipo %d desconhecido" % [where, data.kind])
+	var texts := [data.title_key, data.offer_key, data.objective_key, data.reminder_key, data.done_key]
+	if data.can_fail():
+		texts.append(data.fail_key)
+	errors.append_array(_quest_text_errors(where, texts))
+	return errors
+
+
+## Morador do mapa (a ponte é uma placa, não gente) ou NPC daquela região.
+func _is_quest_person(id: StringName, map: RegionMapData) -> bool:
+	if _npcs.has(id):
+		return (_npcs[id] as NpcData).map_id == map.id
+	return map.places.has(id) and id != &"bridge" and id != &"dock_return"
+
+
+## Há caminho a pé da chegada até a célula (4 direções).
+func _is_reachable(map: RegionMapData, target: Vector2i) -> bool:
+	var seen := {map.arrival_cell: true}
+	var open: Array[Vector2i] = [map.arrival_cell]
+	while not open.is_empty():
+		var cell: Vector2i = open.pop_back()
+		if cell == target:
+			return true
+		for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var next := cell + step
+			if not seen.has(next) and map.is_walkable(next):
+				seen[next] = true
+				open.append(next)
+	return false
+
+
+## Chave preenchida e presente no texto em português.
+func _quest_text_errors(where: String, keys: Array) -> PackedStringArray:
+	var errors := PackedStringArray()
+	var translation := TranslationServer.get_translation_object("pt_BR")
+	for key: String in keys:
+		if key.strip_edges().is_empty():
+			errors.append("%s: chave de texto vazia" % where)
+		elif translation != null and String(translation.get_message(key)).is_empty():
+			errors.append("%s: texto '%s' nao existe no ui.csv" % [where, key])
 	return errors
 
 
@@ -752,7 +917,7 @@ func validate_kind(dir: String, type_name: String) -> PackedStringArray:
 		if not _is_type(res, type_name):
 			errors.append("'%s' nao e' %s (%s)" % [path, _kind_label(type_name), type_name])
 			continue
-		if (res is RaceData or res is StudentClassData or res is StudentSkillData or res is ItemData or res is StoryBeatData or res is LessonData or res is SchoolEventData or res is NpcData) and res.id != StringName(id):
+		if (res is RaceData or res is StudentClassData or res is StudentSkillData or res is ItemData or res is StoryBeatData or res is LessonData or res is SchoolEventData or res is NpcData or res is QuestData) and res.id != StringName(id):
 			errors.append("'%s' tem id '%s' diferente do nome do arquivo" % [path, res.id])
 		if res is CreatureData and (res.hatch_days < 0 or res.hatch_days > MAX_HATCH_DAYS):
 			errors.append("especie '%s' com hatch_days %d fora de 0..%d" % [id, res.hatch_days, MAX_HATCH_DAYS])
@@ -1025,6 +1190,7 @@ static func _is_type(res: Resource, type_name: String) -> bool:
 		"SchoolEventData": return res is SchoolEventData
 		"RegionMapData": return res is RegionMapScript
 		"NpcData": return res is NpcData
+		"QuestData": return res is QuestData
 	return false
 
 
@@ -1040,6 +1206,7 @@ static func _kind_label(type_name: String) -> String:
 		"LessonData": return "uma aula"
 		"SchoolEventData": return "um evento da escola"
 		"NpcData": return "um NPC"
+		"QuestData": return "uma missao"
 	return "do tipo esperado"
 
 

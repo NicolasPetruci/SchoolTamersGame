@@ -4,6 +4,7 @@ extends "res://scenes/school/school_place.gd"
 ## `can_open`); quem decide o que falar é a região. Desenho provisório.
 
 const NpcFigure := preload("res://scenes/common/npc_figure.gd")
+const QuestMark := preload("res://scenes/common/quest_mark.gd")
 
 ## Chave do nome de cada um.
 const NAME_KEYS := {
@@ -29,22 +30,67 @@ const SKINS := {
 }
 const WOOD := Color("#7a5433")
 
+## Marca de missão (Story 6.4): Quests.Interaction, atualizada pelos sinais.
+var _mark := 0
+
+
+func _ready() -> void:
+	super._ready()
+	refresh_mark()
+
+
+func _enter_tree() -> void:
+	if not GameEvents.quest_state_changed.is_connected(_on_game_events_quest_state_changed):
+		GameEvents.quest_state_changed.connect(_on_game_events_quest_state_changed)
+		GameEvents.quest_progressed.connect(_on_game_events_quest_progressed)
+		GameEvents.inventory_changed.connect(refresh_mark)
+		GameEvents.day_advanced.connect(_on_game_events_quest_progressed)
+
+
+func _exit_tree() -> void:
+	if GameEvents.quest_state_changed.is_connected(_on_game_events_quest_state_changed):
+		GameEvents.quest_state_changed.disconnect(_on_game_events_quest_state_changed)
+		GameEvents.quest_progressed.disconnect(_on_game_events_quest_progressed)
+		GameEvents.inventory_changed.disconnect(refresh_mark)
+		GameEvents.day_advanced.disconnect(_on_game_events_quest_progressed)
+
+
+func quest_mark() -> int:
+	return _mark
+
+
+func refresh_mark() -> void:
+	var value := Quests.mark_for(place_id)
+	if value != _mark:
+		_mark = value
+		queue_redraw()
+
+
+func _on_game_events_quest_state_changed(_quest_id: StringName, _state: int) -> void:
+	refresh_mark()
+
+
+func _on_game_events_quest_progressed(_what: Variant) -> void:
+	refresh_mark()
+
 
 func _name_key() -> String:
 	return NAME_KEYS.get(place_id, "")
 
 
 func _draw() -> void:
+	var top := -58.0 if place_id != &"boy" else -50.0
 	match place_id:
 		&"stall":
 			_draw_stall()
-			_draw_plaque(-70.0)
+			top = -70.0
 		&"bridge":
 			_draw_barrier()
-			_draw_plaque(-52.0)
+			top = -52.0
 		_:
 			_draw_person()
-			_draw_plaque(-58.0 if place_id != &"boy" else -50.0)
+	_draw_plaque(top)
+	QuestMark.draw(self, Vector2(0, top - 17.0), _mark)
 
 
 func _draw_person() -> void:

@@ -32,7 +32,7 @@ const SCREEN_MARGIN := 40.0
 var _open := false
 var _built := false
 var _answered := false
-var _lesson: LessonData
+var _header_text := ""
 var _questions: Array[Dictionary] = []
 var _index := 0
 var _correct := 0
@@ -66,12 +66,21 @@ func _ready() -> void:
 func open(lesson: LessonData, rng: RandomNumberGenerator = null) -> void:
 	if _open or lesson == null:
 		return
-	if not _built:
-		_build_ui()
 	if rng == null:
 		rng = Dice.world
-	_lesson = lesson
-	_questions = LessonService.quiz(lesson, rng)
+	open_questions(tr("LESSON_UI.HEADER").format({"lesson": tr(lesson.name_key), "teacher": tr(lesson.teacher_key)}),
+			LessonService.quiz(lesson, rng))
+
+
+## Abre com perguntas já montadas ({"question", "answers", "right"}, chaves do
+## ui.csv): o questionário de missão (Story 6.4) usa a mesma tela da aula.
+func open_questions(header: String, questions: Array[Dictionary]) -> void:
+	if _open or questions.is_empty():
+		return
+	if not _built:
+		_build_ui()
+	_header_text = header
+	_questions = questions
 	_index = 0
 	_correct = 0
 	if is_inside_tree():
@@ -190,7 +199,7 @@ func _press_focused() -> void:
 func _show_question() -> void:
 	_answered = false
 	var current := _questions[_index]
-	_header.text = tr("LESSON_UI.HEADER").format({"lesson": tr(_lesson.name_key), "teacher": tr(_lesson.teacher_key)})
+	_header.text = _header_text
 	_counter.text = tr("LESSON_UI.QUESTION_COUNTER").format({"n": _index + 1, "total": _questions.size()})
 	_question.text = tr(current["question"])
 	for button in _answer_buttons:

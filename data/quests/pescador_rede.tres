@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://resources/quest/quest_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"pescador_rede"
+region_id = &"litoral"
+giver_id = &"fisher"
+kind = 0
+reward_coins = 250
+amount = 3
+title_key = "QUEST.PESCADOR_REDE.TITLE"
+offer_key = "QUEST.PESCADOR_REDE.OFFER"
+objective_key = "QUEST.PESCADOR_REDE.OBJECTIVE"
+reminder_key = "QUEST.PESCADOR_REDE.REMINDER"
+done_key = "QUEST.PESCADOR_REDE.DONE"

@@ -43,10 +43,15 @@ signal letter_received()
 ## Um mapa revelou a área (Story 5.1); a região tira a névoa na hora.
 signal area_revealed(area_id: StringName)
 ## Um ovo novo entrou na incubadora vindo de fora da escola (Story 5.3); `source`
-## é &"nest" (ninho), &"drop" (fêmea derrotada) ou &"shop" (barraca, Story 5.5).
+## é &"nest" (ninho), &"drop" (fêmea derrotada), &"shop" (barraca, Story 5.5) ou
+## &"quest" (recompensa de missão, Story 6.4).
 signal egg_found(egg: EggState, source: StringName)
 ## Uma conversa valeu pontos (Story 6.2); `points` é o saldo novo (pode ser o
 ## mesmo de antes).
 signal friendship_points_changed(npc_id: StringName, points: int)
 ## A missão de grau foi cumprida (Story 6.3).
 signal friendship_level_changed(npc_id: StringName, new_level: int)
+## Uma missão mudou de estado (Story 6.4); `state` é QuestState.State.
+signal quest_state_changed(quest_id: StringName, state: int)
+## O objetivo de uma missão ativa avançou (Story 6.4).
+signal quest_progressed(quest_id: StringName)

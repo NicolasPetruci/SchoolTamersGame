@@ -25,3 +25,5 @@ extends Resource
 @export var nests_taken: Dictionary = {}
 ## Amizades com os NPCs (Story 6.2). Save antigo abre vazio.
 @export var friendship: FriendshipState = FriendshipState.new()
+## Missões (Story 6.4): id -> QuestState. Missão fora daqui está disponível.
+@export var quests: Dictionary = {}

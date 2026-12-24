@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://resources/quest/quest_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"pescador_sede"
+region_id = &"litoral"
+giver_id = &"fisher"
+kind = 1
+deadline_days = 7
+reward_coins = 240
+indemnity = 60
+amount = 3
+item_id = &"agua_de_coco"
+title_key = "QUEST.PESCADOR_SEDE.TITLE"
+offer_key = "QUEST.PESCADOR_SEDE.OFFER"
+objective_key = "QUEST.PESCADOR_SEDE.OBJECTIVE"
+reminder_key = "QUEST.PESCADOR_SEDE.REMINDER"
+done_key = "QUEST.PESCADOR_SEDE.DONE"
+fail_key = "QUEST.PESCADOR_SEDE.FAIL"

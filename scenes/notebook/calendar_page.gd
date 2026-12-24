@@ -11,6 +11,8 @@ extends Control
 ## advertências, punição e a região que fecha, Story 5.7). Direita: o último dia da
 ## região (na semana dele), as aulas da semana em ordem, o evento e os beats já
 ## disparados. Beats futuros ficam em segredo (decisão do Project Lead). Sem estado novo.
+## Story 6.4: a missão aceita (ou recusada) a 7 dias ou menos de expirar ganha uma
+## linha no alto da direita e uma marca na noite do último dia, se ele é desta semana.
 
 const CalendarStripScript := preload("res://scenes/hud/calendar_strip.gd")
 const RegionScheduleScript := preload("res://systems/exploration/region_schedule.gd")
@@ -33,6 +35,9 @@ const MARK_NOW := "▸"
 const MARK_EVENT := "+"
 const MARK_BEAT := "*"
 const MARK_MANDATORY := "!"
+const MARK_QUEST := "◆"
+## A partir de quantos dias (contando hoje) a missão aparece.
+const QUEST_WARNING_DAYS := 7
 
 var _data: PlayerData
 var _left_rect := Rect2()
@@ -279,6 +284,7 @@ func _apply() -> void:
 	var beats := _beats_of_week(calendar, first_day)
 	var event := calendar.week_event
 	var event_here := event != null and CalendarRules.week_of(event.day) == week
+	var expiring := _expiring_quests(calendar.day)
 	for weekday in CalendarRules.DAYS_PER_WEEK:
 		var day := first_day + weekday
 		for period in CalendarRules.PERIOD_COUNT:
@@ -295,6 +301,8 @@ func _apply() -> void:
 				if StoryRules.day_of(beat, calendar) == day and beat.period == period:
 					marks += MARK_BEAT
 					break
+			if period == CalendarState.Period.NOITE and expiring.any(func(item: Array) -> bool: return item[1] == day):
+				marks += MARK_QUEST
 			var text := line_one
 			if not marks.is_empty():
 				text += ("\n" if not line_one.is_empty() else "") + marks
@@ -317,8 +325,25 @@ func _apply() -> void:
 	_region.text = _region_text(calendar.day)
 	_region.visible = not _region.text.is_empty()
 
-	_build_right_rows(calendar, first_day, week, beats, event_here)
+	_build_right_rows(calendar, first_day, week, beats, event_here, expiring)
 	_place()
+
+
+## [missão, último dia] do que expira dentro da janela: as ativas e as que o aluno
+## ouviu e recusou, pela que acaba primeiro.
+func _expiring_quests(today: int) -> Array:
+	var found: Array = []
+	for quest in ContentDB.quests():
+		var entry := Quests.entry_of(quest.id, _data) if _data != null else null
+		if entry == null or not ContentDB.has_region(quest.region_id):
+			continue
+		if entry.state != QuestState.State.ACTIVE and (entry.state != QuestState.State.AVAILABLE or entry.heard == 0):
+			continue
+		var last := QuestRules.last_day(quest, entry, ContentDB.region(quest.region_id).last_open_day)
+		if last >= today and last - today < QUEST_WARNING_DAYS:
+			found.append([quest, last])
+	found.sort_custom(func(a: Array, b: Array) -> bool: return a[1] < b[1])
+	return found
 
 
 ## A região que fecha primeiro dentro da janela de aviso; sem nenhuma na janela, uma
@@ -379,7 +404,7 @@ func _row(day: int, period: int, text: String) -> String:
 
 
 ## A lista da direita: cada aula da semana, o evento e os beats já disparados.
-func _build_right_rows(calendar: CalendarState, first_day: int, week: int, beats: Array[StoryBeatData], event_here: bool) -> void:
+func _build_right_rows(calendar: CalendarState, first_day: int, week: int, beats: Array[StoryBeatData], event_here: bool, expiring: Array) -> void:
 	_row_texts = []
 	## O último dia da região vem no topo: a lista corta o que não cabe, por baixo.
 	for region in ContentDB.regions():
@@ -387,6 +412,11 @@ func _build_right_rows(calendar: CalendarState, first_day: int, week: int, beats
 			_row_texts.append(TranslationServer.translate("CALENDAR_PAGE.REGION_LAST_DAY").format({
 				"day": TranslationServer.translate("CALENDAR.WEEKDAY_%d" % CalendarRules.weekday_of(region.last_open_day)),
 				"region": TranslationServer.translate(region.name_key)}))
+	for item: Array in expiring:
+		var left: int = item[1] - calendar.day + 1
+		var key := "CALENDAR_PAGE.QUEST_ONE" if left == 1 else "CALENDAR_PAGE.QUEST_MANY"
+		_row_texts.append(TranslationServer.translate(key).format({
+			"title": TranslationServer.translate((item[0] as QuestData).title_key), "n": left}))
 	_row_texts.append(TranslationServer.translate("CALENDAR_PAGE.LESSONS"))
 	var lessons: Array[ScheduledLesson] = []
 	for lesson in calendar.lessons:
@@ -467,8 +497,8 @@ func _place() -> void:
 			var widest := 0.0
 			for text in line_one_texts:
 				widest = maxf(widest, font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, cfs).x)
-			## O "▸+*" da segunda linha também tem de caber.
-			widest = maxf(widest, font.get_string_size(MARK_NOW + MARK_EVENT + MARK_BEAT, HORIZONTAL_ALIGNMENT_LEFT, -1, cfs).x)
+			## O "▸+*◆" da segunda linha também tem de caber.
+			widest = maxf(widest, font.get_string_size(MARK_NOW + MARK_EVENT + MARK_BEAT + MARK_QUEST, HORIZONTAL_ALIGNMENT_LEFT, -1, cfs).x)
 			if widest + 4.0 <= col_w or cfs <= MIN_FONT_SIZE:
 				break
 			cfs -= 1

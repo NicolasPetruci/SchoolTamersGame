@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://resources/quest/quest_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"moradora_passeio"
+region_id = &"litoral"
+giver_id = &"resident"
+kind = 3
+reward_coins = 280
+indemnity = 100
+cell = Vector2i(4, 24)
+radius = 2
+companion_name_key = "QUEST.MORADORA_PASSEIO.COMPANION"
+title_key = "QUEST.MORADORA_PASSEIO.TITLE"
+offer_key = "QUEST.MORADORA_PASSEIO.OFFER"
+objective_key = "QUEST.MORADORA_PASSEIO.OBJECTIVE"
+reminder_key = "QUEST.MORADORA_PASSEIO.REMINDER"
+done_key = "QUEST.MORADORA_PASSEIO.DONE"
+fail_key = "QUEST.MORADORA_PASSEIO.FAIL"
