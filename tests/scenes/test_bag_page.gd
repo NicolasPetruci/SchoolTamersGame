@@ -392,3 +392,104 @@ func test_back_closes_the_map_details_without_using_it() -> void:
 	assert_bool(page.map_open()).is_false()
 	assert_array(_data.revealed_areas).is_empty()
 	assert_bool(page.handle_back()).is_false()
+
+
+# --- Pergaminho de Conhecimento (Story 7.4) ---
+
+const SCROLL := &"pergaminho_tubarao_alfa"
+
+
+## Uma criatura que aprende, uma que não paga nenhum ataque e o Pergaminho.
+func _open_scroll() -> CanvasLayer:
+	var able := _creature("Fagulha", 30, 30)
+	able.energia.mana = Stat.new(10)
+	var unable := _creature("Gota", 30, 30)
+	unable.vigor = Stat.new(1)
+	unable.energia.mana = Stat.new(0)
+	_data.inventory.add_creature(unable)
+	_data.inventory.add_creature(able)
+	_data.inventory.add_item(ContentDB.item(SCROLL), 1)
+	GameState.notebook_cursors["bag_pocket"] = 2
+	_open_page()
+	_page.content_buttons()[0].grab_focus()
+	_page.content_buttons()[0].pressed.emit()
+	return _page.teach_ui()
+
+
+func _press(action: StringName) -> void:
+	var event := InputEventAction.new()
+	event.action = action
+	event.pressed = true
+	get_viewport().push_input(event)
+
+
+func test_the_scroll_opens_the_choice_with_the_incompatible_one_disabled() -> void:
+	var ui := _open_scroll()
+	assert_bool(ui.is_open()).is_true()
+	assert_bool(_page.overlay_open()).is_true()
+	assert_str(ui.title_text()).is_equal("Pergaminho do Tubarão Alfa: quem vai aprender?")
+	assert_str(ui.detail_text()).contains("Tubarão Alfa")
+	assert_bool(ui.rows()[0].disabled).is_true()
+	assert_str(ui.rows()[0].text).contains("Não tem recurso máximo para pagar estes ataques.")
+	assert_bool(ui.rows()[1].has_focus()).is_true()
+	## Anel: a recusada fica fora, e o foco dá a volta entre a linha e o Fechar.
+	assert_object(ui.rows()[1].get_node(ui.rows()[1].focus_neighbor_bottom)).is_same(ui.back_button())
+	assert_object(ui.back_button().get_node(ui.back_button().focus_neighbor_bottom)).is_same(ui.rows()[1])
+
+
+func test_going_back_at_any_step_spends_nothing() -> void:
+	var ui := _open_scroll()
+	ui.pick(1)
+	assert_str(ui.title_text()).is_equal("Que ataque Fagulha vai aprender?")
+	assert_str(ui.rows()[0].text).contains("Mandíbula Abissal").contains("4 de Vigor").contains("dano 1d10") \
+			.contains("alcance 1").not_contains("em área")
+	assert_str(ui.rows()[1].text).contains("Maré Devoradora").contains("em área")
+	ui.pick(1)
+	assert_str(ui.message_text()).is_equal("Fagulha vai aprender Maré Devoradora. O Pergaminho será gasto.")
+	assert_bool(ui.back_button().has_focus()).is_true()
+	_press(&"ui_cancel")
+	assert_bool(ui.rows()[1].has_focus()).is_true()
+	_press(&"ui_cancel")
+	assert_bool(ui.rows()[1].has_focus()).is_true()
+	_press(&"ui_cancel")
+	assert_bool(ui.is_open()).is_false()
+	assert_int(_data.inventory.count_of(ContentDB.item(SCROLL))).is_equal(1)
+	assert_bool(_page.content_buttons()[0].has_focus()).is_true()
+
+
+func test_confirming_teaches_spends_and_reports_on_the_page() -> void:
+	var ui := _open_scroll()
+	ui.pick(1)
+	ui.pick(0)
+	ui.confirm_button().pressed.emit()
+	assert_bool(ui.is_open()).is_false()
+	assert_str(_page.result_text()).is_equal("Fagulha aprendeu Mandíbula Abissal.")
+	assert_int(_data.inventory.count_of(ContentDB.item(SCROLL))).is_equal(0)
+	assert_str(_page.empty_text()).is_equal("Bolso vazio.")
+	assert_bool(_page.pocket_buttons()[2].has_focus()).is_true()
+
+
+func test_with_six_attacks_the_player_picks_what_to_forget() -> void:
+	var ui := _open_scroll()
+	var creature := _data.inventory.tamed_creatures[1]
+	while creature.attacks.size() < CreatureData.MAX_ATTACKS:
+		var filler := AttackData.new()
+		filler.attack_name = "Extra %d" % creature.attacks.size()
+		creature.add_attack(filler)
+	ui.pick(1)
+	ui.pick(0)
+	assert_str(ui.title_text()).is_equal("Fagulha já tem 6 ataques. Qual vai esquecer?")
+	assert_int(ui.rows().size()).is_equal(6)
+	ui.pick(5)
+	assert_str(ui.message_text()).contains("vai esquecer Extra 5 e aprender Mandíbula Abissal")
+	ui.confirm_button().pressed.emit()
+	var names := creature.attacks.map(func(a: AttackData) -> String: return a.attack_name)
+	assert_array(names).contains(["Mandíbula Abissal"]).not_contains(["Extra 5"])
+	assert_int(creature.attacks.size()).is_equal(6)
+
+
+func test_closing_the_notebook_closes_the_scroll_screen() -> void:
+	var ui := _open_scroll()
+	_page.close_overlay()
+	assert_bool(ui.is_open()).is_false()
+	assert_int(_data.inventory.count_of(ContentDB.item(SCROLL))).is_equal(1)

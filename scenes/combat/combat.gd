@@ -2102,7 +2102,9 @@ func _show_attack_slot_menu(kind: AttackData.AttackKind) -> void:
 		if attack.kind == kind:
 			matching.append(attack)
 
-	for i in ATTACK_SLOT_COUNT:
+	## Com Pergaminho (Story 7.4) um tipo pode passar dos 4 slots: nenhum ataque
+	## fica de fora.
+	for i in maxi(ATTACK_SLOT_COUNT, matching.size()):
 		var slot_btn := Button.new()
 		if i < matching.size():
 			var attack := matching[i]

@@ -15,6 +15,7 @@ extends Control
 ## save) com chaves de texto, para não colidir com o cursor por aba do Caderno (chaves
 ## inteiras): "bag_pocket" (o bolso aberto) e "bag_cursor_N" (a linha do bolso N).
 ## Usar item fora do combate é a regra do `ItemUse` (sem cena); aqui só se lê e se chama.
+## Story 7.4: o Pergaminho de Conhecimento abre a tela de ensinar (ScrollTeachUi).
 ## Story 5.1: no bolso Chave, um mapa (KeyItemData.reveals_area) abre os detalhes com
 ## "Usar o mapa" (regra do `AreaMap`).
 
@@ -22,6 +23,8 @@ const RepertoireUI := preload("res://scenes/repertoire/repertoire_ui.gd")
 const CreatureSheet := preload("res://scenes/bag_ui/creature_sheet.gd")
 const PageStyle := preload("res://scenes/notebook/page_style.gd")
 const EquipmentScript := preload("res://resources/equipment/equipment_data.gd")
+const ScrollScript := preload("res://resources/knowledge_scroll/knowledge_scroll_data.gd")
+const ScrollTeachUi := preload("res://scenes/notebook/scroll_teach_ui.gd")
 
 enum Pocket { CREATURES, HEALING, GENERAL, KEY }
 
@@ -54,6 +57,7 @@ var _result_label: Label
 var _pocket_buttons: Array[Button] = []
 var _repertoire_button: Button
 var _repertoire_ui: CanvasLayer
+var _teach_ui: ScrollTeachUi
 ## Os botões focáveis do conteúdo (linhas e botões de pontos), na ordem.
 var _right_buttons: Array[Button] = []
 ## Quantos dos botões acima são linhas da lista (o cursor guarda só estas).
@@ -219,15 +223,26 @@ func repertoire_ui() -> CanvasLayer:
 	return _repertoire_ui
 
 
-## O repertório está aberto por cima: o Caderno ignora as teclas enquanto isso.
+func teach_ui() -> ScrollTeachUi:
+	return _teach_ui
+
+
+## O repertório ou a tela do Pergaminho está por cima: o Caderno ignora as teclas
+## enquanto isso.
 func overlay_open() -> bool:
-	return _repertoire_ui != null and is_instance_valid(_repertoire_ui) and _repertoire_ui.is_open()
+	return _repertoire_open() or (_teach_ui != null and _teach_ui.is_open())
 
 
-## Fecha o repertório por cima sem aplicar (o Caderno fechou).
+## Fecha o que está por cima sem aplicar (o Caderno fechou).
 func close_overlay() -> void:
-	if overlay_open():
+	if _repertoire_open():
 		_repertoire_ui.cancel()
+	if _teach_ui != null and _teach_ui.is_open():
+		_teach_ui.close()
+
+
+func _repertoire_open() -> bool:
+	return _repertoire_ui != null and is_instance_valid(_repertoire_ui) and _repertoire_ui.is_open()
 
 
 ## O foco do teclado está em algum controle desta página.
@@ -573,6 +588,10 @@ func _on_item_pressed(stack: ItemStackData) -> void:
 		_rebuild_right()
 		_focus_first_choice()
 		return
+	if stack.item is ScrollScript:
+		_info = ""
+		_open_teach(stack)
+		return
 	if AreaMap.area_of(stack.item) != &"":
 		_info = ""
 		_map_stack = stack
@@ -586,6 +605,31 @@ func _on_item_pressed(stack: ItemStackData) -> void:
 		_info += "\n" + tr("EQUIP.BAG_HINT")
 	var index := _pocket_stacks(_pocket).find(stack)
 	_rebuild_right_keeping_focus(index)
+
+
+func _open_teach(stack: ItemStackData) -> void:
+	if _teach_ui == null:
+		_teach_ui = ScrollTeachUi.new()
+		add_child(_teach_ui)
+		_teach_ui.learned.connect(func(message: String) -> void: _result = message)
+		_teach_ui.closed.connect(_on_teach_closed)
+	_teach_ui.open_for(_data if _data != null else GameState.player, stack.item)
+
+
+## Gasto o Pergaminho, a linha dele sumiu: a lista se refaz e o foco volta a ela
+## (ou à mais próxima).
+func _on_teach_closed() -> void:
+	if not is_visible_in_tree():
+		return
+	var index := _right_buttons.find(get_viewport().gui_get_focus_owner())
+	_style_pockets()
+	_rebuild_right()
+	if index < 0:
+		index = cursor_of_pocket(_pocket)
+	if _row_count > 0:
+		_right_buttons[clampi(index, 0, _row_count - 1)].grab_focus()
+	elif not _pocket_buttons.is_empty():
+		_pocket_buttons[_pocket].grab_focus()
 
 
 func _on_target_pressed(creature: CreatureData) -> void:

@@ -263,7 +263,7 @@ func test_validator_checks_adornments() -> void:
 # --- Itens da bolsa (Story 4.1: id para o save) ---
 
 func test_items_are_registered_by_id() -> void:
-	assert_array(ContentDB.item_ids()).is_equal([&"agua_de_coco", &"anel_da_mare", &"arpao_de_pesca", &"broquel_de_concha", &"cajado_de_coral", &"cha_de_ervas", &"cha_gelado", &"chave_antiga", &"colar_de_buzios", &"colete_de_couro_de_arraia", &"garras_de_coral", &"guizo_de_concha", &"item_generico", &"mapa_vila_allegria", &"pao_caseiro", &"peitoral_de_escamas", &"peixe_na_brasa", &"pocao_de_energia", &"pocao_de_vigor", &"pocao_pequena", &"prato_do_dia", &"sanduiche", &"suco_de_frutas", &"tocha", &"torta_da_mamae"])
+	assert_array(ContentDB.item_ids()).is_equal([&"agua_de_coco", &"anel_da_mare", &"arpao_de_pesca", &"broquel_de_concha", &"cajado_de_coral", &"cha_de_ervas", &"cha_gelado", &"chave_antiga", &"colar_de_buzios", &"colete_de_couro_de_arraia", &"garras_de_coral", &"guizo_de_concha", &"item_generico", &"mapa_vila_allegria", &"pao_caseiro", &"peitoral_de_escamas", &"peixe_na_brasa", &"pergaminho_tubarao_alfa", &"pocao_de_energia", &"pocao_de_vigor", &"pocao_pequena", &"prato_do_dia", &"sanduiche", &"suco_de_frutas", &"tocha", &"torta_da_mamae"])
 	assert_bool(ContentDB.item(&"pocao_pequena") is HealingItemData).is_true()
 	assert_bool(ContentDB.item(&"tocha") is KeyItemData).is_true()
 	assert_str(String(ContentDB.item(&"tocha").id)).is_equal("tocha")
