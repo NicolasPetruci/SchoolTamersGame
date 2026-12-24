@@ -44,6 +44,13 @@ static func _style_label(label: Label, style: Dictionary, fixed_size: int = 0) -
 		label.add_theme_font_size_override("font_size", int(style["body_size"]))
 
 
+## Na página do Caderno o texto comprido quebra, em vez de alargar a ficha para
+## fora do livro. Não vale para a grade de atributos, onde sumiria a largura.
+static func _wrap(label: Label, style: Dictionary) -> void:
+	if style.has("body_size"):
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+
 ## A ficha: nome, tipo, XP, estado (vida, vigor e energias), movimento, atributos, ataques,
 ## habilidade e passiva. `unit` só vem preenchida em combate, para os valores efetivos.
 static func build_detail(parent: VBoxContainer, creature: CreatureData, unit: CombatUnit, style: Dictionary = {}) -> void:
@@ -51,6 +58,7 @@ static func build_detail(parent: VBoxContainer, creature: CreatureData, unit: Co
 	header.text = _t("SHEET.HEADER").format({"name": creature.creature_name, "species": creature.species,
 		"level": creature.level, "max": CreatureData.MAX_LEVEL})
 	_style_label(header, style, 18)
+	_wrap(header, style)
 	parent.add_child(header)
 
 	var type_label := Label.new()
@@ -63,6 +71,7 @@ static func build_detail(parent: VBoxContainer, creature: CreatureData, unit: Co
 			type_names.append(_t("INCUBATOR.TYPE_%d" % t))
 		type_label.text = _t("SHEET.TYPE").format({"types": ", ".join(type_names)})
 	_style_label(type_label, style)
+	_wrap(type_label, style)
 	parent.add_child(type_label)
 
 	var xp_label := Label.new()
@@ -72,6 +81,7 @@ static func build_detail(parent: VBoxContainer, creature: CreatureData, unit: Co
 	else:
 		xp_label.text = _t("SHEET.XP_MAX")
 	_style_label(xp_label, style)
+	_wrap(xp_label, style)
 	parent.add_child(xp_label)
 
 	_add_section_header(parent, _t("SHEET.STATE"), style)
@@ -96,8 +106,7 @@ static func build_detail(parent: VBoxContainer, creature: CreatureData, unit: Co
 		dodges_text = effective_text(unit.effective_max_dodges(), creature.max_dodges)
 	combat_stats.text = _t("SHEET.STATS").format({"move": movement_text, "dodge": creature.dodge_class, "dodges": dodges_text})
 	_style_label(combat_stats, style)
-	if style.has("body_size"):
-		combat_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_wrap(combat_stats, style)
 	parent.add_child(combat_stats)
 
 	_add_section_header(parent, _t("SHEET.ATTRIBUTES"), style)
@@ -130,6 +139,7 @@ static func build_detail(parent: VBoxContainer, creature: CreatureData, unit: Co
 			attack_lbl.text = _t("SHEET.ATTACK_ROW").format({"name": attack.attack_name, "kind": kind_name,
 				"cost": cost_name(attack.cost_type), "amount": attack.cost_amount})
 			_style_label(attack_lbl, style)
+			_wrap(attack_lbl, style)
 			parent.add_child(attack_lbl)
 
 	if creature.special_ability != null:

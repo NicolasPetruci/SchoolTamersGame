@@ -31,6 +31,7 @@ const RegionShopScript := preload("res://resources/region/region_shop_data.gd")
 const RegionMapScript := preload("res://resources/region/region_map_data.gd")
 const SchoolLayout := preload("res://resources/school/school_layout.gd")
 const TrialScript := preload("res://resources/trial/trial_data.gd")
+const ScrollScript := preload("res://resources/knowledge_scroll/knowledge_scroll_data.gd")
 const MissionScript := preload("res://resources/npc/grade_mission_data.gd")
 const SPECIES_DIR := "res://data/species/"
 const REGIONS_DIR := "res://data/regions/"
@@ -1066,6 +1067,10 @@ func validate_kind(dir: String, type_name: String) -> PackedStringArray:
 			errors.append_array(_adornment_errors(id, res))
 		elif res is EquipmentScript:
 			errors.append_array(_equipment_errors(id, res))
+		elif res is ScrollScript:
+			## Story 7.4: o Pergaminho ensina os ataques de uma alfa que existe.
+			if not _species.has(res.alpha_species) or not _species[res.alpha_species].is_alpha:
+				errors.append("pergaminho '%s': '%s' nao e' uma especie alfa" % [id, res.alpha_species])
 		elif res is StoryBeatData:
 			errors.append_array(_beat_errors(id, res, known_beats))
 		elif res is LessonData:

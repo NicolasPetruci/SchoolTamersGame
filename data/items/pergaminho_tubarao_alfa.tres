@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="KnowledgeScrollData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://resources/knowledge_scroll/knowledge_scroll_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://tiles/book_01.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"pergaminho_tubarao_alfa"
+item_name = "Pergaminho do Tubarão Alfa"
+description = "Pergaminho de Conhecimento deixado pelo Tubarão Alfa. Ensina um ataque dele a uma criatura minha."
+icon = ExtResource("2")
+max_stack = 99
+alpha_species = &"tubarao_alfa"

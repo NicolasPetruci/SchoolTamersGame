@@ -28,6 +28,10 @@ static func format(roll: Dictionary) -> String:
 		&"trial_points":
 			## Story 7.2: a maestria da Provação, rolada no mapa.
 			return _t("ROLL.TRIAL_POINTS").format({"actor": actor, "natural": natural})
+		&"scroll_drop":
+			## Story 7.4: o Pergaminho da alfa, rolado no mapa.
+			var scroll_key := "ROLL.SCROLL_DROP" if outcome == &"scroll" else "ROLL.SCROLL_NONE"
+			return _t(scroll_key).format({"actor": actor, "natural": natural, "chance": roll.get("against", {}).get("value", 0)})
 		&"egg_drop":
 			## Story 5.3: a conta não diz o sexo de ninguém.
 			var egg_key := "ROLL.EGG_DROP" if outcome == &"egg" else "ROLL.EGG_NONE"

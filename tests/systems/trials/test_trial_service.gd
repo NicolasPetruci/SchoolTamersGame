@@ -177,3 +177,78 @@ func test_without_a_team_the_first_attempt_waits() -> void:
 	player.inventory.tamed_creatures.clear()
 	assert_bool(Service.awaits_first(player, _trial())).is_true()
 	assert_bool(Service.is_mandatory(player, _trial())).is_false()
+
+
+# --- Pergaminho (Story 7.4) ---
+
+## Uma seed cuja primeira rolagem de 1d100 cai dentro (ou fora) da chance.
+func _scroll_rng(wins: bool) -> RandomNumberGenerator:
+	var chance := BalanceConfig.current().trial_scroll_chance_percent
+	var rng := RandomNumberGenerator.new()
+	for s in range(1, 500):
+		rng.seed = s
+		if (rng.randi_range(1, 100) <= chance) == wins:
+			rng.seed = s
+			break
+	return rng
+
+
+func _fallen_alpha() -> Array[CreatureData]:
+	var team := Service.enemies(_trial())
+	team[0].vida.current_value = 0
+	return team
+
+
+func test_a_fallen_alpha_may_leave_its_scroll() -> void:
+	var player := _player()
+	var scroll := Service.scroll_of(_trial())
+	assert_str(String(scroll.id)).is_equal("pergaminho_tubarao_alfa")
+	var drop := Service.claim_scroll(player, _trial(), _fallen_alpha(), _scroll_rng(true))
+	assert_bool(drop["won"]).is_true()
+	assert_int(drop["rolled"]).is_between(1, drop["chance"])
+	assert_int(drop["chance"]).is_equal(50)
+	assert_int(player.inventory.count_of(scroll)).is_equal(1)
+	drop = Service.claim_scroll(player, _trial(), _fallen_alpha(), _scroll_rng(false))
+	assert_bool(drop["won"]).is_false()
+	assert_int(drop["rolled"]).is_between(drop["chance"] + 1, 100)
+	assert_int(player.inventory.count_of(scroll)).is_equal(1)
+
+
+func test_no_scroll_roll_with_the_alpha_standing() -> void:
+	var team := Service.enemies(_trial())
+	team[1].vida.current_value = 0
+	var player := _player()
+	assert_dict(Service.claim_scroll(player, _trial(), team, _scroll_rng(true))).is_empty()
+	assert_dict(Service.claim_scroll(player, _trial(), [] as Array[CreatureData], _scroll_rng(true))).is_empty()
+	assert_int(player.inventory.count_of(Service.scroll_of(_trial()))).is_equal(0)
+
+
+## Não se compra, não se pede aos pais nem vem de recompensa: só a alfa o dá.
+func test_the_scroll_comes_from_nowhere_else() -> void:
+	var id := &"pergaminho_tubarao_alfa"
+	assert_int(Shop.price_of(id)).is_equal(-1)
+	for region in ContentDB.regions():
+		if region.shop != null:
+			assert_int(Shop.price_of(id, region.shop)).is_equal(-1)
+	assert_bool(ParentsMail._requestable_ids().has(id)).is_false()
+	for npc in ContentDB.npcs():
+		for level in FriendshipRules.MAX_LEVEL + 1:
+			var reward := npc.reward_at(level)
+			if reward != null:
+				assert_bool(reward.items.has(id)).is_false()
+			var mission := npc.mission_at(level)
+			if mission != null:
+				assert_str(String(mission.item_id)).is_not_equal(String(id))
+	for quest in ContentDB.quests():
+		assert_str(String(quest.item_id)).is_not_equal(String(id))
+		assert_bool(quest.reward_items.has(id)).is_false()
+	for event in ContentDB.school_events():
+		assert_str(String(event.item_id)).is_not_equal(String(id))
+
+
+func test_validator_wants_a_scroll_of_an_existing_alpha() -> void:
+	var db: Node = auto_free(ContentDBScript.new())
+	db.load_all()
+	assert_array(db.validate_kind("res://data/items/", "ItemData")).is_empty()
+	var text := "\n".join(db.validate_kind("res://tests/fixtures/content/scrolls_bad/", "ItemData"))
+	assert_str(text).contains("pergaminho 'sem_especie'").contains("pergaminho 'especie_comum'")

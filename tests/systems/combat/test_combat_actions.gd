@@ -180,6 +180,20 @@ func test_area_fumble_spends_cost_and_ends_turn() -> void:
 	assert_object(state.current_unit).is_same(enemy)
 
 
+## Story 7.4: o ataque de área aprendido com o Pergaminho sai pelo caminho normal.
+func test_a_learned_area_attack_works_like_any_other() -> void:
+	var data := PlayerData.new()
+	data.inventory.add_creature(player.creature)
+	var item := ContentDB.item(&"pergaminho_tubarao_alfa")
+	data.inventory.add_item(item, 1)
+	assert_str(ScrollLearning.learn(data, item, player.creature, 1)).is_empty()
+	Dice.set_seed(_seed_for(&"normal"))
+	controller.submit(_cmd(&"area_attack", {"attack_index": 0}))
+	assert_int(player.creature.energia.mana.current_value).is_equal(6)
+	assert_int(enemy.creature.vida.current_value).is_less(30)
+	assert_bool(player.creature.is_alpha).is_false()
+
+
 func test_silenced_unit_cannot_use_area() -> void:
 	player.creature.attacks.assign([_attack(2, true, 2)])
 	player.active_negative_effect = {"kind": EffectCatalog.Kind.MUDEZ, "turns_left": 2, "magnitude": 0}

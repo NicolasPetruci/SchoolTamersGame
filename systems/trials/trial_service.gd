@@ -2,11 +2,12 @@ class_name TrialService
 extends RefCounted
 ## Regra da Provação (Story 7.1, FR57), sem UI e sem estado próprio: se o xamã
 ## pode oferecer (e quando, Story 7.3), quem ele põe em campo e o que sai do resultado, inclusive a
-## maestria (Story 7.2). A luta e as telas são da cena
+## maestria (Story 7.2) e o Pergaminho da alfa (7.4). A luta e as telas são da cena
 ## (scenes/common/trial_flow.gd); os gastos dos pontos, do TrialPoints.
 
 const TrialScript := preload("res://resources/trial/trial_data.gd")
 const RegionScheduleScript := preload("res://systems/exploration/region_schedule.gd")
+const ScrollScript := preload("res://resources/knowledge_scroll/knowledge_scroll_data.gd")
 
 ## Em que pé está a Provação para o jogador. É o único lugar que decide: o NPC,
 ## o Caderno, o hub e a vila perguntam aqui.
@@ -129,6 +130,38 @@ static func claim_mastery(player: PlayerData, trial: TrialScript, fought: Array[
 	state.mastered.append(trial.id)
 	state.points += rolled
 	return rolled
+
+
+## O Pergaminho de Conhecimento da alfa desta Provação; null se ela não tem um.
+static func scroll_of(trial: TrialScript) -> ScrollScript:
+	for id in ContentDB.item_ids():
+		var scroll := ContentDB.item(id) as ScrollScript
+		if scroll != null and trial != null and scroll.alpha_species == trial.alpha_species:
+			return scroll
+	return null
+
+
+## A rolagem do Pergaminho (Story 7.4, FR60): vale com a alfa caída, qualquer que
+## seja o resultado da luta. Ganho, o item entra na Bolsa aqui (sem limite de
+## pilha, como nas outras recompensas). `rng` nulo usa o Dice.world. Devolve
+## {rolled, chance, won}, ou vazio se não houve rolagem.
+static func claim_scroll(player: PlayerData, trial: TrialScript, fought: Array[CreatureData],
+		rng: RandomNumberGenerator = null) -> Dictionary:
+	var scroll := scroll_of(trial)
+	if scroll == null or player == null or player.inventory == null:
+		return {}
+	var fallen := fought.any(func(c: CreatureData) -> bool: return c != null and c.is_alpha and not c.is_alive())
+	if not fallen:
+		return {}
+	if rng == null:
+		rng = Dice.world
+	var chance := clampi(BalanceConfig.current().trial_scroll_chance_percent, 0, 100)
+	var rolled := rng.randi_range(1, 100)
+	var won := rolled <= chance
+	if won:
+		player.inventory.add_item(scroll, 1)
+		GameEvents.inventory_changed.emit()
+	return {"rolled": rolled, "chance": chance, "won": won}
 
 
 ## O time do xamã, criaturas novas: a alfa primeiro, depois os acompanhantes.

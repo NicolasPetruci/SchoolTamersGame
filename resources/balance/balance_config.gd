@@ -127,6 +127,9 @@ const SYNERGY_MAX := 3
 @export var trial_mastery_die: int = 20
 ## Preço de uma skill comprada com pontos de Provação (FR58).
 @export var skill_unlock_trial_points: int = 15
+## Chance (por cento, rolada em 1d100) de a alfa derrotada deixar um Pergaminho de
+## Conhecimento (FR60; [ASSUMPTION] de valor).
+@export_range(0, 100) var trial_scroll_chance_percent: int = 50
 
 @export_group("Ovos")
 ## Aluguel de uma incubadora (FR28; [ASSUMPTION] de valor), cobrado ao alugar

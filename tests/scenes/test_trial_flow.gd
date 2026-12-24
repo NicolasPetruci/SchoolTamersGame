@@ -202,6 +202,68 @@ func test_no_mastery_without_victory_or_with_a_shaman_creature_standing() -> voi
 		assert_int(_player.trials.points).is_equal(0)
 		assert_array(_player.trials.mastered).is_empty()
 		assert_str(_dialog(region).text()).not_contains("Maestria")
-		assert_object(region._talk_flow.trial_flow.roll_popup).is_null()
+		## Com a alfa caída há a rolagem do Pergaminho (7.4), e só ela.
+		var popup: CanvasLayer = region._talk_flow.trial_flow.roll_popup
+		if case[1]:
+			assert_int(popup.history.size()).is_equal(1)
+			assert_str(popup.history[0]).contains("1d100").not_contains("maestria")
+		else:
+			assert_object(popup).is_null()
 		await _press(region, 0)
 		region.free()
+
+
+## Seed do Dice.world cuja rolagem do Pergaminho dá o resultado pedido.
+func _seed_for_scroll(wins: bool, skip: int) -> void:
+	var chance := BalanceConfig.current().trial_scroll_chance_percent
+	for s in range(1, 500):
+		Dice.world.seed = s
+		for i in skip:
+			Dice.world.randi_range(1, BalanceConfig.current().trial_mastery_die)
+		if (Dice.world.randi_range(1, 100) <= chance) == wins:
+			Dice.world.seed = s
+			return
+
+
+func test_scroll_drops_with_the_alpha_down_even_if_the_trial_is_lost() -> void:
+	var trial := Service.trial_of(TOBIAS)
+	var item := ContentDB.item(&"pergaminho_tubarao_alfa")
+	for wins: bool in [true, false]:
+		_new_week()
+		var region := _region()
+		var combat := await _enter_the_trial(region)
+		for unit: CombatUnit in combat.state.units:
+			if unit.creature.is_alpha:
+				unit.creature.vida.current_value = 0
+		combat.outcome = CombatScript.Outcome.DERROTA
+		_seed_for_scroll(wins, 0)
+		combat.finished.emit(false)
+		await _frames(4)
+		assert_int(_player.inventory.count_of(item)).is_equal(1)
+		var expected := "Ganhei um Pergaminho!" if wins else "Sem Pergaminho."
+		assert_str(_dialog(region).text()).contains(tr(trial.lost_key)).contains(expected)
+		var popup: CanvasLayer = region._talk_flow.trial_flow.roll_popup
+		assert_int(popup.history.size()).is_equal(1)
+		assert_str(popup.history[0]).contains("Lia: 1d100 = ")
+		await _press(region, 0)
+		region.free()
+
+
+func test_mastery_and_scroll_are_rolled_one_after_the_other() -> void:
+	var region := _region()
+	var combat := await _enter_the_trial(region)
+	_fell_the_shaman_team(combat)
+	combat.outcome = CombatScript.Outcome.VITORIA
+	_seed_for_scroll(true, 1)
+	combat.finished.emit(true)
+	await _frames(4)
+	## Os dois prêmios já estão no estado antes das animações.
+	assert_int(_player.trials.points).is_greater(0)
+	assert_int(_player.inventory.count_of(ContentDB.item(&"pergaminho_tubarao_alfa"))).is_equal(1)
+	assert_str(_dialog(region).text()).contains("Maestria").contains("Ganhei um Pergaminho!")
+	var popup: CanvasLayer = region._talk_flow.trial_flow.roll_popup
+	assert_int(popup.history.size()).is_equal(1)
+	assert_str(popup.history[0]).contains("maestria")
+	await get_tree().create_timer(region._talk_flow.trial_flow.ROLL_SECONDS + 0.2).timeout
+	assert_int(popup.history.size()).is_equal(2)
+	assert_str(popup.history[0]).contains("Pergaminho")

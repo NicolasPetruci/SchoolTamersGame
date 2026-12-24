@@ -1,7 +1,7 @@
 extends Node
 ## A Provação no mapa (Story 7.1): a escolha ao falar com o xamã (ou a oferta
-## obrigatória da primeira vez, 7.3), a confirmação com as regras, o banner, a luta, a fala dele na volta e a rolagem dos pontos
-## da maestria (7.2). É filho do
+## obrigatória da primeira vez, 7.3), a confirmação com as regras, o banner, a luta, a fala dele na volta e as rolagens dos
+## pontos da maestria (7.2) e do Pergaminho (7.4). É filho do
 ## NpcTalkFlow, que segura o mapa até `done`. A regra é do TrialService.
 
 const OverworldUiScript := preload("res://scenes/common/overworld_ui.gd")
@@ -20,12 +20,12 @@ var _converse := Callable()
 var _done := Callable()
 ## O banner da luta que começou (para os testes).
 var banner: BannerScript
-## A rolagem dos pontos da última maestria; some sozinha (para os testes).
+## As rolagens da última luta (pontos e Pergaminho); somem sozinhas (para os testes).
 var roll_popup: DicePopupScript
 ## O time do xamã na luta em curso, para conferir a maestria.
 var _enemies: Array[CreatureData] = []
 
-## A rolagem dos pontos fica mais tempo que uma do combate, e no alto, sem cobrir
+## Cada rolagem fica mais tempo que uma do combate, e no alto, sem cobrir
 ## a fala do xamã.
 const ROLL_SECONDS := 3.0
 const ROLL_TOP := 8
@@ -122,29 +122,53 @@ func _configure_fight(combat: CanvasLayer) -> void:
 	combat.grants_creature_xp = true
 
 
-## A maestria entra no estado antes da animação: fechar o jogo no meio dela não
-## perde nem repete os pontos.
+## Maestria e Pergaminho entram no estado antes das animações: fechar o jogo no
+## meio delas não perde nem repete nada. O Pergaminho não pede vitória.
 func _on_fight_ended(won: bool) -> void:
 	var rolled := 0
 	if won:
 		rolled = TrialServiceScript.claim_mastery(GameState.player, _trial, _enemies)
+	var scroll := TrialServiceScript.claim_scroll(GameState.player, _trial, _enemies)
 	_enemies = [] as Array[CreatureData]
 	var text := _spoken(TrialServiceScript.result_key(_trial, won))
+	var rolls: Array[Dictionary] = []
+	## Os prêmios vão num bloco só: em 640×360 o diálogo não pode subir até o dado.
+	var prizes: Array[String] = []
 	if rolled > 0:
-		text += "\n\n" + tr("TRIAL.MASTERY").format({"roll": rolled, "total": TrialPoints.balance(GameState.player)})
-		_show_roll(rolled)
+		prizes.append(tr("TRIAL.MASTERY").format({"roll": rolled, "total": TrialPoints.balance(GameState.player)}))
+		rolls.append({"kind": &"trial_points", "natural": rolled})
+	if not scroll.is_empty():
+		var key := "TRIAL.SCROLL_WON" if scroll["won"] else "TRIAL.SCROLL_NONE"
+		prizes.append(tr(key).format({"roll": scroll["rolled"], "chance": scroll["chance"]}))
+		rolls.append({"kind": &"scroll_drop", "natural": scroll["rolled"], "against": {"value": scroll["chance"]},
+				"outcome": &"scroll" if scroll["won"] else &"none"})
+	if not rolls.is_empty():
+		text += "\n\n" + "\n".join(prizes)
+		_show_rolls(rolls)
 	OverworldUiScript.open_choice(_host, text, [tr("COMMON.OK")], _on_result_chosen)
 
 
-## O mesmo dado do combate, sem o log de rolagens.
-func _show_roll(rolled: int) -> void:
-	roll_popup = DicePopupScript.new()
-	add_child(roll_popup)
+## O mesmo dado do combate, sem o log de rolagens. Uma rolagem de cada vez, para
+## a segunda não apagar a primeira antes de ela ser lida.
+func _show_rolls(rolls: Array[Dictionary]) -> void:
 	var student := GameState.player.student
-	roll_popup.set_top(ROLL_TOP)
-	roll_popup.show_roll({"kind": &"trial_points", "natural": rolled,
-			"actor_name": student.student_name if student != null else GameState.player.player_name}, ROLL_SECONDS)
-	roll_popup.release()
+	var actor := student.student_name if student != null else GameState.player.player_name
+	for roll in rolls:
+		roll["actor_name"] = actor
+	var popup := DicePopupScript.new()
+	roll_popup = popup
+	add_child(popup)
+	popup.set_top(ROLL_TOP)
+	## Quem tem outra na fila fica um pouco mais, para não sumir antes da troca.
+	popup.show_roll(rolls[0], ROLL_SECONDS if rolls.size() == 1 else ROLL_SECONDS + 1.0)
+	## Sai da árvore quando a última sumir, e o botão do log nem aparece.
+	popup.release()
+	if rolls.size() == 1:
+		return
+	var queue := popup.create_tween()
+	for i in range(1, rolls.size()):
+		queue.tween_interval(ROLL_SECONDS)
+		queue.tween_callback(popup.show_roll.bind(rolls[i], ROLL_SECONDS))
 
 
 func _on_result_chosen(_index: int) -> void:

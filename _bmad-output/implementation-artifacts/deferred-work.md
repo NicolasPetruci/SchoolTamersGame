@@ -294,3 +294,8 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 
 - Na última semana da região, a fala de derrota do Xamã ainda diz "volte"; ao falar de novo, ele avisa que a ilha zarpa antes.
 - Em 640×360, a linha "último dia: Litoral da Vila Allegria" do Calendário é cortada com reticências.
+
+## Deferred from: Story 7.4 (2026-12-24)
+
+- `AttackData` não tem id: renomear um ataque da alfa, ou trocar o nome por chave de tradução (Story 10.7), apaga o ataque aprendido dos saves. Criar um id antes disso.
+- Submenu de ataques com 5 ou mais do mesmo tipo passa da largura da tela: resolver na 9.5.

@@ -395,7 +395,21 @@ static func creature_to_dict(c: CreatureData) -> Dictionary:
 	for key in ENERGY_KEYS:
 		d["energia"][key] = _stat_to_dict(c.energia.get(key))
 	_equipment_to_dict(d, c.equipment)
+	_attacks_to_dict(d, c)
 	return d
+
+
+## Chaves opcionais (Story 7.4), só para quem usou um Pergaminho: os ataques da
+## espécie vêm do conteúdo. Não sobe a versão do save.
+static func _attacks_to_dict(d: Dictionary, c: CreatureData) -> void:
+	var learned: Array = []
+	for attack in c.attacks:
+		if c.learned_attacks.has(attack.attack_name):
+			learned.append({"species": String(c.learned_attacks[attack.attack_name]), "attack": attack.attack_name})
+	if not learned.is_empty():
+		d["learned_attacks"] = learned
+	if not c.forgotten_attacks.is_empty():
+		d["forgotten_attacks"] = Array(c.forgotten_attacks)
 
 
 ## A espécie no nível salvo (crescimento e evolução da fábrica) e, por cima,
@@ -424,6 +438,7 @@ static func creature_from_dict(d: Dictionary, returned: Array[ItemData] = []) ->
 	c.birth_adornment_id = _id(d.get("birth_adornment_id"))
 	_reapply_birth_skill(c)
 	c.equipment = _equipment_from(d.get("equipment"), EquipmentServiceScript.slots_of(c), returned)
+	ScrollLearning.restore(c, _array(d.get("learned_attacks")), _array(d.get("forgotten_attacks")))
 	XpCurve.settle(c)
 	return c
 

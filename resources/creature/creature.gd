@@ -92,6 +92,12 @@ const MAX_ATTACKS := 6
 
 ## Ate 6 ataques de magia ou tecnica.
 @export var attacks: Array[AttackData] = []
+## Ataques vindos de um Pergaminho de Conhecimento (Story 7.4): nome do ataque ->
+## id da espécie alfa. O save guarda isto, não o ataque (ScrollLearning).
+@export var learned_attacks: Dictionary = {}
+## Nomes dos ataques da espécie que ela esqueceu para dar lugar a um aprendido:
+## sem a anotação, o load os devolveria.
+@export var forgotten_attacks: Array[String] = []
 
 ## A unica habilidade especial (efeito) da criatura.
 @export var special_ability: AbilityData

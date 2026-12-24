@@ -43,6 +43,7 @@ student_max_level = 15
 seized_creature_trial_points = 10
 trial_mastery_die = 20
 skill_unlock_trial_points = 15
+trial_scroll_chance_percent = 50
 incubator_rent_cost = 50
 adornment_price = 30
 starting_coins = 200
