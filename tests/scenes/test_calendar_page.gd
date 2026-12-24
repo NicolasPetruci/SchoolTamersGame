@@ -340,3 +340,31 @@ func test_trial_points_line_only_after_the_first_record() -> void:
 	_page.layout(Rect2(0, 0, 230, 250), Rect2(250, 0, 230, 250))
 	_page.refresh(player)
 	assert_str(_page.trial_points_line()).is_equal("Pontos de Provação: 13")
+
+
+func _trial_rows(player: PlayerData, day: int) -> Array:
+	player.calendar.day = day
+	_page.refresh(player)
+	## Sem aulas, o que vem antes do título das aulas (fora o último dia da região).
+	var rows: Array = _page.right_rows()
+	return rows.slice(0, rows.find("Aulas da semana")).filter(func(row: String) -> bool:
+		return not row.contains("último dia"))
+
+
+func test_trial_note_follows_the_week_and_the_region() -> void:
+	var player := PlayerData.new()
+	_page = auto_free(CalendarPageScript.new())
+	add_child(_page)
+	_page.layout(Rect2(20, 52, 300, 250), Rect2(340, 52, 300, 250))
+	assert_array(_trial_rows(player, 16)).is_empty()
+	player.calendar.fired_beats.append(&"provacao")
+	assert_array(_trial_rows(player, 17)).is_equal(["Provação: primeira tentativa", "esperando na Vila Allegria."])
+	player.trials.last_attempt_days = {&"vila_allegria": 17}
+	assert_array(_trial_rows(player, 21)).is_equal(["Nova tentativa: próxima semana"])
+	assert_array(_trial_rows(player, 22)).is_equal(["Provação: nova tentativa", "disponível na Vila Allegria"])
+	assert_array(_trial_rows(player, 106)).is_equal(["Provação: última chance.", "Não haverá outra."])
+	player.trials.last_attempt_days = {&"vila_allegria": 106}
+	assert_array(_trial_rows(player, 108)).is_equal(["Provação: a ilha vai partir", "sem outra tentativa."])
+	assert_array(_trial_rows(player, 113)).is_empty()
+	player.trials.mastered.append(&"vila_allegria")
+	assert_array(_trial_rows(player, 22)).is_empty()

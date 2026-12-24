@@ -12,6 +12,8 @@ func _player(points: int = 0) -> PlayerData:
 	player.student = StudentData.new()
 	player.student.learn_skill(&"ataque_rapido")
 	player.trials.points = points
+	## Beat da Provação visto (Story 7.3).
+	player.calendar.fired_beats.append(&"provacao")
 	return player
 
 

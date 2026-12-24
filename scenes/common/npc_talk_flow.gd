@@ -94,13 +94,28 @@ func talk(id: StringName) -> void:
 		_offer_trial(npc)
 
 
-## Quem não conduz Provação (ou não pode agora) vai direto para a conversa.
+## Quem não conduz Provação (ou o aluno não tem com o que lutar) vai direto para
+## a conversa. Na primeira vez não há escolha (Story 7.3).
 func _offer_trial(npc: NpcData) -> void:
+	var player := GameState.player
 	var trial := TrialServiceScript.trial_of(npc.id)
-	if TrialServiceScript.can_offer(GameState.player, trial):
+	var status := TrialServiceScript.status(player, trial)
+	if TrialServiceScript.is_mandatory(player, trial):
+		trial_flow.open_mandatory(npc, trial, enter_combat, exit_combat, _end)
+	elif TrialServiceScript.has_team(player) and (status == TrialServiceScript.Status.AVAILABLE
+			or status == TrialServiceScript.Status.WAIT_WEEK):
 		trial_flow.open(npc, trial, _quest_then_converse.bind(npc), enter_combat, exit_combat, _end)
 	else:
 		_quest_then_converse(npc)
+
+
+## Chegando ao mapa com a primeira tentativa por fazer, o xamã dele chama sozinho.
+func call_first_trial() -> void:
+	for npc in ContentDB.npcs():
+		if npc.map_id == _map_id \
+				and TrialServiceScript.is_mandatory(GameState.player, TrialServiceScript.trial_of(npc.id)):
+			talk(npc.id)
+			return
 
 
 func _quest_then_converse(npc: NpcData) -> void:

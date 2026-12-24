@@ -1198,3 +1198,20 @@ TRIAL.SHOP.CONFIRM,Confirmar,,
 TRIAL.SHOP.CLOSE,Fechar,,
 STABLE.SEIZED_RANSOM,"Resgatar confiscadas ({count}): {points} pontos cada, tenho {have}",,
 CALENDAR_PAGE.TRIAL_POINTS,Pontos de Provação: {points},,
+STORY.PROVACAO_TITLE,Dia de Provação,,
+STORY.PROVACAO_TEXT,O Xamã da Vila Allegria quer ver meu time encarar a maré.,,
+TRIAL.PLACE.VILA_ALLEGRIA,Vila Allegria,,
+TRIAL.TOBIAS.FIRST,A maré chamou! Hoje é dia de mergulho fundo!,,
+TRIAL.TOBIAS.RETRY,Nova maré! Papo na areia ou outro mergulho?,,
+TRIAL.TOBIAS.WAIT,A maré precisa encher de novo. Volte semana que vem!,,
+TRIAL.TOBIAS.LAST,A ilha zarpa antes da próxima maré. Boa viagem!,,
+TRIAL.WAITS,O Xamã me espera na {place}. Vou quando puder.,,
+CALENDAR_PAGE.TRIAL_FIRST,"Provação: primeira tentativa
+esperando na {place}.",,
+CALENDAR_PAGE.TRIAL_AGAIN,"Provação: nova tentativa
+disponível na {place}",,
+CALENDAR_PAGE.TRIAL_WAIT,Nova tentativa: próxima semana,,
+CALENDAR_PAGE.TRIAL_LAST,"Provação: última chance.
+Não haverá outra.",,
+CALENDAR_PAGE.TRIAL_NO_MORE,"Provação: a ilha vai partir
+sem outra tentativa.",,

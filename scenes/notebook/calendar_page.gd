@@ -13,9 +13,13 @@ extends Control
 ## disparados. Beats futuros ficam em segredo (decisão do Project Lead). Sem estado novo.
 ## Story 6.4: a missão aceita (ou recusada) a 7 dias ou menos de expirar ganha uma
 ## linha no alto da direita e uma marca na noite do último dia, se ele é desta semana.
+## Story 7.3: a Provação já anunciada e sem maestria ganha uma linha no alto da
+## direita, com o que dá para fazer (ou esperar).
 
 const CalendarStripScript := preload("res://scenes/hud/calendar_strip.gd")
 const RegionScheduleScript := preload("res://systems/exploration/region_schedule.gd")
+const TrialServiceScript := preload("res://systems/trials/trial_service.gd")
+const TrialScript := preload("res://resources/trial/trial_data.gd")
 
 ## Cores da DESIGN.md (as mesmas do Caderno). A aula é `#f7d98a`; o serpent-red nunca entra.
 const COLOR_PAPER := Color("#efe4c8")
@@ -376,6 +380,26 @@ func _region_text(day: int) -> String:
 	return ""
 
 
+## O que o Calendário anota da Provação; vazio antes do beat, com maestria ou
+## com a região fechada.
+func _trial_note(trial: TrialScript) -> String:
+	var key := ""
+	var last_week := TrialServiceScript.is_last_week(_data, trial)
+	match TrialServiceScript.status(_data, trial):
+		TrialServiceScript.Status.WAIT_WEEK:
+			key = "CALENDAR_PAGE.TRIAL_NO_MORE" if last_week else "CALENDAR_PAGE.TRIAL_WAIT"
+		TrialServiceScript.Status.AVAILABLE:
+			if last_week:
+				key = "CALENDAR_PAGE.TRIAL_LAST"
+			elif TrialServiceScript.last_attempt_day(_data, trial) == 0:
+				key = "CALENDAR_PAGE.TRIAL_FIRST"
+			else:
+				key = "CALENDAR_PAGE.TRIAL_AGAIN"
+	if key.is_empty():
+		return ""
+	return TranslationServer.translate(key).format({"place": TranslationServer.translate(trial.place_key)})
+
+
 ## ✓ assistida, ✗ faltada, nada se pendente; "!" na aula obrigatória da punição.
 func _state_mark(lesson: ScheduledLesson) -> String:
 	var mark := ""
@@ -423,6 +447,10 @@ func _build_right_rows(calendar: CalendarState, first_day: int, week: int, beats
 			_row_texts.append(TranslationServer.translate("CALENDAR_PAGE.REGION_LAST_DAY").format({
 				"day": TranslationServer.translate("CALENDAR.WEEKDAY_%d" % CalendarRules.weekday_of(region.last_open_day)),
 				"region": TranslationServer.translate(region.name_key)}))
+	for trial: TrialScript in ContentDB.trials():
+		## Uma linha da lista por linha do texto: a página estreita cortaria a frase.
+		for line in _trial_note(trial).split("\n", false):
+			_row_texts.append(line)
 	for item: Array in expiring:
 		var left: int = item[1] - calendar.day + 1
 		var key := "CALENDAR_PAGE.QUEST_ONE" if left == 1 else "CALENDAR_PAGE.QUEST_MANY"

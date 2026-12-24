@@ -9,6 +9,8 @@ extends Node2D
 ## ChoiceDialog por beat). A fila é a `pending_beats` salva no calendário: o hub
 ## mostra o próximo, e só ao fechar o diálogo o beat passa para visto
 ## (`StoryDirector.mark_seen`). Sair da cena com o diálogo aberto não perde nada.
+## Story 7.3: visto o beat de uma Provação, o hub leva o aluno à região pela
+## viagem de sempre; se não der, o xamã espera lá.
 ## Story 4.5: as aulas, a luta de treino e o evento da semana rodam no LessonFlow
 ## (filho do hub); enquanto ele está ocupado nada mais abre. O dormitório passa o
 ## tempo: Descansar gasta 1 período e Dormir vai para a manhã seguinte.
@@ -40,6 +42,8 @@ const ShopUiScript := preload("res://scenes/shop/shop_ui.gd")
 const LetterUiScript := preload("res://scenes/mail/letter_ui.gd")
 const NpcTalkFlowScript := preload("res://scenes/common/npc_talk_flow.gd")
 const QuestText := preload("res://scenes/common/quest_text.gd")
+const TrialServiceScript := preload("res://systems/trials/trial_service.gd")
+const TrialScript := preload("res://resources/trial/trial_data.gd")
 const SchoolLayout := preload("res://resources/school/school_layout.gd")
 
 ## Grade e células dos lugares (SchoolLayout, que o validador também lê).
@@ -102,6 +106,8 @@ var _pending_skip_chosen := Callable()
 ## Texto do "voltou comigo" que espera a vez na fila (vazio = nenhum): ocupa o lugar da
 ## escolha da criatura, que acabou de acontecer.
 var _pending_ended_text := ""
+## A Provação cujo beat acabou de ser visto e espera a vez na fila (nulo = nenhuma).
+var _trial_call: TrialScript = null
 
 
 ## Posição em pixels da célula (mesma conta do chão iso do main.gd).
@@ -625,7 +631,8 @@ func _needs_detention_announcement(calendar: CalendarState) -> bool:
 
 ## Checagem barata para o `_process` (sem alocar quando não há nada pendente).
 func _has_queue_work(data: PlayerData) -> bool:
-	if _pending_notice_key != "" or _pending_arrival_level_up or _pending_skip_text != "" or _pending_ended_text != "":
+	if _pending_notice_key != "" or _pending_arrival_level_up or _pending_skip_text != "" or _pending_ended_text != "" \
+			or _trial_call != null:
 		return true
 	if data == null or data.calendar == null:
 		return false
@@ -667,7 +674,7 @@ func _has_allowance_notice(data: PlayerData) -> bool:
 ## `_overlay_blocked`. Ordem: aviso antes de faltar -> dormitório -> punição começou ->
 ## advertências novas -> escolha da criatura (ou o "voltou comigo" que vem dela) ->
 ## pontos de atributo (só na chegada) -> mesada -> cartas dos pais -> região que vai
-## fechar -> avisos de missão -> beat -> evento.
+## fechar -> avisos de missão -> beat -> ida à Provação -> evento.
 func _advance_queue() -> void:
 	if is_instance_valid(_beat_dialog) or _overlay_blocked():
 		return
@@ -714,6 +721,9 @@ func _advance_queue() -> void:
 		return
 	if not calendar.pending_beats.is_empty():
 		_show_next_beat()
+		return
+	if _trial_call != null:
+		_answer_trial_call()
 		return
 	if LessonService.current_event(calendar) != null:
 		_show_next_event()
@@ -890,9 +900,31 @@ func _show_next_event() -> void:
 ## ainda está saindo da árvore, então o próximo item da fila abre no fim do quadro.
 func _on_beat_dialog_chosen(_index: int) -> void:
 	StoryDirector.mark_seen(GameState.player, _beat_showing_id)
+	var called := TrialServiceScript.opened_by(_beat_showing_id)
+	if called != null:
+		_trial_call = called
 	_beat_showing_id = &""
 	_beat_dialog = null
 	_advance_queue.call_deferred()
+
+
+## A primeira tentativa (Story 7.3): o aluno viaja pela viagem normal, sem
+## pergunta. À noite, com aula que se perderia na ida ou sem poder viajar (time,
+## punição, já explorou hoje), não vai: o xamã espera na vila e a oferta abre
+## quando o aluno chegar, para ninguém levar falta por causa do beat.
+func _answer_trial_call() -> void:
+	var trial := _trial_call
+	_trial_call = null
+	var data := GameState.player
+	if not TrialServiceScript.awaits_first(data, trial):
+		return
+	var calendar := data.calendar
+	if TrialServiceScript.is_mandatory(data, trial) and trial.region_id == ExplorationScript.DESTINATION \
+			and calendar.period != CalendarState.Period.NOITE and ExplorationScript.leave_error(data) == "" \
+			and LessonService.lessons_at_risk(calendar, TravelRulesScript.return_steps(calendar)).is_empty():
+		_do_dock_leave()
+		return
+	_open_choice(tr("TRIAL.WAITS").format({"place": tr(trial.place_key)}), [tr("COMMON.OK")], _on_queue_dialog_chosen)
 
 
 # --- Cenário ---

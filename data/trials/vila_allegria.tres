@@ -13,6 +13,12 @@ companions = Array[Dictionary]([{
 "level": 3,
 "species": &"litoral_qualquer_3"
 }])
+opens_beat = &"provacao"
+place_key = "TRIAL.PLACE.VILA_ALLEGRIA"
 offer_key = "TRIAL.TOBIAS.OFFER"
 won_key = "TRIAL.TOBIAS.WON"
 lost_key = "TRIAL.TOBIAS.LOST"
+first_key = "TRIAL.TOBIAS.FIRST"
+retry_key = "TRIAL.TOBIAS.RETRY"
+wait_key = "TRIAL.TOBIAS.WAIT"
+last_key = "TRIAL.TOBIAS.LAST"

@@ -98,7 +98,10 @@ func _read(map: Node) -> void:
 
 
 ## O xamã também conduz a Provação (Story 7.1): a primeira escolha é a conversa.
+## Beat visto e uma tentativa já gasta nesta semana (7.3), para não ser obrigatória.
 func _converse_with_tobias(region: Node2D) -> void:
+	_player.calendar.fired_beats = [&"provacao"] as Array[StringName]
+	_player.trials.last_attempt_days = {&"vila_allegria": _player.calendar.day}
 	region._talk_flow.talk(TOBIAS)
 	await _frames()
 	_dialog(region).buttons()[0].pressed.emit()

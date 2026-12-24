@@ -1,12 +1,16 @@
 class_name TrialService
 extends RefCounted
 ## Regra da Provação (Story 7.1, FR57), sem UI e sem estado próprio: se o xamã
-## pode oferecer, quem ele põe em campo e o que sai do resultado, inclusive a
+## pode oferecer (e quando, Story 7.3), quem ele põe em campo e o que sai do resultado, inclusive a
 ## maestria (Story 7.2). A luta e as telas são da cena
 ## (scenes/common/trial_flow.gd); os gastos dos pontos, do TrialPoints.
 
 const TrialScript := preload("res://resources/trial/trial_data.gd")
 const RegionScheduleScript := preload("res://systems/exploration/region_schedule.gd")
+
+## Em que pé está a Provação para o jogador. É o único lugar que decide: o NPC,
+## o Caderno, o hub e a vila perguntam aqui.
+enum Status { NOT_OPEN, AVAILABLE, WAIT_WEEK, MASTERED, CLOSED }
 
 
 ## A Provação conduzida por `npc_id`; null se ele não conduz nenhuma.
@@ -17,17 +21,90 @@ static func trial_of(npc_id: StringName) -> TrialScript:
 	return null
 
 
-## Com a região aberta, alguma criatura no time e ainda sem maestria nesta
-## Provação (quem já a tem não repete: renderia pontos sem fim).
-static func can_offer(player: PlayerData, trial: TrialScript) -> bool:
-	if trial == null or player == null or player.calendar == null or player.inventory == null:
-		return false
+## A Provação anunciada por `beat_id`; null se o beat não abre nenhuma.
+static func opened_by(beat_id: StringName) -> TrialScript:
+	for trial: TrialScript in ContentDB.trials():
+		if trial.opens_beat == beat_id:
+			return trial
+	return null
+
+
+## A ordem importa: a maestria e o fechamento da região valem mesmo sem o beat.
+## Quem já tem a maestria não repete (renderia pontos sem fim). Sem ela há uma
+## tentativa por semana do calendário.
+static func status(player: PlayerData, trial: TrialScript) -> Status:
+	if trial == null or player == null or player.calendar == null:
+		return Status.NOT_OPEN
 	if is_mastered(player, trial):
+		return Status.MASTERED
+	var day := player.calendar.day
+	if not ContentDB.has_region(trial.region_id) \
+			or not RegionScheduleScript.is_open(ContentDB.region(trial.region_id), day):
+		return Status.CLOSED
+	if not _is_announced(player.calendar, trial.opens_beat):
+		return Status.NOT_OPEN
+	var last := last_attempt_day(player, trial)
+	if last > 0 and CalendarRules.week_of(last) >= CalendarRules.week_of(day):
+		return Status.WAIT_WEEK
+	return Status.AVAILABLE
+
+
+## O beat visto abre a Provação. Um save de antes dela pode já ter passado do
+## dia do beat, que nunca mais dispararia: aí ela abre sem obrigar. Na fila, o
+## beat ainda não foi visto.
+static func _is_announced(calendar: CalendarState, beat_id: StringName) -> bool:
+	if calendar.fired_beats.has(beat_id):
+		return true
+	var beat := StoryDirector.beat_data(beat_id)
+	if beat == null or calendar.pending_beats.has(beat_id):
 		return false
-	if not ContentDB.has_region(trial.region_id):
+	var now := calendar.day * CalendarRules.PERIOD_COUNT + calendar.period
+	return now > StoryRules.day_of(beat, calendar) * CalendarRules.PERIOD_COUNT + beat.period
+
+
+static func has_team(player: PlayerData) -> bool:
+	return player != null and player.inventory != null and not player.inventory.tamed_creatures.is_empty()
+
+
+## A luta pode começar agora: disponível e com alguma criatura no time.
+static func can_offer(player: PlayerData, trial: TrialScript) -> bool:
+	return status(player, trial) == Status.AVAILABLE and has_team(player)
+
+
+## O beat foi visto e a primeira luta ainda não começou. Não há estado próprio
+## para a obrigação: ela sai daqui, então salvar e carregar não a perde nem a
+## repete. Sem time, ela espera.
+static func awaits_first(player: PlayerData, trial: TrialScript) -> bool:
+	return status(player, trial) == Status.AVAILABLE and last_attempt_day(player, trial) == 0 \
+			and player.calendar.fired_beats.has(trial.opens_beat)
+
+
+## A primeira tentativa, que o aluno não pode recusar.
+static func is_mandatory(player: PlayerData, trial: TrialScript) -> bool:
+	return awaits_first(player, trial) and has_team(player)
+
+
+## O dia em que a última luta começou; 0 se nunca.
+static func last_attempt_day(player: PlayerData, trial: TrialScript) -> int:
+	if player == null or trial == null:
+		return 0
+	return int(TrialPoints.state_of(player).last_attempt_days.get(trial.id, 0))
+
+
+## Gasta a tentativa da semana. Chamado quando a luta começa: fugir, perder ou
+## fechar o jogo no meio não a devolvem.
+static func register_attempt(player: PlayerData, trial: TrialScript) -> void:
+	if player == null or player.calendar == null or trial == null:
+		return
+	TrialPoints.state_of(player).last_attempt_days[trial.id] = player.calendar.day
+
+
+## A região fecha antes de a semana que vem começar.
+static func is_last_week(player: PlayerData, trial: TrialScript) -> bool:
+	if player == null or player.calendar == null or trial == null or not ContentDB.has_region(trial.region_id):
 		return false
-	return not player.inventory.tamed_creatures.is_empty() \
-			and RegionScheduleScript.is_open(ContentDB.region(trial.region_id), player.calendar.day)
+	var next_week := CalendarRules.week_of(player.calendar.day) * CalendarRules.DAYS_PER_WEEK + 1
+	return next_week > ContentDB.region(trial.region_id).last_open_day
 
 
 static func is_mastered(player: PlayerData, trial: TrialScript) -> bool:

@@ -859,3 +859,18 @@ func test_save_without_revealed_areas_or_with_garbage_opens_safely() -> void:
 	assert_array(SaveSerializer.player_from_dict({"revealed_areas": "litoral"}).revealed_areas).is_empty()
 	var loaded := SaveSerializer.player_from_dict({"revealed_areas": ["litoral", 3, "", null, "litoral"]})
 	assert_array(loaded.revealed_areas).is_equal([&"litoral"])
+
+
+func test_trial_last_attempt_round_trip_and_bad_values() -> void:
+	var player := _player()
+	player.calendar.day = 20
+	player.trials.last_attempt_days = {&"vila_allegria": 17}
+	var data := _through_json(SaveSerializer.player_to_dict(player))
+	assert_dict(SaveSerializer.player_from_dict(data).trials.last_attempt_days).is_equal({&"vila_allegria": 17})
+	for bad: Variant in [{"vila_allegria": 21}, {"vila_allegria": 0}, {"vila_allegria": "ontem"},
+			{"sumiu": 3}, [], null, "x"]:
+		data["trials"]["last_attempts"] = bad
+		assert_dict(SaveSerializer.player_from_dict(data).trials.last_attempt_days).is_empty()
+	## Save de antes da 7.3.
+	data["trials"].erase("last_attempts")
+	assert_dict(SaveSerializer.player_from_dict(data).trials.last_attempt_days).is_empty()

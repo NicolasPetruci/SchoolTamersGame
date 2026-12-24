@@ -151,7 +151,7 @@ static func player_from_dict(d: Dictionary) -> PlayerData:
 	player.quests = _quests_from(_dict(d.get("quests")), calendar)
 	## Chave opcional (Story 7.2): save sem ela abre com 0 pontos e nenhuma
 	## maestria. Também não sobe a versão do save.
-	player.trials = _trials_from(_dict(d.get("trials")))
+	player.trials = _trials_from(_dict(d.get("trials")), player.calendar.day)
 	player.hatchery = hatchery_from_dict(_dict(d.get("hatchery")))
 	Hatchery.ensure_state(player)
 	return player
@@ -351,12 +351,16 @@ static func _quests_from(d: Dictionary, calendar: CalendarState) -> Dictionary:
 static func _trials_to_dict(state: TrialState) -> Dictionary:
 	if state == null:
 		state = TrialState.new()
-	return {"points": state.points, "mastered": _ids_to_strings(state.mastered)}
+	var attempts := {}
+	for id: StringName in state.last_attempt_days:
+		attempts[String(id)] = int(state.last_attempt_days[id])
+	return {"points": state.points, "mastered": _ids_to_strings(state.mastered), "last_attempts": attempts}
 
 
 ## Pontos negativos ou de outro tipo viram 0; Provação que saiu do conteúdo ou
-## repetida sai.
-static func _trials_from(d: Dictionary) -> TrialState:
+## repetida sai. `last_attempts` é opcional (Story 7.3): sem a chave, nenhuma
+## tentativa; dia que não é número, menor que 1 ou depois de `today` é ignorado.
+static func _trials_from(d: Dictionary, today: int) -> TrialState:
 	var state := TrialState.new()
 	state.points = maxi(0, _int(d.get("points"), 0))
 	var known: Array = ContentDB.trials().map(func(trial: Resource) -> StringName: return trial.id)
@@ -364,6 +368,12 @@ static func _trials_from(d: Dictionary) -> TrialState:
 		var id := _id(value)
 		if known.has(id) and not state.mastered.has(id):
 			state.mastered.append(id)
+	var attempts := _dict(d.get("last_attempts"))
+	for key: Variant in attempts:
+		var trial_id := _id(key)
+		var day := _int(attempts[key], 0)
+		if known.has(trial_id) and day >= 1 and day <= today:
+			state.last_attempt_days[trial_id] = day
 	return state
 
 

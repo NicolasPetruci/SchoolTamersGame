@@ -455,7 +455,10 @@ func validate_trial(data: TrialScript) -> PackedStringArray:
 	var limit := BalanceConfig.current().max_wild_enemies
 	if data.companions.is_empty() or data.companions.size() >= limit:
 		errors.append("%s: de 1 a %d acompanhantes" % [where, limit - 1])
-	errors.append_array(_quest_text_errors(where, [data.offer_key, data.won_key, data.lost_key]))
+	if not _beats.has(data.opens_beat):
+		errors.append("%s: beat '%s' nao existe" % [where, data.opens_beat])
+	errors.append_array(_quest_text_errors(where, [data.place_key, data.offer_key, data.won_key, data.lost_key,
+			data.first_key, data.retry_key, data.wait_key, data.last_key]))
 	return errors
 
 

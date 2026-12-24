@@ -55,6 +55,8 @@ var _warned_exhausted := false
 var _talk_flow: NpcTalkFlowScript
 ## As missões dos moradores e a fila de avisos (Story 6.4).
 var _quest_flow: QuestFlowScript
+## A primeira tentativa da Provação já foi conferida nesta visita (Story 7.3).
+var _trial_called := false
 ## Quem o aluno está escoltando; nulo sem escolta.
 var companion: CompanionScript
 
@@ -99,6 +101,7 @@ func _process(_delta: float) -> void:
 		_step_cell = cell
 		_on_cell_entered(cell)
 	_update_fog()
+	_call_trial()
 	_show_quest_notice()
 
 
@@ -186,6 +189,16 @@ func _on_return_point_open_requested() -> void:
 func _on_escort_return_chosen(index: int) -> void:
 	if index == 1:
 		_on_return_dialog_chosen(0)
+
+
+# --- Provação (Story 7.3) ---
+
+## Uma vez por visita, com o mapa livre (depois da transição e do banner).
+func _call_trial() -> void:
+	if _trial_called or _talk_flow == null or not _can_start_encounter() or not _can_open_return_point():
+		return
+	_trial_called = true
+	_talk_flow.call_first_trial()
 
 
 # --- Missões (Story 6.4) ---
