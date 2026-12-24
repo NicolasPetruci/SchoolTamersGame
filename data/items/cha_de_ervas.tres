@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="HealingItemData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://resources/healing_item/healing_item.gd" id="1"]
+[ext_resource type="Script" path="res://resources/effect/effect.gd" id="2"]
+[ext_resource type="Texture2D" path="res://tiles/snowberries_01.png" id="3"]
+
+[sub_resource type="Resource" id="Resource_effect"]
+script = ExtResource("2")
+magnitude = 12
+
+[resource]
+script = ExtResource("1")
+id = &"cha_de_ervas"
+effect = SubResource("Resource_effect")
+target = 1
+item_name = "Chá de Ervas da Vó"
+description = "Recupera 1d12 de vigor do monstro."
+icon = ExtResource("3")
+max_stack = 10

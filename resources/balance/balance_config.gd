@@ -127,6 +127,10 @@ const SYNERGY_MAX := 3
 @export var starting_coins: int = 200
 ## Creditada quando o mês vira.
 @export var monthly_allowance: int = 200
+## Parte da mesada que vem em cada carta dos pais (Story 4.10, FR53).
+@export_range(0.0, 1.0) var parents_letter_percent: float = 0.25
+## Pães caseiros do embarque (Story 4.10).
+@export var farewell_bread_amount: int = 3
 ## Estoque da loja do Teo: id do item (ContentDB) -> preço, na ordem de exibição.
 @export var shop_prices: Dictionary = {
 	&"sanduiche": 8,

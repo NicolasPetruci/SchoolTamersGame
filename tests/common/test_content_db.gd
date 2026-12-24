@@ -202,7 +202,7 @@ func test_validator_refuses_hatch_climate_without_climate_system() -> void:
 
 ## Story 3.3: os adornos do conteúdo (um por tipo de criatura, FR29).
 func test_adornments_are_registered() -> void:
-	assert_array(ContentDB.adornment_ids()).is_equal([&"amuleto_draconico", &"entalhe_de_bestas", &"ninho_de_palha_de_golens", &"pena_espiritual"])
+	assert_array(ContentDB.adornment_ids()).is_equal([&"adorno_entalhado_bestas", &"adorno_entalhado_celestiais", &"adorno_entalhado_draconicos", &"adorno_entalhado_elementais", &"adorno_entalhado_espirituais", &"adorno_entalhado_golens", &"adorno_entalhado_mortos_vivos", &"amuleto_draconico", &"entalhe_de_bestas", &"ninho_de_palha_de_golens", &"ninho_trancado_bestas", &"ninho_trancado_celestiais", &"ninho_trancado_draconicos", &"ninho_trancado_elementais", &"ninho_trancado_espirituais", &"ninho_trancado_golens", &"ninho_trancado_mortos_vivos", &"pena_espiritual"])
 	var entalhe: AdornmentData = ContentDB.adornment(&"entalhe_de_bestas")
 	assert_int(entalhe.kind).is_equal(AdornmentData.Kind.ATRIBUTO)
 	assert_int(entalhe.creature_type).is_equal(CreatureType.Type.BESTAS)
@@ -240,7 +240,7 @@ func test_validator_checks_adornments() -> void:
 # --- Itens da bolsa (Story 4.1: id para o save) ---
 
 func test_items_are_registered_by_id() -> void:
-	assert_array(ContentDB.item_ids()).is_equal([&"cha_gelado", &"chave_antiga", &"item_generico", &"mapa_vila_allegria", &"pocao_de_energia", &"pocao_de_vigor", &"pocao_pequena", &"prato_do_dia", &"sanduiche", &"suco_de_frutas", &"tocha"])
+	assert_array(ContentDB.item_ids()).is_equal([&"cha_de_ervas", &"cha_gelado", &"chave_antiga", &"item_generico", &"mapa_vila_allegria", &"pao_caseiro", &"pocao_de_energia", &"pocao_de_vigor", &"pocao_pequena", &"prato_do_dia", &"sanduiche", &"suco_de_frutas", &"tocha", &"torta_da_mamae"])
 	assert_bool(ContentDB.item(&"pocao_pequena") is HealingItemData).is_true()
 	assert_bool(ContentDB.item(&"tocha") is KeyItemData).is_true()
 	assert_str(String(ContentDB.item(&"tocha").id)).is_equal("tocha")

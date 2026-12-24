@@ -73,7 +73,8 @@ func _ready() -> void:
 		data = GameState.player
 	else:
 		## Jogo novo vindo da criação do aluno (Story 2.1).
-		if GameState.pending_student != null:
+		var has_new_student := GameState.pending_student != null
+		if has_new_student:
 			data.student = GameState.pending_student
 			data.player_name = GameState.pending_student.student_name
 			GameState.pending_student = null
@@ -89,6 +90,11 @@ func _ready() -> void:
 		if data.inventory.key_items.is_empty() and ContentDB.has_item(TORCH_ITEM):
 			data.inventory.add_item(ContentDB.item(TORCH_ITEM))
 		Hatchery.ensure_state(data)
+		## Bilhete e pães do embarque (Story 4.10): só no jogo novo de verdade (com
+		## aluno), nunca em load, viagem, fumaça ou multiplayer. Depois dos itens
+		## iniciais: os pães são cura e, antes, a poção inicial não entraria.
+		if has_new_student:
+			ParentsMail.deliver_farewell(data)
 	GameState.register_player(data)
 
 	if _has_torch():

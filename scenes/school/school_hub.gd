@@ -34,6 +34,7 @@ const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
 const BAG_UI_SCENE := preload("res://scenes/bag_ui/bag_ui.tscn")
 const NotebookUiScript := preload("res://scenes/notebook/notebook_ui.gd")
 const ShopUiScript := preload("res://scenes/shop/shop_ui.gd")
+const LetterUiScript := preload("res://scenes/mail/letter_ui.gd")
 
 ## Tamanho da grade do hub (maior que o da região): os 12 pontos precisam ficar
 ## a mais de 2 × INTERACT_DISTANCE uns dos outros, para o E de perto de um não
@@ -102,6 +103,8 @@ var _pending_notice_key := ""
 var _pending_arrival_level_up := false
 ## Tela de escolha da criatura aberta (camada 12).
 var _creature_choice: CreatureChoiceUiScript = null
+## Carta dos pais aberta (Story 4.10, camada 12).
+var _letter_ui: LetterUiScript = null
 ## Aviso antes de faltar que espera a vez na fila (texto vazio = nenhum) e o que fazer
 ## com a resposta. Vai à frente de tudo: é a resposta direta ao que o jogador acabou de pedir.
 var _pending_skip_text := ""
@@ -585,7 +588,7 @@ func _on_fainted_dialog_chosen(_index: int) -> void:
 
 ## Fim da cadeia de chegada: entra na fila única (aviso do dormitório -> punição ->
 ## advertências novas -> escolha da criatura -> pontos de atributo -> mesada ->
-## beat -> evento).
+## cartas -> beat -> evento).
 func _finish_arrival() -> void:
 	_arrival_done = true
 	_pending_arrival_level_up = true
@@ -604,7 +607,7 @@ func _has_queue_work(data: PlayerData) -> bool:
 		return true
 	if data == null or data.calendar == null:
 		return false
-	if _has_allowance_notice(data):
+	if _has_allowance_notice(data) or ParentsMail.next_unread(data) != null:
 		return true
 	var calendar := data.calendar
 	if _needs_detention_announcement(calendar) or calendar.warnings > calendar.warnings_seen:
@@ -622,7 +625,8 @@ func _has_priority_notice(data: PlayerData) -> bool:
 		return false
 	var calendar := data.calendar
 	return _needs_detention_announcement(calendar) or calendar.warnings > calendar.warnings_seen \
-			or WarningServiceScript.must_choose_creature(calendar) or _has_allowance_notice(data)
+			or WarningServiceScript.must_choose_creature(calendar) or _has_allowance_notice(data) \
+			or ParentsMail.next_unread(data) != null
 
 
 ## Mesada creditada e ainda não anunciada (Story 4.9).
@@ -633,7 +637,7 @@ func _has_allowance_notice(data: PlayerData) -> bool:
 ## Ponto único da fila do hub (Story 4.6): um diálogo/tela por vez, sempre com
 ## `_overlay_blocked`. Ordem: aviso antes de faltar -> dormitório -> punição começou ->
 ## advertências novas -> escolha da criatura (ou o "voltou comigo" que vem dela) ->
-## pontos de atributo (só na chegada) -> mesada -> beat -> evento.
+## pontos de atributo (só na chegada) -> mesada -> cartas dos pais -> beat -> evento.
 func _advance_queue() -> void:
 	if is_instance_valid(_beat_dialog) or _overlay_blocked():
 		return
@@ -666,6 +670,10 @@ func _advance_queue() -> void:
 			return
 	if _has_allowance_notice(data):
 		_show_allowance_notice(data)
+		return
+	var letter := ParentsMail.next_unread(data)
+	if letter != null:
+		_show_letter(letter)
 		return
 	if not calendar.pending_beats.is_empty():
 		_show_next_beat()
@@ -715,6 +723,24 @@ func _show_allowance_notice(data: PlayerData) -> void:
 func _on_allowance_dialog_chosen(_index: int) -> void:
 	if GameState.player != null and GameState.player.economy != null:
 		GameState.player.economy.allowance_notice = 0
+	_advance_queue.call_deferred()
+
+
+## A carta não lida mais antiga (Story 4.10). Uma por vez: ao fechar, a fila traz a
+## próxima.
+func _show_letter(letter: LetterState) -> void:
+	if is_instance_valid(_letter_ui) and _letter_ui.is_open():
+		return
+	_letter_ui = LetterUiScript.new()
+	add_child(_letter_ui)
+	_letter_ui.closed.connect(_on_letter_closed.bind(_letter_ui))
+	_letter_ui.open_for(letter)
+
+
+func _on_letter_closed(screen: LetterUiScript) -> void:
+	_letter_ui = null
+	screen.queue_free()
+	## A tela ainda está saindo da árvore dentro do `closed`.
 	_advance_queue.call_deferred()
 
 
