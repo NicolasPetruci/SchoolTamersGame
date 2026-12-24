@@ -4,6 +4,8 @@ extends RefCounted
 ## Patterns). Sempre devolve uma cópia profunda: o modelo da espécie nunca
 ## muda. Nada de load()/preload() de criatura espalhado.
 
+const NameMatch := preload("res://common/name_match.gd")
+
 
 ## Cópia da espécie `id`, no nível `level` (0 ou não maior que o do modelo =
 ## nível do modelo). Subir de nível passa pelo level_up(): crescimento de
@@ -25,7 +27,7 @@ static func from_species(id: StringName, level: int = 0) -> CreatureData:
 
 ## Save antigo (Story 2.7): a criatura sem species_id ganha o id da espécie do
 ## ContentDB que tem a mesma linha de evolução (o mesmo .tres em todos os
-## estágios) ou, sem linha, o mesmo nome de espécie. Devolve true se preencheu.
+## estágios) ou, sem linha, o mesmo nome de espécie (sem contar acento e caixa). Devolve true se preencheu.
 ## Sem espécie que bata, nada muda (sem sinergia até a migração da Story 4.1).
 static func backfill_species_id(creature: CreatureData) -> bool:
 	if creature == null or creature.species_id != &"":
@@ -35,7 +37,7 @@ static func backfill_species_id(creature: CreatureData) -> bool:
 		var template: CreatureData = ContentDB.species(id)
 		var template_line := template.evolution_line.resource_path if template.evolution_line != null else ""
 		var same_line := line_path != "" and line_path == template_line
-		var same_species := line_path == "" and template_line == "" and creature.species != "" and creature.species == template.species
+		var same_species := line_path == "" and template_line == "" and creature.species != "" and NameMatch.same(creature.species, template.species)
 		if same_line or same_species:
 			creature.species_id = id
 			Log.info("content", "Save antigo: '%s' ganhou species_id '%s'" % [creature.creature_name, id])

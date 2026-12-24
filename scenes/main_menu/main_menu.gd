@@ -25,11 +25,11 @@ func _build_ui() -> void:
 	buttons.custom_minimum_size = Vector2(260, 0)
 	add_child(buttons)
 
-	_add_menu_button(buttons, "Novo Jogo", _on_new_game_pressed)
-	_add_menu_button(buttons, "Continuar", _on_continue_pressed)
-	_add_menu_button(buttons, "Multiplayer", _on_multiplayer_pressed)
-	_add_menu_button(buttons, "Opcoes", _on_options_pressed)
-	_add_menu_button(buttons, "Sair", _on_quit_pressed)
+	_add_menu_button(buttons, tr("MENU.NEW_GAME"), _on_new_game_pressed)
+	_add_menu_button(buttons, tr("MENU.CONTINUE"), _on_continue_pressed)
+	_add_menu_button(buttons, tr("MENU.MULTIPLAYER"), _on_multiplayer_pressed)
+	_add_menu_button(buttons, tr("MENU.OPTIONS"), _on_options_pressed)
+	_add_menu_button(buttons, tr("MENU.QUIT"), _on_quit_pressed)
 
 func _add_menu_button(parent: VBoxContainer, label: String, callback: Callable) -> void:
 	var btn := Button.new()

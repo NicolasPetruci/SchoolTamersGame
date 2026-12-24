@@ -144,7 +144,7 @@ func test_last_creature_cannot_be_stored() -> void:
 	var store: Button = ui.rows()[0]
 	assert_str(store.text).is_equal("Guardar no estábulo")
 	assert_bool(store.disabled).is_true()
-	assert_str(ui.message_text()).is_equal("O time precisa de pelo menos uma criatura.")
+	assert_str(ui.message_text()).is_equal("O time precisa de uma criatura. Leve outra antes.")
 	assert_object(_focus()).is_same(ui.back_button())
 	ui.store_chosen()
 	assert_array(_names(data.inventory.tamed_creatures)).is_equal(["Breu"])
@@ -255,7 +255,7 @@ func test_refused_take_of_missing_creature() -> void:
 	data.inventory.stable_creatures.clear()
 	ui.rows()[0].pressed.emit()
 	assert_bool(ui.is_choosing()).is_false()
-	assert_str(ui.message_text()).is_equal("Essa criatura não está no estábulo.")
+	assert_str(ui.message_text()).is_equal("Essa criatura não está no estábulo. Escolha outra.")
 
 
 func test_refused_front_of_creature_no_longer_in_team() -> void:
@@ -265,7 +265,7 @@ func test_refused_front_of_creature_no_longer_in_team() -> void:
 	data.inventory.tamed_creatures.erase(team[1])
 	ui.move_chosen_to_front()
 	assert_bool(ui.is_choosing()).is_false()
-	assert_str(ui.message_text()).is_equal("Essa criatura não está no time.")
+	assert_str(ui.message_text()).is_equal("Essa criatura não está no time. Escolha outra.")
 
 
 func test_last_creature_standing_cannot_be_stored() -> void:
@@ -273,7 +273,7 @@ func test_last_creature_standing_cannot_be_stored() -> void:
 	team[1].vida.current_value = 0
 	ui.open(data)
 	ui.select_creature(team[0])
-	assert_str(ui.message_text()).is_equal("O time precisa de pelo menos uma criatura de pé.")
+	assert_str(ui.message_text()).is_equal("O time precisa de uma criatura de pé. Descanse no dormitório.")
 	var store: Button = ui.rows()[0]
 	assert_str(store.text).is_equal("Guardar no estábulo")
 	assert_bool(store.disabled).is_true()

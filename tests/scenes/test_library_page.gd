@@ -85,11 +85,11 @@ func test_right_page_follows_the_focus_and_shows_gift_and_request() -> void:
 	_push(&"ui_right")
 	assert_object(_focused()).is_same(page.rows()[0])
 	assert_str(page.shown_text()).contains("Vieram 50 moedas.")
-	assert_str(page.shown_text()).contains("Você pediu: Pão caseiro.")
+	assert_str(page.shown_text()).contains("Você pediu: Pão Caseiro.")
 	_push(&"ui_down")
 	_push(&"ui_down")
 	assert_str(page.shown_title()).is_equal("Bilhete dos pais")
-	assert_str(page.shown_text()).contains("Veio junto: 3 × Pão caseiro.")
+	assert_str(page.shown_text()).contains("Veio junto: 3 × Pão Caseiro.")
 	## Ler aqui não marca como lida: a pergunta continua na fila do hub.
 	assert_bool(_data.mail.letters[1].read).is_false()
 

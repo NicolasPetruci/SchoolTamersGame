@@ -28,8 +28,8 @@ func _last_night_of(month: int) -> void:
 
 
 func test_parents_food_restores_what_it_says() -> void:
-	for spec in [[&"pao_caseiro", "Pão caseiro", 6, HealingItemData.Target.VIDA],
-			[&"torta_da_mamae", "Torta da mamãe", 20, HealingItemData.Target.VIDA],
+	for spec in [[&"pao_caseiro", "Pão Caseiro", 6, HealingItemData.Target.VIDA],
+			[&"torta_da_mamae", "Torta da Mamãe", 20, HealingItemData.Target.VIDA],
 			[&"cha_de_ervas", "Chá de Ervas da Vó", 12, HealingItemData.Target.VIGOR]]:
 		var item := ContentDB.item(spec[0]) as HealingItemData
 		assert_str(item.item_name).is_equal(spec[1])
@@ -70,7 +70,7 @@ func test_farewell_gives_three_breads_only_once() -> void:
 	var letter := _data.mail.letters[0]
 	assert_str(String(letter.kind)).is_equal("farewell")
 	assert_str(LetterText.title(letter)).is_equal("Bilhete dos pais")
-	assert_str(LetterText.received(letter)).is_equal("Veio junto: 3 × Pão caseiro.")
+	assert_str(LetterText.received(letter)).is_equal("Veio junto: 3 × Pão Caseiro.")
 	assert_bool(ParentsMail.asks_for_item(letter)).is_false()
 
 
@@ -123,8 +123,8 @@ func test_requested_item_comes_with_the_next_letter_once() -> void:
 	assert_int(_count(&"torta_da_mamae")).is_equal(0)
 	ParentsMail.on_month_ended(_data, 3)
 	assert_int(_count(&"torta_da_mamae")).is_equal(1)
-	assert_str(LetterText.received(_data.mail.letters[1])).is_equal("Vieram 50 moedas.\nVeio junto: 1 × Torta da mamãe.")
-	assert_str(LetterText.requested(asking)).is_equal("Você pediu: Torta da mamãe.")
+	assert_str(LetterText.received(_data.mail.letters[1])).is_equal("Vieram 50 moedas.\nVeio junto: 1 × Torta da Mamãe.")
+	assert_str(LetterText.requested(asking)).is_equal("Você pediu: Torta da Mamãe.")
 	ParentsMail.on_month_ended(_data, 3)
 	ParentsMail.on_month_ended(_data, 4)
 	assert_int(_count(&"torta_da_mamae")).is_equal(1)

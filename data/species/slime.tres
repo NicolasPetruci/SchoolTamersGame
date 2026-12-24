@@ -12,7 +12,7 @@
 [sub_resource type="Resource" id="Resource_attack_lodo"]
 script = ExtResource("5")
 attack_name = "Bola de Lodo"
-description = "Um projetil pegajoso de lodo."
+description = "Um projétil pegajoso de lodo."
 cost_amount = 2
 has_damage_type = true
 damage_type = 13
@@ -20,8 +20,8 @@ damage_category_reference = "Arcano (ignora armadura magica; usa a matriz arcana
 
 [sub_resource type="Resource" id="Resource_attack_acido"]
 script = ExtResource("5")
-attack_name = "Explosao Acida"
-description = "Uma explosao corrosiva a distancia."
+attack_name = "Explosão Ácida"
+description = "Uma explosão corrosiva à distância."
 kind = 0
 attribute_used = 1
 cost_type = 2
@@ -53,7 +53,7 @@ mana_per_level = 2
 
 [sub_resource type="Resource" id="Resource_ability_regen"]
 script = ExtResource("6")
-ability_name = "Regeneracao"
+ability_name = "Regeneração"
 description = "Recupera uma quantidade de vida."
 effect = 0
 magnitude = 8

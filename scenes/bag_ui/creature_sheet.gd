@@ -9,6 +9,31 @@ extends RefCounted
 ##   - "delta": int: soma aos tamanhos fixos da ficha (18, 15 e 13).
 
 
+## Texto traduzido dentro de função static (não há tr() sem nó).
+static func _t(key: String) -> String:
+	return String(TranslationServer.translate(key))
+
+
+## Nome do custo de um golpe para a tela. O CombatController.cost_type_name()
+## continua sem acento: ele é do sistema, e a tela não usa mais.
+static func cost_name(cost_type: AttackData.CostType) -> String:
+	match cost_type:
+		AttackData.CostType.NENHUM: return _t("SHEET.COST_FREE")
+		AttackData.CostType.VIGOR: return _t("RESOURCE.VIGOR")
+		AttackData.CostType.MANA: return _t("RESOURCE.MANA")
+		AttackData.CostType.KI: return _t("RESOURCE.KI")
+		AttackData.CostType.USOS: return _t("RESOURCE.USOS")
+		AttackData.CostType.RUNAS: return _t("RESOURCE.RUNAS")
+		AttackData.CostType.BRUXARIAS: return _t("RESOURCE.BRUXARIAS")
+		AttackData.CostType.FEITICARIAS: return _t("RESOURCE.FEITICARIAS")
+	return ""
+
+
+## Nome do atributo com acento ("Perícia"), pela chave ATTR.*.
+static func attribute_name(attr: int) -> String:
+	return _t("ATTR." + String(CombatAttributes.AttributeType.keys()[attr]))
+
+
 ## Aplica o estilo (cor e fonte do corpo) a um Label.
 static func _style_label(label: Label, style: Dictionary, fixed_size: int = 0) -> void:
 	if style.has("ink"):
@@ -23,33 +48,36 @@ static func _style_label(label: Label, style: Dictionary, fixed_size: int = 0) -
 ## habilidade e passiva. `unit` só vem preenchida em combate, para os valores efetivos.
 static func build_detail(parent: VBoxContainer, creature: CreatureData, unit: CombatUnit, style: Dictionary = {}) -> void:
 	var header := Label.new()
-	header.text = "%s — %s (Lv %d/%d)" % [creature.creature_name, creature.species, creature.level, CreatureData.MAX_LEVEL]
+	header.text = _t("SHEET.HEADER").format({"name": creature.creature_name, "species": creature.species,
+		"level": creature.level, "max": CreatureData.MAX_LEVEL})
 	_style_label(header, style, 18)
 	parent.add_child(header)
 
 	var type_label := Label.new()
 	if creature.types.is_empty():
-		type_label.text = "Tipo: nenhum"
+		type_label.text = _t("SHEET.TYPE_NONE")
 	else:
 		var type_names: Array[String] = []
 		for t in creature.types:
-			type_names.append(CreatureType.type_name(t))
-		type_label.text = "Tipo: %s" % ", ".join(type_names)
+			## Os nomes com acento já existem nas chaves das incubadoras.
+			type_names.append(_t("INCUBATOR.TYPE_%d" % t))
+		type_label.text = _t("SHEET.TYPE").format({"types": ", ".join(type_names)})
 	_style_label(type_label, style)
 	parent.add_child(type_label)
 
 	var xp_label := Label.new()
 	if creature.level < CreatureData.MAX_LEVEL:
-		xp_label.text = "XP: %d/%d para o nivel %d" % [creature.current_xp, CreatureData.xp_required_for_level(creature.level + 1), creature.level + 1]
+		xp_label.text = _t("SHEET.XP").format({"xp": creature.current_xp,
+			"next": CreatureData.xp_required_for_level(creature.level + 1), "level": creature.level + 1})
 	else:
-		xp_label.text = "XP: nivel maximo"
+		xp_label.text = _t("SHEET.XP_MAX")
 	_style_label(xp_label, style)
 	parent.add_child(xp_label)
 
-	_add_section_header(parent, "Estado atual", style)
-	_add_stat_bar(parent, "Vida", creature.vida, 0, style)
+	_add_section_header(parent, _t("SHEET.STATE"), style)
+	_add_stat_bar(parent, _t("RESOURCE.VIDA"), creature.vida, 0, style)
 	var vigor_reserve := unit.reserve_total(EffectCatalog.Kind.SOBREVIGOR) if unit != null else 0
-	_add_stat_bar(parent, "Vigor", creature.vigor, vigor_reserve, style)
+	_add_stat_bar(parent, _t("RESOURCE.VIGOR"), creature.vigor, vigor_reserve, style)
 	## So' mostra os poois de energia que a criatura realmente usa (max > 0) —
 	## a maioria fica zerada (ver EnergyPool), listar todo mundo so' poluiria.
 	for pool_name in ["mana", "ki", "usos", "runas", "bruxarias", "feiticarias"]:
@@ -58,7 +86,7 @@ static func build_detail(parent: VBoxContainer, creature: CreatureData, unit: Co
 		if pool_name == "mana" and unit != null:
 			reserve = unit.reserve_total(EffectCatalog.Kind.SOBREMANA)
 		if stat != null and (stat.max_value > 0 or reserve > 0):
-			_add_stat_bar(parent, pool_name.capitalize(), stat, reserve, style)
+			_add_stat_bar(parent, _t("RESOURCE." + pool_name.to_upper()), stat, reserve, style)
 
 	var combat_stats := Label.new()
 	var movement_text := str(creature.movement)
@@ -66,13 +94,13 @@ static func build_detail(parent: VBoxContainer, creature: CreatureData, unit: Co
 	if unit != null:
 		movement_text = effective_text(unit.effective_movement(), creature.movement)
 		dodges_text = effective_text(unit.effective_max_dodges(), creature.max_dodges)
-	combat_stats.text = "Movimentacao: %s   Classe de Esquiva: %d   Esquivas/rodada: %s" % [movement_text, creature.dodge_class, dodges_text]
+	combat_stats.text = _t("SHEET.STATS").format({"move": movement_text, "dodge": creature.dodge_class, "dodges": dodges_text})
 	_style_label(combat_stats, style)
 	if style.has("body_size"):
 		combat_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(combat_stats)
 
-	_add_section_header(parent, "Atributos", style)
+	_add_section_header(parent, _t("SHEET.ATTRIBUTES"), style)
 	var attrs_grid := GridContainer.new()
 	attrs_grid.columns = 2
 	attrs_grid.add_theme_constant_override("h_separation", 24)
@@ -81,34 +109,34 @@ static func build_detail(parent: VBoxContainer, creature: CreatureData, unit: Co
 		var attr: int = CombatAttributes.AttributeType[attr_name]
 		var value := creature.attributes.get_value(attr)
 		var attr_lbl := Label.new()
-		attr_lbl.text = "%s: %s" % [attr_name.capitalize(), ("+%d" % value) if value >= 0 else str(value)]
+		attr_lbl.text = "%s: %s" % [attribute_name(attr), ("+%d" % value) if value >= 0 else str(value)]
 		_style_label(attr_lbl, style)
 		attrs_grid.add_child(attr_lbl)
 
-	_add_section_header(parent, "Ataques", style)
+	_add_section_header(parent, _t("SHEET.ATTACKS"), style)
 	if creature.attacks.is_empty():
 		var none_lbl := Label.new()
-		none_lbl.text = "Nenhum (so ataque basico e defender)"
+		none_lbl.text = _t("SHEET.NO_ATTACKS")
 		_style_label(none_lbl, style)
 		parent.add_child(none_lbl)
 	else:
 		for attack in creature.attacks:
-			var kind_name := "Tecnica" if attack.kind == AttackData.AttackKind.TECNICA else "Magica"
-			var cost_name: String = AttackData.CostType.keys()[attack.cost_type].capitalize()
+			var kind_name := _t("SHEET.KIND_TECHNIQUE" if attack.kind == AttackData.AttackKind.TECNICA else "SHEET.KIND_MAGIC")
 			var attack_lbl := Label.new()
-			attack_lbl.text = "  - %s [%s] (%s %d)" % [attack.attack_name, kind_name, cost_name, attack.cost_amount]
+			attack_lbl.text = _t("SHEET.ATTACK_ROW").format({"name": attack.attack_name, "kind": kind_name,
+				"cost": cost_name(attack.cost_type), "amount": attack.cost_amount})
 			_style_label(attack_lbl, style)
 			parent.add_child(attack_lbl)
 
 	if creature.special_ability != null:
 		var ability_lbl := Label.new()
-		ability_lbl.text = "Habilidade especial: %s" % creature.special_ability.ability_name
+		ability_lbl.text = _t("SHEET.ABILITY").format({"name": creature.special_ability.ability_name})
 		_style_label(ability_lbl, style)
 		parent.add_child(ability_lbl)
 
 	if creature.passive_trait != null:
 		var passive_lbl := Label.new()
-		passive_lbl.text = "Passiva de evolucao: %s" % creature.passive_trait.trait_name
+		passive_lbl.text = _t("SHEET.PASSIVE").format({"name": creature.passive_trait.trait_name})
 		_style_label(passive_lbl, style)
 		parent.add_child(passive_lbl)
 
@@ -123,7 +151,7 @@ static func build_points(parent: VBoxContainer, creature: CreatureData, on_chose
 	if creature.pending_attribute_points <= 0:
 		return buttons
 	var label := Label.new()
-	label.text = "Voce tem %d ponto(s) de atributo pra distribuir:" % creature.pending_attribute_points
+	label.text = _t("SHEET.POINTS_PROMPT").format({"n": creature.pending_attribute_points})
 	_style_label(label, style)
 	if style.has("body_size"):
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -131,7 +159,7 @@ static func build_points(parent: VBoxContainer, creature: CreatureData, on_chose
 
 	for attr_name in CombatAttributes.AttributeType.keys():
 		var attr: int = CombatAttributes.AttributeType[attr_name]
-		var text := "+1 %s (atual: %d)" % [attr_name.capitalize(), creature.attributes.get_value(attr)]
+		var text := _t("SHEET.POINT_BUTTON").format({"attr": attribute_name(attr), "value": creature.attributes.get_value(attr)})
 		var btn: Button = button_factory.call(text) if button_factory.is_valid() else Button.new()
 		btn.text = text
 		btn.disabled = creature.attributes.get_value(attr) >= 5
@@ -163,9 +191,9 @@ static func _add_stat_bar(parent: VBoxContainer, label_text: String, stat: Stat,
 	row.add_theme_constant_override("separation", 2)
 
 	var lbl := Label.new()
-	lbl.text = "%s: %d/%d" % [label_text, stat.current_value, stat.max_value]
+	lbl.text = _t("SHEET.STAT_BAR").format({"label": label_text, "current": stat.current_value, "max": stat.max_value})
 	if reserve > 0:
-		lbl.text += " (+%d reserva)" % reserve
+		lbl.text += _t("SHEET.RESERVE").format({"n": reserve})
 	_style_label(lbl, style, 13)
 	row.add_child(lbl)
 

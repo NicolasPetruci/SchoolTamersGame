@@ -67,15 +67,15 @@ func test_refused_rows_stay_enabled_and_say_why() -> void:
 	var row := _row(&"sanduiche")
 	assert_bool(row.disabled).is_false()
 	row.pressed.emit()
-	assert_str(_ui.message_text()).is_equal("Moedas insuficientes: faltam 3.")
+	assert_str(_ui.message_text()).is_equal("Moedas que faltam: 3. A mesada chega quando o mês vira.")
 	assert_str(_ui.coins_text()).is_equal("Moedas: 5")
 	_data.economy.coins = 100
 	_data.inventory.add_item(ContentDB.item(&"mapa_vila_allegria"))
 	_row(&"mapa_vila_allegria").pressed.emit()
-	assert_str(_ui.message_text()).is_equal("Você já tem este item.")
+	assert_str(_ui.message_text()).is_equal("Já tenho este item. Um basta.")
 	_data.inventory.add_item(ContentDB.item(&"sanduiche"), 10)
 	row.pressed.emit()
-	assert_str(_ui.message_text()).is_equal("Não cabe mais deste item na bolsa.")
+	assert_str(_ui.message_text()).is_equal("Não cabe mais deste item na bolsa. Use um antes.")
 
 
 func test_escape_closes_and_returns_focus_and_reopening_clears_the_message() -> void:

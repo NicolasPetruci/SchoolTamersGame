@@ -102,7 +102,7 @@ func test_wrong_type_is_refused_with_reason() -> void:
 	ui.open(data)
 	ui.rows()[0].pressed.emit()
 	ui.rows()[T.BESTAS].pressed.emit()
-	assert_str(ui.message_text()).is_equal("Este ovo não choca nessa incubadora.")
+	assert_str(ui.message_text()).is_equal("Este ovo não choca aqui. Use a incubadora do tipo dele.")
 	assert_bool(ui.is_choosing_incubator()).is_true()
 
 
@@ -288,7 +288,7 @@ func test_rent_of_wrong_type_is_refused_before_renting() -> void:
 	ui.open(data)
 	ui.rows()[0].pressed.emit()
 	ui.rows()[T.BESTAS].pressed.emit()
-	assert_str(ui.message_text()).is_equal("Este ovo não choca nessa incubadora.")
+	assert_str(ui.message_text()).is_equal("Este ovo não choca aqui. Use a incubadora do tipo dele.")
 	assert_array(data.hatchery.rented_incubators).is_empty()
 
 
@@ -317,7 +317,7 @@ func test_egg_of_removed_species_shows_reason_and_does_not_hatch() -> void:
 	ui.open(data)
 	ui.rows()[0].pressed.emit()
 	assert_bool(ui.is_naming()).is_false()
-	assert_str(ui.message_text()).is_equal("Este ovo não existe mais no jogo.")
+	assert_str(ui.message_text()).is_equal("Este ovo não existe mais no jogo. Escolha outro.")
 
 
 # --- Adornos (Story 3.3, UX: ovo → incubadora → adorno opcional → contagem) ---
@@ -530,7 +530,7 @@ func test_renting_charges_and_refuses_without_coins() -> void:
 	ui.open(data)
 	ui.rows()[0].pressed.emit()
 	ui.rows()[T.BESTAS].pressed.emit()
-	assert_str(ui.message_text()).is_equal("Moedas insuficientes: faltam 20.")
+	assert_str(ui.message_text()).is_equal("Moedas que faltam: 20. A mesada chega quando o mês vira.")
 	assert_array(data.hatchery.rented_incubators).is_empty()
 	assert_int(data.economy.coins).is_equal(30)
 	data.economy.coins = 80
