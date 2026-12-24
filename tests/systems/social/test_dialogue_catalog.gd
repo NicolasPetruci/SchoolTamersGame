@@ -13,6 +13,10 @@ Zed: Oi. [ID:ZED_N1_1_A]
 - Não [#negativa] [ID:ZED_N1_1_R3]
 	Zed: Poxa. [ID:ZED_N1_1_R3_A]
 => END
+
+~ papo
+Zed: Até. [ID:ZED_PAPO_A]
+=> END
 """
 
 var _previous_locale := ""
@@ -157,16 +161,68 @@ func test_repeated_ids_between_npcs_are_flagged() -> void:
 
 func test_cues_in_number_order_and_rotation() -> void:
 	var dialogue := DialogueResource.new()
-	dialogue.cues = {"n1_10": "1", "n1_2": "2", "n2_1": "3", "n1_1": "4"}
+	dialogue.cues = {"n1_10": "1", "n1_2": "2", "n2_1": "3", "papo": "5", "n1_1": "4"}
 	assert_array(Array(DialogueCatalog.cues_of(dialogue, 1))).contains_exactly(["n1_1", "n1_2", "n1_10"])
 	assert_array(Array(DialogueCatalog.cues_of(dialogue, 3))).is_empty()
 	var npc := ContentDB.npc(TEO)
-	var memory := {}
 	var seen: Array = []
-	for i in 4:
-		seen.append(DialogueCatalog.next_cue(npc, 1, memory))
+	for turn in 4:
+		seen.append(DialogueCatalog.cue_at(npc, 1, turn))
 	assert_array(seen).contains_exactly(["n1_1", "n1_2", "n1_3", "n1_1"])
-	assert_str(DialogueCatalog.next_cue(npc, 5, memory)).is_empty()
+
+
+## Nível ainda sem conversa escrita usa a do anterior, para o NPC não ficar mudo.
+func test_level_without_conversations_uses_the_one_below() -> void:
+	var npc := ContentDB.npc(TEO)
+	assert_str(DialogueCatalog.cue_at(npc, 5, 1)).is_equal("n1_2")
+	var empty := npc.duplicate() as NpcData
+	empty.dialogue = DialogueResource.new()
+	assert_str(DialogueCatalog.cue_at(empty, 2, 0)).is_empty()
+
+
+# --- Papo (Story 6.2) ---
+
+func test_small_talk_is_required() -> void:
+	_expect("~ papo\nZed: Até. [ID:ZED_PAPO_A]\n=> END\n", "", "sem o papo")
+
+
+func test_small_talk_has_one_to_three_lines() -> void:
+	var line := "Zed: Até. [ID:ZED_PAPO_A]\n"
+	var more := line + "Zed: Um. [ID:ZED_PAPO_B]\nZed: Dois. [ID:ZED_PAPO_C]\n"
+	assert_str(_errors(GOOD.replace(line, more))).is_empty()
+	_expect(line, more + "Zed: Três. [ID:ZED_PAPO_D]\n", "mais de 3 falas")
+	_expect(line, "", "caminho sem fala")
+
+
+func test_small_talk_variants_are_allowed() -> void:
+	var line := "Zed: Até. [ID:ZED_PAPO_A]\n"
+	var variants := "if ambicao == \"militar\"\n\tZed: Sentido. [ID:ZED_PAPO_B]\nelse\n\tZed: Até. [ID:ZED_PAPO_A]\n"
+	assert_str(_errors(GOOD.replace(line, variants))).is_empty()
+	## Um ramo sem fala é um papo vazio.
+	_expect(line, "if ambicao == \"militar\"\n\t" + line, "caminho sem fala")
+
+
+func test_small_talk_has_no_responses() -> void:
+	_expect("Zed: Até. [ID:ZED_PAPO_A]\n", "Zed: Até. [ID:ZED_PAPO_A]\n- Tchau [#neutra] [ID:ZED_PAPO_R]\n\tZed: Vai. [ID:ZED_PAPO_R_A]\n", "nao pode ter respostas")
+
+
+func test_small_talk_ids_follow_the_pattern() -> void:
+	_expect("ZED_PAPO_A]", "ZED_N1_1_P]", "fora do padrao ZED_PAPO_")
+
+
+func test_teo_small_talk_varies_and_has_no_choice() -> void:
+	var dialogue := ContentDB.npc(TEO).dialogue
+	var said := {}
+	for ambition: int in StudentData.Ambition.values():
+		for race in ContentDB.race_ids():
+			var context := DialogueContext.from_player(_student(ambition, race))
+			var line: DialogueLine = await dialogue.get_next_dialogue_line(DialogueCatalog.PAPO_CUE, [context])
+			assert_array(line.responses).is_empty()
+			assert_str(line.static_id).starts_with("TEO_MALAQUIAS_PAPO_")
+			## Uma fala só: depois dela a conversa acaba.
+			assert_object(await dialogue.get_next_dialogue_line(line.next_id, [context])).is_null()
+			said[line.static_id] = true
+	assert_int(said.size()).is_equal(4)
 
 
 func _student(ambition: StudentData.Ambition, race: StringName) -> PlayerData:

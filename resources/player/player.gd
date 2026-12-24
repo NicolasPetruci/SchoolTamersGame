@@ -23,6 +23,5 @@ extends Resource
 ## Ninhos colhidos (Story 5.3): id do ninho -> dia da colheita. Ninho fora daqui
 ## está cheio.
 @export var nests_taken: Dictionary = {}
-## Quantas conversas cada NPC já abriu (Story 6.1), para o rodízio. Só da sessão,
-## sem @export: a 6.2 o salva.
-var talk_rotation: Dictionary = {}
+## Amizades com os NPCs (Story 6.2). Save antigo abre vazio.
+@export var friendship: FriendshipState = FriendshipState.new()

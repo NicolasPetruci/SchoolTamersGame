@@ -40,7 +40,7 @@ var nivel: int:
 		pass
 
 
-## `level` é o nível de amizade com quem fala (1 até a Story 6.3).
+## `level` é o nível de amizade com quem fala (sobe na Story 6.3).
 static func from_player(data: PlayerData, level: int = 1) -> DialogueContext:
 	var context := DialogueContext.new()
 	context._level = level

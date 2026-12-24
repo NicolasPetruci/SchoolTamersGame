@@ -38,15 +38,10 @@ func npc() -> NpcData:
 	return _npc
 
 
-## Tom de uma resposta: positiva sobe, negativa desce, neutra não mostra nada.
-func set_mood(tone: StringName) -> void:
-	match tone:
-		&"positiva":
-			_mood = MOOD_UP
-		&"negativa":
-			_mood = MOOD_DOWN
-		_:
-			_mood = MOOD_NONE
+## Sinal dos pontos ganhos: positivo sobe, negativo desce, zero não mostra nada.
+## Nunca o número.
+func set_mood(value: int) -> void:
+	_mood = signi(value)
 	queue_redraw()
 
 

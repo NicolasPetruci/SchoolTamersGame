@@ -45,3 +45,6 @@ signal area_revealed(area_id: StringName)
 ## Um ovo novo entrou na incubadora vindo de fora da escola (Story 5.3); `source`
 ## é &"nest" (ninho), &"drop" (fêmea derrotada) ou &"shop" (barraca, Story 5.5).
 signal egg_found(egg: EggState, source: StringName)
+## Uma conversa valeu pontos (Story 6.2); `points` é o saldo novo (pode ser o
+## mesmo de antes).
+signal friendship_points_changed(npc_id: StringName, points: int)

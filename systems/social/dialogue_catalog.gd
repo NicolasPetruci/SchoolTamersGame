@@ -10,10 +10,20 @@ extends RefCounted
 ##     => END
 ##
 ## Toda fala e resposta tem [ID:<NPC>_N<nível>_<k>_...], único no projeto.
+##
+## E todo NPC tem o papo (Story 6.2), a conversa que não vale pontos:
+##
+##     ~ papo
+##     uma a três falas, sem respostas (podem estar em if/elif/else)
+##     => END
+##
+## com [ID:<NPC>_PAPO_...].
 
 ## Tom das respostas (tags), cada um uma vez por conversa.
 const TONES: Array[String] = ["negativa", "neutra", "positiva"]
 const CUE_PATTERN := "^n([1-9][0-9]*)_([1-9][0-9]*)$"
+const PAPO_CUE := "papo"
+const PAPO_MAX_LINES := 3
 
 const _END := [DMConstants.ID_END, DMConstants.ID_END_CONVERSATION, DMConstants.ID_NULL, ""]
 
@@ -35,15 +45,15 @@ static func cues_of(dialogue: DialogueResource, level: int) -> PackedStringArray
 	return result
 
 
-## A conversa da vez: a próxima do nível em rodízio. `memory` (id -> quantas já
-## abriram) é de quem chama; a 6.2 a salva. "" = não há conversa nesse nível.
-static func next_cue(npc: NpcData, level: int, memory: Dictionary) -> String:
-	var cues := cues_of(npc.dialogue, level)
-	if cues.is_empty():
-		return ""
-	var index: int = memory.get(npc.id, 0)
-	memory[npc.id] = index + 1
-	return cues[index % cues.size()]
+## A conversa da vez: a `turn`-ésima do nível, em rodízio. Quem guarda a posição
+## é o Friendship, que só a anda quando o aluno responde. Nível sem conversa usa
+## a do nível anterior. "" = não há conversa nenhuma.
+static func cue_at(npc: NpcData, level: int, turn: int) -> String:
+	for current in range(level, 0, -1):
+		var cues := cues_of(npc.dialogue, current)
+		if not cues.is_empty():
+			return cues[posmod(turn, cues.size())]
+	return ""
 
 
 ## Começo obrigatório dos ids de uma conversa.
@@ -124,6 +134,9 @@ static func validate_lines(npc_id: StringName, cues: Dictionary, lines: Dictiona
 	var pattern := RegEx.create_from_string(CUE_PATTERN)
 	var first_level := false
 	for cue: String in cues:
+		if cue == PAPO_CUE:
+			errors.append_array(_small_talk_errors(npc_id, cues[cue], lines))
+			continue
 		var found := pattern.search(cue)
 		if found == null:
 			errors.append("dialogo de '%s': cue '%s' fora do padrao n<nivel>_<numero>" % [npc_id, cue])
@@ -133,6 +146,8 @@ static func validate_lines(npc_id: StringName, cues: Dictionary, lines: Dictiona
 		errors.append_array(_conversation_errors(npc_id, cue, cues[cue], lines))
 	if not first_level:
 		errors.append("dialogo de '%s' sem conversa no nivel 1" % npc_id)
+	if not cues.has(PAPO_CUE):
+		errors.append("dialogo de '%s' sem o papo (~ %s)" % [npc_id, PAPO_CUE])
 	return errors
 
 
@@ -194,12 +209,8 @@ static func _conversation_errors(npc_id: StringName, cue: String, start: String,
 					problems["id '%s' fora do padrao %s..." % [id, prefix]] = true
 				stack.append([data.next_id, chosen, true])
 			DMConstants.TYPE_CONDITION:
-				stack.append([data.next_id, chosen, spoke])
-				var other: String = data.get(&"next_sibling_id", "")
-				if not other.is_empty():
-					stack.append([other, chosen, spoke])
-				elif not data.get(&"condition", {}).is_empty():
-					stack.append([data.next_id_after, chosen, spoke])
+				for next: String in _condition_targets(data):
+					stack.append([next, chosen, spoke])
 			DMConstants.TYPE_RESPONSE:
 				if chosen:
 					problems["mais de uma escolha"] = true
@@ -230,4 +241,61 @@ static func _conversation_errors(npc_id: StringName, cue: String, start: String,
 			problems["sem as 3 respostas (negativa, neutra e positiva, uma de cada)"] = true
 	for problem: String in problems:
 		errors.append("dialogo de '%s', conversa '%s': %s" % [npc_id, cue, problem])
+	return errors
+
+
+## Para onde uma linha de condição pode ir: o corpo e o próximo ramo (ou, sem
+## `else`, o que vem depois do bloco).
+static func _condition_targets(data: Dictionary) -> Array[String]:
+	var targets: Array[String] = [data.next_id]
+	var other: String = data.get(&"next_sibling_id", "")
+	if not other.is_empty():
+		targets.append(other)
+	elif not data.get(&"condition", {}).is_empty():
+		targets.append(data.next_id_after)
+	return targets
+
+
+## Percorre todos os caminhos do papo: de 1 a PAPO_MAX_LINES falas, sem
+## respostas, e fim.
+static func _small_talk_errors(npc_id: StringName, start: String, lines: Dictionary) -> PackedStringArray:
+	var errors := PackedStringArray()
+	var prefix := id_prefix(npc_id, PAPO_CUE)
+	var visited := {}
+	## Cada passo: [linha, falas até aqui].
+	var stack: Array = [[start, 0]]
+	var problems := {}
+	while not stack.is_empty():
+		var step: Array = stack.pop_back()
+		if visited.has(step):
+			continue
+		visited[step] = true
+		var key: String = step[0]
+		var count: int = step[1]
+		if key in _END:
+			if count == 0:
+				problems["caminho sem fala"] = true
+			continue
+		if not lines.has(key):
+			problems["desvio para fora do arquivo"] = true
+			continue
+		var data: Dictionary = lines[key]
+		match data.type:
+			DMConstants.TYPE_DIALOGUE:
+				var id: String = data.get(&"static_id", "")
+				if not id.is_empty() and not id.begins_with(prefix):
+					problems["id '%s' fora do padrao %s..." % [id, prefix]] = true
+				if count >= PAPO_MAX_LINES:
+					problems["mais de %d falas" % PAPO_MAX_LINES] = true
+					continue
+				stack.append([data.next_id, count + 1])
+			DMConstants.TYPE_CONDITION:
+				for next: String in _condition_targets(data):
+					stack.append([next, count])
+			DMConstants.TYPE_RESPONSE:
+				problems["nao pode ter respostas"] = true
+			_:
+				stack.append([data.get(&"next_id", ""), count])
+	for problem: String in problems:
+		errors.append("dialogo de '%s', %s: %s" % [npc_id, PAPO_CUE, problem])
 	return errors

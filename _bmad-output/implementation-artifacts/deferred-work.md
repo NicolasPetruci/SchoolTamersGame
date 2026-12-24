@@ -258,3 +258,7 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 - Em 640×360 a faixa do calendário cobre o que está no canto do mapa, inclusive NPCs.
 - Ao preencher `en` ou `it` no `dialogue.csv`, registrar as traduções novas em `project.godot`.
 - Retratos provisórios desenhados por código até a arte do Epic 9.
+
+## Deferred from: Story 6.2 (2026-12-24)
+
+- Numa tela montada em 640×360 a faixa do calendário pode cobrir o balãozinho do NPC.

@@ -45,6 +45,7 @@ static func player_to_dict(player: PlayerData) -> Dictionary:
 		"mail": _mail_to_dict(player.mail),
 		"revealed_areas": _ids_to_strings(player.revealed_areas),
 		"nests_taken": _nests_to_dict(player.nests_taken),
+		"friendship": _friendship_to_dict(player.friendship),
 	}
 	if player.student != null:
 		d["student"] = student_to_dict(player.student)
@@ -140,6 +141,9 @@ static func player_from_dict(d: Dictionary) -> PlayerData:
 	## Chave opcional (Story 5.3): save sem ela abre com os ninhos cheios. Também
 	## não sobe a versão do save.
 	player.nests_taken = _nests_from(d.get("nests_taken"), calendar.day)
+	## Chave opcional (Story 6.2): save sem ela abre sem amizades. Também não sobe a
+	## versão do save.
+	player.friendship = _friendship_from(_dict(d.get("friendship")), calendar)
 	player.hatchery = hatchery_from_dict(_dict(d.get("hatchery")))
 	Hatchery.ensure_state(player)
 	return player
@@ -185,6 +189,46 @@ static func _nests_from(raw: Variant, today: int) -> Dictionary:
 		if id != &"" and day >= 1 and day <= today:
 			nests[id] = day
 	return nests
+
+
+# --- Amizades ---
+
+static func _friendship_to_dict(state: FriendshipState) -> Dictionary:
+	if state == null:
+		state = FriendshipState.new()
+	var npcs := {}
+	for id: StringName in state.npcs:
+		var npc: NpcFriendshipState = state.npcs[id]
+		npcs[String(id)] = {"level": npc.level, "points": npc.points, "last_talk_day": npc.last_talk_day, "rotation": npc.rotation}
+	return {"npcs": npcs, "period_day": state.period_day, "period": state.period, "period_talks": state.period_talks}
+
+
+## NPC que saiu do conteúdo fica de fora; número negativo, não finito ou de outro
+## tipo cai no padrão; dia ou período que ainda não chegou não conta (senão a
+## conversa ficaria presa sem valer).
+static func _friendship_from(d: Dictionary, calendar: CalendarState) -> FriendshipState:
+	var state := FriendshipState.new()
+	var npcs := _dict(d.get("npcs"))
+	for key in npcs:
+		var id := _id(key)
+		if not ContentDB.has_npc(id) or not npcs[key] is Dictionary:
+			continue
+		var raw: Dictionary = npcs[key]
+		var npc := NpcFriendshipState.new()
+		npc.level = clampi(_int(raw.get("level"), 1), 1, FriendshipRules.MAX_LEVEL)
+		npc.points = maxi(0, _int(raw.get("points"), 0))
+		var day := _int(raw.get("last_talk_day"), 0)
+		npc.last_talk_day = day if day >= 0 and day <= calendar.day else 0
+		npc.rotation = maxi(0, _int(raw.get("rotation"), 0))
+		state.npcs[id] = npc
+	var day := _int(d.get("period_day"), 0)
+	var period := _int(d.get("period"), -1)
+	if day >= 1 and period >= 0 and period < CalendarRules.PERIOD_COUNT \
+			and (day < calendar.day or (day == calendar.day and period <= calendar.period)):
+		state.period_day = day
+		state.period = period
+		state.period_talks = maxi(0, _int(d.get("period_talks"), 0))
+	return state
 
 
 # --- Criatura ---

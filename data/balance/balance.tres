@@ -99,3 +99,7 @@ nest_refill_days = 7
 wild_female_chance = 0.5
 charm_dc_base = 12
 charm_dc_per_level = 0.5
+friendship_points = Array[Vector3i]([Vector3i(-4, -2, 1), Vector3i(-2, -1, 1), Vector3i(-1, 0, 1), Vector3i(-1, 1, 2), Vector3i(-1, 2, 4)])
+friendship_talks_night = 3
+friendship_talks_day = 1
+friendship_aversion_fade_level = 5

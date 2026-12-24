@@ -68,3 +68,15 @@ Teo: Eu estudo depois do turno. O sono que me desculpe. [ID:TEO_MALAQUIAS_N1_3_C
 - Cada um se vira como pode. [#neutra] [ID:TEO_MALAQUIAS_N1_3_R3]
 	Teo: Isso. E eu me viro vendendo. Passa depois, hein. [ID:TEO_MALAQUIAS_N1_3_R3_A]
 => END
+
+# Papo: a conversa que nao vale pontos. Curto, sem escolha e sem prometer nada.
+~ papo
+if ambicao == "militar"
+	Teo: Turno puxado agora, capitão. Dispensado! [ID:TEO_MALAQUIAS_PAPO_A_MIL]
+elif ambicao == "domador"
+	Teo: Sem autógrafo agora, campeão. A vitrine me chama. [ID:TEO_MALAQUIAS_PAPO_A_DOM]
+elif raca == "amaldicoado"
+	Teo: Dois chifrudos parados dão fofoca. Depois a gente fala. [ID:TEO_MALAQUIAS_PAPO_A_AMA]
+else
+	Teo: Tô contando o troco, {{nome}}. Passa depois! [ID:TEO_MALAQUIAS_PAPO_A_OUT]
+=> END

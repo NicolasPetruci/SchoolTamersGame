@@ -157,6 +157,8 @@ func _ready() -> void:
 	_spawn_npcs()
 	var arrival := GameState.travel_arrival
 	_place_player(SaveManager.pending_load_data != null, arrival)
+	## Só agora o jogador (ou o save carregado) está registrado.
+	_refresh_npc_bubbles()
 	GameState.travel_arrival = TravelArrivalScript.NONE
 	LessonService.ensure_schedule(GameState.player)
 	bag_ui = BAG_UI_SCENE.instantiate()
@@ -284,18 +286,33 @@ func _spawn_npcs() -> void:
 		add_child(actor)
 
 
-## A próxima conversa do nível 1 em rodízio (o nível de amizade vem na 6.3).
+func _refresh_npc_bubbles() -> void:
+	for child in get_children():
+		if child is NpcActorScript:
+			child.refresh_bubble()
+
+
+## Se a conversa vale pontos, a próxima do nível em rodízio; se não, o papo.
 func _on_npc_talk_requested(id: StringName) -> void:
 	if not _can_open_place():
 		return
 	var npc := ContentDB.npc(id)
-	var cue := DialogueCatalog.next_cue(npc, 1, GameState.player.talk_rotation)
+	var level := Friendship.level_of(id)
+	var cue := DialogueCatalog.PAPO_CUE
+	if Friendship.can_earn(id):
+		cue = DialogueCatalog.cue_at(npc, level, Friendship.turn_of(id))
 	if cue.is_empty():
 		return
 	_dialogue_box = DialogueBoxScript.new()
 	add_child(_dialogue_box)
 	_dialogue_box.closed.connect(_on_dialogue_box_closed.bind(_dialogue_box))
-	_dialogue_box.open_conversation(npc, cue, DialogueContext.from_player(GameState.player, 1))
+	_dialogue_box.mood_resolver = _answer_npc
+	_dialogue_box.open_conversation(npc, cue, DialogueContext.from_player(GameState.player, level))
+
+
+## A resposta vale pontos; o retrato só recebe o sinal deles.
+func _answer_npc(id: StringName, tone: StringName) -> int:
+	return signi(Friendship.answer(ContentDB.npc(id), tone))
 
 
 func _on_dialogue_box_closed(box: DialogueBoxScript) -> void:

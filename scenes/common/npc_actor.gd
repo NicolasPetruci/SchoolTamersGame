@@ -2,16 +2,62 @@ extends "res://scenes/school/school_place.gd"
 ## O boneco de um NPC no mapa (Story 6.1), no hub ou na região: parado, com o
 ## nome na placa. Abre como os lugares (clique de perto ou `interact`, respeitando
 ## o `can_open`); quem o cria decide o que fazer. Desenho e nome vêm do NpcData.
+## Enquanto a conversa ainda vale pontos, um balãozinho fica acima da placa
+## (Story 6.2): ele se atualiza pelos sinais, nunca por quadro.
 
 const NpcFigure := preload("res://scenes/common/npc_figure.gd")
 
+## O balão fica acima da placa (topo em -62), com a ponta quase a tocando.
+const BUBBLE := Rect2(-13, -87, 26, 18)
+
 var npc: NpcData
+var _bubble := false
 
 
 ## Chamar antes do add_child.
 func setup(data: NpcData) -> void:
 	npc = data
 	place_id = data.id
+
+
+func _ready() -> void:
+	super._ready()
+	refresh_bubble()
+
+
+func _enter_tree() -> void:
+	if not GameEvents.period_changed.is_connected(_on_game_events_period_changed):
+		GameEvents.period_changed.connect(_on_game_events_period_changed)
+		GameEvents.friendship_points_changed.connect(_on_game_events_friendship_points_changed)
+
+
+func _exit_tree() -> void:
+	if GameEvents.period_changed.is_connected(_on_game_events_period_changed):
+		GameEvents.period_changed.disconnect(_on_game_events_period_changed)
+		GameEvents.friendship_points_changed.disconnect(_on_game_events_friendship_points_changed)
+
+
+func has_bubble() -> bool:
+	return _bubble
+
+
+## Também chamado por quem cria o boneco antes de o jogador (ou o save
+## carregado) estar registrado.
+func refresh_bubble() -> void:
+	var value := npc != null and Friendship.can_earn(npc.id)
+	if value != _bubble:
+		_bubble = value
+		queue_redraw()
+
+
+## O dia só vira junto com um período.
+func _on_game_events_period_changed(_day: int, _period: int) -> void:
+	refresh_bubble()
+
+
+## Qualquer NPC: o limite do período é de todos juntos.
+func _on_game_events_friendship_points_changed(_npc_id: StringName, _points: int) -> void:
+	refresh_bubble()
 
 
 func _name_key() -> String:
@@ -29,3 +75,20 @@ func _draw() -> void:
 			for side: float in [-1.0, 1.0]:
 				draw_arc(Vector2(2.5 * side, -30), 2.5, 0.0, TAU, 12, COLOR_INK, 1.0)
 	_draw_plaque(-62.0)
+	if _bubble:
+		_draw_bubble()
+
+
+## Balão de fala com três pontos: a forma diz o que é, sem depender de cor.
+func _draw_bubble() -> void:
+	var tail := PackedVector2Array([Vector2(-5, BUBBLE.end.y - 2), Vector2(0, BUBBLE.end.y + 6), Vector2(5, BUBBLE.end.y - 2)])
+	var style := StyleBoxFlat.new()
+	style.bg_color = COLOR_PLAQUE
+	style.border_color = COLOR_INK
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(8)
+	draw_style_box(style, BUBBLE)
+	draw_colored_polygon(tail, COLOR_PLAQUE)
+	draw_polyline(tail, COLOR_INK, 2.0)
+	for i in range(-1, 2):
+		draw_circle(BUBBLE.get_center() + Vector2(6 * i, 0), 2.0, COLOR_INK)

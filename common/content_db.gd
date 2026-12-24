@@ -318,6 +318,21 @@ func validate(dir: String = "") -> PackedStringArray:
 	errors.append_array(validate_region_shops(REGIONS_DIR))
 	errors.append_array(validate_regions(REGIONS_DIR))
 	errors.append_array(validate_npcs(NPCS_DIR))
+	errors.append_array(validate_friendship(BalanceConfig.current()))
+	return errors
+
+
+## Balança da amizade (Story 6.2): a tabela tem uma linha por saldo de atitudes,
+## os limites são de 1 para cima e o nível da aversão existe. Só lê propriedades.
+func validate_friendship(config: BalanceConfig) -> PackedStringArray:
+	var errors := PackedStringArray()
+	var rows := FriendshipRules.MAX_NET * 2 + 1
+	if config.friendship_points.size() != rows:
+		errors.append("friendship_points com %d linhas (use %d)" % [config.friendship_points.size(), rows])
+	if config.friendship_talks_night < 1 or config.friendship_talks_day < 1:
+		errors.append("limite de conversas por periodo menor que 1")
+	if config.friendship_aversion_fade_level < 1 or config.friendship_aversion_fade_level > FriendshipRules.MAX_LEVEL:
+		errors.append("friendship_aversion_fade_level %d fora de 1..%d" % [config.friendship_aversion_fade_level, FriendshipRules.MAX_LEVEL])
 	return errors
 
 
