@@ -11,7 +11,9 @@ extends Node
 ## advertências (Story 4.6): saem logo depois do lesson_missed o warnings_changed
 ## (se o contador mudou) e o detention_started (se a punição começou). Ao virar o
 ## ano letivo, o warnings_changed(0) sai antes dos sinais do dia. Ao virar o mês,
-## a mesada é creditada (coins_changed, Story 4.9) antes do day_advanced. Ordem fixa
+## a mesada é creditada (coins_changed, Story 4.9) e, logo depois, chega a carta dos
+## pais do mês que acabou (coins_changed e letter_received, Story 4.10), tudo antes do
+## day_advanced. Ordem fixa
 ## dos sinais do tempo: day_advanced (só se o dia virou, depois de contar os ovos)
 ## -> week_started (só se a semana começou; a grade da semana nova já está
 ## pronta) -> period_changed (sempre).
@@ -37,6 +39,7 @@ func advance_period(data: PlayerData = null) -> void:
 		LessonService.ensure_schedule(data)
 	if CalendarRules.month_of(new_day) != CalendarRules.month_of(old_day):
 		Economy.pay_allowance(data)
+		ParentsMail.on_month_ended(data, CalendarRules.month_of(old_day))
 	if result["day_changed"]:
 		## A contagem dos ovos mora aqui (e não na cena) para valer sem o main.tscn.
 		for egg in Hatchery.on_day_advanced(data.hatchery):

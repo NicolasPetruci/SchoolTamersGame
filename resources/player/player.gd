@@ -15,3 +15,5 @@ extends Resource
 ## Moedas (Story 4.9). Nulo até o `Economy.ensure_state` criar com o saldo inicial,
 ## que vem da balança: assim o save antigo (.tres sem o campo) também o recebe.
 @export var economy: EconomyState
+## Cartas dos pais (Story 4.10). Save antigo abre com a caixa vazia.
+@export var mail: MailState = MailState.new()

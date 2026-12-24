@@ -39,6 +39,7 @@ static func player_to_dict(player: PlayerData) -> Dictionary:
 		},
 		"hatchery": hatchery_to_dict(player.hatchery),
 		"economy": _economy_to_dict(player.economy),
+		"mail": _mail_to_dict(player.mail),
 	}
 	if player.student != null:
 		d["student"] = student_to_dict(player.student)
@@ -119,6 +120,9 @@ static func player_from_dict(d: Dictionary) -> PlayerData:
 	## Chave opcional (Story 4.9): save sem ela abre com o saldo inicial. Também não
 	## sobe a versão do save.
 	player.economy = _economy_from(_dict(d.get("economy")))
+	## Chave opcional (Story 4.10): save sem ela abre sem cartas (e sem o bilhete,
+	## que é só do jogo novo). Também não sobe a versão do save.
+	player.mail = _mail_from(_dict(d.get("mail")))
 	player.hatchery = hatchery_from_dict(_dict(d.get("hatchery")))
 	Hatchery.ensure_state(player)
 	return player
@@ -385,6 +389,74 @@ static func _economy_from(d: Dictionary) -> EconomyState:
 	e.coins = maxi(0, _int(d.get("coins"), BalanceConfig.current().starting_coins))
 	e.allowance_notice = maxi(0, _int(d.get("allowance_notice"), 0))
 	return e
+
+
+# --- Cartas dos pais ---
+
+static func _mail_to_dict(mail: MailState) -> Dictionary:
+	var letters: Array = []
+	if mail != null:
+		for letter in mail.letters:
+			letters.append({
+				"kind": String(letter.kind),
+				"month": letter.month,
+				"coins": letter.coins,
+				"gift_id": String(letter.gift_id),
+				"gift_amount": letter.gift_amount,
+				"read": letter.read,
+				"request_id": String(letter.request_id),
+				"request_answered": letter.request_answered,
+			})
+	return {"letters": letters}
+
+
+## Carta de tipo desconhecido, mês impossível ou repetido (um bilhete, uma carta por
+## mês) sai com aviso. A ordem volta a ser a da chegada (bilhete, depois os meses).
+static func _mail_from(d: Dictionary) -> MailState:
+	var mail := MailState.new()
+	var seen := {}
+	for raw in _array(d.get("letters")):
+		if not raw is Dictionary:
+			continue
+		var kind := _id(raw.get("kind"))
+		var month := _int(raw.get("month"), -1)
+		var is_farewell := kind == LetterState.FAREWELL
+		if is_farewell:
+			month = 0
+		elif kind != LetterState.MONTHLY or month < 1:
+			Log.warn("save", "Carta '%s' do mês %d não é válida: fica de fora" % [kind, month])
+			continue
+		if seen.has(month):
+			Log.warn("save", "Carta repetida do mês %d: fica de fora" % month)
+			continue
+		seen[month] = true
+		var letter := LetterState.new()
+		letter.kind = kind
+		letter.month = month
+		letter.coins = maxi(0, _int(raw.get("coins"), 0))
+		letter.gift_id = _letter_item(raw.get("gift_id"))
+		letter.gift_amount = maxi(0, _int(raw.get("gift_amount"), 0)) if letter.gift_id != &"" else 0
+		var read: Variant = raw.get("read")
+		letter.read = read is bool and read
+		if ParentsMail.asks_for_item(letter):
+			var answered: Variant = raw.get("request_answered")
+			letter.request_answered = answered is bool and answered
+			if letter.request_answered:
+				letter.request_id = _letter_item(raw.get("request_id"))
+			## Lida sem resposta (save editado): volta a perguntar.
+			letter.read = letter.read and letter.request_answered
+		mail.letters.append(letter)
+	mail.letters.sort_custom(func(a: LetterState, b: LetterState) -> bool: return a.month < b.month)
+	return mail
+
+
+## Id de item citado numa carta: o que saiu do conteúdo vira vazio, com aviso.
+static func _letter_item(raw: Variant) -> StringName:
+	var id := _id(raw)
+	if id != &"" and not ContentDB.has_item(id):
+		Log.warn("save", "Item '%s' de uma carta não existe mais" % id)
+		return &""
+	return id
 
 
 # --- Partes ---

@@ -35,3 +35,5 @@ signal detention_ended()
 signal inventory_changed()
 ## O saldo de moedas mudou (Story 4.9); `total` é o saldo novo.
 signal coins_changed(total: int)
+## Uma carta dos pais chegou (Story 4.10): o bilhete ou a do mês.
+signal letter_received()

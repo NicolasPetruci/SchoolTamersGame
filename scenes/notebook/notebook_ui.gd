@@ -11,15 +11,18 @@ extends "res://scenes/common/modal_screen.gd"
 ## na página; a esquerda e o B voltam um nível (primeiro o da página, depois as abas), e o
 ## B nas abas fecha. O Espaço (`toggle_bag`) fecha. A página aberta se refaz nos sinais do
 ## GameEvents enquanto o Caderno está aberto.
+## Story 4.10: a aba 6 hospeda a Biblioteca (o bilhete e as cartas dos pais).
 
 ## Telas do mapa: acima da bolsa (10), abaixo do diálogo (15).
 const LAYER := 12
 const TAB_COUNT := 8
 const CalendarPageScript := preload("res://scenes/notebook/calendar_page.gd")
 const BagPageScript := preload("res://scenes/notebook/bag_page.gd")
+const LibraryPageScript := preload("res://scenes/notebook/library_page.gd")
 ## As abas que têm página própria.
 const TAB_CALENDAR := 0
 const TAB_BAG := 1
+const TAB_LIBRARY := 6
 ## Cores da DESIGN.md.
 const COLOR_PAPER := Color("#efe4c8")        ## paper
 const COLOR_PAPER_SHADE := Color("#d9caa3")  ## paper-shade
@@ -75,6 +78,7 @@ var _watched_viewport: Viewport
 var _selecting := false
 var _calendar_page: Control
 var _bag_page: Control
+var _library_page: Control
 var _page_rects: Array[Rect2] = [Rect2(), Rect2()]
 ## Os sinais do GameEvents ligados enquanto aberto: pares [sinal, callable].
 var _signal_links: Array = []
@@ -146,6 +150,10 @@ func calendar_page() -> Control:
 
 func bag_page() -> Control:
 	return _bag_page
+
+
+func library_page() -> Control:
+	return _library_page
 
 
 ## Os retângulos das duas páginas do livro onde as páginas de conteúdo se encaixam: [esquerda
@@ -267,6 +275,7 @@ func apply_layout(viewport_size: Vector2) -> void:
 	if _calendar_page != null:
 		_calendar_page.layout(_page_rects[0], _page_rects[1])
 		_bag_page.layout(_page_rects[0], _page_rects[1])
+		_library_page.layout(_page_rects[0], _page_rects[1])
 
 
 # --- Ganchos da ModalScreen ---
@@ -347,6 +356,9 @@ func _build_content() -> void:
 	_bag_page = BagPageScript.new()
 	_bag_page.setup(make_button)
 	_root.add_child(_bag_page)
+	_library_page = LibraryPageScript.new()
+	_library_page.setup(make_button, _on_cancel)
+	_root.add_child(_library_page)
 	link_focus(ring)
 
 
@@ -447,6 +459,8 @@ func _active_page() -> Control:
 			return _calendar_page
 		TAB_BAG:
 			return _bag_page
+		TAB_LIBRARY:
+			return _library_page
 	return null
 
 
@@ -484,6 +498,7 @@ func _connect_signals() -> void:
 		[GameEvents.detention_started, _on_data_changed.unbind(1)],
 		[GameEvents.detention_ended, _on_data_changed],
 		[GameEvents.beat_triggered, _on_data_changed.unbind(1)],
+		[GameEvents.letter_received, _on_data_changed],
 	]
 	for link in links:
 		var game_signal: Signal = link[0]
@@ -580,10 +595,11 @@ func _refresh() -> void:
 	_footer_right.text = tr("NOTEBOOK.PAGE").format({"n": 2 * active + 2})
 	_hint.text = tr("NOTEBOOK.HINT")
 	## As abas com página escondem o estado vazio (o texto fica guardado).
-	_empty.visible = active != TAB_CALENDAR and active != TAB_BAG
+	_empty.visible = active != TAB_CALENDAR and active != TAB_BAG and active != TAB_LIBRARY
 	if _calendar_page != null:
 		_calendar_page.visible = active == TAB_CALENDAR
 		_bag_page.visible = active == TAB_BAG
+		_library_page.visible = active == TAB_LIBRARY
 		_refresh_page()
 	_layout_tabs()
 

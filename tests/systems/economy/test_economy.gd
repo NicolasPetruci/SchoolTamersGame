@@ -99,11 +99,12 @@ func test_month_turn_pays_once_before_day_advanced() -> void:
 	Economy.ensure_state(data)
 	Calendar.advance_period(data)
 	assert_int(data.calendar.day).is_equal(29)
-	assert_int(data.economy.coins).is_equal(400)
+	## 200 de saldo + 200 de mesada + 50 da carta dos pais (Story 4.10).
+	assert_int(data.economy.coins).is_equal(450)
 	assert_int(data.economy.allowance_notice).is_equal(200)
-	assert_array(_order).is_equal(["coins", "day"])
+	assert_array(_order).is_equal(["coins", "coins", "day"])
 	Calendar.advance_to_next_day(data)
-	assert_int(data.economy.coins).is_equal(400)
+	assert_int(data.economy.coins).is_equal(450)
 
 
 func test_day_turn_inside_the_month_pays_nothing() -> void:
@@ -117,7 +118,8 @@ func test_month_turn_on_the_way_back_from_the_region_pays() -> void:
 	Economy.ensure_state(data)
 	Exploration.come_back(data)
 	assert_int(data.calendar.day).is_equal(29)
-	assert_int(data.economy.coins).is_equal(400)
+	## Com os 50 da carta dos pais (Story 4.10).
+	assert_int(data.economy.coins).is_equal(450)
 
 
 func test_save_keeps_coins_and_pending_notice() -> void:

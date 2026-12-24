@@ -42,6 +42,8 @@ incubator_rent_cost = 50
 adornment_price = 30
 starting_coins = 200
 monthly_allowance = 200
+parents_letter_percent = 0.25
+farewell_bread_amount = 3
 shop_prices = {
 &"sanduiche": 8,
 &"prato_do_dia": 18,
