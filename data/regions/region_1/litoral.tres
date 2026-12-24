@@ -1,6 +1,7 @@
-[gd_resource type="Resource" script_class="RegionMapData" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="RegionMapData" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://resources/region/region_map_data.gd" id="1"]
+[ext_resource type="Resource" path="res://data/regions/region_1/ecosystem_litoral.tres" id="2"]
 
 [resource]
 script = ExtResource("1")
@@ -11,3 +12,4 @@ places = {&"dock_return": Vector2i(15, 29), &"xama": Vector2i(12, 14), &"fisher"
 arrival_cell = Vector2i(16, 28)
 return_cell = Vector2i(15, 29)
 reveal_area = &"litoral"
+ecosystem = ExtResource("2")

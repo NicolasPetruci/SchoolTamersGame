@@ -13,10 +13,14 @@ extends Node
 ##   beats da história (Story 4.4): res://data/story/beats/ → StoryBeatData
 ##   aulas da escola (Story 4.5):  res://data/lessons/ → LessonData
 ##   eventos da escola (Story 4.5): res://data/school_events/ → SchoolEventData
+##   ecossistemas (Story 5.2):     res://data/regions/ → EcosystemData (só o
+##     validador lê: cada região aponta o dela pelo RegionMapData)
 ##
 ## Sem class_name de propósito: o nome do autoload já é global.
 
+const EcosystemScript := preload("res://resources/region/ecosystem_data.gd")
 const SPECIES_DIR := "res://data/species/"
+const REGIONS_DIR := "res://data/regions/"
 ## Chocagem de 1 a 10 dias (FR28); 0 = espécie sem ovo.
 const MAX_HATCH_DAYS := 10
 const RACES_DIR := "res://data/races/"
@@ -247,6 +251,7 @@ func validate(dir: String = "") -> PackedStringArray:
 	errors.append_array(validate_lesson_skills(LESSONS_DIR))
 	errors.append_array(validate_shared_ids(ITEMS_DIR, ADORNMENTS_DIR))
 	errors.append_array(validate_class_skills(CLASSES_DIR))
+	errors.append_array(validate_ecosystems(REGIONS_DIR))
 	return errors
 
 
@@ -277,6 +282,35 @@ func validate_shared_ids(items_dir: String, adornments_dir: String) -> PackedStr
 		var id := _id_of(path)
 		if adornment_ids.has(id):
 			errors.append("id '%s' e' de item (%s) e de adorno (%s)" % [id, path, adornment_ids[id]])
+	return errors
+
+
+## Todo ecossistema dentro de `dir` (as regiões guardam mapas e ecossistemas
+## juntos).
+func validate_ecosystems(dir: String) -> PackedStringArray:
+	var errors := PackedStringArray()
+	for path in _resource_paths(dir):
+		var res := load(path)
+		if res is EcosystemScript:
+			errors.append_array(validate_ecosystem(res, _id_of(path)))
+	return errors
+
+
+## Ecossistema: 4 espécies por grupo, todas existentes e nenhuma repetida. Só lê
+## propriedades: no validador do editor o recurso não roda métodos.
+func validate_ecosystem(ecosystem: EcosystemScript, where: String = "") -> PackedStringArray:
+	var errors := PackedStringArray()
+	var seen := {}
+	for group: String in ["morning", "afternoon", "night", "any_time"]:
+		var ids: Array = ecosystem.get(group)
+		if ids.size() != EcosystemScript.GROUP_SIZE:
+			errors.append("ecossistema '%s' com %d especies em %s (esperado %d)" % [where, ids.size(), group, EcosystemScript.GROUP_SIZE])
+		for id: StringName in ids:
+			if not _species.has(id):
+				errors.append("ecossistema '%s' usa a especie '%s', que nao existe" % [where, id])
+			if seen.has(id):
+				errors.append("ecossistema '%s' repete a especie '%s'" % [where, id])
+			seen[id] = true
 	return errors
 
 

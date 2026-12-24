@@ -62,6 +62,11 @@ const SYNERGY_MAX := 3
 @export var wild_species_pool: Array[StringName] = [&"slime", &"lobo_sombrio", &"fera_vermelha"]
 ## Monstro que já começa no mapa (solo/host).
 @export var initial_wild_species: StringName = &"fera_vermelha"
+## Chance de um encontro escondido a cada célula NOVA de mato pisada na região
+## (Story 5.2). Provisório: a taxa se ajusta jogando.
+@export var encounter_chance_per_cell: float = 0.04
+## Células de mato pisadas sem encontro, na chegada e depois de cada luta.
+@export var encounter_grace_cells: int = 8
 
 @export_group("Progressão")
 ## Curva de XP das criaturas (Story 3.5, A10): chegar ao nível N custa

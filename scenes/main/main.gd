@@ -129,7 +129,7 @@ func _ready() -> void:
 		_spawn_return_point()
 
 	if not _is_multiplayer_active() or multiplayer.is_server():
-		_spawn_wild_monster(BalanceConfig.current().initial_wild_species, _initial_wild_position())
+		_spawn_initial_wild()
 		_spawn_scenery()
 		_setup_wild_spawn_timer()
 
@@ -416,44 +416,57 @@ func _on_wild_monster_bumped(monster: CharacterBody2D) -> void:
 		_show_notice(tr("REGION.TEAM_EXHAUSTED"))
 		return
 
+	if not _is_multiplayer_active():
+		_start_solo_combat(monster.creature.species_id, [], monster)
+		return
+
+	var combat := _open_combat(monster)
+	var host_id := multiplayer.get_unique_id()
+	var client_id := -1
+	for id in multiplayer.get_peers():
+		client_id = id
+		break
+
+	combat.network_mode = "host"
+	combat.remote_peer_id = client_id
+	combat.unit_owner_peer_by_index = {0: host_id, 1: client_id}
+
+	var player_team: Array[CreatureData] = []
+	for id in BalanceConfig.current().coop_player_species:
+		var ally := CreatureFactory.from_species(id)
+		if ally != null:
+			player_team.append(ally)
+	var enemy_team: Array[CreatureData] = [monster.creature.duplicate(true)]
+	combat.start_combat(player_team, enemy_team)
+
+	rpc_start_coop_combat.rpc_id(client_id, host_id, client_id)
+
+## Congela o mundo e põe o combate na tela, ainda sem os times. `wild_monster`
+## é o monstro que esbarrou; nulo no encontro escondido (Story 5.2).
+func _open_combat(wild_monster: CharacterBody2D) -> CanvasLayer:
 	_enter_combat()
 
 	var combat := combat_scene.instantiate()
 	combat.name = "Combat"
 	add_child(combat)
-	combat.finished.connect(_on_combat_finished.bind(combat, monster))
+	combat.finished.connect(_on_combat_finished.bind(combat, wild_monster))
+	return combat
 
-	if _is_multiplayer_active():
-		var host_id := multiplayer.get_unique_id()
-		var client_id := -1
-		for id in multiplayer.get_peers():
-			client_id = id
-			break
-
-		combat.network_mode = "host"
-		combat.remote_peer_id = client_id
-		combat.unit_owner_peer_by_index = {0: host_id, 1: client_id}
-
-		var player_team: Array[CreatureData] = []
-		for id in BalanceConfig.current().coop_player_species:
-			var ally := CreatureFactory.from_species(id)
-			if ally != null:
-				player_team.append(ally)
-		var enemy_team: Array[CreatureData] = [monster.creature.duplicate(true)]
-		combat.start_combat(player_team, enemy_team)
-
-		rpc_start_coop_combat.rpc_id(client_id, host_id, client_id)
-		return
-
+## Começo da luta solo, do esbarrão e do encontro escondido: o time domado contra
+## o grupo da espécie, com os extras do misto tirados de `extras_pool` (vazio =
+## o pool selvagem).
+func _start_solo_combat(species_id: StringName, extras_pool: Array[StringName], wild_monster: CharacterBody2D = null) -> CanvasLayer:
+	var combat := _open_combat(wild_monster)
 	var player_team: Array[CreatureData] = GameState.player.inventory.tamed_creatures
-	var enemy_team := EncounterBuilder.build(monster.creature.species_id, Dice.world)
-	if enemy_team.is_empty():
+	var enemy_team := EncounterBuilder.build(species_id, Dice.world, null, extras_pool)
+	if enemy_team.is_empty() and wild_monster != null:
 		## Monstro sem espécie conhecida: luta contra ele mesmo, em vez de uma
 		## vitória instantânea sem inimigos.
-		Log.warn("content", "Encontro sem especie conhecida ('%s'); usando o proprio monstro" % monster.creature.species_id)
-		enemy_team.append(monster.creature.duplicate(true))
+		Log.warn("content", "Encontro sem especie conhecida ('%s'); usando o proprio monstro" % species_id)
+		enemy_team.append(wild_monster.creature.duplicate(true))
 	combat.student = _current_student()
 	combat.start_combat(player_team, enemy_team)
+	return combat
 
 ## So' o CLIENTE recebe isso. O nome/especie exibido da criatura inimiga
 ## (o monstro selvagem) e' so' um placeholder aqui — combat.gd ja sincroniza
@@ -534,7 +547,8 @@ func _set_all_torches_enabled(value: bool) -> void:
 		if player_node.has_method("set_torch_enabled"):
 			player_node.set_torch_enabled(value)
 
-## wild_monster e' null pro combate de debug (essa criatura nao existe no mapa).
+## wild_monster e' null no combate de debug e no encontro escondido (nenhum dos
+## dois existe no mapa); o desmaio do encontro e' da regiao (region.gd).
 ## O monstro so' sai do mapa na VITORIA; fuga/derrota deixam ele com recarga.
 ## Solo le combat.outcome (distingue fuga de derrota); o host coop so' tem o
 ## bool (sem desmaio nem troca no coop — nao sincronizados).
@@ -725,7 +739,8 @@ func _grid_to_iso(col: int, row: int) -> Vector2:
 	return Vector2(x, y)
 
 ## Ganchos do mapa (Story 5.1): a região (region.gd) herda este script e só troca
-## o chão (_build_ground), o cenário (_spawn_scenery), o surgimento e estes.
+## o chão (_build_ground), o cenário (_spawn_scenery), o surgimento (que ela
+## desliga, Story 5.2) e estes.
 
 ## Lado da grade em que o avatar e os monstros ficam presos.
 func _bounds_size() -> int:
@@ -743,8 +758,9 @@ func _start_cell() -> Vector2i:
 	return RESERVED_CENTER
 
 
-func _initial_wild_position() -> Vector2:
-	return _grid_to_iso(2, grid_size - 2)
+## O monstro que já começa no mapa (solo/host).
+func _spawn_initial_wild() -> void:
+	_spawn_wild_monster(BalanceConfig.current().initial_wild_species, _grid_to_iso(2, grid_size - 2))
 
 
 ## Posição inicial do avatar: o centro; chegando da escola (Story 4.3), ao lado
