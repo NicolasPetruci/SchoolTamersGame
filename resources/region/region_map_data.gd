@@ -36,6 +36,8 @@ const WALKABLE: Array[String] = [SAND, BUSH, GRASS, PATH, PLAZA, PIER]
 @export var return_cell: Vector2i = Vector2i.ZERO
 ## Área que o item de mapa revela (KeyItemData.reveals_area).
 @export var reveal_area: StringName = &""
+## Quem aparece escondido no mato daqui (Story 5.2).
+@export var ecosystem: EcosystemData
 
 
 ## Lado do mapa (células).

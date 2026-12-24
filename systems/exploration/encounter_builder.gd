@@ -13,9 +13,13 @@ extends RefCounted
 ## de extras, uma escolha por extra) — o randf do misto só é gasto se ainda
 ## couber alguém e o pool tiver outra espécie. Espécie desconhecida: time
 ## vazio (quem chama decide o que fazer).
+##
+## `extras_pool` é de onde saem os acompanhantes do misto (o encontro escondido
+## passa só as espécies do período, Story 5.2). Vazio = o pool selvagem do
+## BalanceConfig. A ordem das rolagens não muda.
 
 
-static func build(species_id: StringName, rng: RandomNumberGenerator, config: BalanceConfig = null) -> Array[CreatureData]:
+static func build(species_id: StringName, rng: RandomNumberGenerator, config: BalanceConfig = null, extras_pool: Array[StringName] = []) -> Array[CreatureData]:
 	if config == null:
 		config = BalanceConfig.current()
 	var team: Array[CreatureData] = []
@@ -34,7 +38,8 @@ static func build(species_id: StringName, rng: RandomNumberGenerator, config: Ba
 		team.append(copy)
 
 	var others: Array[StringName] = []
-	for id in config.wild_species_pool:
+	var pool := config.wild_species_pool if extras_pool.is_empty() else extras_pool
+	for id in pool:
 		if id != species_id and not others.has(id):
 			others.append(id)
 	if team.size() < limit and not others.is_empty() and rng.randf() < config.mixed_group_chance:

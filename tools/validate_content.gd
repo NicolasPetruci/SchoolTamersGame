@@ -4,7 +4,8 @@ extends EditorScript
 ## Arquivo → Executar (Ctrl+Shift+X). Lista ids inválidos ou duplicados,
 ## arquivos do tipo errado (espécies, raças, classes, skills), raças que não somam
 ## +3/−1, classes sem skill inicial (ou com skill que não existe), skills
-## mal formadas e ids do BalanceConfig que não existem.
+## mal formadas, ecossistemas com espécie desconhecida, repetida ou em número
+## errado e ids do BalanceConfig que não existem.
 ## (O mesmo vale como teste: tests/common/test_content_db.gd.)
 
 const ContentDBScript := preload("res://common/content_db.gd")

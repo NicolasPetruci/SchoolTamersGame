@@ -12,10 +12,6 @@ const BUMP_DISTANCE := 32.0
 @export var speed: float = 60.0
 @export var wander_radius: float = 220.0
 
-## Onde o monstro pode andar: `func(pos: Vector2) -> bool`. A região o prende ao
-## mato (Story 5.1); vazio = anda livre, como no main.tscn.
-var allowed_area := Callable()
-
 var _home_position: Vector2
 var _direction: Vector2 = Vector2.ZERO
 var _wander_timer: float = 0.0
@@ -63,13 +59,8 @@ func _physics_process(delta: float) -> void:
 	if position.distance_to(_home_position) > wander_radius:
 		_direction = (_home_position - position).normalized()
 
-	var previous_position := position
 	velocity = _direction * speed
 	move_and_slide()
-	## Saiu da área: volta o passo e ruma para casa, sem sorteio.
-	if allowed_area.is_valid() and not allowed_area.call(position):
-		position = previous_position
-		_direction = previous_position.direction_to(_home_position)
 
 	var clamped_position := IsoGrid.clamp_to_bounds(position)
 	if clamped_position != position:

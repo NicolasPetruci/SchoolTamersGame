@@ -1,8 +1,10 @@
 extends "res://scenes/main/main.gd"
 ## O litoral e a Vila Allegria (Story 5.1), só no solo. Herda do main.gd a luta,
 ## o desmaio, a volta à escola, o Caderno e a faixa; troca o chão (TileMapLayer),
-## o cenário (mapa fixo de data/regions/), onde nascem os monstros, e soma os
-## moradores, a ponte e a névoa. O multiplayer e as fumaças seguem no main.tscn.
+## o cenário (mapa fixo de data/regions/) e soma os moradores, a ponte e a névoa.
+## Não há monstro à vista: andar no mato sorteia um encontro escondido, com as
+## espécies do período (Story 5.2). O multiplayer e as fumaças seguem no
+## main.tscn, com o monstro visível.
 
 const MapData := preload("res://resources/region/region_map_data.gd")
 const TilesetScript := preload("res://scenes/region/region_tileset.gd")
@@ -10,14 +12,13 @@ const NpcScript := preload("res://scenes/region/region_npc.gd")
 const HouseScript := preload("res://scenes/region/region_house.gd")
 const AreaMapScript := preload("res://systems/exploration/area_map.gd")
 const LitReceiverScript := preload("res://common/lit_receiver.gd")
+const EncounterTableScript := preload("res://systems/exploration/encounter_table.gd")
 
 const MAP_PATH := "res://data/regions/region_1/litoral.tres"
 ## Acima de tudo do mapa (que usa z = y) e abaixo das telas (CanvasLayer).
 const FOG_Z := 2000
 ## Células desenhadas além da borda, repetindo a vizinha: a câmera não vê o vazio.
 const BORDER := 10
-## O monstro inicial nasce longe do cais (pixels).
-const INITIAL_WILD_MIN_DISTANCE := 500.0
 ## Quantas falas cada um tem, ditas em rodízio durante a visita.
 const LINE_COUNTS := {&"xama": 3, &"fisher": 2, &"resident": 3, &"boy": 2, &"stall": 1, &"bridge": 1}
 ## Estes não são gente: a fala vai sem o nome na frente.
@@ -30,12 +31,23 @@ var fog: TileMapLayer
 var _fog_cell := Vector2i(-9999, -9999)
 ## Próxima fala de cada um (só desta visita, sem estado salvo).
 var _next_line := {}
+## Última célula pisada: só entrar numa célula diferente conta como passo.
+var _step_cell := Vector2i.ZERO
+## Células de mato que ainda faltam pisar antes de poder vir um encontro.
+var _grace_left := 0
+## A luta do encontro escondido em andamento (para desmaiar na derrota); a de
+## debug não entra aqui.
+var _encounter_combat: CanvasLayer
+## O aviso de time sem forças aparece uma vez por visita.
+var _warned_exhausted := false
 
 
 func _ready() -> void:
 	map = load(MAP_PATH)
 	grid_size = map.size()
 	super._ready()
+	## Chegar não é pisar: a folga começa cheia.
+	_restart_grace()
 	_spawn_villagers()
 	_build_fog()
 	GameEvents.area_revealed.connect(_on_game_events_area_revealed)
@@ -48,8 +60,13 @@ func _exit_tree() -> void:
 		GameEvents.area_revealed.disconnect(_on_game_events_area_revealed)
 
 
-## A névoa só muda quando o aluno troca de célula.
+## A névoa e o encontro só mudam quando o aluno troca de célula: parado, ou
+## andando dentro da mesma, nada acontece.
 func _process(_delta: float) -> void:
+	var cell := _player_cell()
+	if cell != _step_cell:
+		_step_cell = cell
+		_on_cell_entered(cell)
 	_update_fog()
 
 
@@ -68,12 +85,25 @@ func _start_cell() -> Vector2i:
 	return map.arrival_cell
 
 
-func _initial_wild_position() -> Vector2:
-	return _random_bush_position(IsoGrid.to_world(map.arrival_cell.x, map.arrival_cell.y), INITIAL_WILD_MIN_DISTANCE)
+## Sem monstro visível nem surgimento (Story 5.2).
+func _spawn_initial_wild() -> void:
+	pass
 
 
-func _find_wild_spawn_position() -> Vector2:
-	return _random_bush_position(player.position, MIN_SPAWN_DISTANCE_FROM_PLAYER)
+func _setup_wild_spawn_timer() -> void:
+	pass
+
+
+## Toda luta (a de debug também) recomeça a folga; só o encontro escondido
+## desmaia na derrota, que o main.gd não trata sem monstro no mapa.
+func _on_combat_finished(victory: bool, combat: CanvasLayer, wild_monster: CharacterBody2D) -> void:
+	var hidden := combat == _encounter_combat
+	var outcome: int = combat.outcome
+	super._on_combat_finished(victory, combat, wild_monster)
+	_encounter_combat = null
+	_restart_grace()
+	if hidden and outcome == CombatScript.Outcome.DERROTA:
+		_faint()
 
 
 func _build_ground() -> void:
@@ -124,40 +154,52 @@ func _spawn_scenery() -> void:
 		_place_scenery_prop(SceneryProp.Kind.ARVORE, cell)
 
 
-## Os monstros ficam no mato: não entram na vila nem na praia.
-func _spawn_wild_monster(species_id: StringName, spawn_position: Vector2) -> CharacterBody2D:
-	var monster := super._spawn_wild_monster(species_id, spawn_position)
-	if monster != null:
-		monster.allowed_area = is_bush_position
-	return monster
+# --- Encontros ---
+
+func _player_cell() -> Vector2i:
+	return Vector2i(IsoGrid.to_grid(player.position).round())
 
 
-## Com uma conversa aberta o monstro que esbarra ganha a recarga, em vez de ficar
-## parado para sempre esperando uma luta que não vem.
-func _on_wild_monster_bumped(monster: CharacterBody2D) -> void:
-	if not in_combat and not _traveling and OverworldUiScript.dialog_open(get_tree()):
-		monster.start_cooldown(MONSTER_COOLDOWN_SECONDS)
+## A célula onde o aluno está conta como já pisada.
+func _restart_grace() -> void:
+	_grace_left = BalanceConfig.current().encounter_grace_cells
+	_step_cell = _player_cell()
+
+
+## Um passo no mato: gasta a folga e, sem ela, sorteia o encontro.
+func _on_cell_entered(cell: Vector2i) -> void:
+	if map.tile_at(cell) != MapData.BUSH:
 		return
-	super._on_wild_monster_bumped(monster)
+	if _grace_left > 0:
+		_grace_left -= 1
+		return
+	if not _can_start_encounter():
+		return
+	## O período é o do calendário do jogador: explorando o tempo não passa.
+	var period := GameState.player.calendar.period
+	var species_id := EncounterTableScript.roll(map.ecosystem, period, Dice.world)
+	if species_id == &"":
+		return
+	if not _has_living_tamed_creature():
+		if not _warned_exhausted:
+			_warned_exhausted = true
+			_show_notice(tr("REGION.TEAM_EXHAUSTED"))
+		return
+	_encounter_combat = _start_solo_combat(species_id, map.ecosystem.species_for(period))
 
 
-# --- Mato ---
-
-func is_bush_position(world_position: Vector2) -> bool:
-	return map.tile_at(Vector2i(IsoGrid.to_grid(world_position).round())) == MapData.BUSH
-
-
-## Uma célula de mato a pelo menos `min_distance` de `from`.
-func _random_bush_position(from: Vector2, min_distance: float) -> Vector2:
-	var options: Array[Vector2] = []
-	for cell in map.cells_of(MapData.BUSH):
-		var candidate := IsoGrid.to_world(cell.x, cell.y)
-		if candidate.distance_to(from) >= min_distance:
-			options.append(candidate)
-	if options.is_empty():
-		var first := map.cells_of(MapData.BUSH)[0]
-		return IsoGrid.to_world(first.x, first.y)
-	return options[Dice.world.randi_range(0, options.size() - 1)]
+## Nada de luta em combate ou viagem, com o Caderno, a bolsa, uma conversa ou
+## outra tela aberta, nem com o banner da semana na tela.
+func _can_start_encounter() -> bool:
+	if in_combat or _traveling or GameState.player == null:
+		return false
+	if notebook_ui != null and notebook_ui.is_open():
+		return false
+	if bag_ui != null and bag_ui.visible:
+		return false
+	if _overworld_ui != null and _overworld_ui.has_banner():
+		return false
+	return OverworldUiScript.bag_toggle_allowed(get_tree())
 
 
 # --- Vila ---
@@ -204,7 +246,6 @@ func _build_fog() -> void:
 	fog.position = ground.position
 	add_child(fog)
 	if AreaMapScript.is_revealed(GameState.player, map.reveal_area):
-		set_process(false)
 		return
 	for cell in _drawn_cells():
 		fog.set_cell(cell, TilesetScript.SOURCE_ID, TilesetScript.FOG_FULL)
@@ -235,7 +276,6 @@ func _on_game_events_area_revealed(area_id: StringName) -> void:
 	if area_id != map.reveal_area:
 		return
 	fog.clear()
-	set_process(false)
 
 
 func _drawn_cells() -> Array[Vector2i]:

@@ -1,6 +1,7 @@
 extends GdUnitTestSuite
 ## Região (region.tscn, Story 5.1): o mapa fixo, o chão no lugar do IsoGrid, as
-## colisões, a vila, a ponte, os monstros no mato e a névoa. Textos em pt-BR fixos.
+## colisões, a vila, a ponte e a névoa. Os encontros escondidos estão em
+## test_region_encounters.gd. Textos em pt-BR fixos.
 
 const RegionScene := preload("res://scenes/region/region.tscn")
 const MapData := preload("res://resources/region/region_map_data.gd")
@@ -203,50 +204,6 @@ func test_return_and_faint_still_ask_for_the_hub() -> void:
 	region._faint()
 	assert_array(_calls[1]).is_equal(["TRAVEL.WAKING", HUB_SCENE])
 	assert_bool(GameState.travel_arrival == TravelArrival.SCHOOL_DORM).is_true()
-
-
-func test_bumping_a_monster_still_starts_the_fight() -> void:
-	var region := _region()
-	region._on_wild_monster_bumped(region.wild_monsters[0])
-	assert_bool(region.in_combat).is_true()
-	assert_object(region.get_node_or_null("Combat")).is_not_null()
-
-
-func test_bump_with_a_villager_talking_gives_the_cooldown_instead() -> void:
-	var region := _region()
-	var monster: CharacterBody2D = region.wild_monsters[0]
-	region._on_villager_open_requested(&"xama")
-	monster._triggered = true
-	region._on_wild_monster_bumped(monster)
-	assert_bool(region.in_combat).is_false()
-	assert_bool(monster._triggered).is_false()
-
-
-# --- Monstros ---
-
-func test_monsters_are_born_only_in_the_bush_and_away_from_the_pier() -> void:
-	var region := _region()
-	var first: CharacterBody2D = region.wild_monsters[0]
-	assert_bool(region.is_bush_position(first.position)).is_true()
-	assert_float(first.position.distance_to(region.player.position)).is_greater_equal(500.0)
-	for i in 60:
-		var at: Vector2 = region._find_wild_spawn_position()
-		assert_bool(region.is_bush_position(at)).is_true()
-		assert_float(at.distance_to(region.player.position)).is_greater_equal(region.MIN_SPAWN_DISTANCE_FROM_PLAYER)
-	region._on_wild_spawn_timer_timeout()
-	assert_int(region.wild_monsters.size()).is_equal(2)
-	assert_bool(region.is_bush_position(region.wild_monsters[1].position)).is_true()
-
-
-func test_a_wandering_monster_never_leaves_the_bush() -> void:
-	var region := _region()
-	var monster: CharacterBody2D = region.wild_monsters[0]
-	monster._direction = Vector2.RIGHT
-	monster.speed = 2000.0
-	for i in 40:
-		monster._wander_timer = 10.0
-		monster._physics_process(0.05)
-		assert_bool(region.is_bush_position(monster.position)).is_true()
 
 
 # --- Vila e ponte ---
