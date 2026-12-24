@@ -133,21 +133,6 @@ static func start_place(from_load: bool, arrival: StringName) -> StringName:
 	return &"courtyard"
 
 
-## Dias de punição que faltam (Story 4.6). A punição começa no dia seguinte à décima
-## advertência, então `detention_until - day` já conta os dias futuros; hoje entra
-## com +1 só se já é dia de punição, o que se vê pela aula obrigatória na grade
-## (cada dia de punição tem uma). Sem calendário ou sem punição, 0.
-static func detention_days_left(calendar: CalendarState) -> int:
-	if calendar == null or calendar.detention_until <= 0:
-		return 0
-	var left := calendar.detention_until - calendar.day
-	for lesson in calendar.lessons:
-		if lesson.mandatory and lesson.day == calendar.day:
-			left += 1
-			break
-	return maxi(left, 0)
-
-
 func _ready() -> void:
 	## Sem isso o clique em CollisionObject2D (os lugares) nunca chega.
 	get_viewport().physics_object_picking = true
@@ -208,12 +193,18 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("open_notebook") and not event.is_echo() and _can_open_notebook():
 		get_viewport().set_input_as_handled()
 		notebook_ui.open()
+	## Story 4.8: no solo o Espaço abre o Caderno na Bolsa, sob a mesma guarda do Tab. Com ele
+	## aberto, o Caderno fecha no próprio Espaço e este `_input` nem roda.
+	elif event.is_action_pressed("toggle_bag") and not event.is_echo() and _can_open_notebook():
+		get_viewport().set_input_as_handled()
+		notebook_ui.open_on(NotebookUiScript.TAB_BAG)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	## Com a incubadora, o estábulo ou um diálogo aberto o Espaço é do ui_accept
 	## deles, não da bolsa.
-	if event.is_action_pressed("toggle_bag") and _can_toggle_bag():
+	## A bolsa antiga só alterna onde o Caderno não existe (aqui ele sempre existe).
+	if event.is_action_pressed("toggle_bag") and notebook_ui == null and _can_toggle_bag():
 		bag_ui.toggle()
 	## Comandos de debug do dia (N), do período (P), do ovo (G) e do adorno (H):
 	## só no hub (o tempo não passa explorando), sem outro menu aberto nem escolha pendente.
@@ -531,7 +522,7 @@ func _open_detained_notice() -> void:
 	if WarningServiceScript.must_choose_creature(calendar):
 		_open_choice(tr("TRAVEL.DETAINED_CHOICE"), [tr("COMMON.OK")])
 		return
-	var days_left := detention_days_left(calendar)
+	var days_left := WarningServiceScript.detention_days_left(calendar)
 	if days_left <= 1:
 		_open_choice(tr("TRAVEL.DETAINED_LAST"), [tr("COMMON.OK")])
 		return
@@ -668,7 +659,7 @@ func _advance_queue() -> void:
 func _show_detention_started(calendar: CalendarState) -> void:
 	var limit := BalanceConfig.current().warnings_limit
 	## Ao anunciar, a punição ainda pode não ter começado (hoje é a décima): o mínimo é 1.
-	var days := maxi(detention_days_left(calendar), 1)
+	var days := maxi(WarningServiceScript.detention_days_left(calendar), 1)
 	var text := "%s\n\n%s" % [
 		tr("DETENTION.STARTED").format({"limit": limit}),
 		tr("DETENTION.STARTED_RULES").format({"n": days}),

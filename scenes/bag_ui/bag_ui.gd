@@ -53,6 +53,8 @@ const FALLBACK_CREATURE_ICON_PATH := "res://tiles/eyeball_01.png"
 ## Tela do repertório do aluno (Story 2.6): aberta pelo botão "Repertório",
 ## só fora de combate e com aluno.
 const RepertoireUI := preload("res://scenes/repertoire/repertoire_ui.gd")
+## A ficha da criatura e os pontos de atributo, comuns a esta bolsa e ao Caderno.
+const CreatureSheet := preload("res://scenes/bag_ui/creature_sheet.gd")
 
 var _active_tab: Tab = Tab.CREATURES
 var _title_label: Label
@@ -311,143 +313,18 @@ func _show_creature_detail(creature: CreatureData) -> void:
 	for child in _creature_detail_container.get_children():
 		child.queue_free()
 
-	var header := Label.new()
-	header.text = "%s — %s (Lv %d/%d)" % [creature.creature_name, creature.species, creature.level, CreatureData.MAX_LEVEL]
-	header.add_theme_font_size_override("font_size", 18)
-	_creature_detail_container.add_child(header)
-
-	var type_label := Label.new()
-	if creature.types.is_empty():
-		type_label.text = "Tipo: nenhum"
-	else:
-		var type_names: Array[String] = []
-		for t in creature.types:
-			type_names.append(CreatureType.type_name(t))
-		type_label.text = "Tipo: %s" % ", ".join(type_names)
-	_creature_detail_container.add_child(type_label)
-
-	var xp_label := Label.new()
-	if creature.level < CreatureData.MAX_LEVEL:
-		xp_label.text = "XP: %d/%d para o nivel %d" % [creature.current_xp, CreatureData.xp_required_for_level(creature.level + 1), creature.level + 1]
-	else:
-		xp_label.text = "XP: nivel maximo"
-	_creature_detail_container.add_child(xp_label)
-
 	## Unidade de combate SO' quando a criatura detalhada e' a que esta lutando
 	## agora — banco e overworld mostram o valor base.
 	var unit: CombatUnit = null
 	if combat_mode and active_combat_unit != null and active_combat_unit.creature == creature:
 		unit = active_combat_unit
-
-	_add_section_header(_creature_detail_container, "Estado atual")
-	_add_stat_bar(_creature_detail_container, "Vida", creature.vida)
-	var vigor_reserve := unit.reserve_total(EffectCatalog.Kind.SOBREVIGOR) if unit != null else 0
-	_add_stat_bar(_creature_detail_container, "Vigor", creature.vigor, vigor_reserve)
-	## So' mostra os poois de energia que a criatura realmente usa (max > 0) —
-	## a maioria fica zerada (ver EnergyPool), listar todo mundo so' poluiria.
-	for pool_name in ["mana", "ki", "usos", "runas", "bruxarias", "feiticarias"]:
-		var stat: Stat = creature.energia.get(pool_name)
-		var reserve := 0
-		if pool_name == "mana" and unit != null:
-			reserve = unit.reserve_total(EffectCatalog.Kind.SOBREMANA)
-		if stat != null and (stat.max_value > 0 or reserve > 0):
-			_add_stat_bar(_creature_detail_container, pool_name.capitalize(), stat, reserve)
-
-	var combat_stats := Label.new()
-	var movement_text := str(creature.movement)
-	var dodges_text := str(creature.max_dodges)
-	if unit != null:
-		movement_text = _effective_text(unit.effective_movement(), creature.movement)
-		dodges_text = _effective_text(unit.effective_max_dodges(), creature.max_dodges)
-	combat_stats.text = "Movimentacao: %s   Classe de Esquiva: %d   Esquivas/rodada: %s" % [movement_text, creature.dodge_class, dodges_text]
-	_creature_detail_container.add_child(combat_stats)
-
-	_add_section_header(_creature_detail_container, "Atributos")
-	var attrs_grid := GridContainer.new()
-	attrs_grid.columns = 2
-	attrs_grid.add_theme_constant_override("h_separation", 24)
-	_creature_detail_container.add_child(attrs_grid)
-	for attr_name in CombatAttributes.AttributeType.keys():
-		var attr: int = CombatAttributes.AttributeType[attr_name]
-		var value := creature.attributes.get_value(attr)
-		var attr_lbl := Label.new()
-		attr_lbl.text = "%s: %s" % [attr_name.capitalize(), ("+%d" % value) if value >= 0 else str(value)]
-		attrs_grid.add_child(attr_lbl)
-
-	_add_section_header(_creature_detail_container, "Ataques")
-	if creature.attacks.is_empty():
-		var none_lbl := Label.new()
-		none_lbl.text = "Nenhum (so ataque basico e defender)"
-		_creature_detail_container.add_child(none_lbl)
-	else:
-		for attack in creature.attacks:
-			var kind_name := "Tecnica" if attack.kind == AttackData.AttackKind.TECNICA else "Magica"
-			var cost_name: String = AttackData.CostType.keys()[attack.cost_type].capitalize()
-			var attack_lbl := Label.new()
-			attack_lbl.text = "  - %s [%s] (%s %d)" % [attack.attack_name, kind_name, cost_name, attack.cost_amount]
-			_creature_detail_container.add_child(attack_lbl)
-
-	if creature.special_ability != null:
-		var ability_lbl := Label.new()
-		ability_lbl.text = "Habilidade especial: %s" % creature.special_ability.ability_name
-		_creature_detail_container.add_child(ability_lbl)
-
-	if creature.passive_trait != null:
-		var passive_lbl := Label.new()
-		passive_lbl.text = "Passiva de evolucao: %s" % creature.passive_trait.trait_name
-		_creature_detail_container.add_child(passive_lbl)
+	## A ficha e os botoes de pontos moram em creature_sheet.gd (a pagina Bolsa do
+	## Caderno usa os mesmos).
+	CreatureSheet.build_detail(_creature_detail_container, creature, unit)
 
 	for child in _attribute_points_container.get_children():
 		child.queue_free()
-
-	if creature.pending_attribute_points > 0:
-		var label := Label.new()
-		label.text = "Voce tem %d ponto(s) de atributo pra distribuir:" % creature.pending_attribute_points
-		_attribute_points_container.add_child(label)
-
-		for attr_name in CombatAttributes.AttributeType.keys():
-			var attr: int = CombatAttributes.AttributeType[attr_name]
-			var btn := Button.new()
-			btn.text = "+1 %s (atual: %d)" % [attr_name.capitalize(), creature.attributes.get_value(attr)]
-			btn.disabled = creature.attributes.get_value(attr) >= 5
-			btn.pressed.connect(_on_attribute_point_chosen.bind(creature, attr))
-			_attribute_points_container.add_child(btn)
-
-func _add_section_header(parent: VBoxContainer, text: String) -> void:
-	var lbl := Label.new()
-	lbl.text = text
-	lbl.add_theme_font_size_override("font_size", 15)
-	parent.add_child(lbl)
-
-## Numero exato (current/max) acima de uma barra — a ProgressBar sozinha so'
-## daria a fracao, e "estado atual" pede o valor certo, nao so' aproximado.
-func _add_stat_bar(parent: VBoxContainer, label_text: String, stat: Stat, reserve: int = 0) -> void:
-	var row := VBoxContainer.new()
-	row.add_theme_constant_override("separation", 2)
-
-	var lbl := Label.new()
-	lbl.text = "%s: %d/%d" % [label_text, stat.current_value, stat.max_value]
-	if reserve > 0:
-		lbl.text += " (+%d reserva)" % reserve
-	lbl.add_theme_font_size_override("font_size", 13)
-	row.add_child(lbl)
-
-	var bar := ProgressBar.new()
-	bar.min_value = 0
-	bar.max_value = maxi(stat.max_value, 1)
-	bar.value = stat.current_value
-	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(0, 10)
-	row.add_child(bar)
-
-	parent.add_child(row)
-
-## "4 (3 +1)" quando ha bonus/penalidade; so' "3" quando efetivo == base.
-func _effective_text(effective: int, base: int) -> String:
-	if effective == base:
-		return str(base)
-	var delta := effective - base
-	return "%d (%d %s%d)" % [effective, base, "+" if delta > 0 else "-", absi(delta)]
+	CreatureSheet.build_points(_attribute_points_container, creature, _on_attribute_point_chosen)
 
 func _on_attribute_point_chosen(creature: CreatureData, attr: CombatAttributes.AttributeType) -> void:
 	creature.apply_attribute_point(attr)

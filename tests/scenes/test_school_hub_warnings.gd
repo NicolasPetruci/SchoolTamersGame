@@ -6,7 +6,6 @@ extends GdUnitTestSuite
 ## volta da região. Textos em pt-BR fixos.
 
 const HubScene := preload("res://scenes/school/school_hub.tscn")
-const HubScript := preload("res://scenes/school/school_hub.gd")
 const CreatureChoiceUiScript := preload("res://scenes/school/creature_choice_ui.gd")
 
 var _previous_player: PlayerData
@@ -578,32 +577,32 @@ func test_skip_warning_with_an_empty_text_goes_on_without_a_dialog() -> void:
 func test_detention_days_left_on_the_day_of_the_tenth_warning_is_ten() -> void:
 	_player.calendar.day = 5
 	_player.calendar.detention_until = 15
-	assert_int(HubScript.detention_days_left(_player.calendar)).is_equal(10)
+	assert_int(WarningService.detention_days_left(_player.calendar)).is_equal(10)
 
 
 func test_detention_days_left_on_the_first_detention_day_with_mandatory_lesson_is_ten() -> void:
 	_player.calendar.day = 6
 	_player.calendar.detention_until = 15
 	_player.calendar.lessons = [_lesson(6, CalendarState.Period.MANHA, &"alquimia", true)]
-	assert_int(HubScript.detention_days_left(_player.calendar)).is_equal(10)
+	assert_int(WarningService.detention_days_left(_player.calendar)).is_equal(10)
 
 
 func test_detention_days_left_on_the_last_detention_day_is_one() -> void:
 	_player.calendar.day = 15
 	_player.calendar.detention_until = 15
 	_player.calendar.lessons = [_lesson(15, CalendarState.Period.MANHA, &"alquimia", true)]
-	assert_int(HubScript.detention_days_left(_player.calendar)).is_equal(1)
+	assert_int(WarningService.detention_days_left(_player.calendar)).is_equal(1)
 
 
 func test_detention_days_left_is_zero_without_calendar_or_detention() -> void:
-	assert_int(HubScript.detention_days_left(null)).is_equal(0)
-	assert_int(HubScript.detention_days_left(_player.calendar)).is_equal(0)
+	assert_int(WarningService.detention_days_left(null)).is_equal(0)
+	assert_int(WarningService.detention_days_left(_player.calendar)).is_equal(0)
 
 
 func test_detention_days_left_never_goes_negative() -> void:
 	_player.calendar.day = 17
 	_player.calendar.detention_until = 15
-	assert_int(HubScript.detention_days_left(_player.calendar)).is_equal(0)
+	assert_int(WarningService.detention_days_left(_player.calendar)).is_equal(0)
 
 
 func test_detention_announcement_on_the_day_after_the_tenth_warning_says_ten_days() -> void:
