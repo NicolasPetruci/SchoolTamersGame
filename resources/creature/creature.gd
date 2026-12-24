@@ -27,6 +27,10 @@ enum Sex { NONE, MALE, FEMALE }
 ## incubadora. Ainda não há sistema de clima: só -1 é válido no conteúdo.
 @export var hatch_climate: int = -1
 @export var portrait: Texture2D
+## Criatura alfa de um xamã (Story 7.1): variante maior de uma espécie local,
+## só da Provação. Não põe ovo, não tem rival nem entra em encontro, loja ou
+## missão (o ContentDB confere); a IA dela prioriza os ataques exclusivos.
+@export var is_alpha: bool = false
 
 @export var attributes: CombatAttributes = CombatAttributes.new()
 ## Peças vestidas (Story 5.6): espaço (StringName) -> id do item. Vai junto

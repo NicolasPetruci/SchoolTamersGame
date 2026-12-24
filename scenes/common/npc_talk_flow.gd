@@ -16,6 +16,8 @@ const TrainingFightScript := preload("res://scenes/common/training_fight.gd")
 const LessonFlowScript := preload("res://scenes/school/lesson_flow.gd")
 const MissionScript := preload("res://resources/npc/grade_mission_data.gd")
 const QuestFlowScript := preload("res://scenes/common/quest_flow.gd")
+const TrialFlowScript := preload("res://scenes/common/trial_flow.gd")
+const TrialServiceScript := preload("res://systems/trials/trial_service.gd")
 
 ## Preparo do mapa para uma luta por cima dele e a volta.
 var enter_combat := Callable()
@@ -30,6 +32,8 @@ var _objects: Array[Node] = []
 var _taunts := {}
 ## As missões de NPC (Story 6.4) de quem é NPC.
 var quest_flow: QuestFlowScript
+## A Provação (Story 7.1) de quem é xamã.
+var trial_flow: TrialFlowScript
 
 
 ## Cria os NPCs de `map_id` como filhos de `host`. `can_open` é a guarda dos
@@ -41,6 +45,9 @@ func setup(host: Node2D, map_id: StringName, can_open: Callable) -> void:
 	quest_flow = QuestFlowScript.new()
 	add_child(quest_flow)
 	quest_flow.setup(host)
+	trial_flow = TrialFlowScript.new()
+	add_child(trial_flow)
+	trial_flow.setup(host)
 	for npc in ContentDB.npcs():
 		if npc.map_id != map_id:
 			continue
@@ -65,7 +72,8 @@ func refresh() -> void:
 	_refresh_objects()
 
 
-## Fala com o NPC. Ordem: itens de amizade guardados; a missão de NPC (Story 6.4:
+## Fala com o NPC. Ordem: itens de amizade guardados; no xamã, a escolha entre
+## conversar e a Provação (Story 7.1); a missão de NPC (Story 6.4:
 ## oferta, lembrete, entrega ou a fala de quem foi procurado); e, ao fechar, a
 ## missão de grau (se os pontos travaram), a conversa do nível em rodízio ou o
 ## papo. Uma não esconde a outra.
@@ -81,7 +89,16 @@ func talk(id: StringName) -> void:
 	var got := Friendship.deliver_pending(npc)
 	var list := _reward_list(got["items"], got["skills"])
 	if list != "":
-		_notice(tr("FRIEND.DELIVERED").format({"name": tr(npc.name_key), "list": list}), _quest_then_converse.bind(npc))
+		_notice(tr("FRIEND.DELIVERED").format({"name": tr(npc.name_key), "list": list}), _offer_trial.bind(npc))
+	else:
+		_offer_trial(npc)
+
+
+## Quem não conduz Provação (ou não pode agora) vai direto para a conversa.
+func _offer_trial(npc: NpcData) -> void:
+	var trial := TrialServiceScript.trial_of(npc.id)
+	if TrialServiceScript.can_offer(GameState.player, trial):
+		trial_flow.open(npc, trial, _quest_then_converse.bind(npc), enter_combat, exit_combat, _end)
 	else:
 		_quest_then_converse(npc)
 

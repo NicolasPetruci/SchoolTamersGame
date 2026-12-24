@@ -21,6 +21,7 @@ extends Node
 ##   NPCs (Story 6.1):              res://data/npcs/     → NpcData (as conversas
 ##     ficam em res://data/dialogue/npcs/<id>.dialogue)
 ##   missões (Story 6.4):           res://data/quests/   → QuestData
+##   Provações (Story 7.1):        res://data/trials/   → TrialData
 ##
 ## Sem class_name de propósito: o nome do autoload já é global.
 
@@ -29,6 +30,7 @@ const EquipmentScript := preload("res://resources/equipment/equipment_data.gd")
 const RegionShopScript := preload("res://resources/region/region_shop_data.gd")
 const RegionMapScript := preload("res://resources/region/region_map_data.gd")
 const SchoolLayout := preload("res://resources/school/school_layout.gd")
+const TrialScript := preload("res://resources/trial/trial_data.gd")
 const MissionScript := preload("res://resources/npc/grade_mission_data.gd")
 const SPECIES_DIR := "res://data/species/"
 const REGIONS_DIR := "res://data/regions/"
@@ -47,6 +49,7 @@ const LESSONS_DIR := "res://data/lessons/"
 const SCHOOL_EVENTS_DIR := "res://data/school_events/"
 const NPCS_DIR := "res://data/npcs/"
 const QUESTS_DIR := "res://data/quests/"
+const TRIALS_DIR := "res://data/trials/"
 ## Dados reais do jogo (nunca 1d3): dado de dano de skill.
 const VALID_DICE: Array[int] = [2, 4, 6, 8, 10, 12, 20]
 ## snake_case ASCII: começa com letra, só minúsculas, dígitos e "_".
@@ -67,6 +70,9 @@ var _school_events: Dictionary = {}  ## StringName -> SchoolEventData
 var _regions: Dictionary = {}  ## StringName -> RegionMapData
 var _npcs: Dictionary = {}  ## StringName -> NpcData
 var _quests: Dictionary = {}  ## StringName -> QuestData
+var _trials: Dictionary = {}  ## StringName -> TrialData
+## As Provações em ordem de id (consultadas a cada conversa).
+var _trial_list: Array[TrialScript] = []
 ## As missões em ordem de id; refeita quando o registro muda (os eventos consultam).
 var _quest_list: Array[QuestData] = []
 ## As regiões em ordem de id, montadas no load: a fila do hub consulta por quadro
@@ -99,6 +105,10 @@ func load_all() -> void:
 	_quest_list = []
 	for id in _sorted_ids(_quests):
 		_quest_list.append(_quests[id])
+	_trials = _load_kind(TRIALS_DIR, "TrialData")
+	_trial_list = []
+	for id in _sorted_ids(_trials):
+		_trial_list.append(_trials[id])
 	_region_list = []
 	for id in _sorted_ids(_regions):
 		_region_list.append(_regions[id])
@@ -316,6 +326,13 @@ func quests() -> Array[QuestData]:
 	return _quest_list
 
 
+# --- Provações (Story 7.1) ---
+
+## Todas as Provações, em ordem de id. A lista é do registro: não alterar.
+func trials() -> Array[TrialScript]:
+	return _trial_list
+
+
 # --- Validação ---
 
 ## Erros do conteúdo. Sem `dir`: valida as pastas (espécies, raças, classes,
@@ -346,6 +363,8 @@ func validate(dir: String = "") -> PackedStringArray:
 	errors.append_array(validate_regions(REGIONS_DIR))
 	errors.append_array(validate_npcs(NPCS_DIR))
 	errors.append_array(validate_quests(QUESTS_DIR))
+	errors.append_array(validate_alpha_attacks(SPECIES_DIR))
+	errors.append_array(validate_trials(TRIALS_DIR))
 	errors.append_array(validate_friendship(BalanceConfig.current()))
 	return errors
 
@@ -367,6 +386,76 @@ func validate_friendship(config: BalanceConfig) -> PackedStringArray:
 		errors.append("friendship_thresholds com limiar menor que 1")
 	if config.friendship_shop_discount_percent < 0 or config.friendship_shop_discount_percent > 99:
 		errors.append("friendship_shop_discount_percent %d fora de 0..99" % config.friendship_shop_discount_percent)
+	return errors
+
+
+## Ataques das criaturas alfa (Story 7.1): pelo menos um em área e um de alvo
+## único, e o nome de cada um não se repete em nenhuma outra criatura de `dir`.
+func validate_alpha_attacks(dir: String) -> PackedStringArray:
+	var errors := PackedStringArray()
+	var found := {}  ## id -> CreatureData
+	for path in _resource_paths(dir):
+		var res := load(path)
+		if res is CreatureData:
+			found[_id_of(path)] = res
+	var uses := {}  ## nome do ataque -> quantas vezes aparece
+	for id: String in found:
+		for attack: AttackData in found[id].attacks:
+			var key := attack.attack_name.to_lower()
+			uses[key] = int(uses.get(key, 0)) + 1
+	for id: String in found:
+		var creature: CreatureData = found[id]
+		if not creature.is_alpha:
+			continue
+		var area := false
+		var single := false
+		for attack in creature.attacks:
+			area = area or attack.is_area_effect
+			single = single or not attack.is_area_effect
+			if uses[attack.attack_name.to_lower()] > 1:
+				errors.append("ataque '%s' da alfa '%s' nao e' exclusivo" % [attack.attack_name, id])
+		if not area or not single:
+			errors.append("alfa '%s' precisa de um ataque em area e um de alvo unico" % id)
+	return errors
+
+
+## Provações de `dir` (Story 7.1): cada uma (validate_trial) e um xamã por vez.
+func validate_trials(dir: String) -> PackedStringArray:
+	var errors := validate_kind(dir, "TrialData")
+	var shamans := {}
+	for path in _resource_paths(dir):
+		var res := load(path)
+		if not res is TrialScript:
+			continue
+		errors.append_array(validate_trial(res))
+		if shamans.has(res.shaman_id):
+			errors.append("xama '%s' com duas Provacoes" % res.shaman_id)
+		shamans[res.shaman_id] = true
+	return errors
+
+
+func validate_trial(data: TrialScript) -> PackedStringArray:
+	var errors := PackedStringArray()
+	var where := "provacao '%s'" % data.id
+	if not _regions.has(data.region_id):
+		errors.append("%s: regiao '%s' nao existe" % [where, data.region_id])
+	if not _npcs.has(data.shaman_id) or (_npcs[data.shaman_id] as NpcData).map_id != data.region_id:
+		errors.append("%s: xama '%s' nao mora na regiao" % [where, data.shaman_id])
+	if not _species.has(data.alpha_species) or not _species[data.alpha_species].is_alpha:
+		errors.append("%s: '%s' nao e' uma especie alfa" % [where, data.alpha_species])
+	if data.alpha_level < 1:
+		errors.append("%s: nivel da alfa menor que 1" % where)
+	for companion: Dictionary in data.companions:
+		var id: StringName = companion.get("species", &"")
+		if not _species.has(id) or _species[id].is_alpha:
+			errors.append("%s: acompanhante '%s' nao existe ou e' alfa" % [where, id])
+		if int(companion.get("level", 0)) < 1:
+			errors.append("%s: acompanhante '%s' sem nivel" % [where, id])
+	## A maestria (7.2) pede mais que a alfa; o teto é o da grade.
+	var limit := BalanceConfig.current().max_wild_enemies
+	if data.companions.is_empty() or data.companions.size() >= limit:
+		errors.append("%s: de 1 a %d acompanhantes" % [where, limit - 1])
+	errors.append_array(_quest_text_errors(where, [data.offer_key, data.won_key, data.lost_key]))
 	return errors
 
 
@@ -649,6 +738,8 @@ func _mission_errors(id: String, data: NpcData) -> PackedStringArray:
 				if mission.object_name_key.strip_edges().is_empty():
 					errors.append("%s: sem object_name_key" % where)
 			MissionScript.Kind.LUTAR:
+				if _species.has(mission.species_id) and _species[mission.species_id].is_alpha:
+					errors.append("%s: especie alfa '%s' so' na Provacao" % [where, mission.species_id])
 				if not _species.has(mission.species_id):
 					errors.append("%s: especie '%s' nao existe" % [where, mission.species_id])
 				if mission.species_level < 1:
@@ -938,7 +1029,7 @@ func validate_kind(dir: String, type_name: String) -> PackedStringArray:
 		if not _is_type(res, type_name):
 			errors.append("'%s' nao e' %s (%s)" % [path, _kind_label(type_name), type_name])
 			continue
-		if (res is RaceData or res is StudentClassData or res is StudentSkillData or res is ItemData or res is StoryBeatData or res is LessonData or res is SchoolEventData or res is NpcData or res is QuestData) and res.id != StringName(id):
+		if (res is RaceData or res is StudentClassData or res is StudentSkillData or res is ItemData or res is StoryBeatData or res is LessonData or res is SchoolEventData or res is NpcData or res is QuestData or res is TrialScript) and res.id != StringName(id):
 			errors.append("'%s' tem id '%s' diferente do nome do arquivo" % [path, res.id])
 		if res is CreatureData and (res.hatch_days < 0 or res.hatch_days > MAX_HATCH_DAYS):
 			errors.append("especie '%s' com hatch_days %d fora de 0..%d" % [id, res.hatch_days, MAX_HATCH_DAYS])
@@ -950,6 +1041,9 @@ func validate_kind(dir: String, type_name: String) -> PackedStringArray:
 				errors.append("especie '%s' com egg_drop_chance %d (esperado 0 ou %d..%d)" % [id, chance, MIN_EGG_DROP_CHANCE, MAX_EGG_DROP_CHANCE])
 			if chance > 0 and res.hatch_days <= 0:
 				errors.append("especie '%s' solta ovo (egg_drop_chance %d) sem hatch_days" % [id, chance])
+		## Story 7.1: a alfa só existe na Provação.
+		if res is CreatureData and res.is_alpha and (res.hatch_days != 0 or res.egg_drop_chance != 0 or not res.rivals.is_empty()):
+			errors.append("especie alfa '%s' com ovo ou rival" % id)
 		## Story 3.2: ainda não existe clima; até existir, só -1 (só incubadora).
 		if res is CreatureData and res.hatch_climate != -1:
 			errors.append("especie '%s' com hatch_climate %d, mas o jogo ainda nao tem clima" % [id, res.hatch_climate])
@@ -1212,6 +1306,7 @@ static func _is_type(res: Resource, type_name: String) -> bool:
 		"RegionMapData": return res is RegionMapScript
 		"NpcData": return res is NpcData
 		"QuestData": return res is QuestData
+		"TrialData": return res is TrialScript
 	return false
 
 
@@ -1228,6 +1323,7 @@ static func _kind_label(type_name: String) -> String:
 		"SchoolEventData": return "um evento da escola"
 		"NpcData": return "um NPC"
 		"QuestData": return "uma missao"
+		"TrialData": return "uma Provacao"
 	return "do tipo esperado"
 
 

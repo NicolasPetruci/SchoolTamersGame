@@ -299,6 +299,9 @@ var _reaction_prompt: Node
 var _action_bar_bg: ColorRect
 ## modulate de cada nó da HUD antes de escurecer (devolvido ao clarear).
 var _hud_modulate_before_dim: Dictionary = {}
+## Falso na Provação (Story 7.1): quem monta a luta desliga antes do
+## start_combat (vai para CombatState.items_allowed).
+var items_allowed: bool = true
 ## Aluno cujo repertório esta luta travou (Story 2.6): guardado à parte para
 ## destravar em _exit_tree mesmo se o state mudar.
 var _locked_student: StudentData
@@ -341,6 +344,7 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 	state.student = student if network_mode == "local" else null
 	state.student_action_available.clear()
 	state.wild_fight = wild_fight
+	state.items_allowed = items_allowed
 	## Repertório travado durante a luta (Story 2.6, FR20): as ativas não mudam.
 	if state.student != null:
 		_locked_student = state.student
@@ -799,7 +803,9 @@ func _student_menu_options() -> Array:
 				continue
 			var item_label := tr("COMBAT.STUDENT.OPTION").format({"name": stack.item.item_name, "detail": tr("COMBAT.STUDENT.ITEM_DETAIL").format({"qty": stack.quantity})})
 			var reason := ""
-			if player_bonus_actions_remaining <= 0:
+			if not state.items_allowed:
+				reason = "COMBAT.STUDENT.REASON_NO_ITEMS"
+			elif player_bonus_actions_remaining <= 0:
 				reason = "COMBAT.STUDENT.REASON_NO_BONUS"
 			elif not ally_ok:
 				reason = "COMBAT.STUDENT.REASON_NO_ALLY"
@@ -1216,6 +1222,8 @@ func _diamond_points(hw: float, hh: float) -> PackedVector2Array:
 	])
 
 const MARKER_SIZE := 11.0
+## A criatura alfa (Story 7.1) é desenhada maior, ainda numa célula só.
+const ALPHA_MARKER_SCALE := 1.45
 ## Cores da ajudante (Story 5.4): dourado, longe do azul e do vermelho.
 const ALLY_CELL_COLOR := Color(1.0, 0.85, 0.35)
 const ALLY_MARKER_COLOR := Color(0.95, 0.68, 0.0)
@@ -1230,6 +1238,8 @@ func _ally_base_points() -> PackedVector2Array:
 ## O quadrado da unidade, com o sexo na silhueta (Story 5.3): nada de texto nem
 ## só cor. Sem sexo, o quadrado de sempre.
 func _unit_shape(unit: CombatUnit) -> String:
+	if unit.creature.is_alpha:
+		return "fin"
 	match unit.creature.sex:
 		CreatureData.Sex.MALE:
 			return "crest"
@@ -1259,6 +1269,11 @@ func _marker_shape_points(shape: String) -> PackedVector2Array:
 					Vector2(s * 1.3, -s * 0.1), Vector2(s * 1.45, -s), Vector2(s * 1.05, -s * 1.6),
 					Vector2(s * 1.6, -s * 1.85), Vector2(s * 2.1, -s), Vector2(s * 1.95, s * 0.35),
 					Vector2(s * 1.45, s * 0.8), Vector2(s, s * 0.75), Vector2(s, s), Vector2(-s, s)])
+		"fin":
+			## Alfa (Story 7.1): o corpo com a barbatana alta do tubarão.
+			return PackedVector2Array([Vector2(-s, s), Vector2(-s, -s * 0.6), Vector2(-s * 0.55, -s),
+					Vector2(-s * 0.2, -s), Vector2(s * 0.55, -s * 2.5), Vector2(s * 0.65, -s),
+					Vector2(s, -s * 0.6), Vector2(s, s)])
 		"triangle":
 			return PackedVector2Array([Vector2(0, -s * 1.15), Vector2(s, s * 0.75), Vector2(-s, s * 0.75)])
 		"circle":
@@ -1874,6 +1889,7 @@ func _refresh_grid_ui() -> void:
 		## caida ou tronco extra.
 		marker.visible = true
 		marker.z_index = 0
+		marker.scale = Vector2.ONE
 		var ally_base := marker.get_node("AllyBase") as Polygon2D
 		ally_base.visible = occupant != null and occupant.is_helper
 		if occupant != null:
@@ -1886,6 +1902,9 @@ func _refresh_grid_ui() -> void:
 			## A crista e a cauda passam do losango: por cima das células vizinhas.
 			if occupant.creature.sex != CreatureData.Sex.NONE:
 				marker.z_index = 1
+			if occupant.creature.is_alpha:
+				marker.z_index = 1
+				marker.scale = Vector2.ONE * ALPHA_MARKER_SCALE
 			marker.color = Color(0.15, 0.4, 0.95) if occupant.team == TEAM_PLAYER else Color(0.85, 0.15, 0.15)
 			if occupant.is_helper:
 				marker.color = ALLY_MARKER_COLOR
@@ -2149,6 +2168,7 @@ func _open_combat_bag() -> void:
 		return
 	var bag: CanvasLayer = bag_ui_scene.instantiate()
 	bag.combat_mode = true
+	bag.items_allowed = state.items_allowed
 	bag.active_combat_creature = current_unit.creature if current_unit != null else null
 	## Pra bolsa mostrar movimento/esquivas/reserva EFETIVOS da criatura ativa
 	## (bonus de guardas/negativo vivem no CombatUnit, nao no CreatureData).

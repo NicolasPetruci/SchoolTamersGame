@@ -1,0 +1,93 @@
+[gd_resource type="Resource" script_class="CreatureData" format=3]
+
+[ext_resource type="Script" uid="uid://2dkqewi8urf3" path="res://resources/creature/creature.gd" id="1"]
+[ext_resource type="Script" uid="uid://c0bdjhvi2gnr4" path="res://resources/combat_attributes/combat_attributes.gd" id="2"]
+[ext_resource type="Script" uid="uid://cp8emydktu5tw" path="res://resources/stat/stat.gd" id="3"]
+[ext_resource type="Script" uid="uid://c6w5yla4dshu0" path="res://resources/energy_pool/energy_pool.gd" id="4"]
+[ext_resource type="Script" uid="uid://bv7b0qntxdhhc" path="res://resources/attack/attack.gd" id="5"]
+[ext_resource type="Script" uid="uid://b0m4dhwik4m7k" path="res://resources/growth/growth.gd" id="7"]
+[ext_resource type="Script" uid="uid://cf2p3bkvk3ylk" path="res://resources/defense/defense.gd" id="8"]
+
+[sub_resource type="Resource" id="Resource_mandibula"]
+script = ExtResource("5")
+attack_name = "Mandíbula Abissal"
+description = "A mordida da alfa, funda como o fundo do mar."
+cost_amount = 4
+damage_dice = 10
+has_damage_type = true
+damage_type = 2
+
+[sub_resource type="Resource" id="Resource_mare"]
+script = ExtResource("5")
+attack_name = "Maré Devoradora"
+description = "A alfa gira e levanta a água em volta: acerta todos por perto."
+kind = 0
+attribute_used = 1
+cost_type = 2
+cost_amount = 4
+damage_dice = 6
+range_squares = 2
+is_area_effect = true
+has_damage_type = true
+damage_type = 3
+
+[sub_resource type="Resource" id="Resource_def_arcana"]
+script = ExtResource("8")
+kind = 2
+
+[sub_resource type="Resource" id="Resource_def_fisica"]
+script = ExtResource("8")
+kind = 3
+
+[sub_resource type="Resource" id="Resource_def_igneo"]
+script = ExtResource("8")
+kind = 1
+blocked_damage_types = Array[int]([14])
+
+[sub_resource type="Resource" id="Resource_attrs"]
+script = ExtResource("2")
+combate = 3
+magia = 2
+pericia = 1
+resistencia = 1
+carisma = -2
+
+[sub_resource type="Resource" id="Resource_mana"]
+script = ExtResource("3")
+max_value = 12
+current_value = 12
+
+[sub_resource type="Resource" id="Resource_energia"]
+script = ExtResource("4")
+mana = SubResource("Resource_mana")
+
+[sub_resource type="Resource" id="Resource_growth"]
+script = ExtResource("7")
+mana_per_level = 2
+
+[sub_resource type="Resource" id="Resource_vida"]
+script = ExtResource("3")
+max_value = 42
+current_value = 42
+
+[sub_resource type="Resource" id="Resource_vigor"]
+script = ExtResource("3")
+max_value = 20
+current_value = 20
+
+[resource]
+script = ExtResource("1")
+creature_name = "Tubarão Alfa"
+species = "Tubarão Alfa"
+level = 5
+is_alpha = true
+attributes = SubResource("Resource_attrs")
+growth = SubResource("Resource_growth")
+types = Array[int]([0, 7])
+vida = SubResource("Resource_vida")
+vigor = SubResource("Resource_vigor")
+energia = SubResource("Resource_energia")
+movement = 3
+dodge_class = 10
+defenses = Array[ExtResource("8")]([SubResource("Resource_def_arcana"), SubResource("Resource_def_fisica"), SubResource("Resource_def_igneo")])
+attacks = Array[ExtResource("5")]([SubResource("Resource_mandibula"), SubResource("Resource_mare")])

@@ -1162,3 +1162,17 @@ QUEST.AGATHA_OVO.DONE,"Rede, água e respeito pela praia. Lá em casa apostavam 
 QUEST.AGATHA_OVO.LINE_FISHER,"Do que a gente precisa? De um lugar seco para guardar as redes. Fala isso para a moça fina.",,
 QUEST.AGATHA_OVO.LINE_RESIDENT,"O poço da praça anda salobro. Antes de festa bonita, água boa.",,
 QUEST.AGATHA_OVO.LINE_TOBIAS,"A praia não quer presente, quer respeito. Ninguém cavando ninho, ninguém largando lixo na maré.",,
+BAG.NO_ITEMS,Itens não podem ser usados nesta luta.,,
+COMBAT.ITEM.LOG_FORBIDDEN,Itens não podem ser usados nesta luta.,,
+COMBAT.STUDENT.REASON_NO_ITEMS,sem itens nesta luta,,
+TRIAL.BUTTON.TALK,Conversar,,
+TRIAL.BUTTON.TRIAL,Provação,,
+TRIAL.BUTTON.ACCEPT,Encarar,,
+TRIAL.BANNER,PROVAÇÃO!,,
+TRIAL.RULES,"Provação: seu time contra o do xamã e o tubarão alfa.
+Itens não podem ser usados.
+Suas skills e a troca de criatura valem.
+Todos se curam antes e depois.",,
+TRIAL.TOBIAS.OFFER,A maré está cheia! Papo na areia ou mergulho fundo?,,
+TRIAL.TOBIAS.WON,Há! Que onda! Agora respeite o mar e cuide dele.,,
+TRIAL.TOBIAS.LOST,"O mar ganhou hoje. Respire, cuide da equipe e volte.",,

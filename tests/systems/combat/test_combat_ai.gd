@@ -325,3 +325,31 @@ func test_long_detour_prefers_the_tree() -> void:
 	assert_bool(ai.bfs_path_to_adjacent(foe.grid_pos, hero.grid_pos).size() > 4 + CombatAI.AI_DETOUR_ALLOWANCE).is_true()
 	var cmd := ai.next_command(foe)
 	assert_str(cmd.type).is_equal("attack_tree")
+
+
+# --- Alfa (Story 7.1) ---
+
+func _alpha(attacks: Array) -> void:
+	foe.creature.is_alpha = true
+	foe.creature.attacks.assign(attacks)
+
+
+func test_alpha_uses_its_attack_even_when_basic_is_as_good() -> void:
+	_alpha([_attack(1)])
+	assert_int(ai.best_attack(foe, hero)).is_equal(0)
+	assert_str(ai.next_command(foe).type).is_equal("technique")
+
+
+func test_alpha_picks_the_attack_with_more_expected_damage() -> void:
+	_alpha([_attack(4), _attack(10, 2, true)])
+	assert_int(ai.best_attack(foe, hero)).is_equal(1)
+	_alpha([_attack(10), _attack(4, 2, true)])
+	assert_int(ai.best_attack(foe, hero)).is_equal(0)
+
+
+func test_alpha_without_resource_or_range_falls_back_to_the_common_rule() -> void:
+	_alpha([_attack(10, 1, false, 99)])
+	assert_int(ai.best_attack(foe, hero)).is_equal(CombatAI.BASIC)
+	_alpha([_attack(10)])
+	hero.grid_pos = Vector2i(4, 0)
+	assert_str(ai.next_command(foe).type).is_equal("move")

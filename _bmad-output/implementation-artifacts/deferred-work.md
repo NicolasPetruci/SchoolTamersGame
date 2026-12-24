@@ -284,3 +284,8 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 - A revanche do Cássio é difícil para quem tem só o lobo; rever quando a amizade dele abrir.
 - O ovo da Agatha usa o nome provisório da espécie.
 - Romance da Agatha previsto na narrativa: fora do jogo por ora, decisão do Nicolas.
+
+## Deferred from: Story 7.1 (2026-12-24)
+
+- A Serpente sozinha quase não vence a Provação (3% a 15%). Rever no playtest ou no bestiário final.
+- Em 640×360, os painéis do combate cobrem parte da grade e do log: resolver na 9.5 (HUD de combate final).

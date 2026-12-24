@@ -281,6 +281,19 @@ func test_item_refused_in_network_mode() -> void:
 	assert_int(stack.quantity).is_equal(1)
 
 
+func test_item_refused_when_the_fight_forbids_items() -> void:
+	state.items_allowed = false
+	state.player_bonus_actions_remaining = 3
+	var stack := _potion(2)
+	player.creature.vida = Stat.new(30, 20)
+	controller.submit(_cmd(&"use_item", {"item": stack}))
+	assert_int(stack.quantity).is_equal(2)
+	assert_int(state.player_bonus_actions_remaining).is_equal(3)
+	assert_int(player.creature.vida.current_value).is_equal(20)
+	assert_array(lines).contains([tr("COMBAT.ITEM.LOG_FORBIDDEN")])
+	assert_object(state.current_unit).is_same(player)
+
+
 func test_swap_uses_bonus_action_and_keeps_turn() -> void:
 	state.player_bonus_actions_remaining = 3
 	var bench := CreatureData.new()

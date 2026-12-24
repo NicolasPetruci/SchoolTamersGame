@@ -59,6 +59,9 @@ var network_mode: String = "local"
 ## ajudante. Falso por padrão: aula, debug, coop e lutas futuras contra gente
 ## ficam de fora sem precisar lembrar de desligar.
 var wild_fight: bool = false
+## Itens da bolsa nesta luta. A Provação (Story 7.1) desliga: nada de ajuda de
+## fora; troca de criatura e skills do aluno seguem valendo.
+var items_allowed: bool = true
 
 
 ## A luta aceita ajudante: selvagem e no solo.
