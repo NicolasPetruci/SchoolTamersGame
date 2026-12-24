@@ -3,6 +3,16 @@ extends Node
 ## (D3): tudo opera no FriendshipState do PlayerData recebido. `data` omitido
 ## (null) usa o GameState.player; sem jogador nenhum, não faz nada. Sem
 ## class_name porque o nome do autoload já é `Friendship`.
+## Story 6.3: a trava no limiar, a missão de grau, a subida de nível e as
+## recompensas. A apresentação é do NpcTalkFlow.
+
+const MissionScript := preload("res://resources/npc/grade_mission_data.gd")
+const RewardScript := preload("res://resources/npc/friendship_reward_data.gd")
+
+## Em que pé está a missão de grau: NONE = não há; NEW = ainda não pedida;
+## READY = dá para cumprir; WAITING = falta algo; NIGHT = passar tempo só antes
+## do toque de recolher; TEAM_DOWN = ninguém em condição de lutar.
+enum MissionStatus { NONE, NEW, READY, WAITING, NIGHT, TEAM_DOWN }
 
 
 ## Devolve o estado, criando-o se o save veio sem ele (nulo sem jogador).
@@ -38,6 +48,8 @@ func can_earn(id: StringName, data: PlayerData = null) -> bool:
 	if data == null or data.calendar == null:
 		return false
 	var npc := _npc_state(id, data)
+	if is_locked(id, data):
+		return false
 	if npc != null and npc.last_talk_day == data.calendar.day:
 		return false
 	return _talks_now(data) < FriendshipRules.talk_limit(data.calendar.period)
@@ -60,6 +72,10 @@ func answer(npc: NpcData, tone: StringName, data: PlayerData = null) -> int:
 	var found := FriendshipRules.attitudes(data.student, npc, entry.level)
 	var delta := FriendshipRules.points_for(tier, found.x, found.y)
 	entry.points = maxi(0, entry.points + delta)
+	## Trava no limiar: o que passar se perde.
+	var threshold := FriendshipRules.threshold_of(entry.level)
+	if threshold > 0:
+		entry.points = mini(entry.points, threshold)
 	entry.last_talk_day = data.calendar.day
 	entry.rotation += 1
 	state.period_day = data.calendar.day
@@ -68,6 +84,220 @@ func answer(npc: NpcData, tone: StringName, data: PlayerData = null) -> int:
 	## Sai mesmo com o saldo igual: o balãozinho ouve este sinal.
 	GameEvents.friendship_points_changed.emit(npc.id, entry.points)
 	return delta
+
+
+# --- Grau (Story 6.3) ---
+
+## O aluno conheceu o NPC (abriu uma conversa, mesmo o papo): ele entra no
+## Caderno.
+func meet(id: StringName, data: PlayerData = null) -> void:
+	var state := ensure_state(data)
+	if state != null and not state.npcs.has(id):
+		state.npcs[id] = NpcFriendshipState.new()
+
+
+func threshold_of(level: int) -> int:
+	return FriendshipRules.threshold_of(level)
+
+
+## Os pontos chegaram ao limiar: não sobem nem descem até a missão de grau.
+func is_locked(id: StringName, data: PlayerData = null) -> bool:
+	var npc := _npc_state(id, data)
+	if npc == null:
+		return false
+	var threshold := FriendshipRules.threshold_of(npc.level)
+	return threshold > 0 and npc.points >= threshold
+
+
+## A missão de grau esperando o aluno (saldo travado e missão escrita).
+func mission_of(npc: NpcData, data: PlayerData = null) -> MissionScript:
+	if npc == null or not is_locked(npc.id, data):
+		return null
+	return npc.mission_at(level_of(npc.id, data))
+
+
+func mission_in_progress(npc: NpcData, data: PlayerData = null) -> bool:
+	var mission := mission_of(npc, data)
+	return mission != null and _npc_state(npc.id, data).mission_level == mission.level
+
+
+func start_mission(npc: NpcData, data: PlayerData = null) -> bool:
+	var mission := mission_of(npc, data)
+	if mission == null or mission_in_progress(npc, data):
+		return false
+	var entry := _npc_state(npc.id, data)
+	entry.mission_level = mission.level
+	entry.mission_found = false
+	entry.mission_fight_day = 0
+	return true
+
+
+func mission_status(npc: NpcData, data: PlayerData = null) -> MissionStatus:
+	data = _resolve(data)
+	var mission := mission_of(npc, data)
+	if mission == null:
+		return MissionStatus.NONE
+	if not mission_in_progress(npc, data):
+		return MissionStatus.NEW
+	var entry := _npc_state(npc.id, data)
+	match mission.kind:
+		MissionScript.Kind.PRESENTE:
+			if not ContentDB.has_item(mission.item_id) or data.inventory == null \
+					or data.inventory.count_of(ContentDB.item(mission.item_id)) < mission.amount:
+				return MissionStatus.WAITING
+		MissionScript.Kind.PEGAR:
+			if not entry.mission_found:
+				return MissionStatus.WAITING
+		MissionScript.Kind.LUTAR:
+			if data.calendar == null or entry.mission_fight_day == data.calendar.day:
+				return MissionStatus.WAITING
+			if not _can_fight(data):
+				return MissionStatus.TEAM_DOWN
+		MissionScript.Kind.TEMPO:
+			if data.calendar == null:
+				return MissionStatus.WAITING
+			## De noite o período que passa vira o dia: fica para amanhã.
+			if data.calendar.period == CalendarState.Period.NOITE:
+				return MissionStatus.NIGHT
+	return MissionStatus.READY
+
+
+## O objeto da missão de pegar está esperando no mapa?
+func wants_object(npc: NpcData, data: PlayerData = null) -> bool:
+	var mission := mission_of(npc, data)
+	return mission != null and mission.kind == MissionScript.Kind.PEGAR \
+			and mission_in_progress(npc, data) and not _npc_state(npc.id, data).mission_found
+
+
+func pick_up(npc: NpcData, data: PlayerData = null) -> bool:
+	if not wants_object(npc, data):
+		return false
+	_npc_state(npc.id, data).mission_found = true
+	return true
+
+
+## Gasta a tentativa do dia da luta de grau, antes de a luta começar.
+func register_fight(npc: NpcData, data: PlayerData = null) -> bool:
+	data = _resolve(data)
+	var mission := mission_of(npc, data)
+	if mission == null or mission.kind != MissionScript.Kind.LUTAR \
+			or mission_status(npc, data) != MissionStatus.READY:
+		return false
+	_npc_state(npc.id, data).mission_fight_day = data.calendar.day
+	return true
+
+
+## Cumpre a missão: cobra o que ela pede, sobe o nível e aplica as recompensas.
+## {} (nada muda) se não dá, ou se já foi cumprida. A luta só conta com
+## `fight_won`. Passar tempo gasta 1 período pelo Calendar.
+func complete_mission(npc: NpcData, data: PlayerData = null, fight_won: bool = false) -> Dictionary:
+	data = _resolve(data)
+	var mission := mission_of(npc, data)
+	if mission == null or not mission_in_progress(npc, data):
+		return {}
+	if mission.kind == MissionScript.Kind.LUTAR:
+		## A tentativa já foi gasta: o que vale é o resultado.
+		if not fight_won:
+			return {}
+	elif mission_status(npc, data) != MissionStatus.READY:
+		return {}
+	if mission.kind == MissionScript.Kind.PRESENTE:
+		var item := ContentDB.item(mission.item_id)
+		## Tudo ou nada: a quantidade já foi conferida no mission_status.
+		for i in mission.amount:
+			data.inventory.remove_item(item)
+		GameEvents.inventory_changed.emit()
+	var result := level_up(npc, data)
+	if mission.kind == MissionScript.Kind.TEMPO:
+		Calendar.advance_period(data)
+	return result
+
+
+## Sobe 1 nível: saldo zerado, missão limpa e recompensas do nível novo.
+## Devolve {"level", "items", "skills", "pending"}; {} sem subir.
+func level_up(npc: NpcData, data: PlayerData = null) -> Dictionary:
+	data = _resolve(data)
+	if npc == null or data == null:
+		return {}
+	meet(npc.id, data)
+	var entry := _npc_state(npc.id, data)
+	if entry.level >= FriendshipRules.MAX_LEVEL:
+		return {}
+	entry.level += 1
+	entry.points = 0
+	entry.mission_level = 0
+	entry.mission_found = false
+	entry.mission_fight_day = 0
+	var reward := npc.reward_at(entry.level)
+	if reward != null:
+		for key in reward.items:
+			var id := StringName(key)
+			entry.pending_items[id] = int(entry.pending_items.get(id, 0)) + int(reward.items[key])
+		if reward.skill_id != &"" and not entry.pending_skills.has(reward.skill_id):
+			entry.pending_skills.append(reward.skill_id)
+	var result := deliver_pending(npc, data)
+	result["level"] = entry.level
+	result["pending"] = {"items": entry.pending_items.duplicate(), "skills": entry.pending_skills.duplicate()}
+	GameEvents.friendship_level_changed.emit(npc.id, entry.level)
+	GameEvents.friendship_points_changed.emit(npc.id, entry.points)
+	return result
+
+
+## Entrega o que couber das recompensas guardadas. Devolve {"items", "skills"}
+## com o que entrou agora. Habilidade já conhecida sai da espera sem aviso.
+func deliver_pending(npc: NpcData, data: PlayerData = null) -> Dictionary:
+	data = _resolve(data)
+	var items := {}
+	var skills: Array[StringName] = []
+	var entry := _npc_state(npc.id, data) if npc != null else null
+	if entry == null or data.inventory == null:
+		return {"items": items, "skills": skills}
+	for id: StringName in entry.pending_items.keys():
+		if not ContentDB.has_item(id):
+			continue
+		var item := ContentDB.item(id)
+		var wanted: int = entry.pending_items[id]
+		var given := clampi(item.max_stack - data.inventory.count_of(item), 0, wanted)
+		if given <= 0:
+			continue
+		data.inventory.add_item(item, given)
+		items[id] = given
+		if given >= wanted:
+			entry.pending_items.erase(id)
+		else:
+			entry.pending_items[id] = wanted - given
+	for id in entry.pending_skills.duplicate():
+		if data.student == null or not ContentDB.has_student_skill(id):
+			continue
+		if data.student.known_skills.has(id):
+			entry.pending_skills.erase(id)
+		elif data.student.learn_skill(id):
+			entry.pending_skills.erase(id)
+			skills.append(id)
+	if not items.is_empty():
+		GameEvents.inventory_changed.emit()
+	return {"items": items, "skills": skills}
+
+
+## Algum NPC já liberou o serviço? Vem dos níveis: nada a mais para salvar.
+func has_service(service_id: StringName, data: PlayerData = null) -> bool:
+	data = _resolve(data)
+	if data == null or data.friendship == null:
+		return false
+	for npc in ContentDB.npcs():
+		var entry := _npc_state(npc.id, data)
+		if entry == null:
+			continue
+		for reward in npc.friendship_rewards:
+			if reward != null and reward.service_id == service_id and reward.level <= entry.level:
+				return true
+	return false
+
+
+func _can_fight(data: PlayerData) -> bool:
+	if data.inventory == null:
+		return false
+	return data.inventory.tamed_creatures.any(func(c: CreatureData) -> bool: return c.is_alive())
 
 
 ## Conversas que valeram no (dia, período) de agora.

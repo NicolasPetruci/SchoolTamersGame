@@ -18,12 +18,24 @@ extends RefCounted
 ##     => END
 ##
 ## com [ID:<NPC>_PAPO_...].
+##
+## Quem tem missão de grau (Story 6.3) tem, por nível de partida, o pedido, a
+## espera e o feito, com o formato do papo e até 4 falas:
+##
+##     ~ g<nível>_pedido   (idem _espera e _feito)
+##     uma a quatro falas, sem respostas
+##     => END
+##
+## com [ID:<NPC>_G<nível>_...].
 
 ## Tom das respostas (tags), cada um uma vez por conversa.
 const TONES: Array[String] = ["negativa", "neutra", "positiva"]
 const CUE_PATTERN := "^n([1-9][0-9]*)_([1-9][0-9]*)$"
 const PAPO_CUE := "papo"
 const PAPO_MAX_LINES := 3
+const MISSION_CUE_PATTERN := "^g([1-9][0-9]*)_(pedido|espera|feito)$"
+const MISSION_STAGES: Array[String] = ["pedido", "espera", "feito"]
+const MISSION_MAX_LINES := 4
 
 const _END := [DMConstants.ID_END, DMConstants.ID_END_CONVERSATION, DMConstants.ID_NULL, ""]
 
@@ -54,6 +66,23 @@ static func cue_at(npc: NpcData, level: int, turn: int) -> String:
 		if not cues.is_empty():
 			return cues[posmod(turn, cues.size())]
 	return ""
+
+
+## O cue de uma etapa da missão de grau que sai de `level`.
+static func mission_cue(level: int, stage: String) -> String:
+	return "g%d_%s" % [level, stage]
+
+
+## Os níveis de missão que um diálogo escreve (pelos cues g<nível>_...).
+static func mission_levels(dialogue: DialogueResource) -> Array[int]:
+	var levels: Array[int] = []
+	var pattern := RegEx.create_from_string(MISSION_CUE_PATTERN)
+	for cue: String in dialogue.cues:
+		var found := pattern.search(cue)
+		if found != null and not levels.has(found.get_string(1).to_int()):
+			levels.append(found.get_string(1).to_int())
+	levels.sort()
+	return levels
 
 
 ## Começo obrigatório dos ids de uma conversa.
@@ -132,10 +161,17 @@ static func validate_lines(npc_id: StringName, cues: Dictionary, lines: Dictiona
 		if data.has(&"siblings") and data.type != DMConstants.TYPE_RESPONSE and not data.siblings.is_empty():
 			errors.append("dialogo de '%s', linha %d: fala sorteada nao permitida" % [npc_id, number])
 	var pattern := RegEx.create_from_string(CUE_PATTERN)
+	var mission_pattern := RegEx.create_from_string(MISSION_CUE_PATTERN)
 	var first_level := false
 	for cue: String in cues:
 		if cue == PAPO_CUE:
-			errors.append_array(_small_talk_errors(npc_id, cues[cue], lines))
+			errors.append_array(_speech_errors(npc_id, PAPO_CUE, id_prefix(npc_id, PAPO_CUE), PAPO_MAX_LINES, cues[cue], lines))
+			continue
+		var mission := mission_pattern.search(cue)
+		if mission != null:
+			## Os ids levam o nível, não a etapa: <NPC>_G1_...
+			var prefix := id_prefix(npc_id, "g" + mission.get_string(1))
+			errors.append_array(_speech_errors(npc_id, cue, prefix, MISSION_MAX_LINES, cues[cue], lines))
 			continue
 		var found := pattern.search(cue)
 		if found == null:
@@ -256,11 +292,10 @@ static func _condition_targets(data: Dictionary) -> Array[String]:
 	return targets
 
 
-## Percorre todos os caminhos do papo: de 1 a PAPO_MAX_LINES falas, sem
-## respostas, e fim.
-static func _small_talk_errors(npc_id: StringName, start: String, lines: Dictionary) -> PackedStringArray:
+## Percorre todos os caminhos de um cue só de falas (papo e missão): de 1 a
+## `max_lines` falas, sem respostas, e fim.
+static func _speech_errors(npc_id: StringName, label: String, prefix: String, max_lines: int, start: String, lines: Dictionary) -> PackedStringArray:
 	var errors := PackedStringArray()
-	var prefix := id_prefix(npc_id, PAPO_CUE)
 	var visited := {}
 	## Cada passo: [linha, falas até aqui].
 	var stack: Array = [[start, 0]]
@@ -285,8 +320,8 @@ static func _small_talk_errors(npc_id: StringName, start: String, lines: Diction
 				var id: String = data.get(&"static_id", "")
 				if not id.is_empty() and not id.begins_with(prefix):
 					problems["id '%s' fora do padrao %s..." % [id, prefix]] = true
-				if count >= PAPO_MAX_LINES:
-					problems["mais de %d falas" % PAPO_MAX_LINES] = true
+				if count >= max_lines:
+					problems["mais de %d falas" % max_lines] = true
 					continue
 				stack.append([data.next_id, count + 1])
 			DMConstants.TYPE_CONDITION:
@@ -297,5 +332,5 @@ static func _small_talk_errors(npc_id: StringName, start: String, lines: Diction
 			_:
 				stack.append([data.get(&"next_id", ""), count])
 	for problem: String in problems:
-		errors.append("dialogo de '%s', %s: %s" % [npc_id, PAPO_CUE, problem])
+		errors.append("dialogo de '%s', %s: %s" % [npc_id, label, problem])
 	return errors

@@ -3,15 +3,18 @@ extends "res://scenes/school/school_place.gd"
 ## nome na placa. Abre como os lugares (clique de perto ou `interact`, respeitando
 ## o `can_open`); quem o cria decide o que fazer. Desenho e nome vêm do NpcData.
 ## Enquanto a conversa ainda vale pontos, um balãozinho fica acima da placa
-## (Story 6.2): ele se atualiza pelos sinais, nunca por quadro.
+## (Story 6.2): ele se atualiza pelos sinais, nunca por quadro. Com os pontos
+## travados e missão de grau (Story 6.3), no lugar dele vai um losango com "!".
 
 const NpcFigure := preload("res://scenes/common/npc_figure.gd")
 
 ## O balão fica acima da placa (topo em -62), com a ponta quase a tocando.
 const BUBBLE := Rect2(-13, -87, 26, 18)
+const COLOR_MARK := Color("#f2c14e")
 
 var npc: NpcData
 var _bubble := false
+var _mission_mark := false
 
 
 ## Chamar antes do add_child.
@@ -41,12 +44,18 @@ func has_bubble() -> bool:
 	return _bubble
 
 
+func has_mission_mark() -> bool:
+	return _mission_mark
+
+
 ## Também chamado por quem cria o boneco antes de o jogador (ou o save
 ## carregado) estar registrado.
 func refresh_bubble() -> void:
 	var value := npc != null and Friendship.can_earn(npc.id)
-	if value != _bubble:
+	var mark := npc != null and Friendship.mission_of(npc) != null
+	if value != _bubble or mark != _mission_mark:
 		_bubble = value
+		_mission_mark = mark
 		queue_redraw()
 
 
@@ -77,6 +86,8 @@ func _draw() -> void:
 	_draw_plaque(-62.0)
 	if _bubble:
 		_draw_bubble()
+	if _mission_mark:
+		_draw_mission_mark()
 
 
 ## Balão de fala com três pontos: a forma diz o que é, sem depender de cor.
@@ -92,3 +103,14 @@ func _draw_bubble() -> void:
 	draw_polyline(tail, COLOR_INK, 2.0)
 	for i in range(-1, 2):
 		draw_circle(BUBBLE.get_center() + Vector2(6 * i, 0), 2.0, COLOR_INK)
+
+
+## Losango dourado com "!": outra forma, não só outra cor, que o balão.
+func _draw_mission_mark() -> void:
+	var center := BUBBLE.get_center() + Vector2(0, -3)
+	var diamond := PackedVector2Array([center + Vector2(0, -15), center + Vector2(12, 0), center + Vector2(0, 15), center + Vector2(-12, 0)])
+	draw_colored_polygon(diamond, COLOR_MARK)
+	diamond.append(diamond[0])
+	draw_polyline(diamond, COLOR_INK, 2.0)
+	draw_rect(Rect2(center + Vector2(-2, -9), Vector2(4, 11)), COLOR_INK)
+	draw_rect(Rect2(center + Vector2(-2, 5), Vector2(4, 4)), COLOR_INK)

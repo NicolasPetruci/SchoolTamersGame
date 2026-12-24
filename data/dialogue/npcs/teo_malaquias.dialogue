@@ -80,3 +80,38 @@ elif raca == "amaldicoado"
 else
 	Teo: Tô contando o troco, {{nome}}. Passa depois! [ID:TEO_MALAQUIAS_PAPO_A_OUT]
 => END
+
+# Missao de grau 1 -> 2: passar um periodo ajudando no balcao.
+~ g1_pedido
+Teo: Allora, {{nome}}, posso te pedir um negócio? [ID:TEO_MALAQUIAS_G1_PEDIDO_A]
+Teo: A loja enche e eu só tenho dois braços. [ID:TEO_MALAQUIAS_G1_PEDIDO_B]
+Teo: Fica um período comigo no balcão? Volta aqui quando puder. [ID:TEO_MALAQUIAS_G1_PEDIDO_C]
+=> END
+
+~ g1_espera
+Teo: O balcão continua esperando o segundo par de braços. [ID:TEO_MALAQUIAS_G1_ESPERA_A]
+=> END
+
+~ g1_feito
+if ambicao == "militar"
+	Teo: Missão cumprida, capitão! Até a fila andou em formação. [ID:TEO_MALAQUIAS_G1_FEITO_A_MIL]
+else
+	Teo: Vendemos tudo! Até o que eu não queria vender. [ID:TEO_MALAQUIAS_G1_FEITO_A_OUT]
+Teo: Amigo de balcão paga menos. Onde era dez, agora é nove. [ID:TEO_MALAQUIAS_G1_FEITO_B]
+=> END
+
+# Missao de grau 2 -> 3: levar dois paes caseiros.
+~ g2_pedido
+Teo: Emendei aula e turno. Almoço, que é bom, nada. [ID:TEO_MALAQUIAS_G2_PEDIDO_A]
+Teo: Se sobrar pão caseiro aí, dois já me salvam. [ID:TEO_MALAQUIAS_G2_PEDIDO_B]
+Teo: Bolsista com fome dá troco errado. Ajuda a loja! [ID:TEO_MALAQUIAS_G2_PEDIDO_C]
+=> END
+
+~ g2_espera
+Teo: Sigo sonhando com dois pães caseiros. Sem pressa. Quase. [ID:TEO_MALAQUIAS_G2_ESPERA_A]
+=> END
+
+~ g2_feito
+Teo: Dois pães! Mamma mia, isso é um banquete. [ID:TEO_MALAQUIAS_G2_FEITO_A]
+Teo: Guardei três poções pra você. De graça, mas não espalha. [ID:TEO_MALAQUIAS_G2_FEITO_B]
+=> END

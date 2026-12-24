@@ -247,7 +247,7 @@ func choose_incubator(type: int) -> void:
 		return
 	if not _data.hatchery.rented_incubators.has(type):
 		var rent_error := Hatchery.rent_paid(_data, type)
-		var missing := maxi(0, BalanceConfig.current().incubator_rent_cost - Economy.coins(_data))
+		var missing := maxi(0, Hatchery.rent_cost(_data) - Economy.coins(_data))
 		_message.text = tr(rent_error).format({"n": missing}) if rent_error != "" else tr("INCUBATOR.RENTED").format({"type": _type_name(type)})
 		_go(Step.INCUBATOR, type)
 		return
@@ -523,7 +523,10 @@ func _egg_base_text(egg: EggState) -> String:
 func _incubator_text(type: int) -> String:
 	var type_label := _type_name(type)
 	if not _data.hatchery.rented_incubators.has(type):
-		return tr("INCUBATOR.INC_RENT").format({"type": type_label, "price": BalanceConfig.current().incubator_rent_cost})
+		var cost := Hatchery.rent_cost(_data)
+		if cost <= 0:
+			return tr("INCUBATOR.INC_LOAN").format({"type": type_label})
+		return tr("INCUBATOR.INC_RENT").format({"type": type_label, "price": cost})
 	var occupant := Hatchery.occupant(_data.hatchery, type)
 	if occupant == null:
 		return tr("INCUBATOR.INC_FREE").format({"type": type_label})

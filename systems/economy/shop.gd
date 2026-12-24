@@ -77,6 +77,15 @@ static func price_of(id: StringName, stock: RegionShopScript = null) -> int:
 	return price if price > 0 else -1
 
 
+## O que este jogador paga: a loja do Teo dá o preço de amigo (Story 6.3); as
+## de região, não.
+static func final_price(data: PlayerData, id: StringName, stock: RegionShopScript = null) -> int:
+	var price := price_of(id, stock)
+	if price > 0 and stock == null and Friendship.has_service(FriendshipRules.SERVICE_SHOP_DISCOUNT, data):
+		return FriendshipRules.discounted(price)
+	return price
+
+
 ## Quantos do item o jogador tem.
 static func owned(data: PlayerData, id: StringName) -> int:
 	if data == null or data.inventory == null or not ContentDB.has_item(id):
@@ -86,7 +95,7 @@ static func owned(data: PlayerData, id: StringName) -> int:
 
 ## Quantas moedas faltam para o item (0 se o saldo cobre).
 static func missing_coins(data: PlayerData, id: StringName, stock: RegionShopScript = null) -> int:
-	return maxi(0, price_of(id, stock) - Economy.coins(data))
+	return maxi(0, final_price(data, id, stock) - Economy.coins(data))
 
 
 ## "" se a compra pode ser feita; senão, a chave do motivo.
@@ -98,7 +107,7 @@ static func buy_error(data: PlayerData, id: StringName, stock: RegionShopScript 
 		return ERR_OWNED
 	if owned(data, id) >= item.max_stack:
 		return ERR_STACK_FULL
-	if not Economy.can_afford(price_of(id, stock), data):
+	if not Economy.can_afford(final_price(data, id, stock), data):
 		return ERR_NO_COINS
 	return ""
 
@@ -108,7 +117,7 @@ static func buy(data: PlayerData, id: StringName, stock: RegionShopScript = null
 	var error := buy_error(data, id, stock)
 	if error != "":
 		return error
-	if not Economy.spend(price_of(id, stock), data):
+	if not Economy.spend(final_price(data, id, stock), data):
 		return ERR_NO_COINS
 	data.inventory.add_item(ContentDB.item(id), 1)
 	GameEvents.inventory_changed.emit()

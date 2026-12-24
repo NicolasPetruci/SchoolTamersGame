@@ -18,6 +18,7 @@ const NestSpawnerScript := preload("res://systems/exploration/nest_spawner.gd")
 const EggDropScript := preload("res://systems/exploration/egg_drop.gd")
 const ShopUiScript := preload("res://scenes/shop/shop_ui.gd")
 const RegionScheduleScript := preload("res://systems/exploration/region_schedule.gd")
+const NpcTalkFlowScript := preload("res://scenes/common/npc_talk_flow.gd")
 
 const MAP_PATH := "res://data/regions/region_1/litoral.tres"
 ## Acima de tudo do mapa (que usa z = y) e abaixo das telas (CanvasLayer).
@@ -48,6 +49,8 @@ var _grace_left := 0
 var _hidden_fight := false
 ## O aviso de time sem forças aparece uma vez por visita.
 var _warned_exhausted := false
+## Os NPCs (NpcData) deste mapa e as missões de grau (Story 6.3).
+var _talk_flow: NpcTalkFlowScript
 
 
 func _ready() -> void:
@@ -59,6 +62,7 @@ func _ready() -> void:
 	shop_ui = ShopUiScript.new()
 	add_child(shop_ui)
 	_spawn_villagers()
+	_spawn_npcs()
 	_spawn_nests()
 	_build_fog()
 	GameEvents.area_revealed.connect(_on_game_events_area_revealed)
@@ -131,6 +135,8 @@ func _on_combat_finished(victory: bool, combat: CanvasLayer, wild_monster: Chara
 ## A loja aberta segura o ponto de volta, os moradores e os ninhos, também pelo
 ## clique. O resto (andar, encontro, Caderno, bolsa) já olha o grupo que ela entra.
 func _can_open_return_point() -> bool:
+	if _talk_flow != null and _talk_flow.is_busy():
+		return false
 	return not _shop_open() and super._can_open_return_point()
 
 
@@ -275,6 +281,27 @@ func _spawn_villagers() -> void:
 		npc.can_open = _can_open_return_point
 		npc.open_requested.connect(_on_villager_open_requested.bind(id))
 		add_child(npc)
+
+
+## Os NPCs do mapa daqui, pelo mesmo fluxo do hub (Story 6.3).
+func _spawn_npcs() -> void:
+	_talk_flow = NpcTalkFlowScript.new()
+	_talk_flow.enter_combat = _enter_combat
+	_talk_flow.exit_combat = _exit_npc_combat
+	add_child(_talk_flow)
+	_talk_flow.setup(self, map.id, _can_open_return_point)
+	_talk_flow.refresh()
+
+
+## A volta de uma luta com NPC: o mapa como estava, sem desmaio nem drop.
+func _exit_npc_combat() -> void:
+	_restore_overworld_ambient()
+	_set_all_torches_enabled(true)
+	player.set_physics_process(true)
+	in_combat = false
+	if _overworld_ui != null:
+		_overworld_ui.exit_combat()
+	_restart_grace()
 
 
 func _on_villager_open_requested(id: StringName) -> void:

@@ -9,6 +9,10 @@ const TIER_NEUTRAL := 1
 const TIER_POSITIVE := 2
 ## Nível máximo de amizade (GDD M3).
 const MAX_LEVEL := 7
+## Serviços que uma recompensa pode liberar (Story 6.3).
+const SERVICE_INCUBATOR_LOAN := &"incubator_loan"
+const SERVICE_SHOP_DISCOUNT := &"shop_discount"
+const SERVICES: Array[StringName] = [SERVICE_INCUBATOR_LOAN, SERVICE_SHOP_DISCOUNT]
 ## O saldo de atitudes vai de -2 a +2: são as linhas da tabela.
 const MAX_NET := 2
 
@@ -55,3 +59,17 @@ static func attitudes(student: StudentData, npc: NpcData, level: int) -> Vector2
 static func talk_limit(period: int) -> int:
 	var config := BalanceConfig.current()
 	return config.friendship_talks_night if period == CalendarState.Period.NOITE else config.friendship_talks_day
+
+
+## Pontos que travam o nível; 0 = o nível não trava (o último).
+static func threshold_of(level: int) -> int:
+	var table := BalanceConfig.current().friendship_thresholds
+	if level < 1 or level >= MAX_LEVEL or level > table.size():
+		return 0
+	return table[level - 1]
+
+
+## Preço com o desconto de amigo, arredondado para baixo, nunca abaixo de 1.
+static func discounted(price: int) -> int:
+	var percent := BalanceConfig.current().friendship_shop_discount_percent
+	return maxi(1, floori(price * (100 - percent) / 100.0))

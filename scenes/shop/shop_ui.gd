@@ -143,7 +143,7 @@ func _build_content() -> void:
 
 
 func _on_opened() -> void:
-	_title.text = tr("SHOP.TITLE" if _stock == null else _stock.title_key)
+	_title.text = tr(_title_key())
 	_message.text = ""
 	_description.text = ""
 	_build_rows()
@@ -158,6 +158,13 @@ func _on_opened() -> void:
 
 func _first_focus() -> Control:
 	return _rows[0] if not _rows.is_empty() else _exit
+
+
+## Com o preço de amigo (Story 6.3) o título avisa que os preços já o têm.
+func _title_key() -> String:
+	if _stock != null:
+		return _stock.title_key
+	return "SHOP.TITLE_FRIEND" if Friendship.has_service(FriendshipRules.SERVICE_SHOP_DISCOUNT, _data) else "SHOP.TITLE"
 
 
 ## O estoque é refeito a cada abertura; a compra só troca os textos, e o foco fica
@@ -191,7 +198,7 @@ func _refresh() -> void:
 				"name": _egg_name(id), "price": Shop.egg_price_of(id, _stock), "n": Shop.owned_eggs(_data, id)})
 		else:
 			_rows[i].text = tr("SHOP.ROW").format({
-				"name": ContentDB.item(id).item_name, "price": Shop.price_of(id, _stock), "n": Shop.owned(_data, id)})
+				"name": ContentDB.item(id).item_name, "price": Shop.final_price(_data, id, _stock), "n": Shop.owned(_data, id)})
 
 
 ## Ids de espécie e de item não se repetem: o ovo é o que está na tabela de ovos.

@@ -59,13 +59,21 @@ static func rent(state: HatcheryState, type: int) -> String:
 	return ""
 
 
+## Quanto o aluguel custa para este jogador: de graça com o empréstimo de um
+## amigo (Story 6.3).
+static func rent_cost(data: PlayerData) -> int:
+	if Friendship.has_service(FriendshipRules.SERVICE_INCUBATOR_LOAN, data):
+		return 0
+	return BalanceConfig.current().incubator_rent_cost
+
+
 ## "" se o jogador pode alugar agora, pagando; senão, a chave do motivo.
 static func rent_error_paid(data: PlayerData, type: int) -> String:
 	if not is_valid_type(type):
 		return ERR_BAD_TYPE
 	if data.hatchery.rented_incubators.has(type):
 		return ERR_ALREADY_RENTED
-	var cost := BalanceConfig.current().incubator_rent_cost
+	var cost := rent_cost(data)
 	if cost > 0 and not Economy.can_afford(cost, data):
 		return ERR_NO_COINS
 	return ""
@@ -76,7 +84,9 @@ static func rent_paid(data: PlayerData, type: int) -> String:
 	var error := rent_error_paid(data, type)
 	if error != "":
 		return error
-	Economy.spend(BalanceConfig.current().incubator_rent_cost, data)
+	var cost := rent_cost(data)
+	if cost > 0:
+		Economy.spend(cost, data)
 	return rent(data.hatchery, type)
 
 

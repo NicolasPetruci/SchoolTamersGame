@@ -15,8 +15,7 @@ signal finished
 const QuizUiScript := preload("res://scenes/lessons/quiz_ui.gd")
 const LevelUpUiScript := preload("res://scenes/student/student_level_up_ui.gd")
 const OverworldUiScript := preload("res://scenes/common/overworld_ui.gd")
-const CombatScript := preload("res://scenes/combat/combat.gd")
-const CombatScene := preload("res://scenes/combat/combat.tscn")
+const TrainingFightScript := preload("res://scenes/common/training_fight.gd")
 const WarningServiceScript := preload("res://systems/calendar/warning_service.gd")
 
 ## Preparo do hub para uma luta por cima dele e a volta; vazios = nada a fazer.
@@ -212,26 +211,16 @@ func _on_quiz_finished(correct: int, scheduled: ScheduledLesson) -> void:
 	_apply.call_deferred(scheduled, correct, false)
 
 
-## A luta de treino: time e aluno curados, um selvagem do maior nível do time. Sem
+## A luta de treino (TrainingFight): um selvagem do maior nível do time. Sem
 ## criatura ou sem inimigo possível, não abre luta: conta como não vencida.
 func _start_training(scheduled: ScheduledLesson) -> void:
-	var data := GameState.player
-	var team: Array[CreatureData] = data.inventory.tamed_creatures
+	var team: Array[CreatureData] = GameState.player.inventory.tamed_creatures
 	var enemy := _pick_enemy(team)
 	if enemy == null:
 		_apply(scheduled, 0, false)
 		return
-	_heal_everyone()
-	if enter_combat.is_valid():
-		enter_combat.call()
-	var combat: CanvasLayer = CombatScene.instantiate()
-	combat.name = "Combat"
-	combat.grants_creature_xp = false
-	combat.student = data.student
-	add_child(combat)
-	combat.finished.connect(_on_combat_finished.bind(combat, scheduled))
 	var enemies: Array[CreatureData] = [enemy]
-	combat.start_combat(team, enemies)
+	TrainingFightScript.start(self, enemies, enter_combat, exit_combat, _on_training_ended.bind(scheduled))
 
 
 ## Espécies do pool selvagem de nível de modelo até o MAIOR nível do time (se
@@ -265,28 +254,8 @@ func _pick_enemy(team: Array[CreatureData]) -> CreatureData:
 	return CreatureFactory.from_species(pool[Dice.world.randi_range(0, pool.size() - 1)], level)
 
 
-## Fim da luta: o combate sai da árvore e só DEPOIS o resultado vale (até lá o
-## repertório do aluno está travado e a skill nova não entraria nas ativas).
-## Vitória = outcome VITORIA; fuga e derrota não mandam o aluno ao dormitório.
-func _on_combat_finished(_victory: bool, combat: CanvasLayer, scheduled: ScheduledLesson) -> void:
-	var won: bool = combat.outcome == CombatScript.Outcome.VITORIA
-	combat.tree_exited.connect(_on_combat_tree_exited.bind(scheduled, won), CONNECT_ONE_SHOT)
-	combat.queue_free()
-
-
-func _on_combat_tree_exited(scheduled: ScheduledLesson, won: bool) -> void:
-	if not is_inside_tree():
-		return
-	if exit_combat.is_valid():
-		exit_combat.call()
-	_heal_everyone()
+func _on_training_ended(won: bool, scheduled: ScheduledLesson) -> void:
 	_apply(scheduled, 0, won)
-
-
-func _heal_everyone() -> void:
-	var data := GameState.player
-	Stable.heal_all(data.inventory)
-	StudentProgression.restore(data.student)
 
 
 ## Aplica o resultado, mostra o texto e segue: subida de nível (se houver) e 1

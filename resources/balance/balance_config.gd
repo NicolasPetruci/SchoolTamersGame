@@ -206,6 +206,11 @@ const SYNERGY_MAX := 3
 @export var friendship_talks_day: int = 1
 ## Nível de amizade a partir do qual a aversão de raça do NPC some (FR47).
 @export var friendship_aversion_fade_level: int = 5
+## Pontos que travam cada nível, do 1 ao 6 (FR47): chegando lá, só a missão de
+## grau faz o nível subir.
+@export var friendship_thresholds: Array[int] = [4, 6, 8, 10, 12, 14]
+## Desconto (%) do serviço shop_discount na loja do Teo (Story 6.3).
+@export_range(0, 99) var friendship_shop_discount_percent: int = 10
 
 @export_group("Debug")
 ## Combate de debug (tecla C): criatura do jogador contra a do inimigo.

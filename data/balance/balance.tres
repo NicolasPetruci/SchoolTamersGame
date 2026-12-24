@@ -103,3 +103,5 @@ friendship_points = Array[Vector3i]([Vector3i(-4, -2, 1), Vector3i(-2, -1, 1), V
 friendship_talks_night = 3
 friendship_talks_day = 1
 friendship_aversion_fade_level = 5
+friendship_thresholds = Array[int]([4, 6, 8, 10, 12, 14])
+friendship_shop_discount_percent = 10
