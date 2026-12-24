@@ -17,3 +17,6 @@ extends Resource
 @export var economy: EconomyState
 ## Cartas dos pais (Story 4.10). Save antigo abre com a caixa vazia.
 @export var mail: MailState = MailState.new()
+## Áreas reveladas por um mapa (Story 5.1), para sempre. O que se abre andando
+## vale só para a visita e não é salvo.
+@export var revealed_areas: Array[StringName] = []

@@ -1,0 +1,246 @@
+extends "res://scenes/main/main.gd"
+## O litoral e a Vila Allegria (Story 5.1), só no solo. Herda do main.gd a luta,
+## o desmaio, a volta à escola, o Caderno e a faixa; troca o chão (TileMapLayer),
+## o cenário (mapa fixo de data/regions/), onde nascem os monstros, e soma os
+## moradores, a ponte e a névoa. O multiplayer e as fumaças seguem no main.tscn.
+
+const MapData := preload("res://resources/region/region_map_data.gd")
+const TilesetScript := preload("res://scenes/region/region_tileset.gd")
+const NpcScript := preload("res://scenes/region/region_npc.gd")
+const HouseScript := preload("res://scenes/region/region_house.gd")
+const AreaMapScript := preload("res://systems/exploration/area_map.gd")
+const LitReceiverScript := preload("res://common/lit_receiver.gd")
+
+const MAP_PATH := "res://data/regions/region_1/litoral.tres"
+## Acima de tudo do mapa (que usa z = y) e abaixo das telas (CanvasLayer).
+const FOG_Z := 2000
+## Células desenhadas além da borda, repetindo a vizinha: a câmera não vê o vazio.
+const BORDER := 10
+## O monstro inicial nasce longe do cais (pixels).
+const INITIAL_WILD_MIN_DISTANCE := 500.0
+## Quantas falas cada um tem, ditas em rodízio durante a visita.
+const LINE_COUNTS := {&"xama": 3, &"fisher": 2, &"resident": 3, &"boy": 2, &"stall": 1, &"bridge": 1}
+## Estes não são gente: a fala vai sem o nome na frente.
+const SIGNS: Array[StringName] = [&"stall", &"bridge"]
+
+var map: MapData
+var ground: TileMapLayer
+var fog: TileMapLayer
+## Célula do aluno na última abertura da névoa.
+var _fog_cell := Vector2i(-9999, -9999)
+## Próxima fala de cada um (só desta visita, sem estado salvo).
+var _next_line := {}
+
+
+func _ready() -> void:
+	map = load(MAP_PATH)
+	grid_size = map.size()
+	super._ready()
+	_spawn_villagers()
+	_build_fog()
+	GameEvents.area_revealed.connect(_on_game_events_area_revealed)
+
+
+## Volta a grade ao padrão: a cena seguinte sai da árvore antiga antes de entrar.
+func _exit_tree() -> void:
+	IsoGrid.bounds_size = IsoGrid.GRID_SIZE
+	if GameEvents.area_revealed.is_connected(_on_game_events_area_revealed):
+		GameEvents.area_revealed.disconnect(_on_game_events_area_revealed)
+
+
+## A névoa só muda quando o aluno troca de célula.
+func _process(_delta: float) -> void:
+	_update_fog()
+
+
+# --- Ganchos do main.gd ---
+
+func _bounds_size() -> int:
+	return grid_size
+
+
+func _return_point_cell() -> Vector2i:
+	return map.return_cell
+
+
+## O save só acontece na escola: à região só se chega do cais.
+func _start_cell() -> Vector2i:
+	return map.arrival_cell
+
+
+func _initial_wild_position() -> Vector2:
+	return _random_bush_position(IsoGrid.to_world(map.arrival_cell.x, map.arrival_cell.y), INITIAL_WILD_MIN_DISTANCE)
+
+
+func _find_wild_spawn_position() -> Vector2:
+	return _random_bush_position(player.position, MIN_SPAWN_DISTANCE_FROM_PLAYER)
+
+
+func _build_ground() -> void:
+	ground = TileMapLayer.new()
+	ground.name = "Ground"
+	ground.z_index = -100
+	ground.material = LitReceiverScript.shared_material()
+	ground.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	ground.tile_set = TilesetScript.build()
+	ground.position = -ground.map_to_local(Vector2i.ZERO)
+	for cell in _drawn_cells():
+		var row := TilesetScript.ground_row(_ground_kind(cell))
+		ground.set_cell(cell, TilesetScript.SOURCE_ID, Vector2i(TilesetScript.variant_for(cell), row))
+	add_child(ground)
+
+
+## O chão desenhado em `cell`. Fora do mapa só se repetem mar, areia, cânion e
+## grama (o resto viraria listras); pedra e árvore na praia ficam sobre areia.
+func _ground_kind(cell: Vector2i) -> String:
+	var inside := cell.clamp(Vector2i.ZERO, Vector2i.ONE * (grid_size - 1))
+	var kind := map.tile_at(inside)
+	if inside != cell and not [MapData.SEA, MapData.SAND, MapData.CANYON].has(kind):
+		return MapData.CANYON if kind == MapData.BRIDGE else MapData.GRASS
+	if (kind == MapData.ROCK or kind == MapData.TREE) \
+			and (map.tile_at(inside + Vector2i.LEFT) == MapData.SAND or map.tile_at(inside + Vector2i.RIGHT) == MapData.SAND):
+		return MapData.SAND
+	return kind
+
+
+## Casas, pedras e árvores do mapa: nada de sorteio.
+func _spawn_scenery() -> void:
+	var taken := {}
+	var houses := 0
+	for cell in map.cells_of(MapData.HOUSE):
+		if taken.has(cell):
+			continue
+		for offset: Vector2i in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+			taken[cell + offset] = true
+		var house := HouseScript.new()
+		house.variant = houses
+		house.position = IsoGrid.to_world(cell.x + 0.5, cell.y + 0.5)
+		house.z_index = int(house.position.y)
+		add_child(house)
+		houses += 1
+	for cell in map.cells_of(MapData.ROCK):
+		_place_scenery_prop(SceneryProp.Kind.PEDRA, cell)
+	for cell in map.cells_of(MapData.TREE):
+		_place_scenery_prop(SceneryProp.Kind.ARVORE, cell)
+
+
+## Os monstros ficam no mato: não entram na vila nem na praia.
+func _spawn_wild_monster(species_id: StringName, spawn_position: Vector2) -> CharacterBody2D:
+	var monster := super._spawn_wild_monster(species_id, spawn_position)
+	if monster != null:
+		monster.allowed_area = is_bush_position
+	return monster
+
+
+## Com uma conversa aberta o monstro que esbarra ganha a recarga, em vez de ficar
+## parado para sempre esperando uma luta que não vem.
+func _on_wild_monster_bumped(monster: CharacterBody2D) -> void:
+	if not in_combat and not _traveling and OverworldUiScript.dialog_open(get_tree()):
+		monster.start_cooldown(MONSTER_COOLDOWN_SECONDS)
+		return
+	super._on_wild_monster_bumped(monster)
+
+
+# --- Mato ---
+
+func is_bush_position(world_position: Vector2) -> bool:
+	return map.tile_at(Vector2i(IsoGrid.to_grid(world_position).round())) == MapData.BUSH
+
+
+## Uma célula de mato a pelo menos `min_distance` de `from`.
+func _random_bush_position(from: Vector2, min_distance: float) -> Vector2:
+	var options: Array[Vector2] = []
+	for cell in map.cells_of(MapData.BUSH):
+		var candidate := IsoGrid.to_world(cell.x, cell.y)
+		if candidate.distance_to(from) >= min_distance:
+			options.append(candidate)
+	if options.is_empty():
+		var first := map.cells_of(MapData.BUSH)[0]
+		return IsoGrid.to_world(first.x, first.y)
+	return options[Dice.world.randi_range(0, options.size() - 1)]
+
+
+# --- Vila ---
+
+func _spawn_villagers() -> void:
+	for id: StringName in map.places:
+		if not NpcScript.NAME_KEYS.has(id):
+			continue
+		var npc: StaticBody2D = NpcScript.new()
+		npc.place_id = id
+		var cell: Vector2i = map.places[id]
+		npc.position = IsoGrid.to_world(cell.x, cell.y)
+		npc.z_index = int(npc.position.y)
+		npc.can_open = _can_open_return_point
+		npc.open_requested.connect(_on_villager_open_requested.bind(id))
+		add_child(npc)
+
+
+func _on_villager_open_requested(id: StringName) -> void:
+	if not _can_open_return_point():
+		return
+	var index: int = _next_line.get(id, 0)
+	_next_line[id] = (index + 1) % int(LINE_COUNTS[id])
+	var text := tr("REGION.SAY.%s_%d" % [String(id).to_upper(), index + 1])
+	if not SIGNS.has(id):
+		text = "%s\n\n%s" % [tr(NpcScript.NAME_KEYS[id]), text]
+	_open_choice(text, [tr("COMMON.OK")])
+
+
+# --- Névoa ---
+
+## Célula da névoa sobre `cell` (cheia ou a borda).
+func is_fogged(cell: Vector2i) -> bool:
+	return fog.get_cell_source_id(cell) != -1
+
+
+func _build_fog() -> void:
+	fog = TileMapLayer.new()
+	fog.name = "Fog"
+	fog.z_index = FOG_Z
+	fog.collision_enabled = false
+	fog.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	fog.tile_set = TilesetScript.build_fog()
+	fog.position = ground.position
+	add_child(fog)
+	if AreaMapScript.is_revealed(GameState.player, map.reveal_area):
+		set_process(false)
+		return
+	for cell in _drawn_cells():
+		fog.set_cell(cell, TilesetScript.SOURCE_ID, TilesetScript.FOG_FULL)
+	_update_fog()
+
+
+## Abre em volta do aluno; o que já abriu fica aberto até sair da região.
+func _update_fog() -> void:
+	if player == null or fog == null:
+		return
+	var center := Vector2i(IsoGrid.to_grid(player.position).round())
+	if center == _fog_cell:
+		return
+	_fog_cell = center
+	var radius := BalanceConfig.current().fog_reveal_radius
+	for dy in range(-radius - 1, radius + 2):
+		for dx in range(-radius - 1, radius + 2):
+			var cell := center + Vector2i(dx, dy)
+			var distance := Vector2(dx, dy).length()
+			if distance <= radius:
+				fog.erase_cell(cell)
+			elif distance <= radius + 1 and fog.get_cell_atlas_coords(cell) == TilesetScript.FOG_FULL:
+				fog.set_cell(cell, TilesetScript.SOURCE_ID, TilesetScript.FOG_EDGE)
+
+
+## O mapa usado aqui mesmo (Bolsa do Caderno) tira a névoa na hora.
+func _on_game_events_area_revealed(area_id: StringName) -> void:
+	if area_id != map.reveal_area:
+		return
+	fog.clear()
+	set_process(false)
+
+
+func _drawn_cells() -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for row in range(-BORDER, grid_size + BORDER):
+		for col in range(-BORDER, grid_size + BORDER):
+			cells.append(Vector2i(col, row))
+	return cells

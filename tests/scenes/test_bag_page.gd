@@ -360,3 +360,35 @@ func test_energy_item_choice_shows_energy_and_who_uses_none() -> void:
 	assert_bool(page.choice_rows()[1].disabled).is_true()
 	page.choice_rows()[0].pressed.emit()
 	assert_str(page.result_text()).is_equal("Fagulha recuperou 6 de energia.")
+
+
+func test_the_map_opens_its_details_and_is_used_once() -> void:
+	var item := ContentDB.item(&"mapa_vila_allegria")
+	_data.inventory.add_item(item)
+	var page := _open_page()
+	page.select_pocket(3)
+	page.content_buttons()[0].grab_focus()
+	page.content_buttons()[0].pressed.emit()
+	assert_bool(page.map_open()).is_true()
+	assert_str(page.use_map_button().text).is_equal("Usar o mapa")
+	assert_bool(page.use_map_button().has_focus()).is_true()
+	page.use_map_button().pressed.emit()
+	assert_array(_data.revealed_areas).is_equal([&"litoral"])
+	assert_int(_data.inventory.count_of(item)).is_equal(1)
+	assert_str(page.result_text()).is_equal("O litoral agora está no seu mapa.")
+	assert_bool(page.map_open()).is_false()
+	assert_bool(page.content_buttons()[0].has_focus()).is_true()
+	page.content_buttons()[0].pressed.emit()
+	assert_object(page.use_map_button()).is_null()
+	assert_bool(page.back_button().has_focus()).is_true()
+
+
+func test_back_closes_the_map_details_without_using_it() -> void:
+	_data.inventory.add_item(ContentDB.item(&"mapa_vila_allegria"))
+	var page := _open_page()
+	page.select_pocket(3)
+	page.content_buttons()[0].pressed.emit()
+	assert_bool(page.handle_back()).is_true()
+	assert_bool(page.map_open()).is_false()
+	assert_array(_data.revealed_areas).is_empty()
+	assert_bool(page.handle_back()).is_false()

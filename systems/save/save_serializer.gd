@@ -40,6 +40,7 @@ static func player_to_dict(player: PlayerData) -> Dictionary:
 		"hatchery": hatchery_to_dict(player.hatchery),
 		"economy": _economy_to_dict(player.economy),
 		"mail": _mail_to_dict(player.mail),
+		"revealed_areas": _ids_to_strings(player.revealed_areas),
 	}
 	if player.student != null:
 		d["student"] = student_to_dict(player.student)
@@ -123,6 +124,9 @@ static func player_from_dict(d: Dictionary) -> PlayerData:
 	## Chave opcional (Story 4.10): save sem ela abre sem cartas (e sem o bilhete,
 	## que é só do jogo novo). Também não sobe a versão do save.
 	player.mail = _mail_from(_dict(d.get("mail")))
+	## Chave opcional (Story 5.1): save sem ela abre sem área revelada. Lixo e
+	## repetição saem, como nos beats. Também não sobe a versão do save.
+	player.revealed_areas = _beat_ids(d.get("revealed_areas"))
 	player.hatchery = hatchery_from_dict(_dict(d.get("hatchery")))
 	Hatchery.ensure_state(player)
 	return player

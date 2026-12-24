@@ -29,7 +29,7 @@ const LessonFlowScript := preload("res://scenes/school/lesson_flow.gd")
 const CreatureChoiceUiScript := preload("res://scenes/school/creature_choice_ui.gd")
 const WarningServiceScript := preload("res://systems/calendar/warning_service.gd")
 
-const REGION_SCENE := "res://scenes/main/main.tscn"
+const REGION_SCENE := "res://scenes/region/region.tscn"
 const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
 const BAG_UI_SCENE := preload("res://scenes/bag_ui/bag_ui.tscn")
 const NotebookUiScript := preload("res://scenes/notebook/notebook_ui.gd")

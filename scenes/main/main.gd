@@ -105,7 +105,7 @@ func _ready() -> void:
 	## volta, ver school_place.gd) nunca dispara: o Godot nao testa clique do
 	## mouse contra corpos fisicos por padrao.
 	get_viewport().physics_object_picking = true
-	IsoGrid.bounds_size = IsoGrid.GRID_SIZE
+	IsoGrid.bounds_size = _bounds_size()
 	_setup_lighting()
 	_build_ground()
 
@@ -129,7 +129,7 @@ func _ready() -> void:
 		_spawn_return_point()
 
 	if not _is_multiplayer_active() or multiplayer.is_server():
-		_spawn_wild_monster(BalanceConfig.current().initial_wild_species, _grid_to_iso(2, grid_size - 2))
+		_spawn_wild_monster(BalanceConfig.current().initial_wild_species, _initial_wild_position())
 		_spawn_scenery()
 		_setup_wild_spawn_timer()
 
@@ -220,7 +220,8 @@ func _setup_bag_ui() -> void:
 func _spawn_return_point() -> void:
 	var point: StaticBody2D = SchoolPlaceScript.new()
 	point.place_id = &"dock_return"
-	point.position = _grid_to_iso(RESERVED_RETURN_POINT.x, RESERVED_RETURN_POINT.y)
+	var cell := _return_point_cell()
+	point.position = _grid_to_iso(cell.x, cell.y)
 	point.z_index = int(point.position.y)
 	point.can_open = _can_open_return_point
 	point.open_requested.connect(_on_return_point_open_requested)
@@ -723,13 +724,34 @@ func _grid_to_iso(col: int, row: int) -> Vector2:
 	var y := (col + row) * (tile_height / 2.0)
 	return Vector2(x, y)
 
+## Ganchos do mapa (Story 5.1): a região (region.gd) herda este script e só troca
+## o chão (_build_ground), o cenário (_spawn_scenery), o surgimento e estes.
+
+## Lado da grade em que o avatar e os monstros ficam presos.
+func _bounds_size() -> int:
+	return IsoGrid.GRID_SIZE
+
+
+func _return_point_cell() -> Vector2i:
+	return RESERVED_RETURN_POINT
+
+
+## Onde o aluno aparece: chegando da escola, ao lado do ponto de volta.
+func _start_cell() -> Vector2i:
+	if GameState.travel_arrival == TravelArrivalScript.REGION:
+		return RESERVED_ARRIVAL
+	return RESERVED_CENTER
+
+
+func _initial_wild_position() -> Vector2:
+	return _grid_to_iso(2, grid_size - 2)
+
+
 ## Posição inicial do avatar: o centro; chegando da escola (Story 4.3), ao lado
 ## do ponto de volta (o mapa decide, o player.gd só reaproveita o jogador).
 func _place_player() -> void:
 	player = player_scene.instantiate()
-	var start := RESERVED_CENTER
-	if GameState.travel_arrival == TravelArrivalScript.REGION:
-		start = RESERVED_ARRIVAL
+	var start := _start_cell()
 	player.position = _grid_to_iso(start.x, start.y)
 	add_child(player)
 	GameState.travel_arrival = TravelArrivalScript.NONE

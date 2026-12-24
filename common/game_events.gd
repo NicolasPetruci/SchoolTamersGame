@@ -37,3 +37,5 @@ signal inventory_changed()
 signal coins_changed(total: int)
 ## Uma carta dos pais chegou (Story 4.10): o bilhete ou a do mês.
 signal letter_received()
+## Um mapa revelou a área (Story 5.1); a região tira a névoa na hora.
+signal area_revealed(area_id: StringName)

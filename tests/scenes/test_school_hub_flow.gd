@@ -115,7 +115,7 @@ func test_dock_leaves_for_the_region_with_the_region_arrival() -> void:
 	var hub := _hub()
 	hub._on_dock_dialog_chosen(0)
 	assert_int(_calls.size()).is_equal(1)
-	assert_array(_calls[0]).is_equal(["TRAVEL.DEPARTING", "res://scenes/main/main.tscn"])
+	assert_array(_calls[0]).is_equal(["TRAVEL.DEPARTING", "res://scenes/region/region.tscn"])
 	assert_bool(GameState.travel_arrival == TravelArrival.REGION).is_true()
 	assert_int(_player.calendar.last_exploration_day).is_equal(_player.calendar.day)
 	## Sair não mexe no relógio.
