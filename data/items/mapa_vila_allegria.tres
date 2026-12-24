@@ -7,7 +7,8 @@
 script = ExtResource("1")
 id = &"mapa_vila_allegria"
 item_name = "Mapa da Vila Allegria"
-description = "O mapa do litoral: ruas, praia e cais da Vila Allegria."
+description = "O mapa do litoral: ruas, praia e cais da Vila Allegria. Usado uma vez, o desenho fica com você."
 icon = ExtResource("2")
 max_stack = 1
 story_flag = ""
+reveals_area = &"litoral"

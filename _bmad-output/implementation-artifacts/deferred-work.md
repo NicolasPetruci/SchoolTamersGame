@@ -216,3 +216,9 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 - Log de combate ainda sem acento e fora do `ui.csv`: `combat_controller.gd`, `combat_effects.gd`, `combat_ai.gd`, `effect_catalog.gd` e as frases `_log` do `combat.gd`. O `EffectCatalog.describe` também aparece na dica dos golpes com efeito extra. Mudar essas frases muda o hash da fumaça: atualizar o `$ExpectedHash` com prova.
 - Nomes de tipo, dano, defesa e efeito em `resources/` seguem sem acento, porque entram no log.
 - `CombatController.cost_type_name()` ficou sem uso.
+
+## Story 5.1 (2026-12-24)
+
+- `main.gd`: o monstro que esbarra com um diálogo aberto fica parado para sempre. Na região já ganha a recarga; no `main.tscn` (multiplayer) segue assim.
+- `REGION.NAME.LITORAL` existe, mas o nome da região ainda não aparece ao chegar.
+- Abrir `region.tscn` ou `main.tscn` direto no editor entra pelo caminho de multiplayer (peer padrão do Godot). Pelo menu é solo, porque ele chama `disconnect_game()`.

@@ -1,6 +1,7 @@
 extends GdUnitTestSuite
-## Região (main.tscn, Story 4.3, revisão): os handlers da volta, da derrota e
-## das guardas de luta/bolsa, com a cena instanciada na árvore (como as
+## Mapa de exploração do main.gd (main.tscn: multiplayer e fumaças; a região da
+## 5.1 o herda). Os handlers da volta, da derrota e das guardas de luta/bolsa,
+## com a cena instanciada na árvore (como as
 ## fumaças) e a troca de cena injetada (`travel_runner`). Textos em pt-BR fixos.
 
 const MainScene := preload("res://scenes/main/main.tscn")

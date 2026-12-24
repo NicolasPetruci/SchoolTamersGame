@@ -15,6 +15,8 @@ extends Control
 ## save) com chaves de texto, para não colidir com o cursor por aba do Caderno (chaves
 ## inteiras): "bag_pocket" (o bolso aberto) e "bag_cursor_N" (a linha do bolso N).
 ## Usar item fora do combate é a regra do `ItemUse` (sem cena); aqui só se lê e se chama.
+## Story 5.1: no bolso Chave, um mapa (KeyItemData.reveals_area) abre os detalhes com
+## "Usar o mapa" (regra do `AreaMap`).
 
 const RepertoireUI := preload("res://scenes/repertoire/repertoire_ui.gd")
 const CreatureSheet := preload("res://scenes/bag_ui/creature_sheet.gd")
@@ -43,6 +45,9 @@ var _font_size := MAX_FONT_SIZE
 var _pocket := int(Pocket.CREATURES)
 var _choice_stack: ItemStackData
 var _selected_creature: CreatureData
+## O mapa aberto nos detalhes (bolso Chave).
+var _map_stack: ItemStackData
+var _use_map_button: Button
 var _result := ""
 var _info := ""
 var _left: VBoxContainer
@@ -134,6 +139,7 @@ func select_pocket(index: int) -> void:
 	if index != _pocket:
 		_pocket = index
 		_choice_stack = null
+		_map_stack = null
 		_info = ""
 		_result = ""
 	_style_pockets()
@@ -164,6 +170,16 @@ func cursor_of_pocket(pocket: int) -> int:
 ## Escolhendo a criatura que recebe o item (o segundo nível).
 func choice_open() -> bool:
 	return _choice_stack != null
+
+
+## Os detalhes de um mapa estão abertos (o segundo nível do bolso Chave).
+func map_open() -> bool:
+	return _map_stack != null
+
+
+## O botão "Usar o mapa"; nulo com os detalhes fechados ou o mapa já usado.
+func use_map_button() -> Button:
+	return _use_map_button
 
 
 ## As linhas da criatura na escolha (inclui as desabilitadas), sem o "Voltar".
@@ -251,10 +267,11 @@ func handle_left() -> bool:
 ## B/Esc: na escolha da criatura volta para a lista de itens (true); fora dela, false, e
 ## o Caderno leva o foco para a aba.
 func handle_back() -> bool:
-	if _choice_stack == null:
+	var stack := _choice_stack if _choice_stack != null else _map_stack
+	if stack == null:
 		return false
-	var stack := _choice_stack
 	_choice_stack = null
+	_map_stack = null
 	_rebuild_right()
 	_focus_row_of(stack)
 	return true
@@ -391,6 +408,7 @@ func _rebuild_right() -> void:
 	_point_buttons.clear()
 	_row_count = 0
 	_back_button = null
+	_use_map_button = null
 	_empty_label = null
 	_info_label = null
 	_sheet_box = null
@@ -400,8 +418,12 @@ func _rebuild_right() -> void:
 			and inventory.healing_items.has(_choice_stack)
 	if not has_choice:
 		_choice_stack = null
+	if _map_stack != null and (_pocket != Pocket.KEY or not inventory.key_items.has(_map_stack)):
+		_map_stack = null
 	if has_choice:
 		_build_choice(inventory)
+	elif _map_stack != null:
+		_build_map()
 	elif _pocket == Pocket.CREATURES:
 		_build_creatures(inventory)
 	else:
@@ -514,6 +536,28 @@ func _build_choice(inventory: InventoryData) -> void:
 	_row_count = 0
 
 
+## Os detalhes do mapa: descrição e "Usar o mapa"; já usado, só o aviso. O
+## "Voltar" sempre existe, para o foco nunca ficar sem destino.
+func _build_map() -> void:
+	var item := _map_stack.item
+	_content.add_child(_label(item.item_name, COLOR_INK))
+	if not item.description.is_empty():
+		_content.add_child(_label(item.description, COLOR_INK_SOFT))
+	var data := _data if _data != null else GameState.player
+	if AreaMap.is_revealed(data, AreaMap.area_of(item)):
+		_content.add_child(_label(tr("BAG_PAGE.MAP_USED"), COLOR_INK))
+	else:
+		_use_map_button = _row_button(tr("BAG_PAGE.USE_MAP"))
+		_use_map_button.pressed.connect(_on_use_map_pressed)
+		_content.add_child(_use_map_button)
+		_right_buttons.append(_use_map_button)
+	_back_button = _row_button(tr("BAG_PAGE.BACK"))
+	_back_button.pressed.connect(handle_back)
+	_content.add_child(_back_button)
+	_right_buttons.append(_back_button)
+	_row_count = 0
+
+
 # --- Ações ---
 
 func _on_pocket_focus_entered(index: int) -> void:
@@ -546,6 +590,12 @@ func _on_item_pressed(stack: ItemStackData) -> void:
 		_rebuild_right()
 		_focus_first_choice()
 		return
+	if AreaMap.area_of(stack.item) != &"":
+		_info = ""
+		_map_stack = stack
+		_rebuild_right()
+		_focus_first_choice()
+		return
 	## Sem efeito fora do combate (buff, geral, chave): só mostra a descrição.
 	_info = stack.item.description if not stack.item.description.is_empty() else stack.item.item_name
 	var index := _pocket_stacks(_pocket).find(stack)
@@ -564,6 +614,17 @@ func _on_target_pressed(creature: CreatureData) -> void:
 	_result = tr(healed_key).format({"name": creature.creature_name, "n": result["healed"]})
 	_choice_stack = null
 	_style_pockets()
+	_rebuild_right()
+	_focus_row_of(stack)
+
+
+func _on_use_map_pressed() -> void:
+	var stack := _map_stack
+	var data := _data if _data != null else GameState.player
+	if stack == null or not AreaMap.use(data, stack.item):
+		return
+	_result = tr("BAG_PAGE.MAP_REVEALED")
+	_map_stack = null
 	_rebuild_right()
 	_focus_row_of(stack)
 
@@ -657,7 +718,7 @@ func _link_right_buttons() -> void:
 
 
 func _remember_row(index: int) -> void:
-	if _building or _choice_stack != null:
+	if _building or _choice_stack != null or _map_stack != null:
 		return
 	GameState.notebook_cursors[CURSOR_ROW_KEY % _pocket] = index
 

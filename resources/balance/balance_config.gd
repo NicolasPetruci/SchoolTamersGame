@@ -172,6 +172,10 @@ const SYNERGY_MAX := 3
 	&"tartaruga_de_cristal": {&"mago": 1, &"espadachim": 0, &"curandeiro": 2, &"defensor": 3},
 }
 
+@export_group("Exploração")
+## Raio (células) que a névoa da região abre em volta do aluno (Story 5.1).
+@export var fog_reveal_radius: int = 7
+
 @export_group("Debug")
 ## Combate de debug (tecla C): criatura do jogador contra a do inimigo.
 @export var debug_player_species: StringName = &"slime"

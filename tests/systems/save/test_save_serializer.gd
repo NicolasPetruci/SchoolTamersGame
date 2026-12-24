@@ -845,3 +845,17 @@ func test_seized_creatures_not_a_list_load_empty() -> void:
 	d["inventory"]["seized_creatures"] = "lixo"
 	var back := SaveSerializer.player_from_dict(_through_json(d))
 	assert_array(back.inventory.seized_creatures).is_empty()
+
+
+func test_revealed_areas_round_trip() -> void:
+	var player := PlayerData.new()
+	player.revealed_areas.append(&"litoral")
+	var loaded := SaveSerializer.player_from_dict(_through_json(SaveSerializer.player_to_dict(player)))
+	assert_array(loaded.revealed_areas).is_equal([&"litoral"])
+
+
+func test_save_without_revealed_areas_or_with_garbage_opens_safely() -> void:
+	assert_array(SaveSerializer.player_from_dict({}).revealed_areas).is_empty()
+	assert_array(SaveSerializer.player_from_dict({"revealed_areas": "litoral"}).revealed_areas).is_empty()
+	var loaded := SaveSerializer.player_from_dict({"revealed_areas": ["litoral", 3, "", null, "litoral"]})
+	assert_array(loaded.revealed_areas).is_equal([&"litoral"])

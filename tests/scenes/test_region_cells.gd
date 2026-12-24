@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## Região (main.tscn) sem escola (Story 4.3, T6): as células reservadas do
+## Mapa do main.tscn (multiplayer e fumaças) sem escola (Story 4.3, T6): as células reservadas do
 ## cenário e dos selvagens continuam as mesmas de antes, mesmo sem a incubadora,
 ## o estábulo e o curandeiro. Mexer nelas muda o sorteio do Dice.world e o hash
 ## das fumaças. As constantes valem para o grid_size DA CENA (12), então o

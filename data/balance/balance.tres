@@ -92,3 +92,4 @@ species_class_synergy = {
 }
 }
 enemy_step_delay_sec = 0.6
+fog_reveal_radius = 7
