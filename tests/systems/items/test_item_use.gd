@@ -150,3 +150,50 @@ func test_inventory_changed_is_emitted_only_when_it_heals() -> void:
 	ItemUseScript.use_on(data, _stack_of(data, item), _creature(30, 10), _seeded(1))
 	GameEvents.inventory_changed.disconnect(_count_change)
 	assert_int(_changes).is_equal(1)
+
+
+# --- Vigor e Energia (Story 4.9) ---
+
+func _restorer(target: HealingItemData.Target, amount: int) -> HealingItemData:
+	var item := _potion(amount, false)
+	item.target = target
+	return item
+
+
+func test_vigor_item_restores_vigor_only() -> void:
+	var item := _restorer(HealingItemData.Target.VIGOR, 6)
+	var data := _player_with(item, 2)
+	var creature := _creature(30, 10)
+	creature.vigor = Stat.new(10, 7)
+	var result := ItemUseScript.use_on(data, _stack_of(data, item), creature, _seeded(1))
+	assert_int(result["healed"]).is_equal(3)
+	assert_int(creature.vigor.current_value).is_equal(10)
+	assert_int(creature.vida.current_value).is_equal(10)
+	assert_int(data.inventory.count_of(item)).is_equal(1)
+	assert_that(ItemUseScript.target_error(item, creature)).is_equal(ItemUseScript.ERROR_FULL)
+
+
+func test_energy_item_adds_the_same_amount_to_each_used_pool() -> void:
+	var item := _restorer(HealingItemData.Target.ENERGIA, 5)
+	var data := _player_with(item, 2)
+	var creature := _creature(30, 30)
+	creature.energia.mana = Stat.new(10, 2)
+	creature.energia.ki = Stat.new(4, 3)
+	var result := ItemUseScript.use_on(data, _stack_of(data, item), creature, _seeded(1))
+	assert_int(result["healed"]).is_equal(6)
+	assert_int(creature.energia.mana.current_value).is_equal(7)
+	assert_int(creature.energia.ki.current_value).is_equal(4)
+	assert_int(creature.energia.usos.current_value).is_equal(0)
+
+
+func test_energy_item_refusals_keep_the_item() -> void:
+	var item := _restorer(HealingItemData.Target.ENERGIA, 5)
+	var data := _player_with(item, 1)
+	var creature := _creature(30, 10)
+	assert_that(ItemUseScript.target_error(item, creature)).is_equal(ItemUseScript.ERROR_NO_ENERGY)
+	assert_bool(ItemUseScript.use_on(data, _stack_of(data, item), creature, _seeded(1))["used"]).is_false()
+	creature.energia.runas = Stat.new(3, 3)
+	assert_that(ItemUseScript.target_error(item, creature)).is_equal(ItemUseScript.ERROR_FULL)
+	creature.vida.current_value = 0
+	assert_that(ItemUseScript.target_error(item, creature)).is_equal(ItemUseScript.ERROR_FAINTED)
+	assert_int(data.inventory.count_of(item)).is_equal(1)

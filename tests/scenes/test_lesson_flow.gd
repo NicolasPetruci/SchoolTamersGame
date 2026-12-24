@@ -431,7 +431,7 @@ func test_event_join_gives_the_item_and_spends_one_period() -> void:
 	_open_dialogs()[0].buttons()[0].pressed.emit()
 	await _frames(2)
 	var item := ContentDB.item(&"pocao_pequena")
-	assert_str(_open_dialogs()[0].text()).is_equal("Recebi 2 × Pocao de Cura.")
+	assert_str(_open_dialogs()[0].text()).is_equal("Recebi 2 × Poção de Cura.")
 	assert_int(_player.inventory.count_of(item)).is_equal(2)
 	assert_bool(event.done).is_true()
 	assert_int(_player.calendar.period).is_equal(CalendarState.Period.MANHA)
@@ -913,7 +913,7 @@ func test_event_reward_dialog_opens_after_the_choice_dialog_closes() -> void:
 	assert_int(_open_dialogs().size()).is_equal(0)
 	await _frames(2)
 	assert_int(_open_dialogs().size()).is_equal(1)
-	assert_str(_open_dialogs()[0].text()).is_equal("Recebi 2 × Pocao de Cura.")
+	assert_str(_open_dialogs()[0].text()).is_equal("Recebi 2 × Poção de Cura.")
 	await _press_ok()
 
 

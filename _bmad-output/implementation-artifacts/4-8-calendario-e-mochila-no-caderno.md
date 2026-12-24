@@ -4,7 +4,7 @@ baseline_commit: e20f55b
 
 # Story 4.8: Calendário e mochila no Caderno
 
-Status: review
+Status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 

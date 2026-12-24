@@ -35,7 +35,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 
 generated: 2026-11-29
-last_updated: 2026-12-18
+last_updated: 2026-12-24
 project: School Tamers
 project_key: NOKEY
 tracking_system: file-system
@@ -79,8 +79,8 @@ development_status:
   4-5-aulas-sorteadas-e-progressao-do-aluno: done
   4-6-advertencias-cota-e-confisco: done
   4-7-a-moldura-do-caderno-do-aluno: done
-  4-8-calendario-e-mochila-no-caderno: review
-  4-9-moedas-mesada-e-loja-da-escola: backlog
+  4-8-calendario-e-mochila-no-caderno: done
+  4-9-moedas-mesada-e-loja-da-escola: done
   4-10-a-carta-dos-pais: backlog
   4-11-textos-por-chave-e-voz-do-caderno: backlog
   epic-4-retrospective: optional

@@ -114,12 +114,46 @@ const SYNERGY_MAX := 3
 @export var seized_creature_trial_points: int = 10
 
 @export_group("Ovos")
-## Aluguel de uma incubadora (FR28; [ASSUMPTION] de valor). Story 3.2: ainda
-## não existe Economy (Story 4.9), então o aluguel não cobra; a 4.9 cobra.
+## Aluguel de uma incubadora (FR28; [ASSUMPTION] de valor), cobrado ao alugar
+## (Story 4.9, `Hatchery.rent_paid`).
 @export var incubator_rent_cost: int = 50
-## Preço de um adorno de ovo (FR29; [ASSUMPTION] de valor). Story 3.3: sem
-## Economy, o adorno vem pela tecla de debug H; a Story 4.9 vende e cobra.
+## Preço de um adorno de ovo (FR29; [ASSUMPTION] de valor), vendido na loja do
+## Teo (Story 4.9). A tecla de debug H continua dando um de graça.
 @export var adornment_price: int = 30
+
+@export_group("Economia")
+## Saldo de quem começa (ou de um save sem economia): a mesada do primeiro mês
+## (Story 4.9; [ASSUMPTION] de valor).
+@export var starting_coins: int = 200
+## Creditada quando o mês vira.
+@export var monthly_allowance: int = 200
+## Estoque da loja do Teo: id do item (ContentDB) -> preço, na ordem de exibição.
+@export var shop_prices: Dictionary = {
+	&"sanduiche": 8,
+	&"prato_do_dia": 18,
+	&"suco_de_frutas": 8,
+	&"cha_gelado": 18,
+	&"pocao_pequena": 20,
+	&"pocao_de_vigor": 20,
+	&"pocao_de_energia": 25,
+	&"mapa_vila_allegria": 10,
+}
+## Seção da loja de cada item de `shop_prices` (food, drinks, potions, maps). O
+## tipo do item não basta: sanduíche e Poção de Cura são os dois cura de Vida.
+## Item sem seção aparece nos itens básicos.
+@export var shop_categories: Dictionary = {
+	&"sanduiche": &"food",
+	&"prato_do_dia": &"food",
+	&"suco_de_frutas": &"drinks",
+	&"cha_gelado": &"drinks",
+	&"pocao_pequena": &"potions",
+	&"pocao_de_vigor": &"potions",
+	&"pocao_de_energia": &"potions",
+	&"mapa_vila_allegria": &"maps",
+}
+## Adornos vendidos (itens básicos), todos por `adornment_price`. Lista explícita
+## porque nem todo adorno futuro vai à venda.
+@export var shop_adornments: Array[StringName] = [&"amuleto_draconico", &"entalhe_de_bestas", &"ninho_de_palha_de_golens", &"pena_espiritual"]
 
 @export_group("Sinergia")
 ## Bônus de acerto da criatura do jogador pela classe do aluno (FR22; GDD M2,

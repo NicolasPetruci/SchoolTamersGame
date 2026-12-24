@@ -12,3 +12,6 @@ extends Resource
 ## Ovos e incubadoras alugadas (Story 3.2). Save antigo abre com o padrão
 ## (vazio); nulo, o Hatchery.ensure_state recria.
 @export var hatchery: HatcheryState = HatcheryState.new()
+## Moedas (Story 4.9). Nulo até o `Economy.ensure_state` criar com o saldo inicial,
+## que vem da balança: assim o save antigo (.tres sem o campo) também o recebe.
+@export var economy: EconomyState

@@ -1,0 +1,223 @@
+extends "res://scenes/common/modal_screen.gd"
+## Loja do Teo (Story 4.9, T4): saldo, as seções do `Shop` com uma linha por item e
+## a descrição do item em foco. A linha que seria recusada NÃO fica desabilitada: ao
+## apertar, a tela diz o motivo (desabilitada, ela sairia do anel de foco e quem usa
+## controle não descobriria o porquê). A regra é do `Shop`; aqui só se mostra.
+
+## Telas do mapa (tabela do project-context).
+const LAYER := 12
+## Cores da DESIGN.md.
+const COLOR_BACKGROUND := Color("#141a2e")  ## night-900
+const COLOR_TEXT := Color("#f2ecdd")  ## text-light
+const COLOR_MUTED := Color("#9aa3bf")
+const PANEL_WIDTH := 460.0
+const SCREEN_MARGIN := 8.0
+const PADDING := 10
+const SEPARATION := 4
+const MIN_LIST_HEIGHT := 60.0
+
+var _data: PlayerData
+var _panel: PanelContainer
+var _coins: Label
+var _scroll: ScrollContainer
+var _list: VBoxContainer
+var _description: Label
+var _message: Label
+var _exit: Button
+var _rows: Array[Button] = []
+var _row_ids: Array[StringName] = []
+
+
+func _init() -> void:
+	super()
+	layer = LAYER
+
+
+func _enter_tree() -> void:
+	if not GameEvents.coins_changed.is_connected(_on_game_events_coins_changed):
+		GameEvents.coins_changed.connect(_on_game_events_coins_changed)
+
+
+func _exit_tree() -> void:
+	if GameEvents.coins_changed.is_connected(_on_game_events_coins_changed):
+		GameEvents.coins_changed.disconnect(_on_game_events_coins_changed)
+
+
+## Abre a loja para o jogador `data`.
+func open_for(data: PlayerData) -> void:
+	if is_open() or data == null:
+		return
+	_data = data
+	open()
+
+
+func rows() -> Array[Button]:
+	return _rows
+
+
+## Os ids vendidos, na ordem das linhas.
+func row_ids() -> Array[StringName]:
+	return _row_ids
+
+
+func section_titles() -> Array[String]:
+	var titles: Array[String] = []
+	for child in _list.get_children():
+		if child is Label and not child.is_queued_for_deletion():
+			titles.append((child as Label).text)
+	return titles
+
+
+func coins_text() -> String:
+	return _coins.text
+
+
+func description_text() -> String:
+	return _description.text
+
+
+func message_text() -> String:
+	return _message.text
+
+
+func exit_button() -> Button:
+	return _exit
+
+
+func panel() -> Control:
+	return _panel
+
+
+func _build_content() -> void:
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	## Sem o IGNORE ele engoliria o clique direito que é do fundo.
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(center)
+	_panel = PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = COLOR_BACKGROUND
+	style.set_corner_radius_all(6)
+	style.set_content_margin_all(PADDING)
+	_panel.add_theme_stylebox_override("panel", style)
+	center.add_child(_panel)
+
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", SEPARATION)
+	_panel.add_child(column)
+	var title := _label(tr("SHOP.TITLE"), 18, COLOR_FOCUS)
+	column.add_child(title)
+	_coins = _label("", 14, COLOR_FOCUS)
+	column.add_child(_coins)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	column.add_child(_scroll)
+	_list = VBoxContainer.new()
+	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_list.add_theme_constant_override("separation", 2)
+	_scroll.add_child(_list)
+	_description = _label("", 12, COLOR_TEXT)
+	_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_description.max_lines_visible = 2
+	column.add_child(_description)
+	_message = _label("", 12, COLOR_MUTED)
+	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_message.max_lines_visible = 2
+	column.add_child(_message)
+	_exit = make_button(tr("SHOP.EXIT"))
+	_exit.add_theme_font_size_override("font_size", 14)
+	_exit.pressed.connect(close)
+	column.add_child(_exit)
+
+
+func _on_opened() -> void:
+	_message.text = ""
+	_description.text = ""
+	_build_rows()
+	_refresh()
+	_fit()
+	var ring: Array[Control] = []
+	ring.append_array(_rows)
+	ring.append(_exit)
+	link_focus(ring)
+	_scroll.scroll_vertical = 0
+
+
+func _first_focus() -> Control:
+	return _rows[0] if not _rows.is_empty() else _exit
+
+
+## O estoque é refeito a cada abertura; a compra só troca os textos, e o foco fica
+## na mesma linha.
+func _build_rows() -> void:
+	for child in _list.get_children():
+		_list.remove_child(child)
+		child.queue_free()
+	_rows.clear()
+	_row_ids.clear()
+	for section: Dictionary in Shop.sections():
+		_list.add_child(_label(tr(section["title_key"]), 13, COLOR_MUTED))
+		for id: StringName in section["item_ids"]:
+			var row := make_button("")
+			row.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			row.clip_text = true
+			row.add_theme_font_size_override("font_size", 13)
+			row.pressed.connect(_on_row_pressed.bind(id))
+			row.focus_entered.connect(_on_row_focus_entered.bind(id, _rows.size()))
+			_list.add_child(row)
+			_rows.append(row)
+			_row_ids.append(id)
+
+
+func _refresh() -> void:
+	_coins.text = tr("CALENDAR.COINS").format({"coins": Economy.coins(_data)})
+	for i in _rows.size():
+		var id := _row_ids[i]
+		_rows[i].text = tr("SHOP.ROW").format({
+			"name": ContentDB.item(id).item_name, "price": Shop.price_of(id), "n": Shop.owned(_data, id)})
+
+
+## Largura e altura pela janela de agora (cabe em 640×360): só a lista rola.
+func _fit() -> void:
+	var view := get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1152, 648)
+	var width := minf(PANEL_WIDTH, view.x - 2.0 * SCREEN_MARGIN) - 2.0 * PADDING
+	_scroll.custom_minimum_size = Vector2(width, 0)
+	var line := ceilf(_description.get_theme_font("font").get_height(12))
+	for label: Label in [_description, _message]:
+		label.custom_minimum_size = Vector2(width, 2.0 * line + 3.0)
+	## Tudo menos a lista, medido com ela zerada.
+	var rest := _panel.get_combined_minimum_size().y
+	var available := view.y - 2.0 * SCREEN_MARGIN - rest
+	var wanted := _list.get_combined_minimum_size().y
+	_scroll.custom_minimum_size.y = clampf(wanted, MIN_LIST_HEIGHT, maxf(available, MIN_LIST_HEIGHT))
+
+
+func _on_row_pressed(id: StringName) -> void:
+	var error := Shop.buy(_data, id)
+	if error == "":
+		_message.text = tr("SHOP.BOUGHT").format({"name": ContentDB.item(id).item_name})
+	else:
+		_message.text = tr(error).format({"n": Shop.missing_coins(_data, id)})
+	_refresh()
+
+
+func _on_row_focus_entered(id: StringName, index: int) -> void:
+	_description.text = ContentDB.item(id).description
+	## De volta à primeira linha, o título da seção dela também aparece.
+	if index == 0:
+		_scroll.set_deferred(&"scroll_vertical", 0)
+
+
+func _on_game_events_coins_changed(_total: int) -> void:
+	if is_open():
+		_refresh()
+
+
+func _label(text: String, size: int, color: Color) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_color_override("font_color", color)
+	return label

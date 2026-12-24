@@ -17,6 +17,7 @@ extends CanvasLayer
 ## A cor sobe com N (a DESIGN.md: texto claro, vigor, health-low) e, na faixa mais
 ## alta, o texto ganha " !" (nunca só cor). Segue `warnings_changed`, `detention_started`
 ## e `detention_ended`.
+## Story 4.9: o saldo vem do `Economy` e segue o `coins_changed`.
 
 const LAYER := 5
 const MARGIN := 16.0
@@ -26,8 +27,6 @@ const QUOTA_DOTS := CalendarRules.DAYS_PER_WEEK
 ## Bolinhas da cota: raio e passo entre os centros (o desenho e o teste leem daqui).
 const QUOTA_DOT_RADIUS := 7.0
 const QUOTA_DOT_STEP := 22.0
-## Moedas mostradas na faixa. A Story 4.9 (EconomyState) liga o valor real.
-const RESERVED_COINS := 0
 const COLOR_PANEL := Color("#141a2e")
 const COLOR_ACCENT := Color("#f2c14e")
 const COLOR_TEXT := Color("#f2ecdd")
@@ -139,6 +138,8 @@ func _enter_tree() -> void:
 		GameEvents.detention_started.connect(_on_game_events_detention_started)
 	if not GameEvents.detention_ended.is_connected(_on_game_events_detention_ended):
 		GameEvents.detention_ended.connect(_on_game_events_detention_ended)
+	if not GameEvents.coins_changed.is_connected(_on_game_events_coins_changed):
+		GameEvents.coins_changed.connect(_on_game_events_coins_changed)
 
 
 func _ready() -> void:
@@ -164,21 +165,23 @@ func _exit_tree() -> void:
 		GameEvents.detention_started.disconnect(_on_game_events_detention_started)
 	if GameEvents.detention_ended.is_connected(_on_game_events_detention_ended):
 		GameEvents.detention_ended.disconnect(_on_game_events_detention_ended)
+	if GameEvents.coins_changed.is_connected(_on_game_events_coins_changed):
+		GameEvents.coins_changed.disconnect(_on_game_events_coins_changed)
 
 
 func refresh(data: PlayerData) -> void:
 	var calendar := CalendarState.new()
 	if data != null and data.calendar != null:
 		calendar = data.calendar
-	_show(calendar)
+	_show(calendar, Economy.coins(data))
 	_set_marks(calendar)
 	_set_warnings(calendar.warnings)
 	if _pending_background != null:
 		_pending_background.visible = not calendar.pending_beats.is_empty() and not GameState.at_school()
 
 
-func _show(calendar: CalendarState) -> void:
-	var t := texts(calendar, RESERVED_COINS)
+func _show(calendar: CalendarState, coins: int) -> void:
+	var t := texts(calendar, coins)
 	_period = calendar.period
 	if _date_label != null:
 		_date_label.text = t["date"]
@@ -277,7 +280,7 @@ func _on_game_events_period_changed(day: int, period: int) -> void:
 	var calendar := CalendarState.new()
 	calendar.day = day
 	calendar.period = period
-	_show(calendar)
+	_show(calendar, Economy.coins())
 	_refresh_marks()
 
 
@@ -312,6 +315,12 @@ func _on_game_events_detention_started(_until_day: int) -> void:
 
 func _on_game_events_detention_ended() -> void:
 	_refresh_warnings()
+
+
+## O sinal traz o saldo; a data e o período não mudam.
+func _on_game_events_coins_changed(total: int) -> void:
+	if _coins_label != null:
+		_coins_label.text = tr("CALENDAR.COINS").format({"coins": total})
 
 
 func _build_ui() -> void:

@@ -240,7 +240,7 @@ func test_validator_checks_adornments() -> void:
 # --- Itens da bolsa (Story 4.1: id para o save) ---
 
 func test_items_are_registered_by_id() -> void:
-	assert_array(ContentDB.item_ids()).is_equal([&"chave_antiga", &"item_generico", &"pocao_pequena", &"tocha"])
+	assert_array(ContentDB.item_ids()).is_equal([&"cha_gelado", &"chave_antiga", &"item_generico", &"mapa_vila_allegria", &"pocao_de_energia", &"pocao_de_vigor", &"pocao_pequena", &"prato_do_dia", &"sanduiche", &"suco_de_frutas", &"tocha"])
 	assert_bool(ContentDB.item(&"pocao_pequena") is HealingItemData).is_true()
 	assert_bool(ContentDB.item(&"tocha") is KeyItemData).is_true()
 	assert_str(String(ContentDB.item(&"tocha").id)).is_equal("tocha")

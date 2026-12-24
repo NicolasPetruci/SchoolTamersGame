@@ -33,3 +33,5 @@ signal detention_ended()
 ## A bolsa mudou (item usado ou gasto fora do combate, Story 4.8); o Caderno aberto
 ## refaz a página.
 signal inventory_changed()
+## O saldo de moedas mudou (Story 4.9); `total` é o saldo novo.
+signal coins_changed(total: int)

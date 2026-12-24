@@ -1,9 +1,9 @@
 extends Node2D
 ## Hub da escola (Story 4.3): o mapa da ilha-escola, sem criaturas selvagens.
 ## Jogo novo, load e a volta da região acabam aqui. Os 11 lugares (e o cais)
-## ficam nas células da tabela PLACES; incubadoras, estábulo, salas, dormitório e
-## o cais funcionam, e os outros 7 só avisam que ainda estão fechados (as
-## histórias deles chegam depois). A cena é só o nó raiz: tudo é montado em
+## ficam nas células da tabela PLACES; incubadoras, estábulo, loja (Story 4.9),
+## salas, dormitório e o cais funcionam, e os outros 6 só avisam que ainda estão
+## fechados (as histórias deles chegam depois). A cena é só o nó raiz: tudo é montado em
 ## código. Solo apenas (o multiplayer vai direto para a região).
 ## Story 4.4: o hub também apresenta os beats da história (cena provisória: um
 ## ChoiceDialog por beat). A fila é a `pending_beats` salva no calendário: o hub
@@ -33,6 +33,7 @@ const REGION_SCENE := "res://scenes/main/main.tscn"
 const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
 const BAG_UI_SCENE := preload("res://scenes/bag_ui/bag_ui.tscn")
 const NotebookUiScript := preload("res://scenes/notebook/notebook_ui.gd")
+const ShopUiScript := preload("res://scenes/shop/shop_ui.gd")
 
 ## Tamanho da grade do hub (maior que o da região): os 12 pontos precisam ficar
 ## a mais de 2 × INTERACT_DISTANCE uns dos outros, para o E de perto de um não
@@ -68,6 +69,7 @@ var bag_ui: CanvasLayer
 var notebook_ui: NotebookUiScript
 var incubator_ui: CanvasLayer
 var stable_ui: CanvasLayer
+var shop_ui: ShopUiScript
 var player: CharacterBody2D
 
 ## Troca de cena com a transição: `func(text_key: String, scene_path: String)`.
@@ -236,6 +238,8 @@ func _spawn_places() -> void:
 	add_child(incubator_ui)
 	stable_ui = StableUIScene.instantiate()
 	add_child(stable_ui)
+	shop_ui = ShopUiScript.new()
+	add_child(shop_ui)
 	for id: StringName in PLACES:
 		var place: StaticBody2D
 		match id:
@@ -253,9 +257,10 @@ func _spawn_places() -> void:
 		add_child(place)
 
 
-## Uma das telas das estações (incubadora ou estábulo) está aberta.
+## Uma das telas das estações (incubadora, estábulo ou loja) está aberta.
 func _station_ui_open() -> bool:
-	return (incubator_ui != null and incubator_ui.is_open()) or (stable_ui != null and stable_ui.is_open())
+	return (incubator_ui != null and incubator_ui.is_open()) or (stable_ui != null and stable_ui.is_open()) \
+			or (shop_ui != null and shop_ui.is_open())
 
 
 func _save_slots_open() -> bool:
@@ -317,6 +322,8 @@ func _on_place_open_requested(id: StringName) -> void:
 			incubator_ui.open(GameState.player)
 		&"stable":
 			stable_ui.open(GameState.player)
+		&"shop":
+			shop_ui.open_for(GameState.player)
 		&"classrooms":
 			_lesson_flow.open_classrooms()
 		&"dorm":
@@ -577,7 +584,8 @@ func _on_fainted_dialog_chosen(_index: int) -> void:
 
 
 ## Fim da cadeia de chegada: entra na fila única (aviso do dormitório -> punição ->
-## advertências novas -> escolha da criatura -> pontos de atributo -> beat -> evento).
+## advertências novas -> escolha da criatura -> pontos de atributo -> mesada ->
+## beat -> evento).
 func _finish_arrival() -> void:
 	_arrival_done = true
 	_pending_arrival_level_up = true
@@ -596,6 +604,8 @@ func _has_queue_work(data: PlayerData) -> bool:
 		return true
 	if data == null or data.calendar == null:
 		return false
+	if _has_allowance_notice(data):
+		return true
 	var calendar := data.calendar
 	if _needs_detention_announcement(calendar) or calendar.warnings > calendar.warnings_seen:
 		return true
@@ -612,13 +622,18 @@ func _has_priority_notice(data: PlayerData) -> bool:
 		return false
 	var calendar := data.calendar
 	return _needs_detention_announcement(calendar) or calendar.warnings > calendar.warnings_seen \
-			or WarningServiceScript.must_choose_creature(calendar)
+			or WarningServiceScript.must_choose_creature(calendar) or _has_allowance_notice(data)
+
+
+## Mesada creditada e ainda não anunciada (Story 4.9).
+func _has_allowance_notice(data: PlayerData) -> bool:
+	return data.economy != null and data.economy.allowance_notice > 0
 
 
 ## Ponto único da fila do hub (Story 4.6): um diálogo/tela por vez, sempre com
 ## `_overlay_blocked`. Ordem: aviso antes de faltar -> dormitório -> punição começou ->
 ## advertências novas -> escolha da criatura (ou o "voltou comigo" que vem dela) ->
-## pontos de atributo (só na chegada) -> beat -> evento.
+## pontos de atributo (só na chegada) -> mesada -> beat -> evento.
 func _advance_queue() -> void:
 	if is_instance_valid(_beat_dialog) or _overlay_blocked():
 		return
@@ -649,6 +664,9 @@ func _advance_queue() -> void:
 		_pending_arrival_level_up = false
 		if _lesson_flow.open_level_up():
 			return
+	if _has_allowance_notice(data):
+		_show_allowance_notice(data)
+		return
 	if not calendar.pending_beats.is_empty():
 		_show_next_beat()
 		return
@@ -685,6 +703,18 @@ func _show_new_warnings(calendar: CalendarState) -> void:
 func _on_warnings_dialog_chosen(_index: int) -> void:
 	if GameState.player != null and GameState.player.calendar != null:
 		GameState.player.calendar.warnings_seen = GameState.player.calendar.warnings
+	_advance_queue.call_deferred()
+
+
+func _show_allowance_notice(data: PlayerData) -> void:
+	var text := tr("ECONOMY.ALLOWANCE").format({"n": data.economy.allowance_notice})
+	_open_choice(text, [tr("COMMON.OK")], _on_allowance_dialog_chosen)
+
+
+## Visto (OK ou cancelar): não avisa de novo.
+func _on_allowance_dialog_chosen(_index: int) -> void:
+	if GameState.player != null and GameState.player.economy != null:
+		GameState.player.economy.allowance_notice = 0
 	_advance_queue.call_deferred()
 
 

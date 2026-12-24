@@ -34,6 +34,8 @@ const ERR_ADORNMENT_TYPE := "HATCHERY.ERR_ADORNMENT_TYPE"
 const ERR_HAS_ADORNMENT := "HATCHERY.ERR_HAS_ADORNMENT"
 const ERR_LAST_DAY := "HATCHERY.ERR_LAST_DAY"
 const ERR_NOT_IN_INCUBATOR := "HATCHERY.ERR_NOT_IN_INCUBATOR"
+## Aluguel sem moedas (Story 4.9); o texto tem {n}, o quanto falta.
+const ERR_NO_COINS := "HATCHERY.ERR_NO_COINS"
 
 
 static func is_valid_type(type: int) -> bool:
@@ -46,8 +48,8 @@ static func add_egg(state: HatcheryState, egg: EggState) -> void:
 		state.eggs.append(egg)
 
 
-## Aluga a incubadora do tipo. Story 3.2: sem Economy, não cobra (o custo
-## fica no BalanceConfig.incubator_rent_cost para a Story 4.9).
+## Aluga a incubadora do tipo sem cobrar: a regra de estado. O jogo aluga pelo
+## `rent_paid`.
 static func rent(state: HatcheryState, type: int) -> String:
 	if not is_valid_type(type):
 		return ERR_BAD_TYPE
@@ -55,6 +57,27 @@ static func rent(state: HatcheryState, type: int) -> String:
 		return ERR_ALREADY_RENTED
 	state.rented_incubators.append(type)
 	return ""
+
+
+## "" se o jogador pode alugar agora, pagando; senão, a chave do motivo.
+static func rent_error_paid(data: PlayerData, type: int) -> String:
+	if not is_valid_type(type):
+		return ERR_BAD_TYPE
+	if data.hatchery.rented_incubators.has(type):
+		return ERR_ALREADY_RENTED
+	var cost := BalanceConfig.current().incubator_rent_cost
+	if cost > 0 and not Economy.can_afford(cost, data):
+		return ERR_NO_COINS
+	return ""
+
+
+## Confere, cobra `incubator_rent_cost` e aluga (Story 4.9). Recusa não muda nada.
+static func rent_paid(data: PlayerData, type: int) -> String:
+	var error := rent_error_paid(data, type)
+	if error != "":
+		return error
+	Economy.spend(BalanceConfig.current().incubator_rent_cost, data)
+	return rent(data.hatchery, type)
 
 
 ## O ovo que ocupa a incubadora do tipo, ou null.
