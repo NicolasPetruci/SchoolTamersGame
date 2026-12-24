@@ -88,6 +88,10 @@ const SYNERGY_MAX := 3
 @export var student_vida_per_level: int = 2
 @export var student_vigor_per_level: int = 1
 @export var student_energy_per_level: int = 1
+## CD do Apaziguar (Story 5.4): base + nível do alvo × este fator, arredondado
+## para baixo.
+@export var charm_dc_base: int = 12
+@export var charm_dc_per_level: float = 0.5
 
 ## Pausa (s) antes de cada passo da IA quando há aluno na luta (Story 2.4),
 ## para o jogador poder Intervir no turno inimigo. Sem aluno a IA não espera.
@@ -236,6 +240,11 @@ func _warn_synergy_once(species_id: StringName, class_id: StringName, message: S
 		return
 	_synergy_warned[pair] = true
 	Log.warn("balance", message)
+
+
+## CD do teste de Carisma contra um alvo de nível `level` (FR23).
+func charm_dc(level: int) -> int:
+	return charm_dc_base + floori(level * charm_dc_per_level)
 
 
 ## Instância ativa (carregada na primeira chamada e mantida em cache).

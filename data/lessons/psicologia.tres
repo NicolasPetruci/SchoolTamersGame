@@ -9,4 +9,4 @@ group = 1
 activity = 0
 name_key = "LESSON.PSICOLOGIA.NAME"
 teacher_key = "LESSON.PSICOLOGIA.TEACHER"
-skill_id = &""
+skill_id = &"apaziguar"

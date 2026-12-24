@@ -32,6 +32,7 @@ species = "Provisória do Litoral (Noite 4)"
 level = 2
 hatch_days = 5
 egg_drop_chance = 15
+rivals = Array[StringName]([&"litoral_manha_4", &"litoral_noite_1", &"litoral_noite_3", &"litoral_qualquer_2", &"litoral_tarde_2"])
 attributes = SubResource("Resource_attrs")
 types = Array[int]([0])
 vida = SubResource("Resource_vida")

@@ -55,6 +55,35 @@ var trees: Dictionary = {}
 ## "local" | "host" | "client".
 var network_mode: String = "local"
 
+## Luta contra criaturas selvagens (Story 5.4): só nela uma inimiga pode virar
+## ajudante. Falso por padrão: aula, debug, coop e lutas futuras contra gente
+## ficam de fora sem precisar lembrar de desligar.
+var wild_fight: bool = false
+
+
+## A luta aceita ajudante: selvagem e no solo.
+func allows_helper() -> bool:
+	return wild_fight and network_mode == "local"
+
+
+## A criatura do jogador (no coop, de qualquer jogador): do time dele e não uma
+## ajudante que só está do mesmo lado.
+static func is_player_creature(unit: CombatUnit) -> bool:
+	return unit.team == TEAM_PLAYER and not unit.is_helper
+
+
+## Há um ajudante em pé (um de cada vez).
+func has_helper() -> bool:
+	return units.any(func(u: CombatUnit) -> bool: return u.is_helper and u.is_alive())
+
+
+func standing_enemies() -> Array[CombatUnit]:
+	var out: Array[CombatUnit] = []
+	for u in units:
+		if u.team == TEAM_ENEMY and u.is_alive():
+			out.append(u)
+	return out
+
 
 func has_student() -> bool:
 	return student != null
@@ -132,7 +161,8 @@ func battle_outcome() -> StringName:
 	var player_alive := false
 	var enemy_alive := false
 	for u in units:
-		if u.is_alive():
+		## A ajudante (Story 5.4) não segura a luta nem conta como inimiga.
+		if u.is_alive() and not u.is_helper:
 			if u.team == TEAM_PLAYER:
 				player_alive = true
 			else:
@@ -146,7 +176,7 @@ func battle_outcome() -> StringName:
 	if player_fled or not creatures_out.is_empty():
 		return &"fled"
 	for u in units:
-		if u.team == TEAM_PLAYER and u.has_fled:
+		if is_player_creature(u) and u.has_fled:
 			return &"fled"
 	return &"defeat"
 
@@ -164,10 +194,10 @@ func eligible_bench_creature() -> CreatureData:
 	return null
 
 
-## Unidade do time do jogador (no solo há uma só em campo).
+## A criatura do jogador em campo (no solo há uma só); nunca a ajudante.
 func player_unit() -> CombatUnit:
 	for u in units:
-		if u.team == TEAM_PLAYER:
+		if is_player_creature(u):
 			return u
 	return null
 

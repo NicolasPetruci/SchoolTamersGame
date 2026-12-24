@@ -30,6 +30,10 @@ signal unit_fell(ctx: Dictionary)
 ## A ação da rodada já foi gasta quando ele chega.
 signal student_acted(ctx: Dictionary)
 
+## Uma selvagem passou para o lado do jogador (Story 5.4): {unit, reason}
+## (reason: &"rivalry" ou &"charm"). O time dela já é o do jogador.
+signal side_switched(ctx: Dictionary)
+
 ## Linha de log pedida pelo controlador (o texto é o mesmo do protótipo; a
 ## chave de tradução vem depois). A cena escreve no painel de log.
 signal message_logged(text: String)

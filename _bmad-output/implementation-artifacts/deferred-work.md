@@ -228,3 +228,8 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 - Ovo das espécies provisórias: a criatura nasce no nível do modelo (2, 3 ou 5) e o diálogo mostra o nome provisório ("Provisória do Litoral (Noite 2)"). O bestiário resolve os dois.
 - As rolagens de ovo no fim da luta levam 1,5 s por fêmea, sem atalho para pular.
 - O inimigo pode agir primeiro e vencer antes do primeiro turno do jogador (3 de 1321 lutas simuladas com um inicial de nível 1). Avaliar no balanceamento.
+
+## Story 5.4 (2026-12-24)
+
+- A habilidade da criatura do jogador ainda pode mirar o ajudante, e uma árvore que cai pode acertá-lo. Ataque básico, técnica e ataque do aluno já são bloqueados.
+- Par rival aparece em 4% a 6% dos encontros do litoral (30 mil simulados por período). Avaliar no balanceamento.

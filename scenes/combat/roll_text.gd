@@ -29,6 +29,9 @@ static func format(roll: Dictionary) -> String:
 			## Story 5.3: a conta não diz o sexo de ninguém.
 			var egg_key := "ROLL.EGG_DROP" if outcome == &"egg" else "ROLL.EGG_NONE"
 			return _t(egg_key).format({"actor": actor, "natural": natural, "chance": roll.get("against", {}).get("value", 0)})
+		&"charm":
+			## Story 5.4: o teste de Carisma do Apaziguar.
+			return _t("ROLL.CHARM").format({"actor": actor, "expr": expr, "total": total, "dc": roll.get("against", {}).get("value", 0), "result": _result_text(outcome)})
 		&"flee":
 			match outcome:
 				&"fumble":
@@ -102,6 +105,14 @@ static func _result_text(outcome: StringName) -> String:
 			return _t("ROLL.RESULT_PERFECT_BLOCK")
 		&"nullified":
 			return _t("ROLL.RESULT_NULLIFIED")
+		&"charmed":
+			return _t("ROLL.RESULT_CHARMED")
+		&"not_charmed":
+			return _t("ROLL.RESULT_NOT_CHARMED")
+		&"charm_critical":
+			return _t("ROLL.RESULT_CHARM_20")
+		&"charm_fumble":
+			return _t("ROLL.RESULT_CHARM_1")
 	return _t("ROLL.RESULT_MISS")
 
 

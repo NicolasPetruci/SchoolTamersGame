@@ -175,7 +175,8 @@ static func direction_name(dir: Vector2i) -> String:
 static func vision_factor(state: CombatState, pos: Vector2i) -> float:
 	var best := VISION_FACTOR_HIDDEN
 	for u in state.units:
-		if u.team != CombatState.TEAM_PLAYER or not u.is_alive():
+		## A ajudante não leva a tocha do aluno: não revela a arena.
+		if not CombatState.is_player_creature(u) or not u.is_alive():
 			continue
 		var dist := CombatState.grid_distance(u.grid_pos, pos)
 		var factor := 1.0

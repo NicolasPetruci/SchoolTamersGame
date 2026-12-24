@@ -478,6 +478,8 @@ func _resolve_student_skill(skill_id: StringName, target: CombatUnit) -> bool:
 	match skill.effect:
 		StudentSkillData.Effect.CURA_PERCENTUAL:
 			return _student_heal(skill)
+		StudentSkillData.Effect.AUXILIO:
+			return _student_charm(skill, target)
 		StudentSkillData.Effect.ATAQUE:
 			if not _is_student_enemy_target(target):
 				Log.warn("combat", "Skill de ataque do aluno sem alvo valido")
@@ -489,6 +491,127 @@ func _resolve_student_skill(skill_id: StringName, target: CombatUnit) -> bool:
 			return resolve_student_attack(Dice.roll(20), target, skill.attack_attribute, skill.damage_die, skill)
 	Log.warn("combat", "Skill do aluno sem efeito implementado: %s" % skill_id)
 	return false
+
+
+# --- Ser auxiliado (Story 5.4, FR23) ---
+
+## A troca de lado (o `side_switch` da arquitetura), usada pela rivalidade e
+## pelo Apaziguar. A selvagem entra no time do jogador como ajudante; a ordem de
+## turno não muda. Recusa (false) fora de luta selvagem no solo ou se `unit` não
+## é uma inimiga em pé.
+func side_switch(unit: CombatUnit, reason: StringName) -> bool:
+	if not state.allows_helper() or unit == null or unit.team != CombatState.TEAM_ENEMY or not unit.is_alive():
+		return false
+	unit.team = CombatState.TEAM_PLAYER
+	unit.is_helper = true
+	## O que não faz sentido entre aliados: Provocar entre ela e o jogador, a
+	## penalidade do Atrapalhar e a contagem de acertos das reações.
+	for u in state.units:
+		if u.active_negative_effect == null or u.active_negative_effect["kind"] != EffectCatalog.Kind.PROVOCAR:
+			continue
+		var source: Variant = u.active_negative_effect.get("source")
+		if source is CombatUnit and source.team == u.team and (u == unit or source == unit):
+			u.active_negative_effect = null
+	unit.hit_penalty = 0
+	reactions.forget(unit)
+	if not _pending_defense.is_empty() and _pending_defense.attacker == unit:
+		_pending_defense = {}
+	## Na vez dela, a IA tinha um plano do lado antigo (alvo: a criatura do
+	## jogador): recomeça do zero.
+	if unit == state.current_unit:
+		ai.begin_turn()
+	events.side_switched.emit({"unit": unit, "reason": reason})
+	return true
+
+
+## Começo da luta, depois da iniciativa e antes do primeiro turno: com duas
+## espécies rivais entre os inimigos, uma das criaturas envolvidas troca de
+## lado. Sem par rival não rola nada (a sequência do seed fica igual).
+func apply_rivalry() -> CombatUnit:
+	if not state.allows_helper() or state.has_helper():
+		return null
+	var enemies := state.standing_enemies()
+	if enemies.size() < 2:
+		return null
+	var candidates: Array[CombatUnit] = []
+	var rival_of := {}  ## CombatUnit -> a primeira rival presente (para o log)
+	for unit in enemies:
+		for other in enemies:
+			if other != unit and unit.creature.rivals.has(other.creature.species_id):
+				candidates.append(unit)
+				rival_of[unit] = other
+				break
+	if candidates.is_empty():
+		return null
+	var chosen: CombatUnit = candidates[Dice.range_i(0, candidates.size() - 1)]
+	var rival: CombatUnit = rival_of[chosen]
+	side_switch(chosen, &"rivalry")
+	_say(tr("COMBAT.ALLY.LOG_RIVALRY").format({"name": chosen.creature.creature_name, "rival": rival.creature.creature_name}))
+	_changed()
+	return chosen
+
+
+## Por que o Apaziguar não pode sair agora (chave de tradução); "" = pode. O
+## menu do Intervir e a regra usam a mesma resposta.
+func charm_block_reason() -> String:
+	if not state.allows_helper():
+		return "COMBAT.STUDENT.REASON_NOT_WILD"
+	if state.has_helper():
+		return "COMBAT.STUDENT.REASON_HAS_HELPER"
+	## Com um inimigo só, a ajudante venceria a luta sozinha.
+	if state.standing_enemies().size() < 2:
+		return "COMBAT.STUDENT.REASON_LONE_ENEMY"
+	return ""
+
+
+## Pedido inválido (regra, alvo ou recurso) não rola nem gasta.
+func _student_charm(skill: StudentSkillData, target: CombatUnit) -> bool:
+	var reason := charm_block_reason()
+	if reason != "" or not _is_student_enemy_target(target):
+		Log.warn("combat", "Apaziguar recusado: %s" % (reason if reason != "" else "sem alvo"))
+		return false
+	if not student_can_pay(state.student, skill):
+		_say_no_resource(skill)
+		return false
+	return resolve_charm(Dice.roll(20), target, skill)
+
+
+## Teste de 1d20 + atributo da skill (Carisma) contra a CD do alvo. 20 natural
+## sempre convence e 1 sempre falha; o custo é pago nos dois casos. `natural` é
+## rolado por quem chama (teste com valor fixo). false = nada aconteceu.
+func resolve_charm(natural: int, target: CombatUnit, skill: StudentSkillData) -> bool:
+	if charm_block_reason() != "" or not _is_student_enemy_target(target) or not student_can_pay(state.student, skill):
+		return false
+	_student_spend(skill)
+	var attr := state.student.attributes.get_value(skill.attack_attribute)
+	var total := natural + attr
+	var dc := BalanceConfig.current().charm_dc(target.creature.level)
+	var success := total >= dc
+	var outcome: StringName = &"charmed" if success else &"not_charmed"
+	if CombatRules.is_critical(natural):
+		success = true
+		outcome = &"charm_critical"
+	elif CombatRules.is_fumble(natural):
+		success = false
+		outcome = &"charm_fumble"
+	events.roll_made.emit({
+		"kind": &"charm", "actor": null, "actor_name": state.student.student_name, "target": target, "natural": natural,
+		"terms": [{"label": StringName(CombatAttributes.AttributeType.keys()[skill.attack_attribute]), "value": attr}],
+		"total": total, "against": {"label": &"dc", "value": dc}, "outcome": outcome,
+	})
+	var texts := {"student": state.student.student_name, "action": tr(skill.name_key), "target": target.creature.creature_name}
+	if success:
+		side_switch(target, &"charm")
+		_say(tr("COMBAT.ALLY.LOG_CHARM").format(texts))
+	else:
+		_say(tr("COMBAT.ALLY.LOG_CHARM_FAIL").format(texts))
+	return true
+
+
+## Ninguém ataca a própria aliada: nem a criatura do jogador a ajudante, nem o
+## contrário. (O coop, sem ajudante, segue como antes.)
+static func is_helper_friendly_fire(attacker: CombatUnit, target: CombatUnit) -> bool:
+	return attacker.team == target.team and (attacker.is_helper or target.is_helper)
 
 
 ## Cura heal_percent da Vida máxima da criatura do jogador em campo (mínimo 1).
@@ -858,7 +981,7 @@ static func consume_hit_penalty(attacker: CombatUnit) -> void:
 func _handle_basic_attack(cmd: Dictionary) -> void:
 	var attacker := state.current_unit
 	var target := state.unit_at(cmd.get("cell", Vector2i(-1, -1)))
-	if target == null or not target.is_alive() or target == attacker or CombatState.grid_distance(attacker.grid_pos, target.grid_pos) > 1:
+	if target == null or not target.is_alive() or target == attacker or is_helper_friendly_fire(attacker, target) or CombatState.grid_distance(attacker.grid_pos, target.grid_pos) > 1:
 		Log.warn("combat", "Ataque basico sem alvo valido em %s" % [cmd.get("cell")])
 		return
 	basic_attack(attacker, target)
@@ -945,7 +1068,7 @@ func _handle_technique(cmd: Dictionary) -> void:
 	var target := state.unit_at(cmd.get("cell", Vector2i(-1, -1)))
 	if _refuse_if_silenced(unit):
 		return
-	if target == null or not target.is_alive() or idx < 0 or idx >= unit.creature.attacks.size():
+	if target == null or not target.is_alive() or is_helper_friendly_fire(unit, target) or idx < 0 or idx >= unit.creature.attacks.size():
 		Log.warn("combat", "Tecnica recusada (alvo ou ataque)")
 		return
 	var attack := unit.creature.attacks[idx]
@@ -1312,7 +1435,8 @@ func _restore_with_item(user_name: String, item: HealingItemData, unit: CombatUn
 func _handle_use_item(cmd: Dictionary) -> void:
 	var unit := state.current_unit
 	var stack: ItemStackData = cmd.get("item")
-	if state.network_mode != "local" or state.player_bonus_actions_remaining <= 0 or stack == null or stack.quantity <= 0:
+	## A bolsa é do jogador: nunca na vez da ajudante.
+	if state.network_mode != "local" or state.player_bonus_actions_remaining <= 0 or stack == null or stack.quantity <= 0 or unit.is_helper:
 		Log.warn("combat", "Item recusado (rede, sem acao bonus ou pilha vazia)")
 		return
 	var healing_item := stack.item as HealingItemData
@@ -1339,7 +1463,7 @@ func _handle_use_item(cmd: Dictionary) -> void:
 
 func _handle_swap(cmd: Dictionary) -> void:
 	var creature: CreatureData = cmd.get("creature")
-	if state.network_mode != "local" or state.player_bonus_actions_remaining <= 0 or creature == null:
+	if state.network_mode != "local" or state.player_bonus_actions_remaining <= 0 or creature == null or state.current_unit.is_helper:
 		Log.warn("combat", "Troca recusada (rede ou sem acao bonus)")
 		return
 	if state.creatures_out.has(creature):
@@ -1418,12 +1542,12 @@ func _handle_flee(_cmd: Dictionary) -> void:
 		guaranteed_counter_attack(ai.closest_enemy_of(unit), unit)
 	elif flee_outcome == &"critical":
 		unit.has_fled = true
-		if unit.team == CombatState.TEAM_PLAYER:
+		if CombatState.is_player_creature(unit):
 			state.player_fled = true
 		_say("%s tira 20 e foge do combate com sucesso garantido!" % unit.creature.creature_name)
 	elif flee_outcome == &"fled":
 		unit.has_fled = true
-		if unit.team == CombatState.TEAM_PLAYER:
+		if CombatState.is_player_creature(unit):
 			state.player_fled = true
 		_say("%s fugiu do combate! (rolou %d)" % [unit.creature.creature_name, roll])
 	else:
@@ -1619,7 +1743,7 @@ func deal_damage(target: CombatUnit, amount: int, source: CombatUnit = null) -> 
 			## substituta entra sem has_fled.
 			## FR14: a criatura do jogador que sai pelo Portal fica fora até o
 			## fim da luta (não volta por troca, mesmo com vida).
-			if target.team == CombatState.TEAM_PLAYER:
+			if CombatState.is_player_creature(target):
 				state.creatures_out[target.creature] = true
 			target.has_fled = true
 			_say("%s ativa Portal do Fim e escapa da batalha com vida! (rolou %d)" % [target.creature.creature_name, roll])
@@ -1818,7 +1942,7 @@ func hit_terms(attacker: CombatUnit, target: CombatUnit, attack_attribute: Comba
 ## Sinergia espécie × classe (FR22): só a criatura do jogador numa luta com
 ## aluno; a classe é a do aluno e a espécie é o species_id da criatura.
 func _synergy_bonus(unit: CombatUnit) -> int:
-	if state.student == null or unit.team != CombatState.TEAM_PLAYER:
+	if state.student == null or not CombatState.is_player_creature(unit):
 		return 0
 	return BalanceConfig.current().synergy_bonus(unit.creature.species_id, state.student.student_class_id)
 

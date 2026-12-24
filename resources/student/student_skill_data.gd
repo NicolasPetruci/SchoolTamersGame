@@ -19,7 +19,10 @@ enum CostResource { NENHUM, VIGOR, ENERGIA }
 ## aluno contra o acerto total do inimigo; vencendo, o dano na aliada é anulado.
 ## PENALIDADE_ACERTO (Story 2.5, reação): rola 1d(penalty_die) e o próximo
 ## golpe da criatura inimiga leva −valor no acerto.
-enum Effect { NENHUM, CURA_PERCENTUAL, ATAQUE, DEFESA_OPOSTA, PENALIDADE_ACERTO }
+## AUXILIO (Story 5.4, FR23): 1d20 + attack_attribute do aluno contra a CD do
+## alvo (BalanceConfig.charm_dc); no sucesso a selvagem passa a lutar ao lado
+## do jogador (só em luta selvagem, com 2 ou mais inimigos em pé).
+enum Effect { NENHUM, CURA_PERCENTUAL, ATAQUE, DEFESA_OPOSTA, PENALIDADE_ACERTO, AUXILIO }
 
 @export var id: StringName = &""
 @export var name_key: String = ""
