@@ -9,3 +9,8 @@ extends Resource
 @export_multiline var description: String = ""
 @export var icon: Texture2D
 @export var max_stack: int = 99
+
+
+## O que a loja e a Bolsa mostram do item; o equipamento soma o bônus (Story 5.5).
+func detail_text() -> String:
+	return description

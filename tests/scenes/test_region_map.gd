@@ -232,11 +232,8 @@ func test_villager_lines_rotate_during_the_visit() -> void:
 	assert_str(heard[3]).is_equal(heard[0])
 
 
-func test_stall_is_closed_and_the_bridge_says_why() -> void:
+func test_the_bridge_says_why_it_is_closed() -> void:
 	var region := _region()
-	region._on_villager_open_requested(&"stall")
-	assert_str(_dialog_text(region)).starts_with("Barraca fechada.")
-	OverworldUi.cancel_dialogs(get_tree())
 	region._on_villager_open_requested(&"bridge")
 	assert_str(_dialog_text(region)).contains("Ponte interditada").contains("primeiro mês")
 

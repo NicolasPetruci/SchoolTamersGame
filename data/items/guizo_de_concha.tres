@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" path="res://resources/equipment/equipment_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"guizo_de_concha"
+item_name = "Guizo de concha"
+description = "Tilinta baixinho quando algo se mexe no mato."
+wearer = 1
+slot = 3
+bonuses = {
+7: 1
+}

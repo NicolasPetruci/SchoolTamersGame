@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" path="res://resources/equipment/equipment_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"peitoral_de_escamas"
+item_name = "Peitoral de escamas"
+description = "Escamas de peixe grande costuradas em couro."
+wearer = 1
+slot = 0
+bonuses = {
+4: 1
+}

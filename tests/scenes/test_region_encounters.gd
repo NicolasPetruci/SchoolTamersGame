@@ -133,9 +133,13 @@ func test_the_mixed_group_of_a_hidden_encounter_stays_in_the_period() -> void:
 	_player.calendar.period = CalendarState.Period.TARDE
 	_step(region)
 	var options: Array[StringName] = region.map.ecosystem.species_for(CalendarState.Period.TARDE)
-	assert_int(_enemies(region).size()).is_greater(1)
-	for enemy: CombatUnit in _enemies(region):
-		assert_bool(options.has(enemy.creature.species_id)).is_true()
+	## As espécies da tarde são rivais entre si (Story 5.4): antes do 1º turno uma
+	## delas pode virar ajudante, e o grupo sorteado continua sendo os dois.
+	var group: Array = _combat(region).state.units.filter(
+			func(u: CombatUnit) -> bool: return u.team == CombatState.TEAM_ENEMY or u.is_helper)
+	assert_int(group.size()).is_greater(1)
+	for unit: CombatUnit in group:
+		assert_bool(options.has(unit.creature.species_id)).is_true()
 
 
 func test_the_grace_counts_bush_cells_on_arrival() -> void:

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" path="res://resources/equipment/equipment_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"colete_de_couro_de_arraia"
+item_name = "Colete de couro de arraia"
+description = "Couro áspero que não encharca nem rasga fácil."
+wearer = 0
+slot = 0
+bonuses = {
+4: 1
+}

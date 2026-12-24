@@ -233,3 +233,9 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 
 - A habilidade da criatura do jogador ainda pode mirar o ajudante, e uma árvore que cai pode acertá-lo. Ataque básico, técnica e ataque do aluno já são bloqueados.
 - Par rival aparece em 4% a 6% dos encontros do litoral (30 mil simulados por período). Avaliar no balanceamento.
+
+## Story 5.5 (2026-12-24)
+
+- O mapa de botões do UX pede A para interagir e X para abrir a Bolsa. Hoje interagir é X e a Bolsa não tem botão no controle. A e B já confirmam e voltam.
+- Os ovos da barraca aparecem com o nome provisório da espécie, sem dizer se é slime, fera ou lobo. Resolve com o bestiário.
+- Só o arpão e o peixe na brasa têm ícone.

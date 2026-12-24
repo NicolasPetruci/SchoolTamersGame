@@ -15,10 +15,13 @@ extends Node
 ##   eventos da escola (Story 4.5): res://data/school_events/ → SchoolEventData
 ##   ecossistemas (Story 5.2):     res://data/regions/ → EcosystemData (só o
 ##     validador lê: cada região aponta o dela pelo RegionMapData)
+##   lojas de região (Story 5.5):  res://data/regions/ → RegionShopData (idem)
 ##
 ## Sem class_name de propósito: o nome do autoload já é global.
 
 const EcosystemScript := preload("res://resources/region/ecosystem_data.gd")
+const EquipmentScript := preload("res://resources/equipment/equipment_data.gd")
+const RegionShopScript := preload("res://resources/region/region_shop_data.gd")
 const SPECIES_DIR := "res://data/species/"
 const REGIONS_DIR := "res://data/regions/"
 ## Chocagem de 1 a 10 dias (FR28); 0 = espécie sem ovo.
@@ -258,6 +261,7 @@ func validate(dir: String = "") -> PackedStringArray:
 	errors.append_array(validate_shared_ids(ITEMS_DIR, ADORNMENTS_DIR))
 	errors.append_array(validate_class_skills(CLASSES_DIR))
 	errors.append_array(validate_ecosystems(REGIONS_DIR))
+	errors.append_array(validate_region_shops(REGIONS_DIR))
 	return errors
 
 
@@ -350,6 +354,70 @@ func validate_ecosystem(ecosystem: EcosystemScript, where: String = "") -> Packe
 	return errors
 
 
+## Toda loja de região dentro de `dir` (Story 5.5).
+func validate_region_shops(dir: String) -> PackedStringArray:
+	var errors := PackedStringArray()
+	for path in _resource_paths(dir):
+		var res := load(path)
+		if res is RegionShopScript:
+			errors.append_array(validate_region_shop(res, _id_of(path)))
+	return errors
+
+
+## Loja de região: cada item existe, aparece uma vez, tem preço de 1 para cima e
+## não é vendido pelo Teo; cada ovo é de uma espécie que choca. Só lê
+## propriedades, como o validate_ecosystem.
+func validate_region_shop(shop: RegionShopScript, where: String = "") -> PackedStringArray:
+	var errors := PackedStringArray()
+	var config := BalanceConfig.current()
+	var seen := {}
+	if shop.title_key.strip_edges().is_empty():
+		errors.append("loja '%s' sem title_key" % where)
+	for section: Dictionary in shop.sections:
+		if str(section.get("title_key", "")).strip_edges().is_empty():
+			errors.append("loja '%s' com secao sem title_key" % where)
+		var prices: Dictionary = section.get("prices", {})
+		for key in prices:
+			var id := StringName(key)
+			if seen.has(id):
+				errors.append("loja '%s' repete o item '%s'" % [where, id])
+			seen[id] = true
+			if not has_item(id):
+				errors.append("loja '%s' vende o item '%s', que nao existe" % [where, id])
+			if int(prices[key]) < 1:
+				errors.append("loja '%s' com preco %d em '%s' (use 1 ou mais)" % [where, int(prices[key]), id])
+			if config.shop_prices.has(id) or config.shop_adornments.has(id):
+				errors.append("loja '%s' vende '%s', que a loja do Teo tambem vende" % [where, id])
+	for key in shop.egg_prices:
+		var id := StringName(key)
+		if not _species.has(id):
+			errors.append("loja '%s' vende ovo da especie '%s', que nao existe" % [where, id])
+		elif _species[id].hatch_days <= 0:
+			errors.append("loja '%s' vende ovo da especie '%s', que nao choca" % [where, id])
+		if int(shop.egg_prices[key]) < 1:
+			errors.append("loja '%s' com preco %d no ovo '%s' (use 1 ou mais)" % [where, int(shop.egg_prices[key]), id])
+	return errors
+
+
+## Equipamento (Story 5.5): algum bônus, todos positivos e em atributo que existe,
+## e um espaço que quem usa tem.
+func _equipment_errors(id: String, equipment: EquipmentScript) -> PackedStringArray:
+	var errors := PackedStringArray()
+	if not EquipmentScript.Wearer.values().has(equipment.wearer):
+		errors.append("equipamento '%s' com quem usa invalido %d" % [id, equipment.wearer])
+	elif not EquipmentScript.Slot.values().has(equipment.slot) \
+			or (equipment.wearer == EquipmentScript.Wearer.CREATURE and equipment.slot == EquipmentScript.Slot.SECONDARY_WEAPON):
+		errors.append("equipamento '%s' com espaco impossivel %d" % [id, equipment.slot])
+	if equipment.bonuses.is_empty():
+		errors.append("equipamento '%s' sem bonus" % id)
+	for attr in equipment.bonuses:
+		if not CombatAttributes.AttributeType.values().has(attr):
+			errors.append("equipamento '%s' com atributo invalido %s" % [id, attr])
+		elif int(equipment.bonuses[attr]) < 1:
+			errors.append("equipamento '%s' sem bonus positivo no atributo %s" % [id, attr])
+	return errors
+
+
 ## Classes de `dir` cuja skill inicial não está no registro de skills (a
 ## classe sem skill já é acusada pelo validate_kind).
 func validate_class_skills(dir: String) -> PackedStringArray:
@@ -408,6 +476,8 @@ func validate_kind(dir: String, type_name: String) -> PackedStringArray:
 			errors.append_array(_skill_errors(id, res))
 		elif res is AdornmentData:
 			errors.append_array(_adornment_errors(id, res))
+		elif res is EquipmentScript:
+			errors.append_array(_equipment_errors(id, res))
 		elif res is StoryBeatData:
 			errors.append_array(_beat_errors(id, res, known_beats))
 		elif res is LessonData:

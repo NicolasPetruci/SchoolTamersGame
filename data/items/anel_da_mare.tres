@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" path="res://resources/equipment/equipment_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"anel_da_mare"
+item_name = "Anel da maré"
+description = "Aperta o dedo quando a maré vai subir."
+wearer = 0
+slot = 3
+bonuses = {
+7: 1
+}

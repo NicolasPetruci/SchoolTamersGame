@@ -16,6 +16,7 @@ const EncounterTableScript := preload("res://systems/exploration/encounter_table
 const NestScript := preload("res://scenes/region/region_nest.gd")
 const NestSpawnerScript := preload("res://systems/exploration/nest_spawner.gd")
 const EggDropScript := preload("res://systems/exploration/egg_drop.gd")
+const ShopUiScript := preload("res://scenes/shop/shop_ui.gd")
 
 const MAP_PATH := "res://data/regions/region_1/litoral.tres"
 ## Acima de tudo do mapa (que usa z = y) e abaixo das telas (CanvasLayer).
@@ -23,13 +24,15 @@ const FOG_Z := 2000
 ## Células desenhadas além da borda, repetindo a vizinha: a câmera não vê o vazio.
 const BORDER := 10
 ## Quantas falas cada um tem, ditas em rodízio durante a visita.
-const LINE_COUNTS := {&"xama": 3, &"fisher": 2, &"resident": 3, &"boy": 2, &"stall": 1, &"bridge": 1}
-## Estes não são gente: a fala vai sem o nome na frente.
-const SIGNS: Array[StringName] = [&"stall", &"bridge"]
+const LINE_COUNTS := {&"xama": 3, &"fisher": 2, &"resident": 3, &"boy": 2, &"bridge": 1}
+## Este não é gente: a fala vai sem o nome na frente.
+const SIGNS: Array[StringName] = [&"bridge"]
 
 var map: MapData
 var ground: TileMapLayer
 var fog: TileMapLayer
+## A loja da barraca (Story 5.5).
+var shop_ui: ShopUiScript
 ## Célula do aluno na última abertura da névoa.
 var _fog_cell := Vector2i(-9999, -9999)
 ## Próxima fala de cada um (só desta visita, sem estado salvo).
@@ -52,6 +55,8 @@ func _ready() -> void:
 	super._ready()
 	## Chegar não é pisar: a folga começa cheia.
 	_restart_grace()
+	shop_ui = ShopUiScript.new()
+	add_child(shop_ui)
 	_spawn_villagers()
 	_spawn_nests()
 	_build_fog()
@@ -120,6 +125,29 @@ func _on_combat_finished(victory: bool, combat: CanvasLayer, wild_monster: Chara
 		if not eggs.is_empty():
 			var key := "REGION.EGG_DROP_ONE" if eggs.size() == 1 else "REGION.EGG_DROP_MANY"
 			_show_notice(tr(key).format({"n": eggs.size()}))
+
+
+## A loja aberta segura o ponto de volta, os moradores e os ninhos, também pelo
+## clique. O resto (andar, encontro, Caderno, bolsa) já olha o grupo que ela entra.
+func _can_open_return_point() -> bool:
+	return not _shop_open() and super._can_open_return_point()
+
+
+## Nem a luta de debug abre por baixo da loja.
+func _start_debug_combat() -> void:
+	if not _shop_open():
+		super._start_debug_combat()
+
+
+## Nenhuma tela fica por cima de uma luta.
+func _enter_combat() -> void:
+	if _shop_open():
+		shop_ui.close()
+	super._enter_combat()
+
+
+func _shop_open() -> bool:
+	return shop_ui != null and shop_ui.is_open()
 
 
 ## O sexo é sorteado depois do grupo montado, para o sorteio do encontro não
@@ -243,6 +271,10 @@ func _spawn_villagers() -> void:
 
 func _on_villager_open_requested(id: StringName) -> void:
 	if not _can_open_return_point():
+		return
+	## A barraca não fala: abre a loja da região (Story 5.5).
+	if id == &"stall":
+		shop_ui.open_for(GameState.player, map.shop)
 		return
 	var index: int = _next_line.get(id, 0)
 	_next_line[id] = (index + 1) % int(LINE_COUNTS[id])

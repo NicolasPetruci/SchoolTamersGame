@@ -79,10 +79,13 @@ func _draw_stall() -> void:
 	_ellipse(Vector2(0, 4), Vector2(30, 10), Color(0, 0, 0, 0.3))
 	draw_line(Vector2(-26, 2), Vector2(-26, -48), WOOD, 3.0)
 	draw_line(Vector2(26, 2), Vector2(26, -48), WOOD, 3.0)
-	## Balcão coberto com lona: ainda fechada.
-	draw_rect(Rect2(-24, -18, 48, 20), Color("#9a8566"))
-	draw_line(Vector2(-24, -8), Vector2(24, -14), Color("#6b5a42"), 2.0)
-	draw_line(Vector2(-12, -18), Vector2(-6, 2), Color("#6b5a42"), 2.0)
+	## Balcão aberto, com a mercadoria em cima: peixe, conchas e um ovo.
+	draw_rect(Rect2(-24, -16, 48, 18), Color("#9a7045"))
+	draw_rect(Rect2(-27, -20, 54, 5), WOOD)
+	_ellipse(Vector2(-15, -23), Vector2(8, 3), Color("#8fb6c9"))
+	draw_circle(Vector2(-1, -23), 3.0, Color("#f2d6c8"))
+	draw_circle(Vector2(5, -23), 3.0, Color("#e89a8a"))
+	_ellipse(Vector2(16, -25), Vector2(4, 5), COLOR_PLAQUE)
 	for i in 6:
 		var stripe := Color("#c2483a") if i % 2 == 0 else COLOR_PLAQUE
 		draw_rect(Rect2(-30 + i * 10, -54, 10, 10), stripe)

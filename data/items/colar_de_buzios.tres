@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" path="res://resources/equipment/equipment_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"colar_de_buzios"
+item_name = "Colar de búzios"
+description = "Búzios em fio de rede. A conversa flui melhor."
+wearer = 0
+slot = 3
+bonuses = {
+5: 1
+}
