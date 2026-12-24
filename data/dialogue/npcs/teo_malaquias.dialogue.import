@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=18
+type="Resource"
+uid="uid://vque3afd4n1x"
+path="res://.godot/imported/teo_malaquias.dialogue-121f8234c4682c6f04ef15b495c6e103.tres"
+
+[deps]
+
+source_file="res://data/dialogue/npcs/teo_malaquias.dialogue"
+dest_files=["res://.godot/imported/teo_malaquias.dialogue-121f8234c4682c6f04ef15b495c6e103.tres"]
+
+[params]
+
+defaults=true

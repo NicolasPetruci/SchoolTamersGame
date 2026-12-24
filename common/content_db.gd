@@ -18,6 +18,8 @@ extends Node
 ##   lojas de região (Story 5.5):  res://data/regions/ → RegionShopData (idem)
 ##   regiões (Story 5.7):          res://data/regions/ → RegionMapData (os outros
 ##     .tres da pasta ficam de fora do registro)
+##   NPCs (Story 6.1):              res://data/npcs/     → NpcData (as conversas
+##     ficam em res://data/dialogue/npcs/<id>.dialogue)
 ##
 ## Sem class_name de propósito: o nome do autoload já é global.
 
@@ -40,6 +42,7 @@ const ITEMS_DIR := "res://data/items/"
 const STORY_BEATS_DIR := "res://data/story/beats/"
 const LESSONS_DIR := "res://data/lessons/"
 const SCHOOL_EVENTS_DIR := "res://data/school_events/"
+const NPCS_DIR := "res://data/npcs/"
 ## Dados reais do jogo (nunca 1d3): dado de dano de skill.
 const VALID_DICE: Array[int] = [2, 4, 6, 8, 10, 12, 20]
 ## snake_case ASCII: começa com letra, só minúsculas, dígitos e "_".
@@ -58,6 +61,7 @@ var _beats: Dictionary = {}  ## StringName -> StoryBeatData
 var _lessons: Dictionary = {}  ## StringName -> LessonData
 var _school_events: Dictionary = {}  ## StringName -> SchoolEventData
 var _regions: Dictionary = {}  ## StringName -> RegionMapData
+var _npcs: Dictionary = {}  ## StringName -> NpcData
 ## As regiões em ordem de id, montadas no load: a fila do hub consulta por quadro
 ## e não pode alocar e ordenar a cada vez.
 var _region_list: Array[RegionMapData] = []
@@ -83,6 +87,7 @@ func load_all() -> void:
 	_lessons = _load_kind(LESSONS_DIR, "LessonData")
 	_school_events = _load_kind(SCHOOL_EVENTS_DIR, "SchoolEventData")
 	_regions = _load_kind(REGIONS_DIR, "RegionMapData")
+	_npcs = _load_kind(NPCS_DIR, "NpcData")
 	_region_list = []
 	for id in _sorted_ids(_regions):
 		_region_list.append(_regions[id])
@@ -261,6 +266,29 @@ func school_events() -> Array[SchoolEventData]:
 	return result
 
 
+# --- NPCs (Story 6.1) ---
+
+## NPC pelo id. Id desconhecido: null com erro no log.
+func npc(id: StringName) -> NpcData:
+	return _lookup(_npcs, id, "NPC")
+
+
+func has_npc(id: StringName) -> bool:
+	return _npcs.has(id)
+
+
+func npc_ids() -> Array[StringName]:
+	return _sorted_ids(_npcs)
+
+
+## Os NPCs em ordem de id.
+func npcs() -> Array[NpcData]:
+	var result: Array[NpcData] = []
+	for id in npc_ids():
+		result.append(_npcs[id])
+	return result
+
+
 # --- Validação ---
 
 ## Erros do conteúdo. Sem `dir`: valida as pastas (espécies, raças, classes,
@@ -289,6 +317,61 @@ func validate(dir: String = "") -> PackedStringArray:
 	errors.append_array(validate_ecosystems(REGIONS_DIR))
 	errors.append_array(validate_region_shops(REGIONS_DIR))
 	errors.append_array(validate_regions(REGIONS_DIR))
+	errors.append_array(validate_npcs(NPCS_DIR))
+	return errors
+
+
+## NPCs de `dir` (Story 6.1): os campos de cada um, o diálogo e os ids de fala,
+## que não podem se repetir entre NPCs (são as chaves de tradução).
+func validate_npcs(dir: String) -> PackedStringArray:
+	var errors := validate_kind(dir, "NpcData")
+	var owners := {}  ## id de fala -> id do NPC
+	for path in _resource_paths(dir):
+		var res := load(path)
+		if not res is NpcData or res.dialogue == null:
+			continue
+		var id := _id_of(path)
+		for line_id in DialogueCatalog.static_ids(res.dialogue.lines):
+			if owners.has(line_id) and owners[line_id] != id:
+				errors.append("id de fala '%s' repetido nos NPCs '%s' e '%s'" % [line_id, owners[line_id], id])
+			owners[line_id] = id
+	return errors
+
+
+## Um NPC: nome, diálogo, raça e atitudes. Só lê propriedades.
+func validate_npc(id: String, data: NpcData) -> PackedStringArray:
+	var errors := PackedStringArray()
+	if data.name_key.strip_edges().is_empty():
+		errors.append("NPC '%s' sem name_key" % id)
+	if not _races.has(data.race_id):
+		errors.append("NPC '%s' com raca '%s', que nao existe" % [id, data.race_id])
+	if data.map_id == &"":
+		errors.append("NPC '%s' sem mapa" % id)
+	for race_id in data.race_affinities + data.race_aversions:
+		if not _races.has(race_id):
+			errors.append("NPC '%s' com atitude sobre a raca '%s', que nao existe" % [id, race_id])
+	for ambition in data.ambition_affinities + data.ambition_aversions:
+		if not StudentData.Ambition.values().has(ambition):
+			errors.append("NPC '%s' com atitude sobre a ambicao %d, que nao existe" % [id, ambition])
+	errors.append_array(_attitude_errors(id, "raca", data.race_affinities, data.race_aversions))
+	errors.append_array(_attitude_errors(id, "ambicao", data.ambition_affinities, data.ambition_aversions))
+	if data.dialogue == null:
+		errors.append("NPC '%s' sem dialogo" % id)
+	else:
+		errors.append_array(DialogueCatalog.validate_dialogue(StringName(id), data.dialogue))
+	return errors
+
+
+## Sem repetição numa lista e sem a mesma coisa como afinidade e aversão.
+static func _attitude_errors(id: String, what: String, affinities: Array, aversions: Array) -> PackedStringArray:
+	var errors := PackedStringArray()
+	for list: Array in [affinities, aversions]:
+		for i in list.size():
+			if list.find(list[i]) != i:
+				errors.append("NPC '%s' com %s repetida: %s" % [id, what, list[i]])
+	for value in affinities:
+		if aversions.has(value):
+			errors.append("NPC '%s' com %s em afinidade e aversao ao mesmo tempo: %s" % [id, what, value])
 	return errors
 
 
@@ -509,7 +592,7 @@ func validate_kind(dir: String, type_name: String) -> PackedStringArray:
 		if not _is_type(res, type_name):
 			errors.append("'%s' nao e' %s (%s)" % [path, _kind_label(type_name), type_name])
 			continue
-		if (res is RaceData or res is StudentClassData or res is StudentSkillData or res is ItemData or res is StoryBeatData or res is LessonData or res is SchoolEventData) and res.id != StringName(id):
+		if (res is RaceData or res is StudentClassData or res is StudentSkillData or res is ItemData or res is StoryBeatData or res is LessonData or res is SchoolEventData or res is NpcData) and res.id != StringName(id):
 			errors.append("'%s' tem id '%s' diferente do nome do arquivo" % [path, res.id])
 		if res is CreatureData and (res.hatch_days < 0 or res.hatch_days > MAX_HATCH_DAYS):
 			errors.append("especie '%s' com hatch_days %d fora de 0..%d" % [id, res.hatch_days, MAX_HATCH_DAYS])
@@ -546,6 +629,8 @@ func validate_kind(dir: String, type_name: String) -> PackedStringArray:
 			errors.append_array(_lesson_errors(id, res))
 		elif res is SchoolEventData:
 			errors.append_array(_school_event_errors(id, res))
+		elif res is NpcData:
+			errors.append_array(validate_npc(id, res))
 	return errors
 
 
@@ -779,6 +864,7 @@ static func _is_type(res: Resource, type_name: String) -> bool:
 		"LessonData": return res is LessonData
 		"SchoolEventData": return res is SchoolEventData
 		"RegionMapData": return res is RegionMapScript
+		"NpcData": return res is NpcData
 	return false
 
 
@@ -793,6 +879,7 @@ static func _kind_label(type_name: String) -> String:
 		"StoryBeatData": return "um beat"
 		"LessonData": return "uma aula"
 		"SchoolEventData": return "um evento da escola"
+		"NpcData": return "um NPC"
 	return "do tipo esperado"
 
 

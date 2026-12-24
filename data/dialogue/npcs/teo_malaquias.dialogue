@@ -1,0 +1,70 @@
+# Teo Malaquias, nivel 1: vendedor, bolsista, sempre com uma oferta e uma piada.
+# Formato: ver systems/social/dialogue_catalog.gd.
+
+~ n1_1
+if ambicao == "militar"
+	Teo: Cara de futuro capitão! Capitão precisa de desconto, né? [ID:TEO_MALAQUIAS_N1_1_A_MIL]
+elif ambicao == "domador"
+	Teo: Cara de maior domador! Fama não paga poção, sabia? [ID:TEO_MALAQUIAS_N1_1_A_DOM]
+else
+	Teo: Cara de quem quer só estudar. Raro e bonito, {{nome}}. [ID:TEO_MALAQUIAS_N1_1_A_EST]
+Teo: Sou o Teo. Trabalho na loja pra pagar a bolsa. [ID:TEO_MALAQUIAS_N1_1_B]
+Teo: Quer ser meu primeiro cliente do dia? Tô precisando. [ID:TEO_MALAQUIAS_N1_1_C]
+- Vou olhar a vitrine e pensar. [#neutra] [ID:TEO_MALAQUIAS_N1_1_R1]
+	Teo: Pensar é de graça. Por enquanto, pelo menos. [ID:TEO_MALAQUIAS_N1_1_R1_A]
+- Claro. Bolsista ajuda bolsista. [#positiva] [ID:TEO_MALAQUIAS_N1_1_R2]
+	Teo: Allora, finalmente alguém que entende! Gostei de você. [ID:TEO_MALAQUIAS_N1_1_R2_A]
+- Cliente? Parece mais uma armadilha. [#negativa] [ID:TEO_MALAQUIAS_N1_1_R3]
+	Teo: Armadilha com nota fiscal. Tudo bem, fica pra próxima. [ID:TEO_MALAQUIAS_N1_1_R3_A]
+=> END
+
+~ n1_2
+if raca == "amaldicoado"
+	Teo: Outro amaldiçoado! Aqui a gente se olha e já entende. [ID:TEO_MALAQUIAS_N1_2_A_AMA]
+elif raca == "anao"
+	Teo: Um anão! Vai pechinchar até o troco, aposto. [ID:TEO_MALAQUIAS_N1_2_A_ANA]
+elif raca == "elfo"
+	Teo: Elfo pagando em dia? Já gostei de você demais. [ID:TEO_MALAQUIAS_N1_2_A_ELF]
+elif raca == "fada"
+	Teo: Fada na loja! Cuidado com as prateleiras de vidro, viu? [ID:TEO_MALAQUIAS_N1_2_A_FAD]
+else
+	Teo: Voltou! Cliente fiel é o melhor amigo de um bolsista. [ID:TEO_MALAQUIAS_N1_2_A_OUT]
+Teo: Recebi carta de casa. Pediram dinheiro, como sempre. Mamma mia. [ID:TEO_MALAQUIAS_N1_2_B]
+if ambicao == "militar"
+	Teo: Soldado sabe: quando aperta, a gente inventa um plano. [ID:TEO_MALAQUIAS_N1_2_C_MIL]
+else
+	Teo: Então inventei um esquema: rifa de um caderno quase novo. [ID:TEO_MALAQUIAS_N1_2_C_OUT]
+Teo: Compra um número? Juro que o sorteio existe mesmo. [ID:TEO_MALAQUIAS_N1_2_D]
+- Essa rifa me cheira a encrenca. [#negativa] [ID:TEO_MALAQUIAS_N1_2_R1]
+	Teo: Cheiro de encrenca é o perfume da casa. Deixa quieto. [ID:TEO_MALAQUIAS_N1_2_R1_A]
+- Agora não tenho moedas sobrando. [#neutra] [ID:TEO_MALAQUIAS_N1_2_R2]
+	Teo: Normal. Moeda de bolsista some antes de chegar no bolso. [ID:TEO_MALAQUIAS_N1_2_R2_A]
+- E em casa, você está bem? [#positiva] [ID:TEO_MALAQUIAS_N1_2_R3]
+	Teo: Ninguém pergunta isso... Tô me virando. Obrigado, de verdade. [ID:TEO_MALAQUIAS_N1_2_R3_A]
+=> END
+
+~ n1_3
+if raca == "goblinoide"
+	Teo: Um goblinoide! Seu povo inventou o troco errado, né? Brincadeira! [ID:TEO_MALAQUIAS_N1_3_A_GOB]
+elif raca == "orc"
+	Teo: Braço de orc! Quer carregar umas caixas? Pago em bala. [ID:TEO_MALAQUIAS_N1_3_A_ORC]
+elif raca == "semi_criatura"
+	Teo: Semi-criatura! Aqui também olham torto pra mim, relaxa. [ID:TEO_MALAQUIAS_N1_3_A_SEM]
+elif raca == "humano"
+	Teo: Humano de sorte! Ninguém conta seus chifres na fila. [ID:TEO_MALAQUIAS_N1_3_A_HUM]
+else
+	Teo: Chega mais! A loja tá vazia e eu tô falante. [ID:TEO_MALAQUIAS_N1_3_A_OUT]
+if ambicao == "domador"
+	Teo: Quem sonha ser o maior domador treina até tarde, né? [ID:TEO_MALAQUIAS_N1_3_B_DOM]
+elif ambicao == "estudante"
+	Teo: Você estuda à noite também? Lá em cima cansa bonito. [ID:TEO_MALAQUIAS_N1_3_B_EST]
+else
+	Teo: Treino de cavaleiro puxa muito, né? Dá pra ver. [ID:TEO_MALAQUIAS_N1_3_B_MIL]
+Teo: Eu estudo depois do turno. O sono que me desculpe. [ID:TEO_MALAQUIAS_N1_3_C]
+- Admiro isso. Quer revisar a matéria juntos? [#positiva] [ID:TEO_MALAQUIAS_N1_3_R1]
+	Teo: Fechado! Você traz o caderno, eu trago a conversa fiada. [ID:TEO_MALAQUIAS_N1_3_R1_A]
+- Quem não aguenta o ritmo devia desistir. [#negativa] [ID:TEO_MALAQUIAS_N1_3_R2]
+	Teo: Uau. Falou como quem nunca contou moeda pra comer. [ID:TEO_MALAQUIAS_N1_3_R2_A]
+- Cada um se vira como pode. [#neutra] [ID:TEO_MALAQUIAS_N1_3_R3]
+	Teo: Isso. E eu me viro vendendo. Passa depois, hein. [ID:TEO_MALAQUIAS_N1_3_R3_A]
+=> END
