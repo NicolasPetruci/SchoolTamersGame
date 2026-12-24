@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=18
+type="Resource"
+uid="uid://nagw1maaaq8a"
+path="res://.godot/imported/cassio_valmont.dialogue-0313b8e8caac31c49c5d4090d28e1416.tres"
+
+[deps]
+
+source_file="res://data/dialogue/npcs/cassio_valmont.dialogue"
+dest_files=["res://.godot/imported/cassio_valmont.dialogue-0313b8e8caac31c49c5d4090d28e1416.tres"]
+
+[params]
+
+defaults=true

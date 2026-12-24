@@ -81,7 +81,7 @@ func test_school_npcs_keep_distance_and_fit_the_grid() -> void:
 
 func test_teo_stands_near_the_shop_and_opens_with_interact() -> void:
 	var hub := _hub()
-	assert_int(_actors(hub).size()).is_equal(7)
+	assert_int(_actors(hub).size()).is_equal(11)
 	var teo: ActorScript = _teo_actor(hub)
 	assert_str(teo.place_name()).is_equal("Teo Malaquias")
 	var shop: Vector2 = HubScript.cell_to_iso(HubScript.PLACES[&"shop"])

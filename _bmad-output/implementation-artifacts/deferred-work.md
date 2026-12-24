@@ -277,3 +277,10 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 - Pedida depois de a região fechar, a missão 2 do Sadal ainda manda buscar na praia; a conversa seguinte já oferece a entrega.
 - Recompensa do Xamã que não coube na mochila se perde se a região fechar.
 - A luta do Dabih depende muito da criatura inicial; conferir no playtest.
+
+## Deferred from: Story 6.7 (2026-12-24)
+
+- Epic 10: criar o beat `confronto_final`, que abre a amizade do Cássio, e tirá-lo de `PLANNED_BEATS`.
+- A revanche do Cássio é difícil para quem tem só o lobo; rever quando a amizade dele abrir.
+- O ovo da Agatha usa o nome provisório da espécie.
+- Romance da Agatha previsto na narrativa: fora do jogo por ora, decisão do Nicolas.

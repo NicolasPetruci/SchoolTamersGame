@@ -133,7 +133,8 @@ func refresh(data: PlayerData) -> void:
 	_npcs.clear()
 	if data != null and data.friendship != null:
 		for npc in ContentDB.npcs():
-			if data.friendship.npcs.has(npc.id):
+			## Save antigo pode ter o NPC antes da trava: ele só volta quando ela abrir.
+			if data.friendship.npcs.has(npc.id) and not Friendship.is_closed(npc.id, data):
 				_npcs.append(npc)
 	_build_rows()
 	var known := not _npcs.is_empty()

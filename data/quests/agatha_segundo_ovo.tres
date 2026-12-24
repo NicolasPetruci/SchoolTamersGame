@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://resources/quest/quest_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"agatha_segundo_ovo"
+region_id = &"litoral"
+giver_id = &"agatha_belvedere"
+kind = 6
+offer_from_day = 8
+reward_coins = 210
+reward_egg = &"litoral_qualquer_1"
+talk_targets = Array[StringName]([&"fisher", &"resident", &"tobias_brisamar"])
+talk_line_keys = Array[String](["QUEST.AGATHA_OVO.LINE_FISHER", "QUEST.AGATHA_OVO.LINE_RESIDENT", "QUEST.AGATHA_OVO.LINE_TOBIAS"])
+title_key = "QUEST.AGATHA_OVO.TITLE"
+offer_key = "QUEST.AGATHA_OVO.OFFER"
+objective_key = "QUEST.AGATHA_OVO.OBJECTIVE"
+reminder_key = "QUEST.AGATHA_OVO.REMINDER"
+done_key = "QUEST.AGATHA_OVO.DONE"

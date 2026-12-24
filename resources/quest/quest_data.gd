@@ -20,6 +20,8 @@ const ANSWERS_PER_QUESTION := 3
 ## Dias de prazo depois do dia em que foi aceita; 0 = só o da região. Vencido o
 ## prazo, a missão FALHA.
 @export var deadline_days: int = 0
+## Primeiro dia do calendário em que a oferta aparece (Story 6.7); 1 = desde o começo.
+@export var offer_from_day: int = 1
 ## Ids de missões que precisam estar concluídas antes desta aparecer.
 @export var requires: Array[StringName] = []
 

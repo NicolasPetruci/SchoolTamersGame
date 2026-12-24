@@ -39,6 +39,7 @@ func _enter_tree() -> void:
 		GameEvents.quest_state_changed.connect(_on_game_events_quest_state_changed)
 		GameEvents.quest_progressed.connect(_on_game_events_quest_progressed)
 		GameEvents.inventory_changed.connect(refresh_bubble)
+		GameEvents.beat_triggered.connect(_on_game_events_beat_triggered)
 
 
 func _exit_tree() -> void:
@@ -48,6 +49,7 @@ func _exit_tree() -> void:
 		GameEvents.quest_state_changed.disconnect(_on_game_events_quest_state_changed)
 		GameEvents.quest_progressed.disconnect(_on_game_events_quest_progressed)
 		GameEvents.inventory_changed.disconnect(refresh_bubble)
+		GameEvents.beat_triggered.disconnect(_on_game_events_beat_triggered)
 
 
 func has_bubble() -> bool:
@@ -77,6 +79,11 @@ func refresh_bubble() -> void:
 
 ## O dia só vira junto com um período.
 func _on_game_events_period_changed(_day: int, _period: int) -> void:
+	refresh_bubble()
+
+
+## Um beat pode abrir a amizade com o hub aberto (Story 6.7).
+func _on_game_events_beat_triggered(_beat_id: StringName) -> void:
 	refresh_bubble()
 
 

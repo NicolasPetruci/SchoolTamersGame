@@ -1,0 +1,59 @@
+[gd_resource type="Resource" script_class="NpcData" format=3]
+
+[ext_resource type="Script" path="res://resources/npc/npc_data.gd" id="1"]
+[ext_resource type="Resource" path="res://data/dialogue/npcs/guto_pedreira.dialogue" id="2"]
+[ext_resource type="Script" path="res://resources/npc/grade_mission_data.gd" id="3"]
+[ext_resource type="Script" path="res://resources/npc/friendship_reward_data.gd" id="4"]
+
+[sub_resource type="Resource" id="missao_1"]
+script = ExtResource("3")
+level = 1
+kind = 0
+summary_key = "FRIEND.MISSION.GUTO_1"
+item_id = &"prato_do_dia"
+amount = 2
+
+[sub_resource type="Resource" id="missao_2"]
+script = ExtResource("3")
+level = 2
+kind = 2
+summary_key = "FRIEND.MISSION.GUTO_2"
+species_id = &"fera_vermelha"
+species_level = 3
+team_size = 2
+
+[sub_resource type="Resource" id="nivel_2"]
+script = ExtResource("4")
+level = 2
+items = {
+&"pocao_de_vigor": 2
+}
+description_key = "FRIEND.REWARD.GUTO_2"
+
+[sub_resource type="Resource" id="nivel_3"]
+script = ExtResource("4")
+level = 3
+items = {
+&"pocao_de_vigor": 3
+}
+description_key = "FRIEND.REWARD.GUTO_3"
+
+[resource]
+script = ExtResource("1")
+id = &"guto_pedreira"
+name_key = "NPC.GUTO_PEDREIRA.NAME"
+race_id = &"anao"
+dialogue = ExtResource("2")
+race_affinities = Array[StringName]([&"anao", &"orc"])
+race_aversions = Array[StringName]([&"elfo"])
+ambition_affinities = Array[int]([1])
+ambition_aversions = Array[int]([])
+grade_missions = Array[ExtResource("3")]([SubResource("missao_1"), SubResource("missao_2")])
+friendship_rewards = Array[ExtResource("4")]([SubResource("nivel_2"), SubResource("nivel_3")])
+map_id = &"school"
+cell = Vector2i(6, 7)
+cloth_color = Color(0.604, 0.231, 0.18, 1)
+skin_color = Color(0.851, 0.604, 0.447, 1)
+hair_color = Color(0.42, 0.204, 0.094, 1)
+marks = Array[StringName]([&"cheeks", &"quiff"])
+expression = &"smile"

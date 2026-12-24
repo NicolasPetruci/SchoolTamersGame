@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
 ## Story 6.4: estados, progresso, prazo, expiração, indenização, save e o
-## validador das missões, com as sete missões de verdade.
+## validador das missões, com as sete missões dos moradores e a da Agatha.
 
 const NET := &"pescador_rede"
 const WATER := &"pescador_sede"
@@ -69,6 +69,9 @@ func _water_count() -> int:
 func test_the_village_has_one_quest_of_each_type() -> void:
 	var kinds: Array = []
 	for quest in ContentDB.quests():
+		## A da Agatha é de quem estuda na escola (test_agatha_quest.gd).
+		if quest.giver_id == &"agatha_belvedere":
+			continue
 		assert_str(String(quest.region_id)).is_equal(String(MAP))
 		assert_str(String(quest.giver_id)).is_not_equal("tobias_brisamar")
 		kinds.append(quest.kind)

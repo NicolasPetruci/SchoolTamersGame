@@ -19,6 +19,10 @@ const TABLE := {
 	&"dabih": [&"amaldicoado", [&"amaldicoado"], [], [ESTUDANTE], [MILITAR]],
 	&"sadal": [&"orc", [&"orc", &"fada"], [], [], [DOMADOR]],
 	&"tobias_brisamar": [&"semi_criatura", [&"semi_criatura"], [], [DOMADOR], []],
+	&"agatha_belvedere": [&"humano", [], [], [DOMADOR], []],
+	&"guto_pedreira": [&"anao", [&"anao", &"orc"], [&"elfo"], [MILITAR], []],
+	&"icaro_penna": [&"semi_criatura", [&"fada", &"semi_criatura"], [&"orc"], [ESTUDANTE], [MILITAR]],
+	&"cassio_valmont": [&"humano", [&"humano"], [&"goblinoide", &"semi_criatura", &"amaldicoado"], [MILITAR], [ESTUDANTE]],
 }
 const RACE_SUFFIXES := {
 	&"humano": "_HUM", &"elfo": "_ELF", &"anao": "_ANA", &"fada": "_FAD",
@@ -198,6 +202,10 @@ func test_missions_and_rewards_of_each_npc() -> void:
 		&"dabih": [MissionScript.Kind.LUTAR, MissionScript.Kind.PRESENTE],
 		&"sadal": [MissionScript.Kind.PRESENTE, MissionScript.Kind.PEGAR],
 		&"tobias_brisamar": [MissionScript.Kind.PRESENTE, MissionScript.Kind.TEMPO],
+		&"agatha_belvedere": [MissionScript.Kind.TEMPO, MissionScript.Kind.PRESENTE],
+		&"guto_pedreira": [MissionScript.Kind.PRESENTE, MissionScript.Kind.LUTAR],
+		&"icaro_penna": [MissionScript.Kind.PEGAR, MissionScript.Kind.TEMPO],
+		&"cassio_valmont": [MissionScript.Kind.LUTAR, MissionScript.Kind.TEMPO],
 	}
 	for id: StringName in kinds:
 		var npc := ContentDB.npc(id)
@@ -210,6 +218,10 @@ func test_missions_and_rewards_of_each_npc() -> void:
 		&"dabih": [{&"pocao_de_vigor": 2}, {&"pocao_de_vigor": 3}],
 		&"sadal": [{&"pocao_de_energia": 2}, {&"pocao_de_energia": 3}],
 		&"tobias_brisamar": [{&"peixe_na_brasa": 2}, {&"pocao_pequena": 3}],
+		&"agatha_belvedere": [{&"pocao_de_energia": 2}, {&"pocao_pequena": 3}],
+		&"guto_pedreira": [{&"pocao_de_vigor": 2}, {&"pocao_de_vigor": 3}],
+		&"icaro_penna": [{&"cha_de_ervas": 2}, {&"pocao_de_energia": 3}],
+		&"cassio_valmont": [{&"pocao_de_vigor": 3}, {&"pocao_de_energia": 3}],
 	}
 	for id: StringName in rewards:
 		assert_dict(ContentDB.npc(id).reward_at(2).items).is_equal(rewards[id][0])
@@ -219,7 +231,7 @@ func test_missions_and_rewards_of_each_npc() -> void:
 
 
 func test_every_school_point_is_out_of_reach_of_the_others() -> void:
-	## Lugares, NPCs com conteúdo, células guardadas e objetos de missão.
+	## Lugares, NPCs e objetos de missão.
 	var points := {}
 	for id: StringName in SchoolLayout.PLACES:
 		points["lugar %s" % id] = SchoolLayout.PLACES[id]
@@ -230,9 +242,6 @@ func test_every_school_point_is_out_of_reach_of_the_others() -> void:
 		for mission in npc.grade_missions:
 			if mission.kind == MissionScript.Kind.PEGAR and mission.map_id == NpcData.MAP_SCHOOL:
 				points["objeto %s %d" % [npc.id, mission.level]] = mission.cell
-	for id: StringName in SchoolLayout.RESERVED_NPC_CELLS:
-		assert_bool(ContentDB.npc(id) == null).override_failure_message("%s já tem .tres: tire a reserva" % id).is_true()
-		points["reserva %s" % id] = SchoolLayout.RESERVED_NPC_CELLS[id]
 	var names := points.keys()
 	for i in names.size():
 		var cell: Vector2i = points[names[i]]
@@ -243,23 +252,32 @@ func test_every_school_point_is_out_of_reach_of_the_others() -> void:
 					.override_failure_message("%s e %s" % [names[i], names[j]]).is_greater(SchoolLayout.MIN_POINT_DISTANCE)
 
 
-func test_the_eleven_school_npcs_have_a_cell() -> void:
-	var ids: Array = SchoolLayout.RESERVED_NPC_CELLS.keys()
-	for npc in ContentDB.npcs():
-		if npc.map_id == NpcData.MAP_SCHOOL:
-			ids.append(npc.id)
-	assert_int(ids.size()).is_equal(11)
+func test_the_eleven_school_npcs_are_on_the_map() -> void:
+	assert_int(ContentDB.npcs().filter(func(n: NpcData) -> bool: return n.map_id == NpcData.MAP_SCHOOL).size()).is_equal(11)
 
 
 func test_each_npc_stands_near_the_place_that_fits() -> void:
 	var near := {
 		&"aurelio_montclair": &"principal", &"tessalia_ceres": &"incubators",
 		&"teo_malaquias": &"shop", &"marina_lume": &"dorm", &"shaula": &"classrooms",
-		&"dabih": &"arenas", &"sadal": &"observatory", &"agatha": &"courtyard",
-		&"guto": &"canteen", &"icaro": &"library", &"cassio": &"stable",
+		&"dabih": &"arenas", &"sadal": &"observatory", &"agatha_belvedere": &"courtyard",
+		&"guto_pedreira": &"canteen", &"icaro_penna": &"library", &"cassio_valmont": &"stable",
 	}
 	for id: StringName in near:
-		var cell: Vector2i = SchoolLayout.RESERVED_NPC_CELLS[id] if SchoolLayout.RESERVED_NPC_CELLS.has(id) else ContentDB.npc(id).cell
+		var cell: Vector2i = ContentDB.npc(id).cell
 		var place: Vector2i = SchoolLayout.PLACES[near[id]]
 		assert_float(IsoGrid.to_world(cell.x, cell.y).distance_to(IsoGrid.to_world(place.x, place.y))) \
 				.override_failure_message(String(id)).is_less(260.0)
+
+
+## As lutas de grau dos colegas (6.7), medidas com seeds fixas: a do Guto um pouco
+## mais difícil que o treino do Dabih, a do Cássio um contra um.
+func test_the_rival_fights_of_the_classmates() -> void:
+	var guto := ContentDB.npc(&"guto_pedreira").mission_at(2)
+	assert_str(String(guto.species_id)).is_equal("fera_vermelha")
+	assert_int(guto.species_level).is_equal(3)
+	assert_int(guto.team_size).is_equal(2)
+	var cassio := ContentDB.npc(&"cassio_valmont").mission_at(1)
+	assert_str(String(cassio.species_id)).is_equal("lobo_negro_do_mar")
+	assert_int(cassio.species_level).is_equal(4)
+	assert_int(cassio.team_size).is_equal(1)

@@ -7,6 +7,12 @@ extends Resource
 const GradeMissionScript := preload("res://resources/npc/grade_mission_data.gd")
 const RewardScript := preload("res://resources/npc/friendship_reward_data.gd")
 
+## Beat do confronto final da v1.0 (beat 12), que abre a amizade do Cássio. Ele
+## ainda não existe em data/story/beats/ (Epic 10): quem o criar usa este id.
+const BEAT_FINAL_CONFRONTATION := &"confronto_final"
+## Ids de beats que o conteúdo já pode citar antes de existirem. O validador só
+## aceita um beat inexistente se ele estiver aqui.
+const PLANNED_BEATS: Array[StringName] = [BEAT_FINAL_CONFRONTATION]
 ## Mapa da ilha-escola.
 const MAP_SCHOOL := &"school"
 ## Traços que o retrato e o boneco sabem desenhar (Story 6.5): a diferença entre
@@ -34,6 +40,11 @@ const EXPRESSIONS: Array[StringName] = [&"", &"smile", &"stern", &"gentle", &"dr
 @export var ambition_affinities: Array[StudentData.Ambition] = []
 @export var ambition_aversions: Array[StudentData.Ambition] = []
 
+## Beats que o aluno precisa ter visto para a amizade existir (Story 6.7). Vazio =
+## aberta desde o começo. Trancado, o NPC só provoca (cues `fechado_<n>`): sem
+## pontos, balão, missão nem lugar no Caderno.
+@export var unlock_beats: Array[StringName] = []
+
 @export_group("Grau")
 ## Uma missão por nível de partida e o que cada nível alcançado libera (6.3).
 ## Nível sem missão: os pontos travam no limiar e a amizade para ali.
@@ -50,6 +61,8 @@ const EXPRESSIONS: Array[StringName] = [&"", &"smile", &"stern", &"gentle", &"dr
 @export var cloth_color: Color = Color("#7a7a7a")
 @export var skin_color: Color = Color("#e2b48c")
 @export var hair_color: Color = Color("#4a2e22")
+## Cor dos olhos no retrato (o padrão é a tinta do desenho).
+@export var eye_color: Color = Color("#2b2118")
 ## Traços marcantes (nomes de MARKS), que se combinam.
 @export var marks: Array[StringName] = []
 ## Cara do retrato (um nome de EXPRESSIONS).

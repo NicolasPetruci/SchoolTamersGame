@@ -1,0 +1,222 @@
+# Agatha Belvedere: gentil, educada e justa, com ironia fina sobre a própria família.
+# Formato: ver systems/social/dialogue_catalog.gd.
+
+~ n1_1
+Agatha: Posso sentar aqui? A outra mesa me cansa o pescoço. [ID:AGATHA_BELVEDERE_N1_1_A]
+if ambicao == "domador"
+	Agatha: Dizem que você mira o topo. Enfim um plano sincero. [ID:AGATHA_BELVEDERE_N1_1_B_DOM]
+elif ambicao == "militar"
+	Agatha: Cavalaria? Meu tio só veste a farda em baile. [ID:AGATHA_BELVEDERE_N1_1_B_MIL]
+else
+	Agatha: Você veio estudar. Que ideia escandalosa para esta ilha. [ID:AGATHA_BELVEDERE_N1_1_B_OUT]
+Agatha: Sou Agatha. Como estão tratando você por aqui? [ID:AGATHA_BELVEDERE_N1_1_C]
+- Alguns olham torto, mas tem gente boa. [#positiva] [ID:AGATHA_BELVEDERE_N1_1_R1]
+	Agatha: Que bom. Vou tentar entrar na parte boa. [ID:AGATHA_BELVEDERE_N1_1_R1_A]
+- Melhor do que você imagina, princesa. [#negativa] [ID:AGATHA_BELVEDERE_N1_1_R2]
+	Agatha: Princesa não. Herdeira, infelizmente. É bem menos divertido. [ID:AGATHA_BELVEDERE_N1_1_R2_A]
+- Por enquanto, quase ninguém reparou em mim. [#neutra] [ID:AGATHA_BELVEDERE_N1_1_R3]
+	Agatha: Aproveite. Chamar atenção dá um trabalho enorme. [ID:AGATHA_BELVEDERE_N1_1_R3_A]
+=> END
+
+~ n1_2
+if raca == "humano"
+	Agatha: Gente humana raramente ouve um não aqui. Já reparou? [ID:AGATHA_BELVEDERE_N1_2_A_HUM]
+elif raca == "elfo"
+	Agatha: Você chegou cedo à fila do refeitório. Então viu também. [ID:AGATHA_BELVEDERE_N1_2_A_ELF]
+elif raca == "anao"
+	Agatha: Os balcões daqui são altos demais. Já fiz queixa disso. [ID:AGATHA_BELVEDERE_N1_2_A_ANA]
+elif raca == "amaldicoado"
+	Agatha: Já vi cochicharem perto de você. Não gostei. [ID:AGATHA_BELVEDERE_N1_2_A_AMA]
+else
+	Agatha: Presenciei uma pequena injustiça no refeitório. [ID:AGATHA_BELVEDERE_N1_2_A_OUT]
+Agatha: Um colega furou a fila e anunciou o sobrenome. [ID:AGATHA_BELVEDERE_N1_2_B]
+Agatha: Ninguém reclamou. O que você teria feito? [ID:AGATHA_BELVEDERE_N1_2_C]
+- Furava também. Cada um usa o que tem. [#negativa] [ID:AGATHA_BELVEDERE_N1_2_R1]
+	Agatha: É o lema lá de casa. Eu esperava outro. [ID:AGATHA_BELVEDERE_N1_2_R1_A]
+- Chamava pelo nome e apontava o fim da fila. [#positiva] [ID:AGATHA_BELVEDERE_N1_2_R2]
+	Agatha: Pelo nome, sem o sobrenome. Adorei. Vou copiar. [ID:AGATHA_BELVEDERE_N1_2_R2_A]
+- Ficava de olho para ver se ele repete. [#neutra] [ID:AGATHA_BELVEDERE_N1_2_R3]
+	Agatha: Prudente. Só não deixe a paciência virar costume. [ID:AGATHA_BELVEDERE_N1_2_R3_A]
+=> END
+
+~ n1_3
+if raca == "fada"
+	Agatha: Com asas, você escapa da escadaria. Que sorte. [ID:AGATHA_BELVEDERE_N1_3_A_FAD]
+elif raca == "orc"
+	Agatha: Você segurou a porta sem esperar agradecimento. Raridade. [ID:AGATHA_BELVEDERE_N1_3_A_ORC]
+elif raca == "goblinoide"
+	Agatha: Você conhece os atalhos da escola? Preciso de um. [ID:AGATHA_BELVEDERE_N1_3_A_GOB]
+elif raca == "semi_criatura"
+	Agatha: Se ouvir alguém me chamando, finja que não ouviu. [ID:AGATHA_BELVEDERE_N1_3_A_SEM]
+else
+	Agatha: Se perguntarem, estou ocupadíssima conversando com você. [ID:AGATHA_BELVEDERE_N1_3_A_OUT]
+Agatha: Minha mãe mandou um manual de postura. Sessenta páginas. [ID:AGATHA_BELVEDERE_N1_3_B]
+Agatha: O capítulo um proíbe rir alto. Sua opinião? [ID:AGATHA_BELVEDERE_N1_3_C]
+- Dá para seguir só quando ela estiver olhando. [#neutra] [ID:AGATHA_BELVEDERE_N1_3_R1]
+	Agatha: Diplomacia de salão. Você aprende depressa, infelizmente. [ID:AGATHA_BELVEDERE_N1_3_R1_A]
+- Se ela manda, siga. Simples assim. [#negativa] [ID:AGATHA_BELVEDERE_N1_3_R2]
+	Agatha: Simples para quem nunca leu o capítulo doze. [ID:AGATHA_BELVEDERE_N1_3_R2_A]
+- Ria alto agora. Eu começo, se ajudar. [#positiva] [ID:AGATHA_BELVEDERE_N1_3_R3]
+	Agatha: Agora? Aqui? Pronto. Que crime delicioso. [ID:AGATHA_BELVEDERE_N1_3_R3_A]
+=> END
+
+~ n2_1
+Agatha: Pintaram meu retrato sorrindo. Eu não estava sorrindo. [ID:AGATHA_BELVEDERE_N2_1_A]
+if ambicao == "domador"
+	Agatha: Quando a fama chegar, confira o sorriso que inventam. [ID:AGATHA_BELVEDERE_N2_1_B_DOM]
+elif ambicao == "militar"
+	Agatha: Na cavalaria também pintam heróis. Sempre de queixo erguido. [ID:AGATHA_BELVEDERE_N2_1_B_MIL]
+else
+	Agatha: Sorte a sua: ninguém encomenda o seu sorriso. [ID:AGATHA_BELVEDERE_N2_1_B_OUT]
+Agatha: Devolvo o quadro ou finjo que gostei? [ID:AGATHA_BELVEDERE_N2_1_C]
+- Pendure onde quase ninguém passe. [#neutra] [ID:AGATHA_BELVEDERE_N2_1_R1]
+	Agatha: A ala leste. Só o jardineiro vai sofrer. [ID:AGATHA_BELVEDERE_N2_1_R1_A]
+- Peça outro, do jeito que você é de verdade. [#positiva] [ID:AGATHA_BELVEDERE_N2_1_R2]
+	Agatha: Descabelada e com um livro. Perfeito. Vou pedir. [ID:AGATHA_BELVEDERE_N2_1_R2_A]
+- Finja. Retrato serve para agradar a família. [#negativa] [ID:AGATHA_BELVEDERE_N2_1_R3]
+	Agatha: Já finjo ao vivo. Em tinta seria demais. [ID:AGATHA_BELVEDERE_N2_1_R3_A]
+=> END
+
+~ n2_2
+if raca == "humano"
+	Agatha: Somos da mesma raça, mas você sabe descascar fruta. [ID:AGATHA_BELVEDERE_N2_2_A_HUM]
+elif raca == "elfo"
+	Agatha: Você pode lembrar disto por séculos. Que vergonha. [ID:AGATHA_BELVEDERE_N2_2_A_ELF]
+elif raca == "anao"
+	Agatha: Preciso de uma aula sem reverências. Você serve perfeitamente. [ID:AGATHA_BELVEDERE_N2_2_A_ANA]
+elif raca == "amaldicoado"
+	Agatha: Você guarda segredo melhor que meus primos. Escute. [ID:AGATHA_BELVEDERE_N2_2_A_AMA]
+else
+	Agatha: Vou confessar uma coisa pequena e muito ridícula. [ID:AGATHA_BELVEDERE_N2_2_A_OUT]
+Agatha: Tentei descascar uma laranja. A laranja venceu. [ID:AGATHA_BELVEDERE_N2_2_B]
+Agatha: Alguém da nossa idade devia saber isso, não? [ID:AGATHA_BELVEDERE_N2_2_C]
+- Devia, sim. Isso é vida mansa demais. [#negativa] [ID:AGATHA_BELVEDERE_N2_2_R1]
+	Agatha: Mansa, sim. Por isso estou tentando sair dela. [ID:AGATHA_BELVEDERE_N2_2_R1_A]
+- Cada casa ensina umas coisas e esquece outras. [#neutra] [ID:AGATHA_BELVEDERE_N2_2_R2]
+	Agatha: A minha ensinou doze talheres e nenhuma laranja. [ID:AGATHA_BELVEDERE_N2_2_R2_A]
+- Ninguém nasce sabendo. Eu mostro e você tenta. [#positiva] [ID:AGATHA_BELVEDERE_N2_2_R3]
+	Agatha: Aceito. Sem plateia e com guardanapo, por favor. [ID:AGATHA_BELVEDERE_N2_2_R3_A]
+=> END
+
+~ n2_3
+Agatha: Lá em casa eu perdia nas cartas para agradar visitas. [ID:AGATHA_BELVEDERE_N2_3_A]
+if raca == "fada"
+	Agatha: Você ri quando ganha. Nunca aprendi isso direito. [ID:AGATHA_BELVEDERE_N2_3_B_FAD]
+elif raca == "orc"
+	Agatha: Aposto que você joga para valer. Gosto disso. [ID:AGATHA_BELVEDERE_N2_3_B_ORC]
+elif raca == "goblinoide"
+	Agatha: Com você posso jogar sem calcular quem agradar. [ID:AGATHA_BELVEDERE_N2_3_B_GOB]
+elif raca == "semi_criatura"
+	Agatha: Você talvez ouça meu suspiro de mentira. [ID:AGATHA_BELVEDERE_N2_3_B_SEM]
+else
+	Agatha: Fiquei tão boa em perder que podia dar aula. [ID:AGATHA_BELVEDERE_N2_3_B_OUT]
+Agatha: Se jogarmos, você quer que eu entregue a partida? [ID:AGATHA_BELVEDERE_N2_3_C]
+- Jogue para ganhar. Prefiro perder de verdade. [#positiva] [ID:AGATHA_BELVEDERE_N2_3_R1]
+	Agatha: Cuidado com o pedido. Sou insuportável quando ganho. [ID:AGATHA_BELVEDERE_N2_3_R1_A]
+- Quero. Ganhar é bom de qualquer jeito. [#negativa] [ID:AGATHA_BELVEDERE_N2_3_R2]
+	Agatha: Certo. Vou pôr você junto das visitas. [ID:AGATHA_BELVEDERE_N2_3_R2_A]
+- Depende do que estiver valendo. [#neutra] [ID:AGATHA_BELVEDERE_N2_3_R3]
+	Agatha: Valendo a última cadeira da biblioteca. Assunto sério. [ID:AGATHA_BELVEDERE_N2_3_R3_A]
+=> END
+
+~ n3_1
+Agatha: Posso perguntar uma coisa sem que vire fofoca? [ID:AGATHA_BELVEDERE_N3_1_A]
+if ambicao == "domador"
+	Agatha: Você quer ser grande sem herdar nada. Admiro. [ID:AGATHA_BELVEDERE_N3_1_B_DOM]
+elif ambicao == "militar"
+	Agatha: Na cavalaria o sobrenome abre portas. Você vai notar. [ID:AGATHA_BELVEDERE_N3_1_B_MIL]
+else
+	Agatha: Você estuda porque quer. Eu estudo sendo observada. [ID:AGATHA_BELVEDERE_N3_1_B_OUT]
+Agatha: Sem o Belvedere, sobra em mim algo que preste? [ID:AGATHA_BELVEDERE_N3_1_C]
+- Sobra quem escuta de verdade. Isso não se herda. [#positiva] [ID:AGATHA_BELVEDERE_N3_1_R1]
+	Agatha: Não se herda. Vou guardar essa. Obrigada. [ID:AGATHA_BELVEDERE_N3_1_R1_A]
+- Só convivendo mais para dizer. [#neutra] [ID:AGATHA_BELVEDERE_N3_1_R2]
+	Agatha: Justo. Então conviva. Aviso que falo bastante. [ID:AGATHA_BELVEDERE_N3_1_R2_A]
+- Sem o nome, ninguém ia reparar em você. [#negativa] [ID:AGATHA_BELVEDERE_N3_1_R3]
+	Agatha: Era o que eu temia. Dito por você, pesa. [ID:AGATHA_BELVEDERE_N3_1_R3_A]
+=> END
+
+~ n3_2
+if raca == "humano"
+	Agatha: Somos da mesma raça, não do mesmo berço. Corrija-me. [ID:AGATHA_BELVEDERE_N3_2_A_HUM]
+elif raca == "elfo"
+	Agatha: Você verá mais anos que eu. Lembre que tentei. [ID:AGATHA_BELVEDERE_N3_2_A_ELF]
+elif raca == "anao"
+	Agatha: Você diz não sem pedir licença. Ensine-me isso. [ID:AGATHA_BELVEDERE_N3_2_A_ANA]
+elif raca == "amaldicoado"
+	Agatha: Se eu olhar você como minha família olharia, avise. [ID:AGATHA_BELVEDERE_N3_2_A_AMA]
+else
+	Agatha: Você é das poucas pessoas que não me bajulam. [ID:AGATHA_BELVEDERE_N3_2_A_OUT]
+Agatha: Errei o nome de quem limpa nossa ala. De novo. [ID:AGATHA_BELVEDERE_N3_2_B]
+Agatha: Ela disse que já está acostumada. Isso me doeu. [ID:AGATHA_BELVEDERE_N3_2_C]
+Agatha: Como se conserta uma coisa assim? [ID:AGATHA_BELVEDERE_N3_2_D]
+- Pedir desculpa já é mais do que muitos fazem. [#neutra] [ID:AGATHA_BELVEDERE_N3_2_R1]
+	Agatha: É pouco. Mas foi gentil da sua parte. [ID:AGATHA_BELVEDERE_N3_2_R1_A]
+- Deixe isso. Ela nem vai lembrar. [#negativa] [ID:AGATHA_BELVEDERE_N3_2_R2]
+	Agatha: Ela lembra. É justamente a única parte que sei. [ID:AGATHA_BELVEDERE_N3_2_R2_A]
+- Anote o nome e use todas as vezes. [#positiva] [ID:AGATHA_BELVEDERE_N3_2_R3]
+	Agatha: Rosalba. Anotei na palma, onde minha mãe veria. [ID:AGATHA_BELVEDERE_N3_2_R3_A]
+=> END
+
+~ n3_3
+if raca == "fada"
+	Agatha: Posso perguntar se as asas cansam? É curiosidade sincera. [ID:AGATHA_BELVEDERE_N3_3_A_FAD]
+elif raca == "orc"
+	Agatha: Se meus primos fizerem careta para você, eu respondo. [ID:AGATHA_BELVEDERE_N3_3_A_ORC]
+elif raca == "goblinoide"
+	Agatha: Guardei uma cadeira para você, longe das caretas. [ID:AGATHA_BELVEDERE_N3_3_A_GOB]
+elif raca == "semi_criatura"
+	Agatha: Estou falando baixo para seus ouvidos. Assim está bom? [ID:AGATHA_BELVEDERE_N3_3_A_SEM]
+else
+	Agatha: Guardei seu lugar no banco do pátio. [ID:AGATHA_BELVEDERE_N3_3_A_OUT]
+Agatha: Esperam que eu vire um enfeite que conversa bem. [ID:AGATHA_BELVEDERE_N3_3_B]
+Agatha: E se eu quiser ser útil a alguém de verdade? [ID:AGATHA_BELVEDERE_N3_3_C]
+- Há tempo para decidir. Nada precisa ser agora. [#neutra] [ID:AGATHA_BELVEDERE_N3_3_R1]
+	Agatha: Tempo. É uma das poucas coisas que não controlam. [ID:AGATHA_BELVEDERE_N3_3_R1_A]
+- Enfeite rico vive bem. Eu nem reclamava. [#negativa] [ID:AGATHA_BELVEDERE_N3_3_R2]
+	Agatha: Vive quieto. Quieta eu não pretendo ficar. [ID:AGATHA_BELVEDERE_N3_3_R2_A]
+- Comece pequeno e me chame quando ficar difícil. [#positiva] [ID:AGATHA_BELVEDERE_N3_3_R3]
+	Agatha: Chamo. E se não puder, diga sem cerimônia. [ID:AGATHA_BELVEDERE_N3_3_R3_A]
+=> END
+
+# Papo: a conversa que não vale pontos.
+~ papo
+if ambicao == "militar"
+	Agatha: Meu tio mandou um medalhão. Procuro onde esquecê-lo. [ID:AGATHA_BELVEDERE_PAPO_A_MIL]
+elif ambicao == "domador"
+	Agatha: Depois me conte do treino. Agora devo um sorriso ali. [ID:AGATHA_BELVEDERE_PAPO_A_DOM]
+else
+	Agatha: Estou lendo um romance escondido no atlas. Silêncio. [ID:AGATHA_BELVEDERE_PAPO_A_OUT]
+=> END
+
+# Missão de grau 1 -> 2: passar um período no pátio.
+~ g1_pedido
+Agatha: Quero estudar no pátio, longe da mesa principal. [ID:AGATHA_BELVEDERE_G1_PEDIDO_A]
+Agatha: Lá reparam se viro a página com o dedo errado. [ID:AGATHA_BELVEDERE_G1_PEDIDO_B]
+Agatha: Fica um período comigo? Prometo dividir a sombra. [ID:AGATHA_BELVEDERE_G1_PEDIDO_C]
+=> END
+
+~ g1_espera
+Agatha: Meu banco no pátio continua com um lugar vago. [ID:AGATHA_BELVEDERE_G1_ESPERA_A]
+=> END
+
+~ g1_feito
+Agatha: Um período inteiro sem ninguém corrigir minha postura. [ID:AGATHA_BELVEDERE_G1_FEITO_A]
+Agatha: Leve estas poções. São mais úteis que um cartão perfumado. [ID:AGATHA_BELVEDERE_G1_FEITO_B]
+=> END
+
+# Missão de grau 2 -> 3: levar um sanduíche.
+~ g2_pedido
+Agatha: Conhece aquele sanduíche que a turma come em pé? [ID:AGATHA_BELVEDERE_G2_PEDIDO_A]
+Agatha: Lá em casa chamam de comida de criado. [ID:AGATHA_BELVEDERE_G2_PEDIDO_B]
+Agatha: Nunca provei. Pode me trazer um da loja? [ID:AGATHA_BELVEDERE_G2_PEDIDO_C]
+=> END
+
+~ g2_espera
+Agatha: Sigo curiosa pelo famoso sanduíche. Um basta. [ID:AGATHA_BELVEDERE_G2_ESPERA_A]
+=> END
+
+~ g2_feito
+Agatha: Que delícia. Passaram anos escondendo isso de mim. [ID:AGATHA_BELVEDERE_G2_FEITO_A]
+Agatha: Farelo na gola e nenhum remorso. Isto é seu. [ID:AGATHA_BELVEDERE_G2_FEITO_B]
+=> END

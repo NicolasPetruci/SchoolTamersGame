@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=18
+type="Resource"
+uid="uid://dgib5hr1hpcn3"
+path="res://.godot/imported/icaro_penna.dialogue-51f47a10c19f2dd2a65356bbd80a76d2.tres"
+
+[deps]
+
+source_file="res://data/dialogue/npcs/icaro_penna.dialogue"
+dest_files=["res://.godot/imported/icaro_penna.dialogue-51f47a10c19f2dd2a65356bbd80a76d2.tres"]
+
+[params]
+
+defaults=true

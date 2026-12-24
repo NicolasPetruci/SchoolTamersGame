@@ -33,10 +33,10 @@ func state_of(id: StringName, data: PlayerData = null) -> QuestState.State:
 	return entry.state if entry != null else QuestState.State.AVAILABLE
 
 
-## Disponível, com os pré-requisitos cumpridos e a região aberta.
+## Disponível, no dia dela em diante, com os pré-requisitos cumpridos e a região aberta.
 func can_offer(quest: QuestData, data: PlayerData = null) -> bool:
 	data = _resolve(data)
-	if quest == null or data == null or data.calendar == null:
+	if quest == null or data == null or data.calendar == null or data.calendar.day < quest.offer_from_day:
 		return false
 	if state_of(quest.id, data) != QuestState.State.AVAILABLE or not QuestRules.requirements_met(quest, data.quests):
 		return false

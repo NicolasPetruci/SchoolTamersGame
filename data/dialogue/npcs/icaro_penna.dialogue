@@ -1,0 +1,220 @@
+# Ícaro Penna: nervoso, preciso, metáforas musicais; criaturas o intimidam.
+# Formato: ver systems/social/dialogue_catalog.gd.
+
+~ n1_1
+Ícaro: Ah! Desculpa, eu contava compassos. Sou o Ícaro. [ID:ICARO_PENNA_N1_1_A]
+if ambicao == "militar"
+	Ícaro: Cavalaria... Certo. Você não grita muito, grita? [ID:ICARO_PENNA_N1_1_B_MIL]
+elif ambicao == "domador"
+	Ícaro: Maior domador... É um andamento muito rápido para mim. [ID:ICARO_PENNA_N1_1_B_DOM]
+else
+	Ícaro: Só estudar? Que alívio. Podemos estudar sem duelar. [ID:ICARO_PENNA_N1_1_B_OUT]
+Ícaro: Perdi a conta no quarenta e sete. Recomeço? [ID:ICARO_PENNA_N1_1_C]
+- Recomeça. Espero em silêncio, se você quiser. [#positiva] [ID:ICARO_PENNA_N1_1_R1]
+	Ícaro: Em silêncio... Que gentil. Um, dois, três... [ID:ICARO_PENNA_N1_1_R1_A]
+- Contar sem música nenhuma? Que esquisitice. [#negativa] [ID:ICARO_PENNA_N1_1_R2]
+	Ícaro: A música está aqui dentro. Estava, pelo menos. [ID:ICARO_PENNA_N1_1_R2_A]
+- Faz o que te deixar mais tranquilo. [#neutra] [ID:ICARO_PENNA_N1_1_R3]
+	Ícaro: Nada me deixa. Mas contar chega perto. [ID:ICARO_PENNA_N1_1_R3_A]
+=> END
+
+~ n1_2
+if raca == "fada"
+	Ícaro: Uma fada! Suas asas zumbem em si bemol. Lindo. [ID:ICARO_PENNA_N1_2_A_FAD]
+elif raca == "orc"
+	Ícaro: Um orc... Certo. Você veio estudar, não brigar? [ID:ICARO_PENNA_N1_2_A_ORC]
+elif raca == "semi_criatura"
+	Ícaro: Outra semi-criatura! Posso parar de esconder as penas. [ID:ICARO_PENNA_N1_2_A_SEM]
+elif raca == "humano"
+	Ícaro: Você pediu licença antes de sentar. Gostei disso. [ID:ICARO_PENNA_N1_2_A_HUM]
+else
+	Ícaro: Cuidado, as partituras estão em ordem. Quase em ordem. [ID:ICARO_PENNA_N1_2_A_OUT]
+Ícaro: Uma criatura da aula sibilou. Só para mim. [ID:ICARO_PENNA_N1_2_B]
+Ícaro: Será que bicho sente quando a gente tem medo? [ID:ICARO_PENNA_N1_2_C]
+- Talvez fosse só um bicho de mau humor. [#neutra] [ID:ICARO_PENNA_N1_2_R1]
+	Ícaro: Mau humor em ré menor. Pode ser, pode ser. [ID:ICARO_PENNA_N1_2_R1_A]
+- Sente. Chegue de lado e fale baixo, sem pressa. [#positiva] [ID:ICARO_PENNA_N1_2_R2]
+	Ícaro: Pianíssimo... Isso eu sei fazer. Vou ensaiar. [ID:ICARO_PENNA_N1_2_R2_A]
+- Com tanto medo, melhor trocar de curso. [#negativa] [ID:ICARO_PENNA_N1_2_R3]
+	Ícaro: Já pensei nisso. Doeu mais ouvir de fora. [ID:ICARO_PENNA_N1_2_R3_A]
+=> END
+
+~ n1_3
+if raca == "elfo"
+	Ícaro: Você conhece cantigas antigas? Procuro uma faz tempo. [ID:ICARO_PENNA_N1_3_A_ELF]
+elif raca == "anao"
+	Ícaro: Sua voz daria um belo baixo. Já cantou em coro? [ID:ICARO_PENNA_N1_3_A_ANA]
+elif raca == "amaldicoado"
+	Ícaro: Também me apontam nos corredores. Por causa das penas. [ID:ICARO_PENNA_N1_3_A_AMA]
+elif raca == "goblinoide"
+	Ícaro: Você chegou sem fazer barulho. Quase derrubei tudo. [ID:ICARO_PENNA_N1_3_A_GOB]
+else
+	Ícaro: Fala baixo, por favor. O dormitório tem eco. [ID:ICARO_PENNA_N1_3_A_OUT]
+Ícaro: O Guto ronca em compasso sete por oito. [ID:ICARO_PENNA_N1_3_B]
+Ícaro: Anotei tudo. Mostro a ele ou escondo a peça? [ID:ICARO_PENNA_N1_3_C]
+- Ele vai descobrir de um jeito ou de outro. [#neutra] [ID:ICARO_PENNA_N1_3_R1]
+	Ícaro: Provavelmente no volume máximo. Que pavor. [ID:ICARO_PENNA_N1_3_R1_A]
+- Toca primeiro só para ele, sem plateia. [#positiva] [ID:ICARO_PENNA_N1_3_R2]
+	Ícaro: Só para ele. Se gostar, ganha o segundo movimento. [ID:ICARO_PENNA_N1_3_R2_A]
+- Toca na frente de todo mundo e zoa ele. [#negativa] [ID:ICARO_PENNA_N1_3_R3]
+	Ícaro: Humilhar alguém com música? Nunca com música. [ID:ICARO_PENNA_N1_3_R3_A]
+=> END
+
+~ n2_1
+Ícaro: Minha família toda doma. Eu afino instrumentos. [ID:ICARO_PENNA_N2_1_A]
+if ambicao == "militar"
+	Ícaro: Seu sonho marcha. O meu, quando muito, valsa. [ID:ICARO_PENNA_N2_1_B_MIL]
+elif ambicao == "domador"
+	Ícaro: Você quer o topo. Eu quero terminar uma valsa. [ID:ICARO_PENNA_N2_1_B_DOM]
+else
+	Ícaro: Você veio estudar. Talvez entenda o que vou dizer. [ID:ICARO_PENNA_N2_1_B_OUT]
+Ícaro: Escrevo para casa que domo bem. É errado? [ID:ICARO_PENNA_N2_1_C]
+- É errado. Quem não doma não engana ninguém. [#negativa] [ID:ICARO_PENNA_N2_1_R1]
+	Ícaro: Engano mal. Minha letra treme na mentira. [ID:ICARO_PENNA_N2_1_R1_A]
+- Conta que toca bem. Isso também é verdade. [#positiva] [ID:ICARO_PENNA_N2_1_R2]
+	Ícaro: Também é... Começo a carta por aí. [ID:ICARO_PENNA_N2_1_R2_A]
+- Depende do que esperam ler. [#neutra] [ID:ICARO_PENNA_N2_1_R3]
+	Ícaro: Esperam façanhas. Tenho escalas, só escalas. [ID:ICARO_PENNA_N2_1_R3_A]
+=> END
+
+~ n2_2
+if raca == "humano"
+	Ícaro: Você fala na aula sem tremer? Como respira? [ID:ICARO_PENNA_N2_2_A_HUM]
+elif raca == "elfo"
+	Ícaro: Você terá séculos para errar. Eu erro correndo. [ID:ICARO_PENNA_N2_2_A_ELF]
+elif raca == "anao"
+	Ícaro: Se for aplaudir, aplauda baixo. Palma forte me assusta. [ID:ICARO_PENNA_N2_2_A_ANA]
+elif raca == "amaldicoado"
+	Ícaro: Quando cochicham sobre você, o que você cantarola? [ID:ICARO_PENNA_N2_2_A_AMA]
+else
+	Ícaro: Senta aqui, longe da porta. Vou falar baixo. [ID:ICARO_PENNA_N2_2_A_OUT]
+Ícaro: Querem que eu toque no salão. Para todo mundo. [ID:ICARO_PENNA_N2_2_B]
+Ícaro: Aceito? Minhas mãos já responderam que não. [ID:ICARO_PENNA_N2_2_C]
+- Aceita e escolhe uma peça bem curta. [#neutra] [ID:ICARO_PENNA_N2_2_R1]
+	Ícaro: Trinta e dois compassos. A isso eu sobrevivo. [ID:ICARO_PENNA_N2_2_R1_A]
+- Toca uma vez para mim e depois decide. [#positiva] [ID:ICARO_PENNA_N2_2_R2]
+	Ícaro: Uma pessoa é um ensaio. Um ensaio eu aguento. [ID:ICARO_PENNA_N2_2_R2_A]
+- Se treme tanto, melhor nem ir. [#negativa] [ID:ICARO_PENNA_N2_2_R3]
+	Ícaro: Minhas mãos concordam com você. Péssima companhia. [ID:ICARO_PENNA_N2_2_R3_A]
+=> END
+
+~ n2_3
+if raca == "fada"
+	Ícaro: Perto de você, consigo ouvir o que penso. [ID:ICARO_PENNA_N2_3_A_FAD]
+elif raca == "orc"
+	Ícaro: Eu trocava de corredor quando via um orc. Desculpa. [ID:ICARO_PENNA_N2_3_A_ORC]
+elif raca == "goblinoide"
+	Ícaro: Você ouviu meu ensaio ruim e não riu. Por quê? [ID:ICARO_PENNA_N2_3_A_GOB]
+elif raca == "semi_criatura"
+	Ícaro: Pena, pelo ou escama, a gente se reconhece, né? [ID:ICARO_PENNA_N2_3_A_SEM]
+else
+	Ícaro: Posso mostrar uma coisa feia? Meu caderno de erros. [ID:ICARO_PENNA_N2_3_A_OUT]
+Ícaro: Anoto cada nota errada desde os sete anos. [ID:ICARO_PENNA_N2_3_B]
+Ícaro: Já são quatro cadernos. Isso é dedicação ou castigo? [ID:ICARO_PENNA_N2_3_C]
+- Um pouco dos dois, pelo jeito. [#neutra] [ID:ICARO_PENNA_N2_3_R1]
+	Ícaro: Meio a meio. Conta justa, pelo menos. [ID:ICARO_PENNA_N2_3_R1_A]
+- Isso é mania. Queima esses cadernos. [#negativa] [ID:ICARO_PENNA_N2_3_R2]
+	Ícaro: Queimar?! Minha infância inteira está ali. Não. [ID:ICARO_PENNA_N2_3_R2_A]
+- Começa um só com o que deu certo. [#positiva] [ID:ICARO_PENNA_N2_3_R3]
+	Ícaro: Um de acertos. Vai nascer fininho. Por enquanto. [ID:ICARO_PENNA_N2_3_R3_A]
+=> END
+
+~ n3_1
+Ícaro: Toquei perto do estábulo e um bicho parou de bufar. [ID:ICARO_PENNA_N3_1_A]
+if ambicao == "militar"
+	Ícaro: Se um dia marcharem, música também pode parar briga? [ID:ICARO_PENNA_N3_1_B_MIL]
+elif ambicao == "domador"
+	Ícaro: Quem quer ser o maior precisa ouvir, não só mandar. [ID:ICARO_PENNA_N3_1_B_DOM]
+else
+	Ícaro: Você estuda sem pressa. Por isso contei primeiro a você. [ID:ICARO_PENNA_N3_1_B_OUT]
+Ícaro: Foi o ritmo, ou foi sorte? [ID:ICARO_PENNA_N3_1_C]
+- Sorte. Bicho não entende de música. [#negativa] [ID:ICARO_PENNA_N3_1_R1]
+	Ícaro: Então por que ele fechou os olhos? Explica. [ID:ICARO_PENNA_N3_1_R1_A]
+- Foi você escutar o tempo dele antes de tocar. [#positiva] [ID:ICARO_PENNA_N3_1_R2]
+	Ícaro: Eu segui a respiração... Você ouviu melhor que eu. [ID:ICARO_PENNA_N3_1_R2_A]
+- Só repetindo dá para saber. [#neutra] [ID:ICARO_PENNA_N3_1_R3]
+	Ícaro: Repetir, anotar, comparar. Isso me acalma. [ID:ICARO_PENNA_N3_1_R3_A]
+=> END
+
+~ n3_2
+if raca == "humano"
+	Ícaro: Você sempre espera minha frase acabar. Eu reparei. [ID:ICARO_PENNA_N3_2_A_HUM]
+elif raca == "elfo"
+	Ícaro: Daqui a cem anos, ainda lembra uma melodia minha? [ID:ICARO_PENNA_N3_2_A_ELF]
+elif raca == "anao"
+	Ícaro: Sua paciência parece a de quem lapida pedra devagar. [ID:ICARO_PENNA_N3_2_A_ANA]
+elif raca == "amaldicoado"
+	Ícaro: Você sabe o que é entrar e mudarem o tom. [ID:ICARO_PENNA_N3_2_A_AMA]
+else
+	Ícaro: Escrevi uma peça curta. Ninguém ouviu ainda. [ID:ICARO_PENNA_N3_2_A_OUT]
+Ícaro: Ela não tem final. Travo no mesmo compasso. [ID:ICARO_PENNA_N3_2_B]
+Ícaro: Se for ruim, você me diz a verdade? [ID:ICARO_PENNA_N3_2_C]
+- Digo do jeito mais leve que der. [#neutra] [ID:ICARO_PENNA_N3_2_R1]
+	Ícaro: Leve serve. Só não desafina a verdade. [ID:ICARO_PENNA_N3_2_R1_A]
+- Vou elogiar de qualquer jeito, sem chororô. [#negativa] [ID:ICARO_PENNA_N3_2_R2]
+	Ícaro: Então seu elogio não vale nada. Que pena. [ID:ICARO_PENNA_N3_2_R2_A]
+- Digo, e fico junto até você achar o final. [#positiva] [ID:ICARO_PENNA_N3_2_R3]
+	Ícaro: Até achar... Vou pegar mais papel. Obrigado. [ID:ICARO_PENNA_N3_2_R3_A]
+=> END
+
+~ n3_3
+if raca == "fada"
+	Ícaro: Suas asas marcam o tempo. Já regem minha música. [ID:ICARO_PENNA_N3_3_A_FAD]
+elif raca == "orc"
+	Ícaro: Eu tinha medo de orcs. Com você, esqueço de tremer. [ID:ICARO_PENNA_N3_3_A_ORC]
+elif raca == "goblinoide"
+	Ícaro: Você assobiou minha melodia certinha. Quase chorei. [ID:ICARO_PENNA_N3_3_A_GOB]
+elif raca == "semi_criatura"
+	Ícaro: Com você, deixo as penas arrepiarem sem pedir desculpa. [ID:ICARO_PENNA_N3_3_A_SEM]
+else
+	Ícaro: Fiz para você uma cópia da minha primeira valsa. [ID:ICARO_PENNA_N3_3_A_OUT]
+Ícaro: Penso em pedir dispensa da arena. Tenho vergonha. [ID:ICARO_PENNA_N3_3_B]
+Ícaro: Você acha que isso é desistir? [ID:ICARO_PENNA_N3_3_C]
+- É saber o seu limite. Vou junto pedir. [#positiva] [ID:ICARO_PENNA_N3_3_R1]
+	Ícaro: Junto... Assim minha voz não some no meio. [ID:ICARO_PENNA_N3_3_R1_A]
+- Só você sabe o que a arena te custa. [#neutra] [ID:ICARO_PENNA_N3_3_R2]
+	Ícaro: Custa o sono. Preciso somar isso direito. [ID:ICARO_PENNA_N3_3_R2_A]
+- É desistir, sim. Arena é obrigação. [#negativa] [ID:ICARO_PENNA_N3_3_R3]
+	Ícaro: Obrigação. Você falou igualzinho ao meu pai. [ID:ICARO_PENNA_N3_3_R3_A]
+=> END
+
+# Papo: a conversa que não vale pontos.
+~ papo
+if ambicao == "militar"
+	Ícaro: Se for marchar, marche longe. Estou afinando. [ID:ICARO_PENNA_PAPO_A_MIL]
+elif ambicao == "domador"
+	Ícaro: Agora não. A clave de fá me desafiou. [ID:ICARO_PENNA_PAPO_A_DOM]
+else
+	Ícaro: Shh... faltam oito compassos. Depois converso, prometo. [ID:ICARO_PENNA_PAPO_A_OUT]
+=> END
+
+# Missão de grau 1 -> 2: achar a partitura na vila.
+~ g1_pedido
+Ícaro: O vento levou minha partitura pela janela. [ID:ICARO_PENNA_G1_PEDIDO_A]
+Ícaro: Vi o papel descer rumo às pedras da praia. [ID:ICARO_PENNA_G1_PEDIDO_B]
+Ícaro: Se for à Vila Allegria, procura? Caranguejos me apavoram. [ID:ICARO_PENNA_G1_PEDIDO_C]
+=> END
+
+~ g1_espera
+Ícaro: Sem aquela folha, a música acaba no meio. [ID:ICARO_PENNA_G1_ESPERA_A]
+=> END
+
+~ g1_feito
+Ícaro: É ela! Só tem uma pegada de gaivota. Perfeito. [ID:ICARO_PENNA_G1_FEITO_A]
+Ícaro: Toma chá de ervas. Bebo quando a mão treme. [ID:ICARO_PENNA_G1_FEITO_B]
+=> END
+
+# Missão de grau 2 -> 3: passar um período ensaiando.
+~ g2_pedido
+Ícaro: Preciso ensaiar com alguém ouvindo. Alguém que não ria. [ID:ICARO_PENNA_G2_PEDIDO_A]
+Ícaro: Fica um período comigo? Você só precisa estar ali. [ID:ICARO_PENNA_G2_PEDIDO_B]
+=> END
+
+~ g2_espera
+Ícaro: O violino está afinado. Falta a plateia de uma pessoa. [ID:ICARO_PENNA_G2_ESPERA_A]
+=> END
+
+~ g2_feito
+Ícaro: Errei três vezes e continuei tocando. Isso é inédito. [ID:ICARO_PENNA_G2_FEITO_A]
+Ícaro: Leva estas poções de energia. Você ouviu tudo. [ID:ICARO_PENNA_G2_FEITO_B]
+=> END

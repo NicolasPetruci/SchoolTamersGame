@@ -484,7 +484,8 @@ func validate_quest(data: QuestData) -> PackedStringArray:
 	if map == null:
 		errors.append("%s: regiao '%s' nao existe" % [where, data.region_id])
 		return errors
-	if not _is_quest_person(data.giver_id, map):
+	## Quem dá pode estar na escola (Story 6.7): a missão se cumpre na região.
+	if not _is_quest_person(data.giver_id, map) and not _is_school_npc(data.giver_id):
 		errors.append("%s: quem da' ('%s') nao esta' na regiao" % [where, data.giver_id])
 	## Recompensa maior que a mesada, ou em itens ou ovo (FR50).
 	if data.reward_coins <= BalanceConfig.current().monthly_allowance and data.reward_items.is_empty() and data.reward_egg == &"":
@@ -495,6 +496,8 @@ func validate_quest(data: QuestData) -> PackedStringArray:
 		errors.append_array(_amount_errors(where, StringName(key), int(data.reward_items[key])))
 	if data.reward_egg != &"" and (not _species.has(data.reward_egg) or _species[data.reward_egg].hatch_days <= 0):
 		errors.append("%s: ovo da especie '%s', que nao existe ou nao choca" % [where, data.reward_egg])
+	if data.offer_from_day < 1 or data.offer_from_day > map.last_open_day:
+		errors.append("%s: primeiro dia %d fora de 1..%d" % [where, data.offer_from_day, map.last_open_day])
 	if data.deadline_days < 0:
 		errors.append("%s: prazo negativo" % where)
 	if data.indemnity < 0 or (data.indemnity > 0 and not data.can_fail()):
@@ -551,6 +554,11 @@ func _is_quest_person(id: StringName, map: RegionMapData) -> bool:
 	return map.places.has(id) and id != &"bridge" and id != &"dock_return"
 
 
+## NPC que fica na ilha-escola.
+func _is_school_npc(id: StringName) -> bool:
+	return _npcs.has(id) and (_npcs[id] as NpcData).map_id == NpcData.MAP_SCHOOL
+
+
 ## Há caminho a pé da chegada até a célula (4 direções).
 func _is_reachable(map: RegionMapData, target: Vector2i) -> bool:
 	var seen := {map.arrival_cell: true}
@@ -594,6 +602,12 @@ func validate_npc(id: String, data: NpcData) -> PackedStringArray:
 	for ambition in data.ambition_affinities + data.ambition_aversions:
 		if not StudentData.Ambition.values().has(ambition):
 			errors.append("NPC '%s' com atitude sobre a ambicao %d, que nao existe" % [id, ambition])
+	for beat in data.unlock_beats:
+		if not _beats.has(beat) and not NpcData.PLANNED_BEATS.has(beat):
+			errors.append("NPC '%s' abre no beat '%s', que nao existe nem esta' planejado" % [id, beat])
+	if not data.unlock_beats.is_empty() and data.dialogue != null \
+			and DialogueCatalog.closed_cues(data.dialogue).size() < 2:
+		errors.append("NPC '%s' trancado precisa de pelo menos 2 cues fechado_<n>" % id)
 	errors.append_array(_attitude_errors(id, "raca", data.race_affinities, data.race_aversions))
 	errors.append_array(_attitude_errors(id, "ambicao", data.ambition_affinities, data.ambition_aversions))
 	for i in data.marks.size():
