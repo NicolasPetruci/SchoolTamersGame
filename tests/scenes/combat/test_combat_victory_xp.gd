@@ -179,3 +179,22 @@ func test_training_fight_does_not_give_creature_xp() -> void:
 	assert_int(combat.outcome).is_equal(combat.Outcome.VITORIA)
 	assert_array(_finished).is_equal([true])
 	assert_object(combat.level_up_banner).is_null()
+
+
+## Story 4.9, AC 4: vencer uma luta não dá moedas.
+func test_victory_gives_no_coins() -> void:
+	var previous := GameState.player
+	var data := PlayerData.new()
+	GameState.player = data
+	Economy.ensure_state(data)
+	var totals: Array[int] = []
+	var listener := func(total: int) -> void: totals.append(total)
+	GameEvents.coins_changed.connect(listener)
+	var team: Array[CreatureData] = [_creature("Breu")]
+	var combat := _combat(team)
+	_defeat_enemies(combat)
+	assert_bool(combat._check_victory()).is_true()
+	GameEvents.coins_changed.disconnect(listener)
+	GameState.player = previous
+	assert_int(data.economy.coins).is_equal(BalanceConfig.current().starting_coins)
+	assert_array(totals).is_empty()

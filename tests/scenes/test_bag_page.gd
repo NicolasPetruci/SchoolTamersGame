@@ -321,3 +321,42 @@ func test_fits_the_640x360_rects() -> void:
 	for button in page.pocket_buttons():
 		assert_bool(left.encloses(Rect2(button.global_position, button.size))).is_true()
 	assert_bool(right.encloses(page.right_content_rect())).is_true()
+
+
+# --- Vigor e Energia (Story 4.9) ---
+
+func test_vigor_item_choice_shows_vigor_and_the_result() -> void:
+	var item := _potion()
+	item.target = HealingItemData.Target.VIGOR
+	var a := _creature("Fagulha", 30, 30)
+	a.vigor = Stat.new(20, 2)
+	var b := _creature("Breu", 30, 10)
+	b.vigor = Stat.new(20, 20)
+	_data.inventory.tamed_creatures.assign([a, b])
+	_data.inventory.add_item(item, 1)
+	var page := _open_page()
+	page.select_pocket(1)
+	page.content_buttons()[0].pressed.emit()
+	assert_array(_texts(page.choice_rows())).is_equal(["Fagulha · Vigor 2/20", "Breu · Vigor 20/20 · Vigor cheio"])
+	assert_bool(page.choice_rows()[1].disabled).is_true()
+	page.choice_rows()[0].pressed.emit()
+	assert_str(page.result_text()).is_equal("Fagulha recuperou 12 de vigor.")
+
+
+func test_energy_item_choice_shows_energy_and_who_uses_none() -> void:
+	var item := _potion()
+	item.target = HealingItemData.Target.ENERGIA
+	var a := _creature("Fagulha", 30, 30)
+	a.energia = EnergyPool.new()
+	a.energia.mana = Stat.new(10, 4)
+	var b := _creature("Breu", 30, 10)
+	b.energia = EnergyPool.new()
+	_data.inventory.tamed_creatures.assign([a, b])
+	_data.inventory.add_item(item, 1)
+	var page := _open_page()
+	page.select_pocket(1)
+	page.content_buttons()[0].pressed.emit()
+	assert_array(_texts(page.choice_rows())).is_equal(["Fagulha · Energia 4/10", "Breu · Não usa energia"])
+	assert_bool(page.choice_rows()[1].disabled).is_true()
+	page.choice_rows()[0].pressed.emit()
+	assert_str(page.result_text()).is_equal("Fagulha recuperou 6 de energia.")

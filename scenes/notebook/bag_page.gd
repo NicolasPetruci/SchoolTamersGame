@@ -486,14 +486,20 @@ func _build_choice(inventory: InventoryData) -> void:
 	_content.add_child(_label(tr("BAG_PAGE.CHOOSE").format({"item": item.item_name}), COLOR_INK))
 	if not item.description.is_empty():
 		_content.add_child(_label(item.description, COLOR_INK_SOFT))
+	var target := ItemUse.target_of(item)
+	var row_key: String = ["BAG_PAGE.LIFE_ROW", "BAG_PAGE.VIGOR_ROW", "BAG_PAGE.ENERGY_ROW"][target]
+	var full_key: String = ["BAG_PAGE.FULL", "BAG_PAGE.FULL_VIGOR", "BAG_PAGE.FULL_ENERGY"][target]
 	for creature in inventory.tamed_creatures:
-		var text := tr("BAG_PAGE.LIFE_ROW").format({
-			"name": creature.creature_name, "cur": creature.vida.current_value, "max": creature.vida.max_value})
+		var text := tr(row_key).format({
+			"name": creature.creature_name, "cur": ItemUse.current_total(creature, target),
+			"max": ItemUse.max_total(creature, target)})
 		var error := ItemUse.target_error(item, creature)
 		if error == ItemUse.ERROR_FAINTED:
 			text += " · " + tr("BAG_PAGE.FAINTED")
 		elif error == ItemUse.ERROR_FULL:
-			text += " · " + tr("BAG_PAGE.FULL")
+			text += " · " + tr(full_key)
+		elif error == ItemUse.ERROR_NO_ENERGY:
+			text = "%s · %s" % [creature.creature_name, tr("BAG_PAGE.NO_ENERGY")]
 		var row := _row_button(text)
 		row.disabled = error != &""
 		row.pressed.connect(_on_target_pressed.bind(creature))
@@ -554,7 +560,8 @@ func _on_target_pressed(creature: CreatureData) -> void:
 	var result := ItemUse.use_on(data, stack, creature, Dice.world)
 	if not result["used"]:
 		return
-	_result = tr("BAG_PAGE.HEALED").format({"name": creature.creature_name, "n": result["healed"]})
+	var healed_key: String = ["BAG_PAGE.HEALED", "BAG_PAGE.HEALED_VIGOR", "BAG_PAGE.HEALED_ENERGY"][ItemUse.target_of(stack.item)]
+	_result = tr(healed_key).format({"name": creature.creature_name, "n": result["healed"]})
 	_choice_stack = null
 	_style_pockets()
 	_rebuild_right()

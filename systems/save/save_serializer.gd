@@ -38,6 +38,7 @@ static func player_to_dict(player: PlayerData) -> Dictionary:
 			"detention_announced": player.calendar.detention_announced if player.calendar != null else false,
 		},
 		"hatchery": hatchery_to_dict(player.hatchery),
+		"economy": _economy_to_dict(player.economy),
 	}
 	if player.student != null:
 		d["student"] = student_to_dict(player.student)
@@ -115,6 +116,9 @@ static func player_from_dict(d: Dictionary) -> PlayerData:
 		calendar.warnings_seen = 0
 		calendar.detention_until = 0
 		calendar.detention_announced = false
+	## Chave opcional (Story 4.9): save sem ela abre com o saldo inicial. Também não
+	## sobe a versão do save.
+	player.economy = _economy_from(_dict(d.get("economy")))
 	player.hatchery = hatchery_from_dict(_dict(d.get("hatchery")))
 	Hatchery.ensure_state(player)
 	return player
@@ -365,6 +369,22 @@ static func hatchery_from_dict(d: Dictionary) -> HatcheryState:
 		if Hatchery.is_valid_type(type) and not h.rented_incubators.has(type):
 			h.rented_incubators.append(type)
 	return h
+
+
+# --- Economia ---
+
+static func _economy_to_dict(e: EconomyState) -> Dictionary:
+	if e == null:
+		return {"coins": BalanceConfig.current().starting_coins, "allowance_notice": 0}
+	return {"coins": e.coins, "allowance_notice": e.allowance_notice}
+
+
+## Valor de tipo errado cai no padrão e negativo vira 0.
+static func _economy_from(d: Dictionary) -> EconomyState:
+	var e := EconomyState.new()
+	e.coins = maxi(0, _int(d.get("coins"), BalanceConfig.current().starting_coins))
+	e.allowance_notice = maxi(0, _int(d.get("allowance_notice"), 0))
+	return e
 
 
 # --- Partes ---

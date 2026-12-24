@@ -360,3 +360,17 @@ func test_seventh_quota_dot_is_drawn_inside_panel_width() -> void:
 	## Cada bolinha cabe sem tocar a vizinha.
 	var gap := CalendarStrip.quota_dot_center(1).x - CalendarStrip.quota_dot_center(0).x
 	assert_float(gap).is_greater_equal(CalendarStrip.QUOTA_DOT_RADIUS * 2.0)
+
+
+## Story 4.9: a faixa mostra o saldo real e segue o coins_changed.
+func test_coins_show_the_balance_and_follow_changes() -> void:
+	var data := PlayerData.new()
+	Economy.ensure_state(data).coins = 42
+	GameState.player = data
+	var strip: CalendarStrip = auto_free(CalendarStrip.new())
+	add_child(strip)
+	assert_str(strip.coins_label().text).is_equal("Moedas: 42")
+	Economy.add_coins(8)
+	assert_str(strip.coins_label().text).is_equal("Moedas: 50")
+	GameEvents.period_changed.emit(2, P.TARDE)
+	assert_str(strip.coins_label().text).is_equal("Moedas: 50")

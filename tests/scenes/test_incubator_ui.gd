@@ -83,7 +83,7 @@ func test_rent_then_place_in_the_right_incubator() -> void:
 	assert_bool(ui.is_choosing_incubator()).is_true()
 	var rows: Array = ui.rows()
 	assert_int(rows.size()).is_equal(11)
-	assert_str(rows[T.BESTAS].text).is_equal("Bestas — Alugar")
+	assert_str(rows[T.BESTAS].text).is_equal("Bestas — Alugar (50 moedas)")
 	assert_object(_focus()).is_same(rows[T.BESTAS])
 	rows[T.BESTAS].pressed.emit()
 	assert_array(data.hatchery.rented_incubators).is_equal([T.BESTAS])
@@ -519,3 +519,22 @@ func test_null_calendar_does_not_block_hatching() -> void:
 	data.calendar = null
 	ui.rows()[0].pressed.emit()
 	assert_bool(ui.is_naming()).is_true()
+
+
+## Story 4.9: o aluguel cobra, e sem moedas a recusa diz quantas faltam.
+func test_renting_charges_and_refuses_without_coins() -> void:
+	var previous_locale := TranslationServer.get_locale()
+	TranslationServer.set_locale("pt_BR")
+	_give(&"lobo_negro_do_mar")
+	Economy.ensure_state(data).coins = 30
+	ui.open(data)
+	ui.rows()[0].pressed.emit()
+	ui.rows()[T.BESTAS].pressed.emit()
+	assert_str(ui.message_text()).is_equal("Moedas insuficientes: faltam 20.")
+	assert_array(data.hatchery.rented_incubators).is_empty()
+	assert_int(data.economy.coins).is_equal(30)
+	data.economy.coins = 80
+	ui.rows()[T.BESTAS].pressed.emit()
+	assert_array(data.hatchery.rented_incubators).is_equal([T.BESTAS])
+	assert_int(data.economy.coins).is_equal(30)
+	TranslationServer.set_locale(previous_locale)

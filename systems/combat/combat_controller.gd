@@ -520,11 +520,17 @@ func _resolve_student_item(stack: ItemStackData) -> bool:
 	if healing_item == null:
 		Log.warn("combat", "Item do aluno recusado: nao e' item de cura")
 		return false
+	var restoring := ItemUse.restores_resource(healing_item)
+	if restoring and _refuse_useless_item(healing_item, ally):
+		return false
 	var magnitude := healing_item.effect.magnitude
 	if healing_item.effect.uses_dice:
 		magnitude = Dice.roll(healing_item.effect.magnitude)
 	_say(tr("COMBAT.STUDENT.LOG_ITEM").format({"student": state.student.student_name, "item": healing_item.item_name, "target": ally.creature.creature_name}))
-	effects.apply_effect(state.student.student_name, healing_item.item_name, healing_item.effect.effect_type, magnitude, ally, -1)
+	if restoring:
+		_restore_with_item(state.student.student_name, healing_item, ally, magnitude)
+	else:
+		effects.apply_effect(state.student.student_name, healing_item.item_name, healing_item.effect.effect_type, magnitude, ally, -1)
 	stack.quantity -= 1
 	events.item_consumed.emit(stack)
 	state.player_bonus_actions_remaining -= 1
@@ -1287,6 +1293,22 @@ func _knock_unit_out_of(unit: CombatUnit, from_pos: Vector2i, fall_dir: Vector2i
 
 # --- Bolsa (ações bônus; não encerram o turno) ---
 
+## Item de Vigor ou Energia que não recuperaria nada (cheio ou sem reserva): avisa
+## no log e devolve true, para não gastar item nem ação.
+func _refuse_useless_item(item: HealingItemData, unit: CombatUnit) -> bool:
+	if ItemUse.target_error(item, unit.creature) == &"":
+		return false
+	_say(tr("COMBAT.ITEM.LOG_NOTHING").format({"item": item.item_name, "target": unit.creature.creature_name}))
+	return true
+
+
+func _restore_with_item(user_name: String, item: HealingItemData, unit: CombatUnit, amount: int) -> void:
+	var healed := ItemUse.restore(unit.creature, item.target, amount)
+	var key := "COMBAT.ITEM.LOG_VIGOR" if item.target == HealingItemData.Target.VIGOR else "COMBAT.ITEM.LOG_ENERGY"
+	_say(tr(key).format({"user": user_name, "item": item.item_name, "amount": healed, "target": unit.creature.creature_name}))
+	_changed()
+
+
 func _handle_use_item(cmd: Dictionary) -> void:
 	var unit := state.current_unit
 	var stack: ItemStackData = cmd.get("item")
@@ -1297,10 +1319,18 @@ func _handle_use_item(cmd: Dictionary) -> void:
 	if healing_item == null:
 		Log.warn("combat", "Item recusado: nao e' item de cura")
 		return
+	var restoring := ItemUse.restores_resource(healing_item)
+	if restoring and _refuse_useless_item(healing_item, unit):
+		## A bolsa já fechou quando o pedido chega: a recusa vai para o log.
+		_changed()
+		return
 	var magnitude := healing_item.effect.magnitude
 	if healing_item.effect.uses_dice:
 		magnitude = Dice.roll(healing_item.effect.magnitude)
-	effects.apply_effect(unit.creature.creature_name, healing_item.item_name, healing_item.effect.effect_type, magnitude, unit, -1)
+	if restoring:
+		_restore_with_item(unit.creature.creature_name, healing_item, unit, magnitude)
+	else:
+		effects.apply_effect(unit.creature.creature_name, healing_item.item_name, healing_item.effect.effect_type, magnitude, unit, -1)
 	stack.quantity -= 1
 	events.item_consumed.emit(stack)
 	state.player_bonus_actions_remaining -= 1

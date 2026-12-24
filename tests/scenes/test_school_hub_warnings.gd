@@ -618,3 +618,49 @@ func test_detention_announcement_on_the_day_after_the_tenth_warning_says_ten_day
 	var dialogs := _open_dialogs()
 	assert_int(dialogs.size()).is_equal(1)
 	assert_str(dialogs[0].text()).contains("Pelos próximos 10 dias")
+
+
+# --- Loja e mesada (Story 4.9) ---
+
+func test_shop_place_opens_the_shop_and_blocks_other_places() -> void:
+	var hub := _hub()
+	await _frames(2)
+	hub._on_place_open_requested(&"shop")
+	assert_bool(hub.shop_ui.is_open()).is_true()
+	assert_bool(hub._station_ui_open()).is_true()
+	assert_bool(hub._can_open_place()).is_false()
+	assert_array(_open_dialogs()).is_empty()
+	hub.shop_ui.close()
+	assert_bool(hub._can_open_place()).is_true()
+
+
+func test_allowance_notice_shows_once_before_the_beat() -> void:
+	var beats: Array[StoryBeatData] = [_beat()]
+	StoryDirector.beats_override = beats
+	_player.calendar.pending_beats.assign([&"a_primeiro"])
+	Economy.pay_allowance(_player)
+	_hub()
+	await _frames(2)
+	var dialogs := _open_dialogs()
+	assert_int(dialogs.size()).is_equal(1)
+	assert_str(dialogs[0].text()).is_equal("A mesada do mês chegou: 200 moedas.")
+	dialogs[0].buttons()[0].pressed.emit()
+	assert_int(_player.economy.allowance_notice).is_equal(0)
+	await _frames(2)
+	dialogs = _open_dialogs()
+	assert_int(dialogs.size()).is_equal(1)
+	assert_str(dialogs[0].buttons()[0].text).is_equal("Continuar")
+
+
+func test_allowance_notice_after_the_new_warnings() -> void:
+	_player.calendar.warnings = 1
+	Economy.pay_allowance(_player)
+	_hub()
+	await _frames(2)
+	assert_str(_open_dialogs()[0].text()).is_equal("Faltei a uma aula. Advertências: 1 de 10.")
+	_open_dialogs()[0].buttons()[0].pressed.emit()
+	await _frames(2)
+	assert_str(_open_dialogs()[0].text()).is_equal("A mesada do mês chegou: 200 moedas.")
+	_open_dialogs()[0].buttons()[0].pressed.emit()
+	await _frames(2)
+	assert_array(_open_dialogs()).is_empty()

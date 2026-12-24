@@ -369,3 +369,44 @@ func test_undo_returns_to_turn_start_and_restores_movement() -> void:
 	assert_int(state.movement_used_this_turn).is_equal(0)
 	controller.submit(_cmd(&"move", {"cell": Vector2i(0, 3)}))
 	assert_object(player.grid_pos).is_equal(Vector2i(0, 3))
+
+
+# --- Itens de Vigor e Energia (Story 4.9) ---
+
+func _restorer(target: HealingItemData.Target, qty: int) -> ItemStackData:
+	var stack := _potion(qty)
+	(stack.item as HealingItemData).target = target
+	return stack
+
+
+func test_vigor_item_restores_vigor_in_combat() -> void:
+	state.player_bonus_actions_remaining = 3
+	player.creature.vida = Stat.new(30, 20)
+	player.creature.vigor = Stat.new(10, 2)
+	var stack := _restorer(HealingItemData.Target.VIGOR, 2)
+	controller.submit(_cmd(&"use_item", {"item": stack}))
+	assert_int(player.creature.vigor.current_value).is_equal(7)
+	assert_int(player.creature.vida.current_value).is_equal(20)
+	assert_int(stack.quantity).is_equal(1)
+	assert_int(state.player_bonus_actions_remaining).is_equal(2)
+	assert_bool(lines.any(func(l: String) -> bool: return l.ends_with("recupera 5 de vigor."))).is_true()
+
+
+func test_energy_item_restores_used_pools_in_combat() -> void:
+	state.player_bonus_actions_remaining = 3
+	player.creature.energia.mana = Stat.new(10, 1)
+	var stack := _restorer(HealingItemData.Target.ENERGIA, 1)
+	controller.submit(_cmd(&"use_item", {"item": stack}))
+	assert_int(player.creature.energia.mana.current_value).is_equal(6)
+	assert_int(stack.quantity).is_equal(0)
+	assert_bool(lines.any(func(l: String) -> bool: return l.ends_with("recupera 5 de energia."))).is_true()
+
+
+func test_useless_resource_item_spends_nothing() -> void:
+	state.player_bonus_actions_remaining = 3
+	for target in [HealingItemData.Target.VIGOR, HealingItemData.Target.ENERGIA]:
+		var stack := _restorer(target, 1)
+		controller.submit(_cmd(&"use_item", {"item": stack}))
+		assert_int(stack.quantity).is_equal(1)
+	assert_int(state.player_bonus_actions_remaining).is_equal(3)
+	assert_object(state.current_unit).is_same(player)

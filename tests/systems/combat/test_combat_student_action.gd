@@ -494,3 +494,37 @@ func test_target_must_be_a_living_enemy() -> void:
 	controller.submit(_attack_cmd(player))
 	assert_bool(_action_ready()).is_true()
 	assert_int(player.creature.vida.current_value).is_equal(20)
+
+
+# --- item de Vigor e Energia (Story 4.9) ---
+
+func _restore_stack(target: HealingItemData.Target) -> ItemStackData:
+	var stack := _heal_stack(6)
+	(stack.item as HealingItemData).target = target
+	return stack
+
+
+func test_student_vigor_and_energy_items_restore_the_field_creature() -> void:
+	player.creature.vigor = Stat.new(20, 1)
+	var stack := _restore_stack(HealingItemData.Target.VIGOR)
+	controller.submit(CombatController.student_command(SIDE, CombatController.STUDENT_ITEM, {"item": stack}))
+	assert_int(player.creature.vigor.current_value).is_equal(7)
+	assert_int(stack.quantity).is_equal(1)
+	assert_bool(_logged("recupera 6 de vigor.")).is_true()
+
+
+func test_student_energy_item() -> void:
+	player.creature.energia.ki = Stat.new(20, 1)
+	var stack := _restore_stack(HealingItemData.Target.ENERGIA)
+	controller.submit(CombatController.student_command(SIDE, CombatController.STUDENT_ITEM, {"item": stack}))
+	assert_int(player.creature.energia.ki.current_value).is_equal(7)
+	assert_bool(_logged("recupera 6 de energia.")).is_true()
+
+
+func test_student_useless_item_spends_neither_item_nor_action() -> void:
+	player.creature.vigor = Stat.new(10)
+	var stack := _restore_stack(HealingItemData.Target.VIGOR)
+	controller.submit(CombatController.student_command(SIDE, CombatController.STUDENT_ITEM, {"item": stack}))
+	assert_int(stack.quantity).is_equal(2)
+	assert_int(state.player_bonus_actions_remaining).is_equal(BalanceConfig.current().bonus_actions_per_combat)
+	assert_bool(_action_ready()).is_true()

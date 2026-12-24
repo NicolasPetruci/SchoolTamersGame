@@ -40,6 +40,29 @@ student_attribute_die = 4
 student_max_level = 15
 incubator_rent_cost = 50
 adornment_price = 30
+starting_coins = 200
+monthly_allowance = 200
+shop_prices = {
+&"sanduiche": 8,
+&"prato_do_dia": 18,
+&"suco_de_frutas": 8,
+&"cha_gelado": 18,
+&"pocao_pequena": 20,
+&"pocao_de_vigor": 20,
+&"pocao_de_energia": 25,
+&"mapa_vila_allegria": 10
+}
+shop_categories = {
+&"sanduiche": &"food",
+&"prato_do_dia": &"food",
+&"suco_de_frutas": &"drinks",
+&"cha_gelado": &"drinks",
+&"pocao_pequena": &"potions",
+&"pocao_de_vigor": &"potions",
+&"pocao_de_energia": &"potions",
+&"mapa_vila_allegria": &"maps"
+}
+shop_adornments = Array[StringName]([&"amuleto_draconico", &"entalhe_de_bestas", &"ninho_de_palha_de_golens", &"pena_espiritual"])
 species_class_synergy = {
 &"dragao_do_fim_filhote": {
 &"curandeiro": 0,
