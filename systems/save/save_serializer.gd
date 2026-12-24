@@ -47,6 +47,7 @@ static func player_to_dict(player: PlayerData) -> Dictionary:
 		"nests_taken": _nests_to_dict(player.nests_taken),
 		"friendship": _friendship_to_dict(player.friendship),
 		"quests": _quests_to_dict(player.quests),
+		"trials": _trials_to_dict(player.trials),
 	}
 	if player.student != null:
 		d["student"] = student_to_dict(player.student)
@@ -148,6 +149,9 @@ static func player_from_dict(d: Dictionary) -> PlayerData:
 	## Chave opcional (Story 6.4): save sem ela abre sem missões. Também não sobe a
 	## versão do save.
 	player.quests = _quests_from(_dict(d.get("quests")), calendar)
+	## Chave opcional (Story 7.2): save sem ela abre com 0 pontos e nenhuma
+	## maestria. Também não sobe a versão do save.
+	player.trials = _trials_from(_dict(d.get("trials")))
 	player.hatchery = hatchery_from_dict(_dict(d.get("hatchery")))
 	Hatchery.ensure_state(player)
 	return player
@@ -340,6 +344,27 @@ static func _quests_from(d: Dictionary, calendar: CalendarState) -> Dictionary:
 				entry.state = QuestState.State.AVAILABLE
 		quests[id] = entry
 	return quests
+
+
+# --- Provações ---
+
+static func _trials_to_dict(state: TrialState) -> Dictionary:
+	if state == null:
+		state = TrialState.new()
+	return {"points": state.points, "mastered": _ids_to_strings(state.mastered)}
+
+
+## Pontos negativos ou de outro tipo viram 0; Provação que saiu do conteúdo ou
+## repetida sai.
+static func _trials_from(d: Dictionary) -> TrialState:
+	var state := TrialState.new()
+	state.points = maxi(0, _int(d.get("points"), 0))
+	var known: Array = ContentDB.trials().map(func(trial: Resource) -> StringName: return trial.id)
+	for value: Variant in _array(d.get("mastered")):
+		var id := _id(value)
+		if known.has(id) and not state.mastered.has(id):
+			state.mastered.append(id)
+	return state
 
 
 # --- Criatura ---

@@ -27,3 +27,5 @@ extends Resource
 @export var friendship: FriendshipState = FriendshipState.new()
 ## Missões (Story 6.4): id -> QuestState. Missão fora daqui está disponível.
 @export var quests: Dictionary = {}
+## Pontos e maestrias das Provações (Story 7.2). Save antigo abre zerado.
+@export var trials: TrialState = TrialState.new()

@@ -112,9 +112,15 @@ func _build() -> void:
 	scroll.add_child(_log_label)
 
 
+## Distância do popup ao topo (fora do combate ele sobe, para não cobrir o
+## diálogo).
+func set_top(top: float) -> void:
+	_popup.offset_top = top
+
+
 ## Mostra uma rolagem: o d20 (os dois no teste oposto), a conta e a cor do
 ## natural. Guarda o texto no log.
-func show_roll(roll: Dictionary) -> void:
+func show_roll(roll: Dictionary, seconds: float = SHOW_SECONDS) -> void:
 	var text := RollText.format(roll)
 	RollText.push_history(history, text)
 	_log_label.text = "\n".join(history)
@@ -135,7 +141,7 @@ func show_roll(roll: Dictionary) -> void:
 	if _tween != null and _tween.is_valid():
 		_tween.kill()
 	_tween = create_tween()
-	_tween.tween_interval(SHOW_SECONDS)
+	_tween.tween_interval(seconds)
 	_tween.tween_property(_popup, "modulate:a", 0.0, FADE_SECONDS)
 	_tween.tween_callback(_on_faded)
 
