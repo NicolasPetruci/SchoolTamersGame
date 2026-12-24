@@ -1046,3 +1046,28 @@ func test_skip_warning_text_for_normal_multiple_seize_and_mandatory() -> void:
 	mandatory.mandatory = true
 	assert_str(LessonFlow.skip_warning_text(calendar, [mandatory] as Array[ScheduledLesson])).is_equal(
 			"Vou perder a aula obrigatória de Alquimia. Minha punição aumenta 1 dia.")
+
+
+## Story 7.2: a compra de skill entra por último nas Salas e não gasta período.
+func test_classrooms_offers_the_points_only_after_a_record() -> void:
+	_grid([_lesson(_player.calendar.day, _player.calendar.period, &"historia")])
+	var hub := _hub()
+	_player.trials.points = 15
+	var period := _player.calendar.period
+	hub._on_place_open_requested(&"classrooms")
+	var dialog: ChoiceDialog = null
+	for child in hub._lesson_flow.get_children():
+		if child is ChoiceDialog and not child.is_queued_for_deletion():
+			dialog = child
+	assert_array(dialog.buttons().map(func(b: Button) -> String: return b.text)) \
+			.is_equal(["Assistir à aula", "Cancelar", "Pontos de Provação (15)"])
+	dialog.buttons()[2].pressed.emit()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_bool(hub._lesson_flow.is_busy()).is_true()
+	assert_bool(hub._can_open_place()).is_false()
+	assert_bool(hub._lesson_flow.skill_shop.is_open()).is_true()
+	hub._lesson_flow.skill_shop.close()
+	assert_bool(hub._lesson_flow.is_busy()).is_false()
+	assert_int(_player.calendar.period).is_equal(period)
+	assert_int(_player.calendar.lessons[0].status).is_equal(ScheduledLesson.Status.PENDENTE)

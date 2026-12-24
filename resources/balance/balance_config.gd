@@ -122,6 +122,12 @@ const SYNERGY_MAX := 3
 ## Preço de resgate de uma criatura confiscada, em pontos de Provação (Story 7.2).
 @export var seized_creature_trial_points: int = 10
 
+@export_group("Provação")
+## Dado dos pontos de Provação ganhos na maestria (1dN; FR58).
+@export var trial_mastery_die: int = 20
+## Preço de uma skill comprada com pontos de Provação (FR58).
+@export var skill_unlock_trial_points: int = 15
+
 @export_group("Ovos")
 ## Aluguel de uma incubadora (FR28; [ASSUMPTION] de valor), cobrado ao alugar
 ## (Story 4.9, `Hatchery.rent_paid`).

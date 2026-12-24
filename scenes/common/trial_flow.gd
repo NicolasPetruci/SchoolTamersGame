@@ -1,11 +1,13 @@
 extends Node
 ## A Provação no mapa (Story 7.1): a escolha ao falar com o xamã, a confirmação
-## com as regras, o banner, a luta e a fala dele na volta. É filho do
+## com as regras, o banner, a luta, a fala dele na volta e a rolagem dos pontos
+## da maestria (7.2). É filho do
 ## NpcTalkFlow, que segura o mapa até `done`. A regra é do TrialService.
 
 const OverworldUiScript := preload("res://scenes/common/overworld_ui.gd")
 const TrainingFightScript := preload("res://scenes/common/training_fight.gd")
 const BannerScript := preload("res://scenes/common/diagonal_banner.gd")
+const DicePopupScript := preload("res://scenes/combat/dice_popup.gd")
 const TrialServiceScript := preload("res://systems/trials/trial_service.gd")
 const TrialScript := preload("res://resources/trial/trial_data.gd")
 
@@ -18,6 +20,15 @@ var _converse := Callable()
 var _done := Callable()
 ## O banner da luta que começou (para os testes).
 var banner: BannerScript
+## A rolagem dos pontos da última maestria; some sozinha (para os testes).
+var roll_popup: DicePopupScript
+## O time do xamã na luta em curso, para conferir a maestria.
+var _enemies: Array[CreatureData] = []
+
+## A rolagem dos pontos fica mais tempo que uma do combate, e no alto, sem cobrir
+## a fala do xamã.
+const ROLL_SECONDS := 3.0
+const ROLL_TOP := 8
 
 
 func setup(host: Node) -> void:
@@ -67,6 +78,7 @@ func _start() -> void:
 	if enemies.is_empty():
 		_done.call()
 		return
+	_enemies = enemies
 	## Antes da luta: o inimigo pode agir primeiro e acabá-la dentro do start.
 	banner = BannerScript.new()
 	add_child(banner)
@@ -80,9 +92,29 @@ func _configure_fight(combat: CanvasLayer) -> void:
 	combat.grants_creature_xp = true
 
 
+## A maestria entra no estado antes da animação: fechar o jogo no meio dela não
+## perde nem repete os pontos.
 func _on_fight_ended(won: bool) -> void:
-	OverworldUiScript.open_choice(_host, _spoken(TrialServiceScript.result_key(_trial, won)),
-			[tr("COMMON.OK")], _on_result_chosen)
+	var rolled := 0
+	if won:
+		rolled = TrialServiceScript.claim_mastery(GameState.player, _trial, _enemies)
+	_enemies = [] as Array[CreatureData]
+	var text := _spoken(TrialServiceScript.result_key(_trial, won))
+	if rolled > 0:
+		text += "\n\n" + tr("TRIAL.MASTERY").format({"roll": rolled, "total": TrialPoints.balance(GameState.player)})
+		_show_roll(rolled)
+	OverworldUiScript.open_choice(_host, text, [tr("COMMON.OK")], _on_result_chosen)
+
+
+## O mesmo dado do combate, sem o log de rolagens.
+func _show_roll(rolled: int) -> void:
+	roll_popup = DicePopupScript.new()
+	add_child(roll_popup)
+	var student := GameState.player.student
+	roll_popup.set_top(ROLL_TOP)
+	roll_popup.show_roll({"kind": &"trial_points", "natural": rolled,
+			"actor_name": student.student_name if student != null else GameState.player.player_name}, ROLL_SECONDS)
+	roll_popup.release()
 
 
 func _on_result_chosen(_index: int) -> void:

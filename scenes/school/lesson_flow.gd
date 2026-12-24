@@ -17,12 +17,15 @@ const LevelUpUiScript := preload("res://scenes/student/student_level_up_ui.gd")
 const OverworldUiScript := preload("res://scenes/common/overworld_ui.gd")
 const TrainingFightScript := preload("res://scenes/common/training_fight.gd")
 const WarningServiceScript := preload("res://systems/calendar/warning_service.gd")
+const TrialShopScript := preload("res://scenes/trials/trial_shop_ui.gd")
 
 ## Preparo do hub para uma luta por cima dele e a volta; vazios = nada a fazer.
 var enter_combat := Callable()
 var exit_combat := Callable()
 
 var _busy := false
+## A tela de gastar pontos nas salas (Story 7.2); nula fechada.
+var skill_shop: TrialShopScript
 ## Depois da tela de pontos, o período passa (aula) ou não (chegada com pontos).
 var _spend_after_level_up := false
 
@@ -125,7 +128,9 @@ func is_busy() -> bool:
 	return _busy
 
 
-## As Salas: a lista da semana, com "Assistir" quando há aula agora.
+## As Salas: a lista da semana, com "Assistir" quando há aula agora e, depois da
+## primeira maestria, a compra de skill com pontos de Provação (no fim, para não
+## ficar no caminho de quem veio para a aula).
 func open_classrooms() -> void:
 	if _busy or GameState.player == null:
 		return
@@ -134,7 +139,12 @@ func open_classrooms() -> void:
 	var options: Array[String] = [tr("COMMON.OK")]
 	if current != null:
 		options = [tr("CLASSROOMS.ATTEND"), tr("COMMON.CANCEL")]
-	OverworldUiScript.open_choice(self, classrooms_text(calendar), options, _on_classrooms_dialog_chosen.bind(current))
+	var points_index := -2
+	if GameState.player.student != null and TrialPoints.has_record(GameState.player):
+		points_index = options.size()
+		options.append(tr("TRIAL.BUTTON.POINTS").format({"n": TrialPoints.balance(GameState.player)}))
+	OverworldUiScript.open_choice(self, classrooms_text(calendar), options,
+			_on_classrooms_dialog_chosen.bind(current, points_index))
 
 
 ## Começa a aula. Recusa se há outro fluxo, se a aula é nula ou já passou.
@@ -202,9 +212,28 @@ func start_event(scheduled: ScheduledEvent) -> void:
 
 # --- Aula ---
 
-func _on_classrooms_dialog_chosen(index: int, current: ScheduledLesson) -> void:
-	if current != null and index == 0:
+func _on_classrooms_dialog_chosen(index: int, current: ScheduledLesson, points_index: int) -> void:
+	if index == points_index:
+		_open_skill_shop.call_deferred()
+	elif current != null and index == 0:
 		start_lesson.call_deferred(current)
+
+
+## Comprar skill não gasta período nem conta como aula.
+func _open_skill_shop() -> void:
+	if _busy or GameState.player == null:
+		return
+	_busy = true
+	skill_shop = TrialShopScript.new()
+	add_child(skill_shop)
+	skill_shop.closed.connect(_on_skill_shop_closed)
+	skill_shop.open_for(GameState.player, TrialShopScript.Mode.SKILLS)
+
+
+func _on_skill_shop_closed() -> void:
+	skill_shop.queue_free()
+	skill_shop = null
+	_end()
 
 
 func _on_quiz_finished(correct: int, scheduled: ScheduledLesson) -> void:

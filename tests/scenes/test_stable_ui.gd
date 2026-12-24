@@ -336,12 +336,11 @@ func test_empty_team_with_seized_creatures_says_they_are_with_the_school() -> vo
 		"As criaturas estão com a escola.",
 		"Guardadas (0)",
 		"Nenhuma criatura guardada.",
-		"Confiscadas: 1 (10 pontos de Provação cada)",
 	])
-	assert_int(ui.rows().size()).is_equal(0)
+	assert_array(_texts(ui.rows())).is_equal(["Resgatar confiscadas (1): 10 pontos cada, tenho 0"])
 
 
-func test_seized_label_counts_them_and_has_no_button() -> void:
+func test_seized_line_counts_them_and_is_a_button() -> void:
 	_team(["Breu"])
 	_seized(["Maré", "Pedra"])
 	ui.open(data)
@@ -349,9 +348,10 @@ func test_seized_label_counts_them_and_has_no_button() -> void:
 		"Time (1/3)",
 		"Guardadas (0)",
 		"Nenhuma criatura guardada.",
-		"Confiscadas: 2 (10 pontos de Provação cada)",
 	])
-	assert_int(ui.rows().size()).is_equal(1)
+	assert_int(ui.rows().size()).is_equal(2)
+	assert_object(ui.rows()[1]).is_same(ui.ransom_button())
+	assert_str(ui.ransom_button().text).is_equal("Resgatar confiscadas (2): 10 pontos cada, tenho 0")
 
 
 ## Time e estábulo vazios: a tela abre, o foco vai para Fechar e Esc fecha.
@@ -365,8 +365,33 @@ func test_empty_team_and_stable_open_focus_close_and_escape() -> void:
 	assert_bool(ui.is_open()).is_false()
 
 
-func test_empty_team_and_stable_with_seized_keep_the_focus_on_close() -> void:
+func test_seized_only_focuses_the_ransom_line_and_the_shop_gives_back_focus() -> void:
 	_seized(["Breu"])
+	data.trials.points = 10
+	ui.open(data)
+	assert_object(_focus()).is_same(ui.ransom_button())
+	ui.ransom_button().pressed.emit()
+	assert_bool(ui.shop().is_open()).is_true()
+	_escape()
+	await await_idle_frame()
+	assert_bool(ui.shop().is_open()).is_false()
+	assert_bool(ui.is_open()).is_true()
+	assert_object(_focus()).is_same(ui.ransom_button())
+	ui.ransom_button().pressed.emit()
+	ui.shop().pick(0)
+	ui.shop().confirm()
+	ui.shop().close()
+	assert_array(_names(data.inventory.tamed_creatures)).is_equal(["Breu"])
+	assert_array(ui.section_texts()).is_equal(["Time (1/3)", "Guardadas (0)", "Nenhuma criatura guardada."])
+	assert_object(ui.ransom_button()).is_null()
+	assert_object(_focus()).is_same(ui.rows()[0])
+
+
+func test_during_the_punishment_the_seized_line_is_only_a_label() -> void:
+	_seized(["Breu"])
+	data.calendar.detention_until = data.calendar.day + 3
 	ui.open(data)
 	assert_array(ui.rows()).is_empty()
+	assert_object(ui.ransom_button()).is_null()
+	assert_array(ui.section_texts()).contains(["Confiscadas: 1 (10 pontos de Provação cada)"])
 	assert_object(_focus()).is_same(ui.back_button())

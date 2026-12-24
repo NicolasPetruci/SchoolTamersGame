@@ -146,3 +146,51 @@ func test_each_outcome_has_the_shaman_line_and_frees_the_map() -> void:
 		await _press(region, 0)
 		assert_bool(region._talk_flow.is_busy()).is_false()
 		region.free()
+
+
+func _fell_the_shaman_team(combat: CanvasLayer) -> void:
+	for unit: CombatUnit in combat.state.units:
+		if unit.team == CombatState.TEAM_ENEMY:
+			unit.creature.vida.current_value = 0
+
+
+func test_mastery_gives_the_points_shows_the_die_and_ends_the_offer() -> void:
+	var region := _region()
+	var combat := await _enter_the_trial(region)
+	_fell_the_shaman_team(combat)
+	combat.outcome = CombatScript.Outcome.VITORIA
+	combat.finished.emit(true)
+	await _frames(4)
+	var rolled := _player.trials.points
+	assert_int(rolled).is_between(1, 20)
+	assert_array(_player.trials.mastered).is_equal([&"vila_allegria"])
+	assert_str(_dialog(region).text()).contains(tr(Service.trial_of(TOBIAS).won_key)) \
+			.contains("Maestria! Rolei %d no d20. Pontos de Provação: %d." % [rolled, rolled])
+	var popup: CanvasLayer = region._talk_flow.trial_flow.roll_popup
+	assert_bool(is_instance_valid(popup)).is_true()
+	assert_int(popup.history.size()).is_equal(1)
+	assert_str(popup.history[0]).is_equal("Lia: maestria! Pontos de Provação ganhos: %d." % rolled)
+	await _press(region, 0)
+	assert_bool(region._talk_flow.is_busy()).is_false()
+	await _talk(region)
+	var dialog := _dialog(region)
+	if dialog != null:
+		assert_array(_labels(dialog)).not_contains(["Provação"])
+
+
+func test_no_mastery_without_victory_or_with_a_shaman_creature_standing() -> void:
+	for case: Array in [[CombatScript.Outcome.FUGA, true], [CombatScript.Outcome.DERROTA, true],
+			[CombatScript.Outcome.VITORIA, false]]:
+		var region := _region()
+		var combat := await _enter_the_trial(region)
+		if case[1]:
+			_fell_the_shaman_team(combat)
+		combat.outcome = case[0]
+		combat.finished.emit(case[0] == CombatScript.Outcome.VITORIA)
+		await _frames(4)
+		assert_int(_player.trials.points).is_equal(0)
+		assert_array(_player.trials.mastered).is_empty()
+		assert_str(_dialog(region).text()).not_contains("Maestria")
+		assert_object(region._talk_flow.trial_flow.roll_popup).is_null()
+		await _press(region, 0)
+		region.free()

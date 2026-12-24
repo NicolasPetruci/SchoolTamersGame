@@ -31,7 +31,7 @@ static func ensure_schedule(data: PlayerData, rng: RandomNumberGenerator = null)
 		Log.info("calendar", "Grade da punição, semana %d: %s" % [week, _describe(calendar.lessons)])
 		return true
 	var blocked := StoryDirector.blocked_slots(data)
-	var lessons := ScheduleGenerator.generate(calendar, ContentDB.lessons(), _teachable_skills(data.student), blocked, rng)
+	var lessons := ScheduleGenerator.generate(calendar, ContentDB.lessons(), teachable_skills(data.student), blocked, rng)
 	calendar.lessons = lessons
 	calendar.schedule_week = week
 	calendar.week_event = ScheduleGenerator.pick_event(calendar, lessons, ContentDB.school_events(), blocked, BalanceConfig.current().school_event_lesson_chance, rng)
@@ -214,7 +214,7 @@ static func decline_event(scheduled: ScheduledEvent) -> void:
 
 ## Skills que alguma disciplina ensina e o aluno ainda não conhece. Sem aluno, ou
 ## com o repertório cheio, nenhuma.
-static func _teachable_skills(student: StudentData) -> Array[StringName]:
+static func teachable_skills(student: StudentData) -> Array[StringName]:
 	var result: Array[StringName] = []
 	if student == null or student.known_skills.size() >= StudentData.MAX_KNOWN_SKILLS:
 		return result

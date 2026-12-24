@@ -25,6 +25,9 @@ static func format(roll: Dictionary) -> String:
 			elif CombatRules.is_fumble(natural):
 				key = "ROLL.INITIATIVE_1"
 			return _t(key).format({"actor": actor, "expr": expr, "total": total})
+		&"trial_points":
+			## Story 7.2: a maestria da Provação, rolada no mapa.
+			return _t("ROLL.TRIAL_POINTS").format({"actor": actor, "natural": natural})
 		&"egg_drop":
 			## Story 5.3: a conta não diz o sexo de ninguém.
 			var egg_key := "ROLL.EGG_DROP" if outcome == &"egg" else "ROLL.EGG_NONE"

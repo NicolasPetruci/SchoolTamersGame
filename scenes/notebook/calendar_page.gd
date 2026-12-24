@@ -8,7 +8,7 @@ extends Control
 ##   da fonte e a altura das linhas saem desses retângulos, com piso, para caber em 640x360.
 ## O Control em si não ocupa nada nem pega mouse: o clique direito chega ao fundo do Caderno.
 ## Esquerda: semana e dia, grade 7x3 (Seg a Dom por Manhã, Tarde, Noite) e o resumo (cota,
-## advertências, punição e a região que fecha, Story 5.7). Direita: o último dia da
+## advertências, punição, a região que fecha, Story 5.7, e os pontos de Provação, 7.2). Direita: o último dia da
 ## região (na semana dele), as aulas da semana em ordem, o evento e os beats já
 ## disparados. Beats futuros ficam em segredo (decisão do Project Lead). Sem estado novo.
 ## Story 6.4: a missão aceita (ou recusada) a 7 dias ou menos de expirar ganha uma
@@ -57,6 +57,7 @@ var _quota: Label
 var _warnings: Label
 var _detention: Label
 var _region: Label
+var _trial_points: Label
 var _list_rows: Array[Label] = []
 var _row_texts: Array[String] = []
 var _cell_font_size := MAX_FONT_SIZE
@@ -125,7 +126,9 @@ func _init() -> void:
 	_detention.name = "Detention"
 	_region = _make_label(COLOR_INK, MAX_FONT_SIZE)
 	_region.name = "Region"
-	for label in [_quota, _warnings, _detention, _region]:
+	_trial_points = _make_label(COLOR_INK, MAX_FONT_SIZE)
+	_trial_points.name = "TrialPoints"
+	for label in [_quota, _warnings, _detention, _region, _trial_points]:
 		_left.add_child(label)
 
 
@@ -199,6 +202,11 @@ func detention_line() -> String:
 ## Os dias que faltam para a região fechar, ou que ela fechou; vazio antes da janela.
 func region_line() -> String:
 	return _region.text
+
+
+## O saldo de pontos de Provação (Story 7.2); vazio antes da primeira maestria.
+func trial_points_line() -> String:
+	return _trial_points.text
 
 
 ## As linhas da página direita, de cima para baixo (inclui os títulos das seções).
@@ -324,6 +332,9 @@ func _apply() -> void:
 	_detention.visible = days_left > 0
 	_region.text = _region_text(calendar.day)
 	_region.visible = not _region.text.is_empty()
+	_trial_points.text = TranslationServer.translate("CALENDAR_PAGE.TRIAL_POINTS").format({
+		"points": TrialPoints.balance(_data)}) if TrialPoints.has_record(_data) else ""
+	_trial_points.visible = not _trial_points.text.is_empty()
 
 	_build_right_rows(calendar, first_day, week, beats, event_here, expiring)
 	_place()
@@ -474,6 +485,8 @@ func _place() -> void:
 		summary.append(_detention)
 	if _region.visible:
 		summary.append(_region)
+	if _trial_points.visible:
+		summary.append(_trial_points)
 
 	var fs := MAX_FONT_SIZE
 	var cfs := MAX_FONT_SIZE

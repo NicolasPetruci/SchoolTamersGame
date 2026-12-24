@@ -12,6 +12,9 @@ extends CanvasLayer
 
 enum Step { LIST, CREATURE }
 
+## Resgate das confiscadas com pontos de Provação (Story 7.2), por cima desta tela.
+const TrialShopScript := preload("res://scenes/trials/trial_shop_ui.gd")
+
 ## Camada das telas do mapa (tabela do project-context: Caderno 12).
 const LAYER := 12
 const COLOR_BACKGROUND := Color("#141a2e")
@@ -33,6 +36,8 @@ var _title: Label
 var _message: Label
 var _rows_box: VBoxContainer
 var _back: Button
+var _shop: TrialShopScript
+var _ransom: Button
 
 
 func _ready() -> void:
@@ -65,6 +70,8 @@ func close() -> void:
 	if not _open:
 		return
 	_open = false
+	if _shop != null:
+		_shop.close()
 	visible = false
 	step = Step.LIST
 	_chosen = null
@@ -163,6 +170,33 @@ func swap_chosen_with(team_creature: CreatureData) -> void:
 	_finish(creature, problem, "STABLE.DONE_SWAP", {"other": team_creature.creature_name if team_creature != null else ""})
 
 
+## A tela de resgate, por cima desta. Nula antes do primeiro uso.
+func shop() -> TrialShopScript:
+	return _shop
+
+
+## O botão das confiscadas; nulo sem confiscadas ou durante a punição.
+func ransom_button() -> Button:
+	return _ransom if is_instance_valid(_ransom) and not _ransom.is_queued_for_deletion() else null
+
+
+func open_ransom() -> void:
+	if not _open or ransom_button() == null:
+		return
+	if _shop == null:
+		_shop = TrialShopScript.new()
+		add_child(_shop)
+		_shop.closed.connect(_on_shop_closed)
+	_message.text = ""
+	_shop.open_for(_data, TrialShopScript.Mode.CREATURES)
+
+
+## A lista mudou com o resgate: redesenha, com o foco de volta nas confiscadas.
+func _on_shop_closed() -> void:
+	if _open:
+		_go(Step.LIST, _team().size() + _stored().size())
+
+
 ## Volta um passo; na lista, fecha.
 func go_back() -> void:
 	match step:
@@ -234,10 +268,15 @@ func _build_list() -> void:
 		_rows_box.add_child(empty)
 	for creature in stored:
 		_rows_box.add_child(_button(_creature_text(creature), func() -> void: select_creature(creature)))
-	## Confiscadas (Story 4.6): só o rótulo, sem botão. O resgate é da Story 7.2.
+	## Confiscadas (Story 4.6): resgate por pontos de Provação (7.2). Durante a
+	## punição das advertências fica só o rótulo.
 	if not seized.is_empty():
-		var points := BalanceConfig.current().seized_creature_trial_points
-		_rows_box.add_child(_muted_label(tr("STABLE.SEIZED").format({"count": seized.size(), "points": points})))
+		var values := {"count": seized.size(), "points": TrialPoints.creature_price(), "have": TrialPoints.balance(_data)}
+		if WarningService.is_punished(_data.calendar):
+			_rows_box.add_child(_muted_label(tr("STABLE.SEIZED").format(values)))
+		else:
+			_ransom = _button(tr("STABLE.SEIZED_RANSOM").format(values), open_ransom)
+			_rows_box.add_child(_ransom)
 
 
 func _build_actions() -> void:

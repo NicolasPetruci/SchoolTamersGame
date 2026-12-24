@@ -325,3 +325,18 @@ func test_the_closing_week_fits_the_notebook_pages_at_both_sizes() -> void:
 			var shown := page.find_child("Right", true, false).get_children().filter(
 					func(n: Node) -> bool: return not n.is_queued_for_deletion() and n.visible)
 			assert_int(shown.size()).override_failure_message(where).is_equal(page.right_rows().size())
+
+
+func test_trial_points_line_only_after_the_first_record() -> void:
+	var player := PlayerData.new()
+	_page = auto_free(CalendarPageScript.new())
+	add_child(_page)
+	_page.refresh(player)
+	assert_str(_page.trial_points_line()).is_empty()
+	player.trials.mastered.append(&"vila_allegria")
+	_page.refresh(player)
+	assert_str(_page.trial_points_line()).is_equal("Pontos de Provação: 0")
+	player.trials.points = 13
+	_page.layout(Rect2(0, 0, 230, 250), Rect2(250, 0, 230, 250))
+	_page.refresh(player)
+	assert_str(_page.trial_points_line()).is_equal("Pontos de Provação: 13")
