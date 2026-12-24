@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" path="res://resources/equipment/equipment_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"garras_de_coral"
+item_name = "Garras de coral"
+description = "Presas às patas, cortam como o recife."
+wearer = 1
+slot = 1
+bonuses = {
+0: 1
+}

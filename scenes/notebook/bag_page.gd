@@ -597,7 +597,7 @@ func _on_item_pressed(stack: ItemStackData) -> void:
 		_focus_first_choice()
 		return
 	## Sem efeito fora do combate (buff, geral, chave): só mostra a descrição.
-	_info = stack.item.description if not stack.item.description.is_empty() else stack.item.item_name
+	_info = stack.item.detail_text() if not stack.item.description.is_empty() else stack.item.item_name
 	var index := _pocket_stacks(_pocket).find(stack)
 	_rebuild_right_keeping_focus(index)
 

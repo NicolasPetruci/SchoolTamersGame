@@ -5,6 +5,8 @@ extends Resource
 ## e consultas puras; quem desenha, colide e decide é a cena. O mapa não usa
 ## sorteio: é sempre o mesmo.
 
+const RegionShopScript := preload("res://resources/region/region_shop_data.gd")
+
 ## Legenda das letras de `rows`.
 const SEA := "~"
 const SAND := "."
@@ -40,6 +42,8 @@ const WALKABLE: Array[String] = [SAND, BUSH, GRASS, PATH, PLAZA, PIER]
 @export var reveal_area: StringName = &""
 ## Quem aparece escondido no mato daqui (Story 5.2).
 @export var ecosystem: EcosystemData
+## O que a barraca daqui vende (Story 5.5).
+@export var shop: RegionShopScript
 
 
 ## Lado do mapa (células).

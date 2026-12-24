@@ -1,8 +1,11 @@
 extends "res://scenes/common/modal_screen.gd"
-## Loja do Teo (Story 4.9, T4): saldo, as seções do `Shop` com uma linha por item e
-## a descrição do item em foco. A linha que seria recusada NÃO fica desabilitada: ao
+## Tela de loja (Story 4.9, T4): a do Teo e, com o estoque da região, a da barraca
+## (Story 5.5). Saldo, as seções do `Shop` com uma linha por item ou ovo e a
+## descrição da linha em foco. A linha que seria recusada NÃO fica desabilitada: ao
 ## apertar, a tela diz o motivo (desabilitada, ela sairia do anel de foco e quem usa
 ## controle não descobriria o porquê). A regra é do `Shop`; aqui só se mostra.
+
+const RegionShopScript := preload("res://resources/region/region_shop_data.gd")
 
 ## Telas do mapa (tabela do project-context).
 const LAYER := 12
@@ -17,6 +20,9 @@ const SEPARATION := 4
 const MIN_LIST_HEIGHT := 60.0
 
 var _data: PlayerData
+## Estoque da região; nulo é a loja do Teo.
+var _stock: RegionShopScript
+var _title: Label
 var _panel: PanelContainer
 var _coins: Label
 var _scroll: ScrollContainer
@@ -43,11 +49,12 @@ func _exit_tree() -> void:
 		GameEvents.coins_changed.disconnect(_on_game_events_coins_changed)
 
 
-## Abre a loja para o jogador `data`.
-func open_for(data: PlayerData) -> void:
+## Abre a loja para o jogador `data`, com o estoque `stock` (nulo: a do Teo).
+func open_for(data: PlayerData, stock: RegionShopScript = null) -> void:
 	if is_open() or data == null:
 		return
 	_data = data
+	_stock = stock
 	open()
 
 
@@ -66,6 +73,10 @@ func section_titles() -> Array[String]:
 		if child is Label and not child.is_queued_for_deletion():
 			titles.append((child as Label).text)
 	return titles
+
+
+func title_text() -> String:
+	return _title.text
 
 
 func coins_text() -> String:
@@ -105,8 +116,8 @@ func _build_content() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", SEPARATION)
 	_panel.add_child(column)
-	var title := _label(tr("SHOP.TITLE"), 18, COLOR_FOCUS)
-	column.add_child(title)
+	_title = _label("", 18, COLOR_FOCUS)
+	column.add_child(_title)
 	_coins = _label("", 14, COLOR_FOCUS)
 	column.add_child(_coins)
 	_scroll = ScrollContainer.new()
@@ -132,6 +143,7 @@ func _build_content() -> void:
 
 
 func _on_opened() -> void:
+	_title.text = tr("SHOP.TITLE" if _stock == null else _stock.title_key)
 	_message.text = ""
 	_description.text = ""
 	_build_rows()
@@ -156,7 +168,7 @@ func _build_rows() -> void:
 		child.queue_free()
 	_rows.clear()
 	_row_ids.clear()
-	for section: Dictionary in Shop.sections():
+	for section: Dictionary in Shop.sections(_stock):
 		_list.add_child(_label(tr(section["title_key"]), 13, COLOR_MUTED))
 		for id: StringName in section["item_ids"]:
 			var row := make_button("")
@@ -174,8 +186,21 @@ func _refresh() -> void:
 	_coins.text = tr("CALENDAR.COINS").format({"coins": Economy.coins(_data)})
 	for i in _rows.size():
 		var id := _row_ids[i]
-		_rows[i].text = tr("SHOP.ROW").format({
-			"name": ContentDB.item(id).item_name, "price": Shop.price_of(id), "n": Shop.owned(_data, id)})
+		if _is_egg(id):
+			_rows[i].text = tr("SHOP.EGG_ROW").format({
+				"name": _egg_name(id), "price": Shop.egg_price_of(id, _stock), "n": Shop.owned_eggs(_data, id)})
+		else:
+			_rows[i].text = tr("SHOP.ROW").format({
+				"name": ContentDB.item(id).item_name, "price": Shop.price_of(id, _stock), "n": Shop.owned(_data, id)})
+
+
+## Ids de espécie e de item não se repetem: o ovo é o que está na tabela de ovos.
+func _is_egg(id: StringName) -> bool:
+	return _stock != null and _stock.egg_prices.has(id)
+
+
+func _egg_name(species_id: StringName) -> String:
+	return ContentDB.species(species_id).species
 
 
 ## Largura e altura pela janela de agora (cabe em 640×360): só a lista rola.
@@ -194,16 +219,24 @@ func _fit() -> void:
 
 
 func _on_row_pressed(id: StringName) -> void:
-	var error := Shop.buy(_data, id)
-	if error == "":
-		_message.text = tr("SHOP.BOUGHT").format({"name": ContentDB.item(id).item_name})
+	var egg := _is_egg(id)
+	var error := Shop.buy_egg(_data, id, _stock) if egg else Shop.buy(_data, id, _stock)
+	if error != "":
+		var missing := Shop.missing_egg_coins(_data, id, _stock) if egg else Shop.missing_coins(_data, id, _stock)
+		_message.text = tr(error).format({"n": missing})
+	elif egg:
+		_message.text = tr("SHOP.BOUGHT_EGG").format({"name": _egg_name(id)})
 	else:
-		_message.text = tr(error).format({"n": Shop.missing_coins(_data, id)})
+		_message.text = tr("SHOP.BOUGHT").format({"name": ContentDB.item(id).item_name})
 	_refresh()
 
 
 func _on_row_focus_entered(id: StringName, index: int) -> void:
-	_description.text = ContentDB.item(id).description
+	if _is_egg(id):
+		var days := ContentDB.species(id).hatch_days
+		_description.text = tr("SHOP.EGG_INFO_ONE" if days == 1 else "SHOP.EGG_INFO").format({"n": days})
+	else:
+		_description.text = ContentDB.item(id).detail_text()
 	## De volta à primeira linha, o título da seção dela também aparece.
 	if index == 0:
 		_scroll.set_deferred(&"scroll_vertical", 0)

@@ -1,7 +1,8 @@
-[gd_resource type="Resource" script_class="RegionMapData" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="RegionMapData" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://resources/region/region_map_data.gd" id="1"]
 [ext_resource type="Resource" path="res://data/regions/region_1/ecosystem_litoral.tres" id="2"]
+[ext_resource type="Resource" path="res://data/regions/region_1/comercio_vila_allegria.tres" id="3"]
 
 [resource]
 script = ExtResource("1")
@@ -14,3 +15,4 @@ arrival_cell = Vector2i(16, 28)
 return_cell = Vector2i(15, 29)
 reveal_area = &"litoral"
 ecosystem = ExtResource("2")
+shop = ExtResource("3")

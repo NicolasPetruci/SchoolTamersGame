@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="HealingItemData" format=3]
+
+[ext_resource type="Script" path="res://resources/healing_item/healing_item.gd" id="1"]
+[ext_resource type="Script" path="res://resources/effect/effect.gd" id="2"]
+
+[sub_resource type="Resource" id="Resource_effect"]
+script = ExtResource("2")
+magnitude = 10
+
+[resource]
+script = ExtResource("1")
+id = &"agua_de_coco"
+effect = SubResource("Resource_effect")
+target = 1
+item_name = "Água de coco"
+description = "Recupera 1d10 de vigor do monstro. Colhida na hora."
+max_stack = 10

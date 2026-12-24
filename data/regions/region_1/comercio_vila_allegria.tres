@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="RegionShopData" format=3]
+
+[ext_resource type="Script" path="res://resources/region/region_shop_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title_key = "SHOP.TITLE_VILLAGE"
+sections = Array[Dictionary]([{
+"title_key": "SHOP.SECTION_WEAPONS",
+"prices": {
+&"arpao_de_pesca": 90,
+&"cajado_de_coral": 90,
+&"broquel_de_concha": 70,
+&"garras_de_coral": 90
+}
+}, {
+"title_key": "SHOP.SECTION_ARMOR",
+"prices": {
+&"colete_de_couro_de_arraia": 90,
+&"peitoral_de_escamas": 90
+}
+}, {
+"title_key": "SHOP.SECTION_ACCESSORIES",
+"prices": {
+&"colar_de_buzios": 60,
+&"anel_da_mare": 60,
+&"guizo_de_concha": 60
+}
+}, {
+"title_key": "SHOP.SECTION_ITEMS",
+"prices": {
+&"peixe_na_brasa": 20,
+&"agua_de_coco": 15
+}
+}])
+egg_prices = {
+&"litoral_qualquer_1": 80,
+&"litoral_qualquer_3": 110,
+&"litoral_qualquer_2": 150
+}
