@@ -306,3 +306,10 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 - Sem limite de tempo por turno: quem fica parado segura a partida. Decidir com Nicolas.
 - Num `user://` novo, a compilação de shaders do Lit cobre a tela por uns 20 s no primeiro combate; no PvP o outro lado só vê a espera. Rever na 9.1.
 - O log do host vai em texto pronto: com idiomas diferentes o cliente leria no idioma do host. Rever na 10.7.
+
+## Deferred from: Story 8.1 (2026-12-24)
+
+- Conexão real pelo Steam (dois PCs, duas contas) ainda não testada: teste de Nicolas a partir de 2026-12-28.
+- Se o Steam cair enquanto o host espera alguém, a tela não avisa: é preciso cancelar.
+- Trocar o AppID 480 pelo do jogo quando houver conta Steamworks (Epic 10).
+- Convite pela lista de amigos do Steam.

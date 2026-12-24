@@ -1,9 +1,10 @@
 extends Node
 
-## Camada bem fina em cima do MultiplayerAPI padrao do Godot (ENet) — so' o
-## essencial pra host/entrar em LAN por IP (Fase 0 do plano de rede). Nao ha
-## descoberta automatica de jogos na rede (o Godot nao oferece isso pronto);
-## quem hospeda mostra o proprio IP local, quem entra digita esse IP.
+## Porta única das cenas para a rede. O jogo conecta pelas salas do Steam
+## (Story 8.1, systems/net/steam_service.gd); o ENet local fica só para os testes,
+## a fumaça e o build de debug. Os dois caminhos entregam os mesmos sinais, e a
+## partida não precisa saber por qual veio.
+const SteamServiceScript := preload("res://systems/net/steam_service.gd")
 const PORT := 8910
 ## MVP e' 1v1: host + 1 cliente, sem mais vagas por enquanto.
 const MAX_PEERS := 1
@@ -11,7 +12,10 @@ const MAX_PEERS := 1
 signal player_connected(peer_id: int)
 signal player_disconnected(peer_id: int)
 signal connection_succeeded
-signal connection_failed
+## `reason` é uma chave de tradução.
+signal connection_failed(reason: String)
+## As salas abertas: {"id": int, "host": String}.
+signal rooms_listed(rooms: Array[Dictionary])
 signal host_ready
 ## O outro lado já carregou a cena da partida (Story 8.3).
 signal peer_ready
@@ -20,31 +24,46 @@ var is_host: bool = false
 ## Vale até a próxima conexão. Mora no autoload porque ele existe nos dois
 ## processos desde o começo: um RPC para uma cena ainda não carregada some.
 var remote_ready: bool = false
+var steam: SteamServiceScript
 
 func _ready() -> void:
+	use_steam_service(SteamServiceScript.new())
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	multiplayer.connected_to_server.connect(_on_connected_to_server)
 	multiplayer.connection_failed.connect(_on_connection_failed)
 	multiplayer.server_disconnected.connect(_on_server_disconnected)
 
-## IPs locais provaveis de LAN (192.168.x.x / 10.x.x.x / 172.16-31.x.x) pra
-## mostrar na tela de host — filtra fora loopback/link-local que nao servem
-## pro outro jogador digitar.
-func get_lan_ip_candidates() -> Array[String]:
-	var result: Array[String] = []
-	for addr in IP.get_local_addresses():
-		if addr.begins_with("192.168.") or addr.begins_with("10."):
-			result.append(addr)
-		elif addr.begins_with("172."):
-			var second := addr.split(".")[1].to_int()
-			if second >= 16 and second <= 31:
-				result.append(addr)
-	return result
+## Troca o serviço de salas (os testes entram com um que usa o Steam falso).
+func use_steam_service(service: SteamServiceScript) -> void:
+	if steam != null:
+		steam.leave()
+		remove_child(steam)
+		steam.queue_free()
+	steam = service
+	steam.failed.connect(_on_steam_failed)
+	steam.rooms_listed.connect(func(rooms: Array[Dictionary]) -> void: rooms_listed.emit(rooms))
+	steam.transport_ready.connect(_on_steam_transport_ready)
+	add_child(steam)
+
+## Devolve "" se o Steam está pronto, ou a chave do motivo.
+func start_online() -> String:
+	return steam.ensure_started()
+
+func refresh_rooms() -> bool:
+	return steam.list_rooms()
+
+func create_room() -> bool:
+	return steam.create_room()
+
+func join_room(room_id: int) -> bool:
+	return steam.join_room(room_id)
 
 ## `port` só muda nos testes e na fumaça de dois processos.
 func host_game(port: int = PORT) -> bool:
-	remote_ready = false
+	if not OS.is_debug_build():
+		return false
+	disconnect_game()
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_server(port, MAX_PEERS)
 	if err != OK:
@@ -55,7 +74,9 @@ func host_game(port: int = PORT) -> bool:
 	return true
 
 func join_game(ip: String, port: int = PORT) -> bool:
-	remote_ready = false
+	if not OS.is_debug_build():
+		return false
+	disconnect_game()
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_client(ip, port)
 	if err != OK:
@@ -64,7 +85,12 @@ func join_game(ip: String, port: int = PORT) -> bool:
 	is_host = false
 	return true
 
+## Também cancela a espera: fecha o peer e larga a sala do Steam.
 func disconnect_game() -> void:
+	_close_peer()
+	steam.leave()
+
+func _close_peer() -> void:
 	if multiplayer.multiplayer_peer != null:
 		multiplayer.multiplayer_peer.close()
 		multiplayer.multiplayer_peer = null
@@ -82,6 +108,7 @@ func rpc_peer_ready() -> void:
 	peer_ready.emit()
 
 func _on_peer_connected(id: int) -> void:
+	steam.notify_connected()
 	player_connected.emit(id)
 
 func _on_peer_disconnected(id: int) -> void:
@@ -89,12 +116,29 @@ func _on_peer_disconnected(id: int) -> void:
 	player_disconnected.emit(id)
 
 func _on_connected_to_server() -> void:
+	steam.notify_connected()
 	connection_succeeded.emit()
 
 func _on_connection_failed() -> void:
+	## Pelo Steam, quem avisa a tela é o serviço, depois de largar a sala.
+	if steam.state == SteamServiceScript.State.CONNECTING:
+		steam.fail(SteamServiceScript.ERR_CONNECT)
+		return
 	multiplayer.multiplayer_peer = null
-	connection_failed.emit()
+	connection_failed.emit(SteamServiceScript.ERR_CONNECT)
 
 func _on_server_disconnected() -> void:
 	multiplayer.multiplayer_peer = null
+	steam.leave()
 	player_disconnected.emit(-1)
+
+func _on_steam_transport_ready(peer: MultiplayerPeer, hosting: bool) -> void:
+	remote_ready = false
+	multiplayer.multiplayer_peer = peer
+	is_host = hosting
+	if hosting:
+		host_ready.emit()
+
+func _on_steam_failed(reason: String) -> void:
+	_close_peer()
+	connection_failed.emit(reason)
