@@ -35,7 +35,7 @@ var player_fled: bool = false
 var creatures_out: Dictionary = {}
 
 ## Aluno do jogador nesta luta (Story 2.3, FR16); null sem aluno (save antigo,
-## fumaças, coop). De propósito NÃO é CombatUnit: fica fora da grade, de
+## fumaças, PvP). De propósito NÃO é CombatUnit: fica fora da grade, de
 ## `units` e de `turn_order`, então nunca é alvo e nunca cai.
 var student: StudentData = null
 ## Ação da rodada do aluno por lado (arquitetura P1): lado -> bool. Só tem a
@@ -56,8 +56,8 @@ var trees: Dictionary = {}
 var network_mode: String = "local"
 
 ## Luta contra criaturas selvagens (Story 5.4): só nela uma inimiga pode virar
-## ajudante. Falso por padrão: aula, debug, coop e lutas futuras contra gente
-## ficam de fora sem precisar lembrar de desligar.
+## ajudante. Falso por padrão: aula, debug e o PvP ficam de fora sem precisar
+## lembrar de desligar.
 var wild_fight: bool = false
 ## Itens da bolsa nesta luta. A Provação (Story 7.1) desliga: nada de ajuda de
 ## fora; troca de criatura e skills do aluno seguem valendo.
@@ -69,8 +69,8 @@ func allows_helper() -> bool:
 	return wild_fight and network_mode == "local"
 
 
-## A criatura do jogador (no coop, de qualquer jogador): do time dele e não uma
-## ajudante que só está do mesmo lado.
+## A criatura do jogador no solo (lado 0): do time dele e não uma ajudante que
+## só está do mesmo lado.
 static func is_player_creature(unit: CombatUnit) -> bool:
 	return unit.team == TEAM_PLAYER and not unit.is_helper
 

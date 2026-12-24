@@ -3,7 +3,7 @@ extends "res://scenes/main/main.gd"
 ## o desmaio, a volta à escola, o Caderno e a faixa; troca o chão (TileMapLayer),
 ## o cenário (mapa fixo de data/regions/) e soma os moradores, a ponte e a névoa.
 ## Não há monstro à vista: andar no mato sorteia um encontro escondido, com as
-## espécies do período (Story 5.2). O multiplayer e as fumaças seguem no
+## espécies do período (Story 5.2). As fumaças seguem no
 ## main.tscn, com o monstro visível.
 
 const MapData := preload("res://resources/region/region_map_data.gd")

@@ -6,15 +6,19 @@ const LitReceiver := preload("res://common/lit_receiver.gd")
 const StudentPanel := preload("res://scenes/combat/student_panel.gd")
 const StudentActionMenu := preload("res://scenes/combat/student_action_menu.gd")
 const ReactionPrompt := preload("res://scenes/combat/reaction_prompt.gd")
+const NetBridgeScript := preload("res://systems/net/combat_net_bridge.gd")
 ## Camada do prompt de reação (project-context: combate 20, prompt 22, dado 23).
 const REACTION_PROMPT_LAYER := 22
 ## HUD escurecida 30% com a janela de reação aberta (a grade não: UX-DR8).
 const REACTION_HUD_DIM := Color(0.7, 0.7, 0.7)
 
 signal finished(victory: bool)
+## PvP: um estado saiu (host) ou foi aplicado (cliente). A fumaça de dois
+## processos compara os dois lados por aqui.
+signal net_state_synced(snapshot: Dictionary)
 
 ## Resultado detalhado da luta, setado ANTES de emitir finished. O sinal
-## continua so' com o bool (host/cliente dependem dele), mas o solo precisa
+## continua so' com o bool, mas o solo precisa
 ## distinguir fuga de derrota (ver main.gd:_on_combat_finished): fuga = monstro
 ## em recarga; derrota total = desmaio + recarga.
 enum Outcome { VITORIA, FUGA, DERROTA }
@@ -63,7 +67,7 @@ var controller := CombatController.new(state, events)
 ## (BalanceConfig.arena_hole_ratio)
 ## Celulas que realmente fazem parte da arena deste combate (grid_size e' so'
 ## a caixa delimitadora — pode ter cantos cortados fora dela). Preenchido por
-## CombatArena.generate_shape(state)/CombatArena.default_rectangle(state) no inicio de
+## CombatArena.generate_shape(state) (ou generate_seeded, no PvP) no inicio de
 ## start_combat(), antes de _build_ui() montar a grade visual.
 var valid_cells: Dictionary:
 	get: return state.valid_cells
@@ -250,24 +254,31 @@ var _awaiting_forced_swap: bool = false
 var main_action_menu: HBoxContainer
 const bag_ui_scene := preload("res://scenes/bag_ui/bag_ui.tscn")
 
-## --- Multiplayer (MVP simplificado — ver resumo da implementacao) ---
-## "local" (padrao, tudo como sempre) | "host" (autoritativo: rola dado/dano
-## de verdade e manda o resultado pro outro lado) | "client" (nunca decide
-## nada sozinho — so' pede acoes ao host e espelha o que ele manda de volta).
+## --- PvP em rede (Story 8.3, ver CombatNetBridge) ---
+## "local" (padrão) | "host" (autoritativo: rola e resolve, manda o resultado) |
+## "client" (só pede ações e espelha o que o host manda).
 var network_mode: String:
 	get: return state.network_mode
 	set(value): state.network_mode = value
-## Id do OUTRO peer na partida (quem monta a luta define isso antes de
-## start_combat() — ver multiplayer_menu.gd).
+## Id do outro peer; quem monta a partida define antes de start_combat().
 var remote_peer_id: int = -1
+## Lado desta máquina (0 = host, 1 = cliente; no solo, o jogador). Tudo que é
+## visual (cores, HUD, câmera, visão, menu, vitória) olha para ele, e não para
+## TEAM_PLAYER.
+var local_side: int = TEAM_PLAYER
+## Seed da arena do PvP, a mesma nos dois lados (CombatArena.generate_seeded).
+var arena_seed: int = 0
+var net_bridge: NetBridgeScript
+## Cliente: o host espera um comando meu (falso entre o pedido e a resposta).
+var _client_can_act := false
+## A partida em rede acabou: nada mais é pedido nem enviado.
+var _net_over := false
+## Linhas de log que valem para os dois lados (as dicas da tela ficam de fora).
+var _shared_log: Array[String] = []
 ## Seed fixo para repetir uma luta (o do log "Combate iniciado"). -1 = sortear.
-## Quem monta a luta (debug, script de teste) define antes de start_combat().
+## Quem monta a luta (debug, partida PvP, script de teste) define antes de
+## start_combat().
 var forced_seed: int = -1
-## indice em "units" -> peer_id dono daquela unidade. Preenchido a partir de
-## unit_owner_peer_by_index (setado por fora, antes de start_combat()) assim
-## que "units" e' montado.
-var unit_owner_peer: Dictionary = {}
-var unit_owner_peer_by_index: Dictionary = {}
 
 ## Popup do dado e log de rolagens (ver DicePopup).
 var _dice_popup: DicePopup
@@ -321,10 +332,6 @@ func _exit_tree() -> void:
 		_locked_student.unlock_repertoire(self)
 		_locked_student = null
 
-func _get_owner_peer_id(unit: CombatUnit) -> int:
-	return unit_owner_peer.get(unit, 1)
-
-
 func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[CreatureData]) -> void:
 	_connect_controller()
 	## Seed antes de qualquer rolagem (arena, terreno, iniciativa): com o seed
@@ -337,6 +344,9 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 		Log.info("combat", "Combate iniciado (seed %d, modo %s)" % [combat_seed, network_mode])
 	units.clear()
 	log_lines.clear()
+	_shared_log.clear()
+	_net_over = false
+	_client_can_act = false
 	terrain_heights.clear()
 	terrain_obstacles.clear()
 	trees.clear()
@@ -353,7 +363,7 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 	if network_mode == "local":
 		CombatArena.generate_shape(state)
 	else:
-		CombatArena.default_rectangle(state)
+		CombatArena.generate_seeded(state, arena_seed)
 
 	_build_ui()
 
@@ -365,7 +375,8 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 	## arena pequena numa tela grande fica pequena/perdida no meio de tanto
 	## espaco vazio sem isso, ja' que a janela da camera agora e' sempre a
 	## tela inteira (ver _build_ui).
-	_camera_focus_pos = player_spawns[0] if not player_spawns.is_empty() else Vector2i(grid_size.x / 2, grid_size.y / 2)
+	var own_spawns := enemy_spawns if local_side == TEAM_ENEMY else player_spawns
+	_camera_focus_pos = own_spawns[0] if not own_spawns.is_empty() else Vector2i(grid_size.x / 2, grid_size.y / 2)
 	_apply_fit_zoom()
 	_apply_camera_offset()
 
@@ -374,11 +385,7 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 	if network_mode == "local":
 		## So' 1 criatura sua luta por vez agora — as outras ficam de fora
 		## (ver player_bench) ate' voce trocar pela bolsa (ver
-		## _on_combat_swap_requested/CombatController._handle_swap). So' vale pro
-		## solo: a luta coop em rede continua 1 unidade POR PEER (nao por
-		## criatura — cada indice de player_creatures ali e' um jogador
-		## diferente, ver unit_owner_peer_by_index), entao mantem o
-		## comportamento antigo nesse caso (branch "else" abaixo).
+		## _on_combat_swap_requested/CombatController._handle_swap).
 		## Entra a PRIMEIRA criatura viva (nao a [0] cega): uma derrota antiga
 		## deixava a lider com vida 0 e toda luta seguinte virava derrota
 		## instantanea. main.gd so' chama isso com pelo menos uma viva; as
@@ -396,35 +403,25 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 			for c in player_creatures:
 				if c != lead:
 					player_bench.append(c)
+		for i in enemy_creatures.size():
+			_add_unit(enemy_creatures[i], TEAM_ENEMY, enemy_spawns[i])
 	else:
-		for i in player_creatures.size():
-			var u := CombatUnit.new()
-			u.creature = player_creatures[i]
-			u.team = TEAM_PLAYER
-			u.grid_pos = player_spawns[i]
-			units.append(u)
-
-	for i in enemy_creatures.size():
-		var u := CombatUnit.new()
-		u.creature = enemy_creatures[i]
-		u.team = TEAM_ENEMY
-		u.grid_pos = enemy_spawns[i]
-		units.append(u)
-
-	if network_mode != "local":
-		for i in units.size():
-			if unit_owner_peer_by_index.has(i):
-				unit_owner_peer[units[i]] = unit_owner_peer_by_index[i]
+		## PvP (Story 8.3): só a primeira criatura viva de cada lado, na ordem
+		## host (lado 0) e cliente (lado 1) nos dois processos. Troca e banco
+		## chegam com a 8.4.
+		_add_unit(_first_living_creature(player_creatures), TEAM_PLAYER, player_spawns[0])
+		_add_unit(_first_living_creature(enemy_creatures), TEAM_ENEMY, enemy_spawns[0])
+		for u in units:
+			if _is_own(u):
+				_hud_tracked_unit = u
+		_setup_net()
 
 	if network_mode == "client":
-		## O cliente nunca decide nada sozinho (sem dado, sem iniciativa, sem
-		## terreno) — so' monta a lista de unidades/UI e espera o primeiro
-		## rpc_apply_state() do host pra saber a posicao/HP/ordem de turno reais.
+		## O cliente nunca decide nada (sem dado, sem iniciativa): monta a arena
+		## e as unidades e espera o primeiro estado do host.
 		_refresh_grid_ui()
 		return
 
-	## MVP multiplayer: sem pedra/arvore, pra nao precisar sincronizar HP/
-	## estado de arvore entre os dois lados — simplificacao documentada.
 	if network_mode == "local":
 		CombatArena.generate_terrain(state, player_spawns + enemy_spawns)
 	_roll_initiative()
@@ -443,8 +440,30 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 	controller.apply_rivalry()
 	controller.start_next_turn()
 
-## Funcao pura (static) pra' facilitar teste: primeira criatura com vida, ou
-## null se o time inteiro caiu.
+
+func _add_unit(creature: CreatureData, team: int, pos: Vector2i) -> void:
+	var u := CombatUnit.new()
+	u.creature = creature
+	u.team = team
+	u.grid_pos = pos
+	units.append(u)
+
+
+## Liga a ponte de rede desta luta: o host recebe pedidos e manda estado e
+## rolagens; o cliente só espelha.
+func _setup_net() -> void:
+	net_bridge = NetBridgeScript.new()
+	net_bridge.name = "NetBridge"
+	net_bridge.remote_peer_id = remote_peer_id
+	add_child(net_bridge)
+	if network_mode == "host":
+		net_bridge.request_received.connect(_on_net_request)
+		events.roll_made.connect(func(roll: Dictionary) -> void: net_bridge.send_roll(NetBridgeScript.pack_roll(roll, state)))
+		events.state_changed.connect(_push_state)
+	else:
+		net_bridge.state_received.connect(_on_net_state)
+		net_bridge.roll_received.connect(func(data: Dictionary) -> void: events.roll_made.emit(NetBridgeScript.unpack_roll(data, state)))
+
 static func _first_living_creature(creatures: Array[CreatureData]) -> CreatureData:
 	for c in creatures:
 		if c.is_alive():
@@ -1047,13 +1066,9 @@ const CAMERA_PAN_SPEED := 480.0  ## pixels/segundo, teclas de seta/WASD (ui_left
 ## movimento (ver _start_press) — olhar/zoomar/arrastar a camera funciona
 ## sempre, em qualquer turno (ver _process/_on_cell_raw_input).
 func _is_local_player_turn() -> bool:
-	if current_unit == null or not CombatState.is_player_creature(current_unit):
+	if current_unit == null or not _is_own(current_unit):
 		return false
-	if network_mode == "local":
-		return true
-	if not unit_owner_peer.has(current_unit):
-		return false
-	return _get_owner_peer_id(current_unit) == multiplayer.get_unique_id()
+	return network_mode != "client" or _client_can_act
 
 ## Teclas de seta/WASD pra' olhar ao redor do mapa "quando quisermos" — nao
 ## depende de turno (ver nota em _is_local_player_turn). O arrasto do mouse
@@ -1285,7 +1300,15 @@ func _marker_shape_points(shape: String) -> PackedVector2Array:
 			return points
 	return PackedVector2Array()
 
+## Linha que os dois lados leem (eventos da luta).
 func _log(text: String) -> void:
+	_shared_log.append(text)
+	if _shared_log.size() > MAX_LOG_LINES:
+		_shared_log.pop_front()
+	_hint(text)
+
+## Dica da tela de quem está jogando: não vai pela rede.
+func _hint(text: String) -> void:
 	log_lines.append(text)
 	if log_lines.size() > MAX_LOG_LINES:
 		log_lines.pop_front()
@@ -1388,6 +1411,7 @@ func _turn_gate() -> StringName:
 
 ## Vez de `unit` escolher. No começo do turno: câmera, grade e menu (ou IA,
 ## ou espera). Depois de uma ação que não encerra o turno, só a IA continua.
+## No host, todo pedido de comando também leva o estado ao cliente.
 func _on_turn_ready(unit: CombatUnit, first: bool) -> void:
 	if not first:
 		if _is_ai_controlled(unit):
@@ -1396,6 +1420,7 @@ func _on_turn_ready(unit: CombatUnit, first: bool) -> void:
 			## Mesmo com uma mira aberta: depois de trocar, usar item ou
 			## desfazer, o menu e a mira voltam ao normal (como no protótipo).
 			_show_action_menu()
+		_push_state()
 		return
 
 	pending_mode = ""
@@ -1410,17 +1435,19 @@ func _on_turn_ready(unit: CombatUnit, first: bool) -> void:
 	if _is_ai_controlled(unit):
 		controller.ai.begin_turn()
 		_run_ai_turn()
-	elif network_mode == "local" or _get_owner_peer_id(unit) == multiplayer.get_unique_id():
+	elif network_mode == "local" or _is_own(unit):
 		_show_action_menu()
 	else:
 		_show_waiting_message()
+	_push_state()
 
-## Inimigo (e a ajudante) no solo, ou unidade sem dono numa partida em rede (o
-## monstro selvagem na luta coop): só o HOST roda a IA dela.
+## Inimigo (e a ajudante) no solo. No PvP os dois lados são de jogadores.
 func _is_ai_controlled(unit: CombatUnit) -> bool:
-	if network_mode == "local":
-		return unit.team == TEAM_ENEMY or unit.is_helper
-	return not unit_owner_peer.has(unit) and network_mode == "host"
+	return network_mode == "local" and (unit.team == TEAM_ENEMY or unit.is_helper)
+
+## A criatura de quem joga nesta máquina (nunca a ajudante).
+func _is_own(unit: CombatUnit) -> bool:
+	return unit.team == local_side and not unit.is_helper
 
 func _on_turn_ending(_unit: CombatUnit) -> void:
 	for child in action_panel.get_children():
@@ -1461,157 +1488,117 @@ func _on_item_consumed(stack: ItemStackData) -> void:
 func _request(type: StringName, extra: Dictionary = {}) -> void:
 	if current_unit == null:
 		return
+	## Em rede, ninguém age na vez do outro, nem com um botão que sobrou.
+	if network_mode != "local" and (_net_over or not _is_local_player_turn()):
+		return
 	if network_mode == "client":
 		var action := {"type": String(type)}
 		if extra.has("cell"):
 			action["cell"] = [extra.cell.x, extra.cell.y]
 		if extra.has("attack_index"):
 			action["attack_index"] = extra.attack_index
-		_send_remote_action(action)
+		## Um pedido por vez: o menu volta com a resposta do host.
+		_client_can_act = false
+		_clear_menus()
+		_refresh_grid_ui()
+		net_bridge.send_request(action)
 		return
 	if not controller.submit(CombatController.command(type, state.index_of(current_unit), extra)) and _is_local_player_turn():
 		_show_action_menu()
 
 
-## So' usado em modo host/client: mostra que e' a vez do OUTRO jogador,
-## sem menu interativo local.
-func _show_waiting_message() -> void:
+func _clear_menus() -> void:
 	for child in action_panel.get_children():
 		child.queue_free()
 	for child in main_action_menu.get_children():
 		child.queue_free()
+
+
+## Na vez do outro jogador: sem menu, só o aviso.
+func _show_waiting_message() -> void:
+	_clear_menus()
 	var lbl := Label.new()
 	lbl.text = tr("COMBAT.HUD.WAITING").format({"name": current_unit.creature.creature_name})
+	_apply_label_backdrop(lbl, 6.0)
 	action_panel.add_child(lbl)
 
-## --- Ponte de rede (MVP): cliente PEDE, host DECIDE, host TRANSMITE ---
-## Nunca mandamos Resource (CreatureData/CombatUnit) por RPC — so' tipos
-## primitivos (int/String/Array/Dictionary), que a serializacao de RPC do
-## Godot suporta sem ambiguidade nenhuma. A partida inteira usa so' 2 RPCs.
 
-func _send_remote_action(action: Dictionary) -> void:
-	if remote_peer_id <= 0:
+## Host: pedido do cliente. Só vale na vez dele e passa pelo MESMO controlador
+## do solo. O estado volta mesmo na recusa, para o cliente recuperar o menu.
+func _on_net_request(raw: Variant) -> void:
+	if _net_over:
 		return
-	rpc_request_action.rpc_id(remote_peer_id, action)
-
-## Recebida SO' no host. Converte o pedido do cliente em comando e passa
-## pelo MESMO controlador do jogo solo — so' valida "e' a vez dele mesmo?"
-## antes (a validacao de cada acao fica no handler).
-@rpc("any_peer", "call_remote", "reliable")
-func rpc_request_action(action: Dictionary) -> void:
-	if network_mode != "host" or current_unit == null:
-		return
-	if _get_owner_peer_id(current_unit) != multiplayer.get_remote_sender_id():
-		return
-	var extra := {}
-	if action.has("cell"):
-		extra["cell"] = Vector2i(int(action["cell"][0]), int(action["cell"][1]))
-	if action.has("attack_index"):
-		extra["attack_index"] = int(action["attack_index"])
-	var type := StringName(String(action.get("type", "")))
-	## Bolsa e troca nao sao sincronizadas em rede (ver _open_combat_bag), e o
-	## MVP em rede nao tem terreno (sem arvore).
-	if type in [&"use_item", &"swap", &"attack_tree"]:
-		return
-	controller.submit(CombatController.command(type, state.index_of(current_unit), extra))
-
-## Estado enxuto (so' o que muda de verdade: posicao/HP/vivo/log/de quem e' a
-## vez). O MVP nao sincroniza terreno (nao existe em multiplayer) nem os
-## efeitos ativos detalhados de cada unidade (Guardas/Controles/Defesas) —
-## eles continuam funcionando no calculo de dano do HOST normalmente, so' o
-## RESULTADO (HP final) chega no cliente, nao o "porque". Ver resumo.
-func _serialize_state() -> Dictionary:
-	var unit_states := []
-	for u in units:
-		unit_states.append({
-			"pos": [u.grid_pos.x, u.grid_pos.y],
-			"hp": u.creature.vida.current_value,
-			"max_hp": u.creature.vida.max_value,
-			"alive": u.is_alive(),
-			"name": u.creature.creature_name,
-		})
-
-	var any_player_alive := false
-	var any_enemy_alive := false
-	for u in units:
-		if u.is_alive():
-			if u.team == TEAM_PLAYER:
-				any_player_alive = true
-			else:
-				any_enemy_alive = true
-	var game_over := units.size() >= 2 and (not any_player_alive or not any_enemy_alive)
-	var winner_peer_id := -1
-	if game_over:
-		for u in units:
-			if u.is_alive():
-				winner_peer_id = _get_owner_peer_id(u)
-
-	return {
-		"units": unit_states,
-		"current_unit_index": units.find(current_unit) if current_unit != null else -1,
-		"movement_used": movement_used_this_turn,
-		"log": log_lines.duplicate(),
-		"game_over": game_over,
-		"winner_peer_id": winner_peer_id,
-	}
-
-func _broadcast_state_to_client() -> void:
-	if remote_peer_id <= 0:
-		return
-	rpc_apply_state.rpc_id(remote_peer_id, _serialize_state())
-
-## Recebida SO' no cliente. So' aplica os valores recebidos nas unidades
-## locais (mesma ordem/indice que o host, ja que ambos chamaram start_combat
-## com os mesmos times) e redesenha — nunca recalcula nada por conta propria.
-@rpc("authority", "call_remote", "reliable")
-func rpc_apply_state(snapshot: Dictionary) -> void:
-	if network_mode != "client":
-		return
-
-	var unit_states: Array = snapshot.get("units", [])
-	for i in mini(unit_states.size(), units.size()):
-		var s: Dictionary = unit_states[i]
-		var u := units[i]
-		u.grid_pos = Vector2i(int(s["pos"][0]), int(s["pos"][1]))
-		u.creature.vida.max_value = int(s["max_hp"])
-		u.creature.vida.current_value = int(s["hp"])
-		u.has_fled = not bool(s["alive"]) and u.creature.is_alive()
-		if s.has("name"):
-			u.creature.creature_name = str(s["name"])
-
-	var idx: int = snapshot.get("current_unit_index", -1)
-	current_unit = units[idx] if idx >= 0 and idx < units.size() else null
-	movement_used_this_turn = int(snapshot.get("movement_used", 0))
-
-	var log_array: Array = snapshot.get("log", [])
-	log_lines.clear()
-	for line in log_array:
-		log_lines.append(str(line))
-	if log_label != null:
-		log_label.text = "\n".join(log_lines)
-
-	_refresh_grid_ui()
-
-	if snapshot.get("game_over", false):
-		var winner_peer_id: int = snapshot.get("winner_peer_id", -1)
-		for child in action_panel.get_children():
-			child.queue_free()
-		var won: bool = winner_peer_id == multiplayer.get_unique_id()
-		outcome = Outcome.VITORIA if won else Outcome.DERROTA
-		finished.emit(won)
-		return
-
-	if current_unit == null:
-		return
-	if _get_owner_peer_id(current_unit) == multiplayer.get_unique_id():
-		_show_action_menu()
+	var command := NetBridgeScript.sanitize_command(raw, state, NetBridgeScript.CLIENT_SIDE)
+	if command.is_empty():
+		Log.warn("net", "Pedido do cliente recusado")
 	else:
+		controller.submit(command)
+	_push_state()
+
+
+func _push_state(winner: int = -1) -> void:
+	if network_mode != "host" or net_bridge == null or _net_over:
+		return
+	var awaiting := controller.phase() == CombatController.Phase.AWAITING_COMMAND
+	var snapshot := NetBridgeScript.serialize_state(state, _shared_log, awaiting, winner)
+	net_bridge.send_state(snapshot)
+	net_state_synced.emit(snapshot)
+
+
+## Cliente: aplica o estado do host e redesenha, sem recalcular nada.
+func _on_net_state(snapshot: Dictionary) -> void:
+	if _net_over:
+		return
+	var previous := current_unit
+	NetBridgeScript.apply_state(state, snapshot)
+	log_lines.assign(snapshot.log)
+	log_label.text = "\n".join(log_lines)
+	net_state_synced.emit(snapshot)
+	pending_mode = ""
+	pending_attack = null
+	pending_ability = null
+	if current_unit != null and current_unit != previous:
+		_camera_focus_pos = current_unit.grid_pos
+		_apply_camera_offset()
+	var winner: int = snapshot.winner
+	_client_can_act = winner < 0 and snapshot.awaiting and current_unit != null and _is_own(current_unit)
+	_refresh_grid_ui()
+	if winner >= 0:
+		_end_net_match(winner)
+	elif _client_can_act:
+		_show_action_menu()
+	elif current_unit != null and not _is_own(current_unit):
 		_show_waiting_message()
+	else:
+		_clear_menus()
+
+
+## Fim da partida do ponto de vista local. Sem XP, ovo nem banner: o PvP não
+## muda o save de ninguém.
+func _end_net_match(winner: int) -> void:
+	if _net_over:
+		return
+	stop_net_input()
+	var won := winner == local_side
+	var fled := units.any(func(u: CombatUnit) -> bool: return _is_own(u) and u.has_fled)
+	outcome = Outcome.VITORIA if won else (Outcome.FUGA if fled else Outcome.DERROTA)
+	finished.emit(won)
+
+
+## Tira o menu e não pede nem manda mais nada (fim da partida ou queda).
+func stop_net_input() -> void:
+	_net_over = true
+	_client_can_act = false
+	pending_mode = ""
+	_clear_menus()
+	_refresh_grid_ui()
 
 
 ## Fim de luta (FR12): a regra é o CombatState.battle_outcome (vitória antes
 ## da derrota); aqui ficam o texto, o XP, o painel e o aviso para o main/rede.
 func _check_victory() -> bool:
+	if network_mode != "local":
+		return _check_net_victory()
 	if _victory_resolved:
 		return true
 	var result := state.battle_outcome()
@@ -1628,8 +1615,6 @@ func _check_victory() -> bool:
 		_apply_victory_xp()
 		for child in action_panel.get_children():
 			child.queue_free()
-		if network_mode == "host":
-			_broadcast_state_to_client()
 		_finish_victory()
 		return true
 
@@ -1641,12 +1626,27 @@ func _check_victory() -> bool:
 		_log("Voce saiu da luta." if fled else "Voce perdeu a luta...")
 		for child in action_panel.get_children():
 			child.queue_free()
-		if network_mode == "host":
-			_broadcast_state_to_client()
 		finished.emit(false)
 		return true
 
 	return false
+
+## Host: fim da partida em rede. O estado final sai antes de qualquer outra
+## coisa, para chegar ao cliente com a conexão ainda aberta.
+func _check_net_victory() -> bool:
+	if _net_over:
+		return true
+	var winner := NetBridgeScript.winner_side(state)
+	if winner < 0:
+		return false
+	for u in units:
+		if u.team == winner:
+			_log(tr("PVP.LOG_WIN").format({"name": u.creature.creature_name}))
+	_refresh_grid_ui()
+	_push_state(winner)
+	_end_net_match(winner)
+	return true
+
 
 ## O resto da vitória: as rolagens de ovo (Story 5.3), o banner e o aviso de
 ## fim. Sem fêmea derrotada não espera nada.
@@ -1659,8 +1659,8 @@ func _finish_victory() -> void:
 			_roll_egg_drop(unit)
 			await get_tree().create_timer(egg_roll_seconds).timeout
 	## Subiu ou evoluiu (Story 3.5): o banner segura o fim da luta até o jogador
-	## fechar. Só no modo local; o coop segue só com o log.
-	if network_mode == "local" and not _level_up_events.is_empty():
+	## fechar.
+	if not _level_up_events.is_empty():
 		_show_level_up_banner()
 	else:
 		finished.emit(true)
@@ -1704,12 +1704,11 @@ func _block_input() -> void:
 
 
 ## Um inimigo de nivel N vale XpCurve.victory_xp(N) = 10% de (N x 100) (FR31; ex:
-## nivel 1 = 10 XP), somado entre todos os inimigos da luta. Em modo local,
-## esse total e' DIVIDIDO entre toda criatura NOSSA que participou em algum
-## momento (a que comecou + qualquer uma trocada pra' dentro pela bolsa — ver
+## nivel 1 = 10 XP), somado entre todos os inimigos da luta. Esse total e'
+## DIVIDIDO entre toda criatura NOSSA que participou em algum momento (a que
+## comecou + qualquer uma trocada pra' dentro pela bolsa — ver
 ## _player_creatures_used/CombatController._handle_swap): 1 = xp cheio, 2 = metade,
-## 3 = um terco. Fora do modo local (coop em rede), cada unidade sobrevivente
-## ganha o total cheio, como sempre foi (nao ha' troca de criatura nesse modo).
+## 3 = um terco. Só no solo: o PvP não chega aqui.
 func _apply_victory_xp() -> void:
 	_level_up_events.clear()
 	if not grants_creature_xp:
@@ -1722,17 +1721,12 @@ func _apply_victory_xp() -> void:
 	if total_xp <= 0:
 		return
 
-	if network_mode == "local":
-		var participants := _player_creatures_used.keys()
-		var share := int(total_xp / maxi(participants.size(), 1))
-		if share <= 0:
-			return
-		for creature: CreatureData in participants:
-			_award_xp(creature, share)
-	else:
-		for u in units:
-			if CombatState.is_player_creature(u) and u.is_alive():
-				_award_xp(u.creature, total_xp)
+	var participants := _player_creatures_used.keys()
+	var share := int(total_xp / maxi(participants.size(), 1))
+	if share <= 0:
+		return
+	for creature: CreatureData in participants:
+		_award_xp(creature, share)
 
 func _award_xp(creature: CreatureData, amount: int) -> void:
 	var levels_gained := creature.add_xp(amount)
@@ -1792,16 +1786,11 @@ func _apply_highlight_tint(base: Color, highlight: int) -> Color:
 ## pending_mode atual — espelha exatamente a validacao que _on_cell_pressed
 ## ja faz pra cada modo, so' que pra TODAS as celulas em vez de uma so' (pra
 ## mostrar o alcance antes do jogador clicar, nao so' validar depois).
-## So' unidades do proprio jogador local (ou dono, em partida em rede) geram
-## destaque — a vez do inimigo/outro peer nao mostra nada.
+## So' a vez do jogador local gera destaque — a do inimigo (ou do outro
+## jogador) nao mostra nada.
 func _compute_highlighted_cells() -> void:
 	cell_highlights.clear()
-	if current_unit == null:
-		return
-	if network_mode == "local":
-		if not CombatState.is_player_creature(current_unit):
-			return
-	elif _get_owner_peer_id(current_unit) != multiplayer.get_unique_id():
+	if not _is_local_player_turn():
 		return
 
 	match pending_mode:
@@ -1824,7 +1813,7 @@ func _compute_highlighted_cells() -> void:
 				var target := _unit_at(pos)
 				if target != null and target.is_alive() and within_range and not CombatController.is_helper_friendly_fire(current_unit, target):
 					cell_highlights[pos] = CellHighlight.ATTACK_TARGET
-				elif network_mode == "local" and pending_attack == null and _is_standing_tree(pos) and _grid_distance(current_unit.grid_pos, pos) <= 1:
+				elif pending_attack == null and _is_standing_tree(pos) and _grid_distance(current_unit.grid_pos, pos) <= 1:
 					cell_highlights[pos] = CellHighlight.ATTACK_TARGET
 				elif within_range:
 					cell_highlights[pos] = CellHighlight.ATTACK_RANGE
@@ -1893,7 +1882,7 @@ func _refresh_grid_ui() -> void:
 		var ally_base := marker.get_node("AllyBase") as Polygon2D
 		ally_base.visible = occupant != null and occupant.is_helper
 		if occupant != null:
-			var base_color := Color(0.45, 0.7, 1.0) if occupant.team == TEAM_PLAYER else Color(1.0, 0.45, 0.45)
+			var base_color := Color(0.45, 0.7, 1.0) if occupant.team == local_side else Color(1.0, 0.45, 0.45)
 			## A ajudante tem cor própria, nem a do jogador nem a dos inimigos.
 			if occupant.is_helper:
 				base_color = ALLY_CELL_COLOR
@@ -1905,7 +1894,7 @@ func _refresh_grid_ui() -> void:
 			if occupant.creature.is_alpha:
 				marker.z_index = 1
 				marker.scale = Vector2.ONE * ALPHA_MARKER_SCALE
-			marker.color = Color(0.15, 0.4, 0.95) if occupant.team == TEAM_PLAYER else Color(0.85, 0.15, 0.15)
+			marker.color = Color(0.15, 0.4, 0.95) if occupant.team == local_side else Color(0.85, 0.15, 0.15)
 			if occupant.is_helper:
 				marker.color = ALLY_MARKER_COLOR
 				ally_base.color = ALLY_BASE_COLOR
@@ -1945,7 +1934,7 @@ func _refresh_grid_ui() -> void:
 		## nao respeitam a escuridao ate a Story 1.9): escurece em faixas quanto mais longe de toda unidade
 		## viva do jogador (ver CombatArena.VISION_* e vision_factor). So'
 		## visual — nao esconde nada da logica do jogo.
-		var vision_factor := CombatArena.vision_factor(state, pos)
+		var vision_factor := CombatArena.vision_factor(state, pos, local_side)
 		if vision_factor < 1.0:
 			polygon.color = polygon.color.darkened(1.0 - vision_factor)
 			if marker.visible:
@@ -1955,16 +1944,11 @@ func _refresh_grid_ui() -> void:
 
 	if current_unit != null:
 		turn_label.text = tr("COMBAT.HUD.TURN").format({"name": current_unit.creature.creature_name, "side": _side_name(current_unit)})
-		if CombatState.is_player_creature(current_unit):
+		if _is_own(current_unit):
 			_hud_tracked_unit = current_unit
 
 	_refresh_hp_bar()
 	_refresh_student_panel()
-
-	## Todo refresh de grade reflete uma mudanca de estado real — e' o ponto
-	## unico onde o host avisa o cliente do que aconteceu (ver _serialize_state).
-	if network_mode == "host":
-		_broadcast_state_to_client()
 
 ## Barra de vida (com numero exato ao lado — a barra sozinha so' daria a
 ## fracao) de _hud_tracked_unit, logo abaixo do turno. So' fica escondida se
@@ -1991,7 +1975,7 @@ func _refresh_hp_bar() -> void:
 func _side_name(unit: CombatUnit) -> String:
 	if unit.is_helper:
 		return tr("COMBAT.HUD.SIDE_ALLY")
-	return tr("COMBAT.HUD.SIDE_PLAYER") if unit.team == TEAM_PLAYER else tr("COMBAT.HUD.SIDE_ENEMY")
+	return tr("COMBAT.HUD.SIDE_PLAYER") if unit.team == local_side else tr("COMBAT.HUD.SIDE_ENEMY")
 
 
 ## Painel do topo-esquerda, logo abaixo de turn_label: agora so' mostra
@@ -2021,7 +2005,7 @@ func _show_main_action_menu() -> void:
 		return
 	for child in main_action_menu.get_children():
 		child.queue_free()
-	if current_unit == null or not CombatState.is_player_creature(current_unit) or _awaiting_forced_swap:
+	if current_unit == null or not _is_own(current_unit) or _awaiting_forced_swap:
 		return
 
 	var attack_btn := Button.new()
@@ -2036,7 +2020,7 @@ func _show_main_action_menu() -> void:
 
 	var bag_btn := Button.new()
 	bag_btn.text = tr("COMBAT.HUD.BAG").format({"n": player_bonus_actions_remaining, "max": BalanceConfig.current().bonus_actions_per_combat})
-	## Acoes de jogador (usar item) nao sao sincronizadas em multiplayer — ver
+	## Usar item ainda nao e' sincronizado no PvP (Story 8.4) — ver
 	## limite em BalanceConfig.bonus_actions_per_combat.
 	bag_btn.disabled = network_mode != "local" or player_bonus_actions_remaining <= 0
 	bag_btn.pressed.connect(_open_combat_bag)
@@ -2248,20 +2232,20 @@ func _on_forced_swap_chosen(creature: CreatureData, bag: CanvasLayer) -> void:
 func _enter_move_mode() -> void:
 	pending_mode = "move"
 	var remaining := current_unit.effective_movement() - movement_used_this_turn
-	_log("Selecione uma celula (ate %d quadrados restantes)." % remaining)
+	_hint("Selecione uma celula (ate %d quadrados restantes)." % remaining)
 	_refresh_grid_ui()
 
 
 func _enter_target_mode(attack: AttackData) -> void:
 	pending_mode = "target_attack"
 	pending_attack = attack
-	_log("Selecione um alvo.")
+	_hint("Selecione um alvo.")
 	_refresh_grid_ui()
 
 func _enter_ability_target_mode() -> void:
 	pending_mode = "target_ability"
 	pending_ability = current_unit.creature.special_ability
-	_log("Selecione um alvo para %s." % pending_ability.ability_name)
+	_hint("Selecione um alvo para %s." % pending_ability.ability_name)
 	_refresh_grid_ui()
 
 ## Fora de uma acao pendente (mover/atacar/habilidade), clicar numa celula
@@ -2275,12 +2259,7 @@ func _on_cell_pressed(pos: Vector2i) -> void:
 		_show_cell_inspection(pos)
 		return
 
-	if current_unit == null:
-		return
-	if network_mode == "local":
-		if not CombatState.is_player_creature(current_unit):
-			return
-	elif _get_owner_peer_id(current_unit) != multiplayer.get_unique_id():
+	if not _is_local_player_turn():
 		return
 
 	match pending_mode:
@@ -2290,13 +2269,9 @@ func _on_cell_pressed(pos: Vector2i) -> void:
 				return
 			var dist := _grid_distance(current_unit.grid_pos, pos)
 			if dist > remaining:
-				_log("Muito longe.")
+				_hint("Muito longe.")
 				return
 			pending_mode = ""
-			if network_mode == "client":
-				_request(&"move", {"cell": pos})
-				_refresh_grid_ui()
-				return
 			_request(&"move", {"cell": pos})
 
 		"target_attack":
@@ -2304,27 +2279,23 @@ func _on_cell_pressed(pos: Vector2i) -> void:
 			if target != null and target.is_alive() and target != current_unit:
 				if CombatController.is_helper_friendly_fire(current_unit, target):
 					## A mira continua aberta: é só escolher outra criatura.
-					_log(tr("COMBAT.ALLY.NO_ATTACK").format({"name": target.creature.creature_name}))
+					_hint(tr("COMBAT.ALLY.NO_ATTACK").format({"name": target.creature.creature_name}))
 					return
 				var max_range := pending_attack.range_squares if pending_attack != null else 1
 				if _grid_distance(current_unit.grid_pos, pos) > max_range:
-					_log("Alvo fora de alcance.")
+					_hint("Alvo fora de alcance.")
 					return
 				pending_mode = ""
 				if pending_attack == null:
 					_request(&"basic_attack", {"cell": pos})
 				else:
 					_request(&"technique", {"cell": pos, "attack_index": current_unit.creature.attacks.find(pending_attack)})
-				if network_mode == "client":
-					_refresh_grid_ui()
 				return
 
-			## So o ataque basico pode ser direcionado a uma arvore em pe — e
-			## arvore nao existe no MVP multiplayer (sem terreno), entao isso
-			## so' pode acontecer em modo local.
-			if network_mode == "local" and pending_attack == null and _is_standing_tree(pos):
+			## So o ataque basico pode ser direcionado a uma arvore em pe.
+			if pending_attack == null and _is_standing_tree(pos):
 				if _grid_distance(current_unit.grid_pos, pos) > 1:
-					_log("Alvo fora de alcance.")
+					_hint("Alvo fora de alcance.")
 					return
 				pending_mode = ""
 				_request(&"attack_tree", {"cell": pos})
@@ -2334,12 +2305,10 @@ func _on_cell_pressed(pos: Vector2i) -> void:
 			if target == null:
 				return
 			if _grid_distance(current_unit.grid_pos, pos) > pending_ability.range_squares:
-				_log("Alvo fora de alcance.")
+				_hint("Alvo fora de alcance.")
 				return
 			pending_mode = ""
 			_request(&"ability", {"cell": pos})
-			if network_mode == "client":
-				_refresh_grid_ui()
 
 ## Mostra em inspect_label a descricao da celula clicada (criatura ou
 ## obstaculo), ou uma mensagem generica se a celula estiver vazia.
@@ -2408,10 +2377,6 @@ func _confirm_area_attack(attack: AttackData) -> void:
 	pending_mode = ""
 	pending_attack = null
 	var idx := current_unit.creature.attacks.find(attack)
-	if network_mode == "client":
-		_request(&"area_attack", {"attack_index": idx})
-		_refresh_grid_ui()
-		return
 	_request(&"area_attack", {"attack_index": idx})
 
 func _cancel_area_attack() -> void:

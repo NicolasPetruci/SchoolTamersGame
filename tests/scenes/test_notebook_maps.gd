@@ -407,23 +407,6 @@ func test_region_closing_during_combat_does_not_unfreeze_the_world() -> void:
 	main.in_combat = false
 
 
-func test_region_does_not_open_in_multiplayer() -> void:
-	var main := _main()
-	get_tree().get_multiplayer().multiplayer_peer = OfflineMultiplayerPeer.new()
-	assert_bool(main._is_multiplayer_active()).is_true()
-	_press_tab(main)
-	assert_bool(main.notebook_ui.is_open()).is_false()
-	get_tree().get_multiplayer().multiplayer_peer = null
-
-
-func test_region_without_notebook_in_multiplayer_start() -> void:
-	get_tree().get_multiplayer().multiplayer_peer = OfflineMultiplayerPeer.new()
-	var main := _main()
-	assert_object(main.notebook_ui).is_null()
-	_press_tab(main)
-	get_tree().get_multiplayer().multiplayer_peer = null
-
-
 # --- Entre mapas ---
 
 func test_remembered_tab_survives_leaving_the_hub_for_the_region() -> void:

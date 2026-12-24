@@ -35,10 +35,6 @@ func _combat(student: StudentData, mode: String = "local") -> Node:
 	add_child(combat)
 	var players: Array[CreatureData] = [_creature("aliada")]
 	var enemies: Array[CreatureData] = [_creature("inimiga")]
-	if mode == "host":
-		## Coop: uma criatura por peer.
-		players.append(_creature("aliada2"))
-		combat.unit_owner_peer_by_index = {0: 1, 1: 2}
 	combat.start_combat(players, enemies)
 	return combat
 
@@ -413,7 +409,7 @@ func test_ending_fight_does_not_unlock_the_next_one() -> void:
 	assert_bool(student.active_skills_locked).is_false()
 
 
-func test_coop_does_not_lock_repertoire() -> void:
+func test_network_does_not_lock_repertoire() -> void:
 	var student := _student()
 	_combat(student, "host")
 	assert_bool(student.active_skills_locked).is_false()

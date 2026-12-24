@@ -78,6 +78,18 @@ static func set_seed(value: int) -> void:
 	_rng.seed = value
 
 
+## Guarda o ponto da sequência da luta, para uma geração com seed própria (a
+## arena do PvP, Story 8.3) não mexer nas rolagens.
+static func save_state() -> Array:
+	return [_rng.seed, _rng.state]
+
+
+static func restore_state(saved: Array) -> void:
+	## Nesta ordem: fixar o seed reinicia o estado.
+	_rng.seed = saved[0]
+	_rng.state = saved[1]
+
+
 ## Começa um combate: fixa o seed (sorteia um se vier -1) e guarda em
 ## last_combat_seed. Quem chama registra o seed no log.
 static func begin_combat(combat_seed: int = -1) -> int:

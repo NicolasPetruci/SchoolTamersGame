@@ -22,7 +22,7 @@ static func is_valid(arrival: StringName) -> bool:
 
 ## Como o player.gd monta o jogador: o load pendente manda; depois a viagem
 ## (só com um jogador já registrado para reaproveitar); senão é jogo novo
-## (também o caso das fumaças, do multiplayer e do main.tscn aberto direto).
+## (também o caso das fumaças e do main.tscn aberto direto).
 static func entry_for(has_pending_load: bool, arrival: StringName, has_player: bool) -> Entry:
 	if has_pending_load:
 		return Entry.LOAD

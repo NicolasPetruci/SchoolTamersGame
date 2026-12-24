@@ -4,7 +4,7 @@ extends Resource
 ## Estado salvo do jogador: nome, bolsa e o aluno (Story 2.1).
 @export var player_name: String = ""
 @export var inventory: InventoryData = InventoryData.new()
-## O aluno criado no Novo Jogo; nulo em save antigo e no multiplayer.
+## O aluno criado no Novo Jogo; nulo em save antigo.
 @export var student: StudentData
 ## O dia (Story 3.2; a 4.2 estende). Save antigo (.tres sem o campo) abre com
 ## o padrão (dia 1); um nulo explícito o Hatchery.ensure_state recria.

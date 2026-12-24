@@ -64,7 +64,7 @@ static func bag_toggle_allowed(tree: SceneTree) -> bool:
 
 ## O Caderno (Story 4.7) abre com o mapa livre, a mesma regra da bolsa: sem diálogo,
 ## sem transição de viagem e sem outra tela que segure o avatar. Cada mapa soma as
-## condições dele (bolsa fechada, viagem, combate, multiplayer, banner).
+## condições dele (bolsa fechada, viagem, combate, banner).
 static func notebook_allowed(tree: SceneTree) -> bool:
 	return bag_toggle_allowed(tree)
 

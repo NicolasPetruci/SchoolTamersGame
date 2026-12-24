@@ -40,24 +40,9 @@ var walk_time: float = 0.0
 ## combate tambem.
 var _torch_light: LitPointLight2D
 
-## Multiplayer (Fase 1, MVP): qual peer controla ESTE avatar. Em modo solo
-## (sem NetworkManager conectado) isso e' ignorado — o jogador sempre
-## controla o proprio avatar, como antes. So' importa quando main.gd spawna
-## um avatar por peer conectado (ver _setup_multiplayer_players()).
-var peer_id: int = 1
-
 func _ready() -> void:
 	add_to_group("player")
 	material = LitReceiver.shared_material()
-	if not _is_locally_controlled():
-		## Avatar do OUTRO jogador — nao mexe em GameState/save, so' existe
-		## pra ser desenhado na posicao que ele mandar via RPC. Nao da' pra'
-		## saber se ele esta' com a tocha sem sincronizar inventario por RPC
-		## (fora de escopo aqui), entao assume que sim — mesma simplificacao
-		## das criaturas fixas do duelo coop.
-		_add_torch_glow()
-		return
-
 	var entry := TravelArrivalScript.entry_for(SaveManager.pending_load_data != null, GameState.travel_arrival, GameState.player != null)
 	if entry == TravelArrivalScript.Entry.LOAD:
 		data = SaveManager.pending_load_data.player_data
@@ -91,7 +76,7 @@ func _ready() -> void:
 			data.inventory.add_item(ContentDB.item(TORCH_ITEM))
 		Hatchery.ensure_state(data)
 		## Bilhete e pães do embarque (Story 4.10): só no jogo novo de verdade (com
-		## aluno), nunca em load, viagem, fumaça ou multiplayer. Depois dos itens
+		## aluno), nunca em load, viagem ou fumaça. Depois dos itens
 		## iniciais: os pães são cura e, antes, a poção inicial não entraria.
 		if has_new_student:
 			ParentsMail.deliver_farewell(data)
@@ -129,19 +114,7 @@ func set_torch_enabled(value: bool) -> void:
 	if _torch_light != null:
 		_torch_light.enabled = value
 
-func _is_locally_controlled() -> bool:
-	if multiplayer.multiplayer_peer == null:
-		return true
-	return peer_id == multiplayer.get_unique_id()
-
 func _physics_process(delta: float) -> void:
-	if not _is_locally_controlled():
-		## So' desenha onde o dono mandou por ultimo (ver rpc_receive_position) —
-		## nao le input nem processa fisica local pro avatar de outro jogador.
-		z_index = int(position.y)
-		queue_redraw()
-		return
-
 	var input_dir := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	## Menu navegável pelo direcional aberto (repertório, Story 2.6): o mesmo
 	## input anda nas linhas, então o avatar fica parado.
@@ -162,19 +135,6 @@ func _physics_process(delta: float) -> void:
 
 	z_index = int(position.y)
 	queue_redraw()
-
-	if multiplayer.multiplayer_peer != null:
-		rpc_receive_position.rpc(position, facing)
-
-## Broadcast leve e "unreliable" de proposito (posicao continua, perder um
-## pacote de vez em quando nao importa — o proximo corrige). So' quem NAO e'
-## dono deste avatar aplica o valor recebido.
-@rpc("any_peer", "call_remote", "unreliable")
-func rpc_receive_position(new_position: Vector2, new_facing: Vector2) -> void:
-	if _is_locally_controlled():
-		return
-	position = new_position
-	facing = new_facing
 
 func _draw() -> void:
 	var bob := sin(walk_time) * 2.0 if velocity.length() > 0.0 else 0.0
@@ -199,7 +159,7 @@ func _draw_ellipse(center: Vector2, radii: Vector2, color: Color) -> void:
 
 
 ## A criatura do ovo escolhido (Story 3.1), consumida do GameState; sem
-## escolha (fumaças, multiplayer, teste), a Fagulha de _new_starter.
+## escolha (fumaças, teste), a Fagulha de _new_starter.
 func _take_starter() -> CreatureData:
 	var chosen := GameState.pending_starter
 	if chosen != null:

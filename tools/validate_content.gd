@@ -19,7 +19,6 @@ func _run() -> void:
 	var errors: PackedStringArray = db.validate()
 	errors.append_array(db.validate_ids(config.wild_species_pool, "wild_species_pool"))
 	errors.append_array(db.validate_ids([config.debug_player_species, config.debug_enemy_species], "debug"))
-	errors.append_array(db.validate_ids(config.coop_player_species, "coop_player_species"))
 	if errors.is_empty():
 		print("Conteudo OK: %d especies." % db.species_ids().size())
 	else:
