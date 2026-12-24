@@ -24,10 +24,12 @@ const APP_ID := 480
 const GAME_TAG := "school_tamers"
 const KEY_GAME := "game"
 const KEY_VERSION := "version"
-const KEY_HOST := "host"
+const KEY_LEAGUE := "league"
+## Até quantas ligas de distância a sala aceita agora (Story 8.2).
+const KEY_RANGE := "range"
 const MAX_MEMBERS := 2
 const MAX_ROOMS := 50
-## O nome vem de outra pessoa: o corte protege a tela.
+## Texto que vem de outra pessoa é cortado: protege a tela.
 const MAX_NAME_LENGTH := 24
 
 ## Valores do GodotSteam 4.24, conferidos no ClassDB.
@@ -59,10 +61,13 @@ const ERR_CONNECT := "MULTI.ERR_CONNECT"
 signal state_changed(state: State)
 ## Criar, listar ou entrar não deu certo; a sala já foi largada.
 signal failed(reason: String)
-## Cada sala é {"id": int, "host": String}, com o nome já limpo.
+## Resposta do `search`. Cada sala é {"id": int, "league": StringName,
+## "range": int}; a própria pode vir junto.
 signal rooms_listed(rooms: Array[Dictionary])
 ## O peer do Steam está pronto para o `multiplayer`.
 signal transport_ready(peer: MultiplayerPeer, hosting: bool)
+## A sala do peer entregue foi largada: quem o ligou o fecha.
+signal room_left
 
 ## Injetáveis: os testes trocam pelo Steam falso, para nunca iniciar o de verdade.
 var find_api := _find_singleton
@@ -77,12 +82,17 @@ var state: State = State.OFF
 
 var _api: Object
 var _lobby_id := 0
+## O que a sala em criação vai publicar.
+var _room_league: StringName = &"ferro"
+var _room_range := 0
 var _pending_lobby := 0
 ## Entradas canceladas sem resposta. A sala pode até ter virado nossa (o host
 ## saiu), então a resposta atrasada precisa ser reconhecida para sairmos dela.
 var _abandoned_joins := {}
 var _remaining_sec := 0.0
-var _probing := false
+## Há um pedido de lista à espera (LISTING ou já hospedando).
+var _searching := false
+var _has_transport := false
 
 
 func _ready() -> void:
@@ -136,19 +146,25 @@ func ensure_started() -> String:
 	return "" if _api.loggedOn() else ERR_OFFLINE
 
 
-func list_rooms() -> bool:
-	if state != State.IDLE:
+## Pede a lista de salas, parado ou hospedando (sem largar a sala). `league`
+## vazia traz todas as ligas.
+func search(league: StringName = &"") -> bool:
+	if state == State.IDLE:
+		_remaining_sec = list_timeout_sec
+		_set_state(State.LISTING)
+	elif state != State.HOSTING:
 		return false
-	_remaining_sec = list_timeout_sec
-	_set_state(State.LISTING)
-	_request_list()
+	_searching = true
+	_request_list(league)
 	return true
 
 
-func create_room() -> bool:
+func create_room(league: StringName = &"ferro", league_range: int = 0) -> bool:
 	if state != State.IDLE and state != State.LISTING:
 		return false
 	_remaining_sec = create_timeout_sec
+	_room_league = league
+	_room_range = league_range
 	_set_state(State.CREATING)
 	_api.createLobby(LOBBY_PUBLIC, MAX_MEMBERS)
 	return true
@@ -176,7 +192,10 @@ func leave() -> void:
 		_api.leaveLobby(_lobby_id)
 	_lobby_id = 0
 	_pending_lobby = 0
-	_probing = false
+	_searching = false
+	if _has_transport:
+		_has_transport = false
+		room_left.emit()
 	_set_state(State.IDLE)
 
 
@@ -195,18 +214,23 @@ func notify_connected() -> void:
 	_set_state(State.IN_MATCH)
 
 
-## Só para a fumaça: pede a lista com a própria sala junto, sem deixar de hospedar.
-func probe_own_room() -> void:
-	if state == State.HOSTING:
-		_probing = true
-		_request_list()
-
-
 func room_id() -> int:
 	return _lobby_id
 
 
-## Nome de outra pessoa: sem caracteres de controle ou de direção, e curto.
+## Quantos estão na nossa sala (0 sem sala): o Steam sabe antes de a conexão fechar.
+func room_members() -> int:
+	return 0 if _lobby_id == 0 else int(_api.getNumLobbyMembers(_lobby_id))
+
+
+## A procura se alargou: quem olhar a sala precisa saber.
+func set_room_range(league_range: int) -> void:
+	_room_range = league_range
+	if state == State.HOSTING:
+		_api.setLobbyData(_lobby_id, KEY_RANGE, str(league_range))
+
+
+## Texto de outra pessoa: sem caracteres de controle ou de direção, e curto.
 static func clean_name(raw: String) -> String:
 	var clean := ""
 	for i in raw.length():
@@ -222,10 +246,12 @@ static func game_version() -> String:
 	return str(ProjectSettings.get_setting("application/config/version", ""))
 
 
-func _request_list() -> void:
+func _request_list(league: StringName) -> void:
 	## Os filtros valem só para o próximo pedido.
 	_api.addRequestLobbyListStringFilter(KEY_GAME, GAME_TAG, COMPARISON_EQUAL)
 	_api.addRequestLobbyListStringFilter(KEY_VERSION, game_version(), COMPARISON_EQUAL)
+	if league != &"":
+		_api.addRequestLobbyListStringFilter(KEY_LEAGUE, String(league), COMPARISON_EQUAL)
 	_api.addRequestLobbyListFilterSlotsAvailable(1)
 	_api.addRequestLobbyListResultCountFilter(MAX_ROOMS)
 	## Sem isso o Steam só mostra salas da mesma região.
@@ -260,20 +286,21 @@ func _on_lobby_created(result: int, lobby_id: int) -> void:
 	_lobby_id = lobby_id
 	_api.setLobbyData(lobby_id, KEY_GAME, GAME_TAG)
 	_api.setLobbyData(lobby_id, KEY_VERSION, game_version())
-	_api.setLobbyData(lobby_id, KEY_HOST, clean_name(_api.getPersonaName()))
+	_api.setLobbyData(lobby_id, KEY_LEAGUE, String(_room_league))
+	_api.setLobbyData(lobby_id, KEY_RANGE, str(_room_range))
 	var peer: MultiplayerPeer = peer_factory.call()
 	if peer == null or peer.host_with_lobby(lobby_id) != OK:
 		fail(ERR_CREATE)
 		return
+	_has_transport = true
 	_set_state(State.HOSTING)
 	transport_ready.emit(peer, true)
 
 
 func _on_lobby_match_list(lobbies: Array) -> void:
-	var probing := _probing and state == State.HOSTING
-	if state != State.LISTING and not probing:
+	if not _searching or (state != State.LISTING and state != State.HOSTING):
 		return
-	_probing = false
+	_searching = false
 	var rooms: Array[Dictionary] = []
 	for id: int in lobbies:
 		## Confere de novo o que os filtros pediram: os dados são de terceiros.
@@ -282,8 +309,9 @@ func _on_lobby_match_list(lobbies: Array) -> void:
 		var limit: int = _api.getLobbyMemberLimit(id)
 		if limit > 0 and _api.getNumLobbyMembers(id) >= limit:
 			continue
-		rooms.append({"id": id, "host": clean_name(_api.getLobbyData(id, KEY_HOST))})
-	if not probing:
+		rooms.append({"id": id, "league": StringName(_api.getLobbyData(id, KEY_LEAGUE).left(MAX_NAME_LENGTH)),
+				"range": clampi(_api.getLobbyData(id, KEY_RANGE).to_int(), 0, RankedRules.max_distance())})
+	if state == State.LISTING:
 		_set_state(State.IDLE)
 	rooms_listed.emit(rooms)
 
@@ -321,6 +349,7 @@ func _enter_room(lobby_id: int, response: int) -> void:
 	if peer == null or peer.connect_to_lobby(lobby_id) != OK:
 		fail(ERR_CONNECT)
 		return
+	_has_transport = true
 	transport_ready.emit(peer, false)
 
 

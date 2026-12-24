@@ -10,7 +10,7 @@ inteiras. Servem de rede de segurança para refatorações do combate (Epic 1).
 | `smoke_bump.gd` | Amostra 200 encontros (tamanhos e mistos) e joga um esbarrão até o fim | Imprime "encontro terminou" |
 | `smoke_rolls.gd` | Confere o texto das rolagens (acerto, iniciativa) | Imprime linhas "SMOKE ROLL" |
 | `smoke_popup_end.gd` | Popup do dado some depois do fim da luta | "popups na raiz = 0" |
-| `smoke_pvp.gd` | Partida 1v1 entre dois processos em 127.0.0.1 (porta 18931), cada um com APPDATA próprio; compara arena, cada estado, rolagens e o save. `-- queda` derruba o cliente no meio | "SMOKE PVP: OK" |
+| `smoke_pvp.gd` | Partida 1v1 entre dois processos em 127.0.0.1 (porta 18931), cada um com APPDATA próprio; compara arena, cada estado, rolagens e o save. `-- queda` derruba o cliente no meio; `-- recusa` e `-- versao` conferem o texto de cada recusa | "SMOKE PVP: OK" |
 
 `smoke_steam.gd` é opcional e fica fora do `run_smokes.ps1`: com o Steam aberto,
 inicia (AppID 480), cria uma sala, acha-a na lista e sai; com o Steam fechado,

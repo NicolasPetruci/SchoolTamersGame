@@ -221,6 +221,14 @@ const SYNERGY_MAX := 3
 ## Desconto (%) do serviço shop_discount na loja do Teo (Story 6.3).
 @export_range(0, 99) var friendship_shop_discount_percent: int = 10
 
+@export_group("PvP")
+## Intervalo entre as buscas de sala (Story 8.2): menor que isto martela o Steam.
+@export var matchmaking_search_interval_sec: float = 5.0
+## A cada tanto sem achar, a procura aceita mais uma liga de distância (FR61).
+@export var matchmaking_widen_after_sec: float = 20.0
+## Quanto uma sala que não deu para entrar fica de lado.
+@export var matchmaking_retry_room_sec: float = 30.0
+
 @export_group("Debug")
 ## Combate de debug (tecla C): criatura do jogador contra a do inimigo.
 @export var debug_player_species: StringName = &"slime"

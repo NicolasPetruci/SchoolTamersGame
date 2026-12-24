@@ -14,8 +14,6 @@ signal player_disconnected(peer_id: int)
 signal connection_succeeded
 ## `reason` é uma chave de tradução.
 signal connection_failed(reason: String)
-## As salas abertas: {"id": int, "host": String}.
-signal rooms_listed(rooms: Array[Dictionary])
 signal host_ready
 ## O outro lado já carregou a cena da partida (Story 8.3).
 signal peer_ready
@@ -42,22 +40,14 @@ func use_steam_service(service: SteamServiceScript) -> void:
 		steam.queue_free()
 	steam = service
 	steam.failed.connect(_on_steam_failed)
-	steam.rooms_listed.connect(func(rooms: Array[Dictionary]) -> void: rooms_listed.emit(rooms))
+	## Largar a sala do Steam (trocar de sala na procura) fecha o peer dela.
+	steam.room_left.connect(_close_peer)
 	steam.transport_ready.connect(_on_steam_transport_ready)
 	add_child(steam)
 
 ## Devolve "" se o Steam está pronto, ou a chave do motivo.
 func start_online() -> String:
 	return steam.ensure_started()
-
-func refresh_rooms() -> bool:
-	return steam.list_rooms()
-
-func create_room() -> bool:
-	return steam.create_room()
-
-func join_room(room_id: int) -> bool:
-	return steam.join_room(room_id)
 
 ## `port` só muda nos testes e na fumaça de dois processos.
 func host_game(port: int = PORT) -> bool:

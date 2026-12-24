@@ -313,3 +313,9 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 - Se o Steam cair enquanto o host espera alguém, a tela não avisa: é preciso cancelar.
 - Trocar o AppID 480 pelo do jogo quando houver conta Steamworks (Epic 10).
 - Convite pela lista de amigos do Steam.
+
+## Deferred from: Story 8.2 (2026-12-24)
+
+- Subir `application/config/version` a cada entrega que mude a rede ou o balanceamento: é ela que impede versões diferentes de se enfrentarem.
+- Partida com amigo, sem valer pontos.
+- Atraso real para uma sala aparecer na busca do Steam: só simulado.

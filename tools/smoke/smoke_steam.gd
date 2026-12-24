@@ -1,6 +1,6 @@
 extends SceneTree
-## Fumaça opcional da Story 8.1, fora do run_smokes: com o Steam aberto, cria uma
-## sala de verdade (AppID 480), acha-a na lista e sai. Sem o Steam, diz o motivo
+## Fumaça opcional das Stories 8.1 e 8.2, fora do run_smokes: com o Steam aberto,
+## cria uma sala de verdade (AppID 480), acha-a na busca e sai. Sem o Steam, diz o motivo
 ## e termina com código 0.
 ##   godot --headless --path . -s tools/smoke/smoke_steam.gd
 
@@ -32,7 +32,7 @@ func _process(_delta: float) -> bool:
 		_finish("a sala nao apareceu na lista a tempo", 1)
 	elif _service.room_id() != 0 and now - _probed_msec > PROBE_EVERY_MSEC:
 		_probed_msec = now
-		_service.probe_own_room()
+		_service.search()
 	OS.delay_msec(10)
 	return false
 
@@ -52,7 +52,7 @@ func _start() -> void:
 func _on_rooms_listed(rooms: Array[Dictionary]) -> void:
 	for room in rooms:
 		if room.id == _service.room_id():
-			_finish("OK, sala de '%s' na lista (%d no total)" % [room.host, rooms.size()], 0)
+			_finish("OK, sala da liga %s na lista (%d no total)" % [room.league, rooms.size()], 0)
 			return
 
 

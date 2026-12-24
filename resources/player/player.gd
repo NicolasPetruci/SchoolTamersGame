@@ -29,3 +29,5 @@ extends Resource
 @export var quests: Dictionary = {}
 ## Pontos e maestrias das Provações (Story 7.2). Save antigo abre zerado.
 @export var trials: TrialState = TrialState.new()
+## Ranking do PvP (Story 8.2). Save antigo abre em Ferro, 0 e 0.
+@export var ranked: RankedState = RankedState.new()
