@@ -33,6 +33,9 @@ const REASON_IN_COMBAT := "REPERTOIRE.REASON_IN_COMBAT"
 @export var ambition: Ambition = Ambition.ESTUDANTE_COMUM
 ## Atributos com os bônus de raça aplicados (base 0).
 @export var attributes: CombatAttributes = CombatAttributes.new()
+## Peças vestidas (Story 5.6): espaço (StringName) -> id do item. Espaço sem
+## peça não tem chave. Quem mexe é o EquipmentService.
+@export var equipment: Dictionary = {}
 ## Skills conhecidas (ids); a da classe entra na criação. Até
 ## MAX_KNOWN_SKILLS; entra por learn_skill.
 @export var known_skills: Array[StringName] = []

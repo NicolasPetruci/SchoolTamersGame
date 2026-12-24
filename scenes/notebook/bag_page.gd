@@ -20,20 +20,16 @@ extends Control
 
 const RepertoireUI := preload("res://scenes/repertoire/repertoire_ui.gd")
 const CreatureSheet := preload("res://scenes/bag_ui/creature_sheet.gd")
+const PageStyle := preload("res://scenes/notebook/page_style.gd")
+const EquipmentScript := preload("res://resources/equipment/equipment_data.gd")
 
 enum Pocket { CREATURES, HEALING, GENERAL, KEY }
 
 const POCKET_COUNT := 4
-const COLOR_PAPER := Color("#efe4c8")
-const COLOR_PAPER_SHADE := Color("#d9caa3")
-const COLOR_INK := Color("#2b2118")
-const COLOR_INK_SOFT := Color("#5a4a3a")
-const COLOR_GOLD := Color("#f2c14e")
-const COLOR_HOVER := Color("#e6dab8")
-## Marca do bolso aberto: o texto também diz qual é, não só a cor.
-const ACTIVE_MARK := "▸ "
-const MAX_FONT_SIZE := 14
-const MIN_FONT_SIZE := 9
+const COLOR_INK := PageStyle.COLOR_INK
+const COLOR_INK_SOFT := PageStyle.COLOR_INK_SOFT
+const ACTIVE_MARK := PageStyle.ACTIVE_MARK
+const MAX_FONT_SIZE := PageStyle.MAX_FONT_SIZE
 const CURSOR_POCKET_KEY := "bag_pocket"
 const CURSOR_ROW_KEY := "bag_cursor_%d"
 
@@ -122,7 +118,7 @@ func refresh(data: PlayerData) -> void:
 func layout(left_rect: Rect2, right_rect: Rect2) -> void:
 	_left_rect = left_rect
 	_right_rect = right_rect
-	_font_size = _font_for(right_rect)
+	_font_size = PageStyle.font_for(right_rect)
 	_rebuild_all()
 
 
@@ -284,19 +280,6 @@ func right_content_rect() -> Rect2:
 
 # --- Montagem ---
 
-func _font_for(rect: Rect2) -> int:
-	var size := MAX_FONT_SIZE
-	if rect.size.y < 330.0:
-		size = 12
-	if rect.size.y < 230.0:
-		size = 11
-	if rect.size.y < 170.0:
-		size = 10
-	if rect.size.x < 200.0:
-		size -= 1
-	return maxi(size, MIN_FONT_SIZE)
-
-
 func _row_height() -> float:
 	var font := get_theme_default_font()
 	return ceilf(font.get_height(_font_size)) + 8.0
@@ -375,7 +358,7 @@ func _style_pockets() -> void:
 	ring.append_array(_pocket_buttons)
 	if show_repertoire:
 		ring.append(_repertoire_button)
-	_link_vertical(ring)
+	PageStyle.link_vertical(ring)
 
 
 ## Só fora de combate, na escola e com o aluno sem as skills travadas (como na bolsa antiga).
@@ -598,6 +581,9 @@ func _on_item_pressed(stack: ItemStackData) -> void:
 		return
 	## Sem efeito fora do combate (buff, geral, chave): só mostra a descrição.
 	_info = stack.item.detail_text() if not stack.item.description.is_empty() else stack.item.item_name
+	## Story 5.6: a Bolsa só mostra a peça; vestir é na outra aba.
+	if stack.item is EquipmentScript:
+		_info += "\n" + tr("EQUIP.BAG_HINT")
 	var index := _pocket_stacks(_pocket).find(stack)
 	_rebuild_right_keeping_focus(index)
 
@@ -688,21 +674,8 @@ func _focus_row_of(stack: ItemStackData) -> void:
 		_pocket_buttons[_pocket].grab_focus()
 
 
-## Foco vertical em anel e a direita/esquerda parados: o foco nunca escapa da página.
-func _link_vertical(ring: Array[Button]) -> void:
-	var count := ring.size()
-	for i in count:
-		var control := ring[i]
-		var prev := ring[(i - 1 + count) % count]
-		var next := ring[(i + 1) % count]
-		control.focus_neighbor_top = control.get_path_to(prev)
-		control.focus_neighbor_bottom = control.get_path_to(next)
-		control.focus_neighbor_left = control.get_path_to(control)
-		control.focus_neighbor_right = control.get_path_to(control)
-
-
 func _link_right_buttons() -> void:
-	_link_vertical(_right_buttons)
+	PageStyle.link_vertical(_right_buttons)
 	## A direita dos bolsos entra na linha do cursor (ou no primeiro botão do conteúdo).
 	var target: Button = null
 	if not _right_buttons.is_empty():
@@ -726,25 +699,10 @@ func _remember_row(index: int) -> void:
 # --- Controles ---
 
 func _make_button(text: String, hover_focus: bool) -> Button:
-	var button: Button
-	if _button_factory.is_valid():
-		button = _button_factory.call(text, hover_focus)
-	else:
-		button = Button.new()
-		button.text = text
-		button.focus_mode = Control.FOCUS_ALL
-		var focus_style := StyleBoxFlat.new()
-		focus_style.draw_center = false
-		focus_style.border_color = COLOR_GOLD
-		focus_style.set_border_width_all(2)
-		button.add_theme_stylebox_override("focus", focus_style)
-		if hover_focus:
-			button.mouse_entered.connect(button.grab_focus)
-	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var button := PageStyle.make_button(_button_factory, text, hover_focus)
 	button.clip_text = true
 	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	button.custom_minimum_size.y = _row_height()
-	button.add_theme_font_size_override("font_size", _font_size)
 	_skin(button, false)
 	return button
 
@@ -756,40 +714,12 @@ func _row_button(text: String) -> Button:
 	return button
 
 
-## Papel e tinta: fundo paper-shade, texto ink, o bolso aberto em star-gold.
 func _skin(button: Button, active: bool) -> void:
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = COLOR_GOLD if active else COLOR_PAPER_SHADE
-	normal.border_color = COLOR_INK_SOFT
-	normal.set_border_width_all(1)
-	normal.content_margin_left = 6.0
-	normal.content_margin_right = 6.0
-	normal.content_margin_top = 2.0
-	normal.content_margin_bottom = 2.0
-	var hover := normal.duplicate() as StyleBoxFlat
-	hover.bg_color = COLOR_GOLD if active else COLOR_HOVER
-	var disabled := normal.duplicate() as StyleBoxFlat
-	disabled.bg_color = COLOR_PAPER
-	disabled.border_color = COLOR_PAPER_SHADE
-	button.add_theme_stylebox_override("normal", normal)
-	button.add_theme_stylebox_override("hover", hover)
-	button.add_theme_stylebox_override("pressed", hover)
-	button.add_theme_stylebox_override("hover_pressed", hover)
-	button.add_theme_stylebox_override("disabled", disabled)
-	for color_name in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
-		button.add_theme_color_override(color_name, COLOR_INK)
-	button.add_theme_color_override("font_disabled_color", COLOR_INK_SOFT)
-	button.add_theme_font_size_override("font_size", _font_size)
+	PageStyle.skin(button, active, _font_size)
 
 
 func _label(text: String, color: Color) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.add_theme_color_override("font_color", color)
-	label.add_theme_font_size_override("font_size", _font_size)
-	return label
+	return PageStyle.label(text, color, _font_size)
 
 
 func _collect_text(node: Node, parts: Array[String]) -> void:

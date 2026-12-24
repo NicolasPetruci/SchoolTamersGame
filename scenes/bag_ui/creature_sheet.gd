@@ -110,6 +110,10 @@ static func build_detail(parent: VBoxContainer, creature: CreatureData, unit: Co
 		var value := creature.attributes.get_value(attr)
 		var attr_lbl := Label.new()
 		attr_lbl.text = "%s: %s" % [attribute_name(attr), ("+%d" % value) if value >= 0 else str(value)]
+		## Na inspeção em luta vale o número que a regra usa (equipamento e
+		## modificadores); fora dela a ficha mostra o atributo base.
+		if unit != null and unit.get_attribute(attr) != value:
+			attr_lbl.text = "%s: %s" % [attribute_name(attr), effective_text(unit.get_attribute(attr), value)]
 		_style_label(attr_lbl, style)
 		attrs_grid.add_child(attr_lbl)
 

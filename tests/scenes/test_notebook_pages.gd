@@ -98,7 +98,7 @@ func test_tab_zero_shows_the_calendar_and_tab_one_the_bag() -> void:
 	assert_bool(ui.calendar_page().visible).is_false()
 	assert_bool(ui.bag_page().visible).is_true()
 	assert_str(ui.title_text()).is_equal("Bolsa")
-	ui.select_tab(2)
+	ui.select_tab(3)
 	assert_bool(ui.calendar_page().visible).is_false()
 	assert_bool(ui.bag_page().visible).is_false()
 	assert_str(ui.empty_text()).is_equal("Nenhuma anotação ainda.")
