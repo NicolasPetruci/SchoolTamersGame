@@ -643,6 +643,8 @@ func _student_heal(skill: StudentSkillData) -> bool:
 ## Item pelo aluno: na criatura do jogador em campo (mesmo no turno inimigo);
 ## gasta 1 ação bônus da bolsa além da ação do aluno (GDD M1).
 func _resolve_student_item(stack: ItemStackData) -> bool:
+	if _refuse_forbidden_item():
+		return false
 	var ally := state.player_unit()
 	if stack == null or state.player_bonus_actions_remaining <= 0 or stack.quantity <= 0 or ally == null or not ally.is_alive():
 		Log.warn("combat", "Item do aluno recusado (sem acao bonus, pilha vazia ou sem criatura)")
@@ -1433,6 +1435,14 @@ func _refuse_useless_item(item: HealingItemData, unit: CombatUnit) -> bool:
 	return true
 
 
+## Luta sem itens (Story 7.1): recusa com uma linha no log, sem gastar nada.
+func _refuse_forbidden_item() -> bool:
+	if state.items_allowed:
+		return false
+	_say(tr("COMBAT.ITEM.LOG_FORBIDDEN"))
+	return true
+
+
 func _restore_with_item(user_name: String, item: HealingItemData, unit: CombatUnit, amount: int) -> void:
 	var healed := ItemUse.restore(unit.creature, item.target, amount)
 	var key := "COMBAT.ITEM.LOG_VIGOR" if item.target == HealingItemData.Target.VIGOR else "COMBAT.ITEM.LOG_ENERGY"
@@ -1441,6 +1451,10 @@ func _restore_with_item(user_name: String, item: HealingItemData, unit: CombatUn
 
 
 func _handle_use_item(cmd: Dictionary) -> void:
+	if _refuse_forbidden_item():
+		## A vez continua: a bolsa já fechou quando o pedido chegou.
+		_changed()
+		return
 	var unit := state.current_unit
 	var stack: ItemStackData = cmd.get("item")
 	## A bolsa é do jogador: nunca na vez da ajudante.

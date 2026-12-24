@@ -148,6 +148,10 @@ func best_attack(attacker: CombatUnit, target: CombatUnit, against_basic: bool =
 	var state := _controller.state
 	var taunter := forced_taunt_target(attacker)
 	var best := BASIC
+	## Criatura alfa (Story 7.1, D12): os ataques exclusivos vêm antes de tudo.
+	## Com recurso, alcance e dano, um deles sai mesmo perdendo do básico.
+	if attacker.creature.is_alpha:
+		against_basic = false
 	var best_damage := expected_basic_damage(attacker, target) if against_basic else 0
 	var attacks := attacker.creature.attacks
 	for i in attacks.size():

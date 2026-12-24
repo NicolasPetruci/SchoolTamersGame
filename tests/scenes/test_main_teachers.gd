@@ -97,14 +97,21 @@ func _read(map: Node) -> void:
 	await _frames()
 
 
+## O xamã também conduz a Provação (Story 7.1): a primeira escolha é a conversa.
+func _converse_with_tobias(region: Node2D) -> void:
+	region._talk_flow.talk(TOBIAS)
+	await _frames()
+	_dialog(region).buttons()[0].pressed.emit()
+	await _frames()
+
+
 func test_the_shaman_time_mission_runs_in_the_village() -> void:
 	_lock(TOBIAS, 2)
 	var region := _region()
-	region._talk_flow.talk(TOBIAS)
+	await _converse_with_tobias(region)
 	await _read(region)
 	assert_bool(Friendship.mission_in_progress(ContentDB.npc(TOBIAS), _player)).is_true()
-	region._talk_flow.talk(TOBIAS)
-	await _frames()
+	await _converse_with_tobias(region)
 	assert_str(_dialog(region).text()).contains("Passar o período com Xamã Tobias?")
 	_dialog(region).buttons()[0].pressed.emit()
 	await _frames()

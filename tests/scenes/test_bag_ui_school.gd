@@ -51,3 +51,24 @@ func test_repertoire_button_follows_at_school() -> void:
 	GameState.set_at_school(true)
 	bag.open()
 	assert_bool(bag.repertoire_button().visible).is_true()
+
+
+func test_bag_strikes_and_disables_items_when_the_fight_forbids_them() -> void:
+	var player := PlayerData.new()
+	var stack := ItemStackData.new()
+	stack.item = ContentDB.item(&"pocao_pequena")
+	stack.quantity = 2
+	player.inventory.healing_items.append(stack)
+	GameState.player = player
+	var bag: CanvasLayer = auto_free(BagScene.instantiate())
+	bag.combat_mode = true
+	bag.items_allowed = false
+	add_child(bag)
+	bag.open()
+	bag._on_tab_pressed(bag.Tab.HEALING)
+	var rule := bag.find_child("NoItemsLabel", true, false) as Label
+	assert_str(rule.text).is_equal(tr("BAG.NO_ITEMS"))
+	var rows := bag.find_children("*", "Button", true, false).filter(
+			func(b: Button) -> bool: return b.text.contains(stack.item.item_name))
+	assert_int(rows.size()).is_equal(1)
+	assert_bool((rows[0] as Button).disabled).is_true()

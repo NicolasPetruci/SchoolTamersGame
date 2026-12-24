@@ -19,6 +19,11 @@ signal creature_swap_requested(creature: CreatureData)
 ## a interatividade das abas "Cura" (ver _build_item_tab) e "Criaturas" (ver
 ## _build_creatures_tab). No overworld (uso normal) fica sempre false.
 var combat_mode: bool = false
+## Falso numa luta sem itens (Story 7.1): as abas de item aparecem riscadas e
+## desabilitadas, com uma linha explicando.
+var items_allowed: bool = true
+var _content: VBoxContainer
+var _scroll: ScrollContainer
 ## So' preenchido em combat_mode — quem esta lutando agora (nao mostra botao
 ## de troca pra ela mesma) e quem esta no banco (ganha botao de troca).
 var active_combat_creature: CreatureData = null
@@ -94,6 +99,7 @@ func open() -> void:
 	_repertoire_button.visible = _can_open_repertoire()
 	if forced_swap:
 		_active_tab = Tab.CREATURES
+	_fit_to_screen()
 	_refresh()
 	visible = true
 
@@ -108,6 +114,15 @@ func close() -> void:
 	if combat_mode:
 		queue_free()
 
+## Numa janela baixa (640×360) a lista encolhe para o título e as abas não saírem
+## da tela; em 1152×648 nada muda.
+func _fit_to_screen() -> void:
+	var height := get_viewport().get_visible_rect().size.y
+	var half := minf(280.0, height / 2.0 - 8.0)
+	_content.offset_top = -half
+	_content.offset_bottom = half
+	_scroll.custom_minimum_size.y = minf(380.0, height - 150.0)
+
 func _build_ui() -> void:
 	var background := ColorRect.new()
 	background.color = Color(0, 0, 0, 0.6)
@@ -116,6 +131,7 @@ func _build_ui() -> void:
 	add_child(background)
 
 	var content := VBoxContainer.new()
+	_content = content
 	content.anchor_left = 0.5
 	content.anchor_top = 0.5
 	content.anchor_right = 0.5
@@ -140,6 +156,7 @@ func _build_ui() -> void:
 		_add_tab_button(_tab_bar, tab)
 
 	var scroll := ScrollContainer.new()
+	_scroll = scroll
 	scroll.custom_minimum_size = Vector2(580, 380)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	content.add_child(scroll)
@@ -290,6 +307,14 @@ func _build_creatures_tab(inventory: InventoryData) -> void:
 		_show_creature_detail(_selected_creature)
 
 func _build_item_tab(stacks: Array[ItemStackData]) -> void:
+	if not items_allowed:
+		var rule := Label.new()
+		rule.name = "NoItemsLabel"
+		rule.text = tr("BAG.NO_ITEMS")
+		rule.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		rule.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		rule.add_theme_color_override("font_color", ACTIVE_TAB_COLOR)
+		_content_container.add_child(rule)
 	if stacks.is_empty():
 		var empty_label := Label.new()
 		empty_label.text = tr("COMMON.EMPTY")
@@ -300,9 +325,23 @@ func _build_item_tab(stacks: Array[ItemStackData]) -> void:
 		var btn := _make_row_button(_item_icon(stack.item), tr("BAG_PAGE.ITEM_ROW").format({"name": stack.item.item_name, "n": stack.quantity}))
 		## So' itens de CURA sao clicaveis em combat_mode (ver item_use_requested)
 		## — gerais/chave continuam so' informativos, mesmo durante um combate.
-		if combat_mode and stack.item is HealingItemData:
+		if not items_allowed:
+			btn.disabled = true
+			btn.draw.connect(_strike_through.bind(btn))
+		elif combat_mode and stack.item is HealingItemData:
 			btn.pressed.connect(_on_item_row_pressed.bind(stack))
 		_content_container.add_child(btn)
+
+## O Button não tem texto riscado: o risco é desenhado por cima da linha, do
+## ícone ao fim do texto.
+func _strike_through(btn: Button) -> void:
+	var font := btn.get_theme_font("font")
+	var font_size := btn.get_theme_font_size("font_size")
+	var width := font.get_string_size(btn.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var icon_width := btn.get_theme_constant("icon_max_width") + btn.get_theme_constant("h_separation")
+	var left := btn.get_theme_stylebox("normal").get_margin(SIDE_LEFT)
+	var y := btn.size.y / 2.0
+	btn.draw_line(Vector2(left, y), Vector2(minf(left + icon_width + width + 4.0, btn.size.x - left), y), INACTIVE_TAB_COLOR, 2.0)
 
 func _on_item_row_pressed(stack: ItemStackData) -> void:
 	item_use_requested.emit(stack)
