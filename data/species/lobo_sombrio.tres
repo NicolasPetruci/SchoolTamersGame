@@ -20,8 +20,8 @@ damage_category_reference = "Arcano (ignora armadura magica; usa a matriz arcana
 
 [sub_resource type="Resource" id="Resource_attack_uivo"]
 script = ExtResource("5")
-attack_name = "Uivo Amaldicoado"
-description = "Um uivo que fere a distancia com energia amaldicoada."
+attack_name = "Uivo Amaldiçoado"
+description = "Um uivo que fere à distância com energia amaldiçoada."
 kind = 0
 cost_type = 6
 cost_amount = 2

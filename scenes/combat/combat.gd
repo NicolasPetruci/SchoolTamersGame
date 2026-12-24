@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+## Nomes com acento de custo e atributo, os mesmos da ficha.
+const CreatureSheet := preload("res://scenes/bag_ui/creature_sheet.gd")
 const LitReceiver := preload("res://common/lit_receiver.gd")
 const StudentPanel := preload("res://scenes/combat/student_panel.gd")
 const StudentActionMenu := preload("res://scenes/combat/student_action_menu.gd")
@@ -567,7 +569,7 @@ func _build_ui() -> void:
 	inspect_label.custom_minimum_size = Vector2(INSPECT_WIDTH, INSPECT_HEIGHT)
 	inspect_label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	inspect_label.add_theme_font_size_override("font_size", 13)
-	inspect_label.text = "Passe o mouse ou clique numa celula pra ver os detalhes."
+	inspect_label.text = tr("COMBAT.HUD.INSPECT_HINT")
 	_apply_label_backdrop(inspect_label)
 	add_child(inspect_label)
 
@@ -968,7 +970,7 @@ func _toggle_log_minimized() -> void:
 
 func _update_log_minimize_button() -> void:
 	log_minimize_btn.text = "+" if _log_minimized else "-"
-	log_minimize_btn.tooltip_text = "Mostrar log" if _log_minimized else "Minimizar log"
+	log_minimize_btn.tooltip_text = tr("COMBAT.HUD.LOG_SHOW") if _log_minimized else tr("COMBAT.HUD.LOG_HIDE")
 
 ## Zoom inicial de cada combate: encaixa o tabuleiro inteiro na janela (que
 ## agora e' sempre a tela cheia — ver _build_ui) e aproxima mais um pouco (90%
@@ -1263,7 +1265,7 @@ func _is_standing_tree(pos: Vector2i) -> bool:
 func _tree_health_bar_text(hp: int, max_hp: int) -> String:
 	var filled: String = "▰".repeat(hp)
 	var empty: String = "▱".repeat(max_hp - hp)
-	return "Arvore em pe\nVida: %s (%d/%d)\nAtaque basico pode derruba-la." % [filled + empty, hp, max_hp]
+	return tr("COMBAT.CELL.TREE").format({"bar": filled + empty, "hp": hp, "max": max_hp})
 
 ## Descreve o que tem numa celula (criatura ou obstaculo) — usado tanto no
 ## tooltip nativo (hover) quanto em inspect_label (clique). String vazia
@@ -1272,24 +1274,24 @@ func _cell_description(pos: Vector2i) -> String:
 	var occupant := _unit_at(pos)
 	if occupant != null:
 		var lines: Array[String] = []
-		lines.append("%s (%s)" % [occupant.creature.creature_name, "Jogador" if occupant.team == TEAM_PLAYER else "Inimigo"])
-		lines.append("Vida: %d/%d" % [occupant.creature.vida.current_value, occupant.creature.vida.max_value])
+		lines.append("%s (%s)" % [occupant.creature.creature_name, _side_name(occupant)])
+		lines.append(tr("COMBAT.CELL.HP").format({"current": occupant.creature.vida.current_value, "max": occupant.creature.vida.max_value}))
 		var height := _get_height(pos)
 		if height > 0:
-			lines.append("Em terreno elevado (altura %d)" % height)
+			lines.append(tr("COMBAT.CELL.HEIGHT").format({"n": height}))
 		return "\n".join(lines)
 
 	match terrain_obstacles.get(pos, ""):
 		"pedra":
-			return "Pedra — terreno elevado (altura %d). Caminhavel; da vantagem a quem atacar de cima." % _get_height(pos)
+			return tr("COMBAT.CELL.ROCK").format({"n": _get_height(pos)})
 		"arvore":
 			if trees.has(pos) and trees[pos].fallen:
-				return "Arvore caida — ainda bloqueia a passagem."
+				return tr("COMBAT.CELL.TREE_FALLEN")
 			var hp: int = trees[pos].hp
 			var max_hp: int = trees[pos].max_hp
 			return _tree_health_bar_text(hp, max_hp)
 		"arvore_caida":
-			return "Tronco de arvore caida — bloqueia a passagem."
+			return tr("COMBAT.CELL.TRUNK")
 		_:
 			return ""
 
@@ -1401,7 +1403,7 @@ func _show_waiting_message() -> void:
 	for child in main_action_menu.get_children():
 		child.queue_free()
 	var lbl := Label.new()
-	lbl.text = "Aguardando %s..." % current_unit.creature.creature_name
+	lbl.text = tr("COMBAT.HUD.WAITING").format({"name": current_unit.creature.creature_name})
 	action_panel.add_child(lbl)
 
 ## --- Ponte de rede (MVP): cliente PEDE, host DECIDE, host TRANSMITE ---
@@ -1799,10 +1801,7 @@ func _refresh_grid_ui() -> void:
 				marker.color = marker.color.darkened(1.0 - vision_factor)
 
 	if current_unit != null:
-		turn_label.text = "Turno de %s (%s)" % [
-			current_unit.creature.creature_name,
-			"Jogador" if current_unit.team == TEAM_PLAYER else "Inimigo",
-		]
+		turn_label.text = tr("COMBAT.HUD.TURN").format({"name": current_unit.creature.creature_name, "side": _side_name(current_unit)})
 		if current_unit.team == TEAM_PLAYER:
 			_hud_tracked_unit = current_unit
 
@@ -1831,7 +1830,13 @@ func _refresh_hp_bar() -> void:
 	hp_bar_label.visible = true
 	hp_bar.max_value = maxi(vida.max_value, 1)
 	hp_bar.value = vida.current_value
-	hp_bar_label.text = "%s — Vida: %d/%d" % [_hud_tracked_unit.creature.creature_name, vida.current_value, vida.max_value]
+	hp_bar_label.text = tr("COMBAT.HUD.HP").format({"name": _hud_tracked_unit.creature.creature_name,
+		"current": vida.current_value, "max": vida.max_value})
+
+
+## "Jogador" ou "Inimigo", como a HUD e a inspeção chamam o lado da unidade.
+func _side_name(unit: CombatUnit) -> String:
+	return tr("COMBAT.HUD.SIDE_PLAYER") if unit.team == TEAM_PLAYER else tr("COMBAT.HUD.SIDE_ENEMY")
 
 
 ## Painel do topo-esquerda, logo abaixo de turn_label: agora so' mostra
@@ -1846,7 +1851,7 @@ func _show_action_menu() -> void:
 
 	if movement_used_this_turn > 0:
 		var undo_move_btn := Button.new()
-		undo_move_btn.text = "Desfazer Movimentacao"
+		undo_move_btn.text = tr("COMBAT.HUD.UNDO_MOVE")
 		undo_move_btn.pressed.connect(_request.bind(&"undo_move", {}))
 		action_panel.add_child(undo_move_btn)
 
@@ -1865,17 +1870,17 @@ func _show_main_action_menu() -> void:
 		return
 
 	var attack_btn := Button.new()
-	attack_btn.text = "Ataque"
+	attack_btn.text = tr("COMBAT.HUD.ATTACK")
 	attack_btn.pressed.connect(_show_attack_type_menu)
 	main_action_menu.add_child(attack_btn)
 
 	var defend_btn := Button.new()
-	defend_btn.text = "Defesa"
+	defend_btn.text = tr("COMBAT.HUD.DEFEND")
 	defend_btn.pressed.connect(_request.bind(&"defend", {}))
 	main_action_menu.add_child(defend_btn)
 
 	var bag_btn := Button.new()
-	bag_btn.text = "Bolsa (%d/%d)" % [player_bonus_actions_remaining, BalanceConfig.current().bonus_actions_per_combat]
+	bag_btn.text = tr("COMBAT.HUD.BAG").format({"n": player_bonus_actions_remaining, "max": BalanceConfig.current().bonus_actions_per_combat})
 	## Acoes de jogador (usar item) nao sao sincronizadas em multiplayer — ver
 	## limite em BalanceConfig.bonus_actions_per_combat.
 	bag_btn.disabled = network_mode != "local" or player_bonus_actions_remaining <= 0
@@ -1883,7 +1888,7 @@ func _show_main_action_menu() -> void:
 	main_action_menu.add_child(bag_btn)
 
 	var flee_btn := Button.new()
-	flee_btn.text = "Fugir"
+	flee_btn.text = tr("COMBAT.HUD.FLEE")
 	flee_btn.pressed.connect(_request.bind(&"flee", {}))
 	main_action_menu.add_child(flee_btn)
 
@@ -1898,18 +1903,18 @@ func _show_attack_type_menu() -> void:
 	var silenced := CombatController.is_silenced(current_unit)
 
 	var basic_btn := Button.new()
-	basic_btn.text = "Ataque Basico"
+	basic_btn.text = tr("COMBAT.HUD.BASIC_ATTACK")
 	basic_btn.pressed.connect(_enter_target_mode.bind(null))
 	main_action_menu.add_child(basic_btn)
 
 	var tech_btn := Button.new()
-	tech_btn.text = "Tecnica"
+	tech_btn.text = tr("COMBAT.HUD.TECHNIQUE")
 	tech_btn.disabled = silenced
 	tech_btn.pressed.connect(_show_attack_slot_menu.bind(AttackData.AttackKind.TECNICA))
 	main_action_menu.add_child(tech_btn)
 
 	var magic_btn := Button.new()
-	magic_btn.text = "Magica"
+	magic_btn.text = tr("COMBAT.HUD.MAGIC")
 	magic_btn.disabled = silenced
 	magic_btn.pressed.connect(_show_attack_slot_menu.bind(AttackData.AttackKind.MAGIA))
 	main_action_menu.add_child(magic_btn)
@@ -1917,13 +1922,13 @@ func _show_attack_type_menu() -> void:
 	if current_unit.creature.special_ability != null:
 		var ability := current_unit.creature.special_ability
 		var ab_btn := Button.new()
-		ab_btn.text = "%s [Especial]" % ability.ability_name
+		ab_btn.text = tr("COMBAT.HUD.SPECIAL").format({"name": ability.ability_name})
 		ab_btn.disabled = silenced
 		ab_btn.pressed.connect(_enter_ability_target_mode)
 		main_action_menu.add_child(ab_btn)
 
 	var back_btn := Button.new()
-	back_btn.text = "Voltar"
+	back_btn.text = tr("COMMON.BACK")
 	back_btn.pressed.connect(_show_main_action_menu)
 	main_action_menu.add_child(back_btn)
 
@@ -1946,7 +1951,8 @@ func _show_attack_slot_menu(kind: AttackData.AttackKind) -> void:
 		var slot_btn := Button.new()
 		if i < matching.size():
 			var attack := matching[i]
-			slot_btn.text = "%s (%s %d)" % [attack.attack_name, CombatController.cost_type_name(attack.cost_type), attack.cost_amount]
+			slot_btn.text = tr("COMBAT.HUD.SLOT").format({"name": attack.attack_name,
+				"cost": CreatureSheet.cost_name(attack.cost_type), "amount": attack.cost_amount})
 			slot_btn.tooltip_text = _attack_tooltip(attack)
 			slot_btn.disabled = silenced or not CombatController.has_enough_resource(current_unit, attack.cost_type, attack.cost_amount)
 			if attack.is_area_effect:
@@ -1956,12 +1962,12 @@ func _show_attack_slot_menu(kind: AttackData.AttackKind) -> void:
 			else:
 				slot_btn.pressed.connect(_enter_target_mode.bind(attack))
 		else:
-			slot_btn.text = "(vazio)"
+			slot_btn.text = tr("COMMON.EMPTY")
 			slot_btn.disabled = true
 		main_action_menu.add_child(slot_btn)
 
 	var back_btn := Button.new()
-	back_btn.text = "Voltar"
+	back_btn.text = tr("COMMON.BACK")
 	back_btn.pressed.connect(_show_attack_type_menu)
 	main_action_menu.add_child(back_btn)
 
@@ -1972,16 +1978,19 @@ func _attack_tooltip(attack: AttackData) -> String:
 	var mod := current_unit.get_attribute(attack.attribute_used)
 	var dice_avg := (attack.damage_dice + 1) / 2.0
 	var total_avg := dice_avg + float(mod)
-	var attr_name: String = CombatAttributes.AttributeType.keys()[attack.attribute_used].capitalize()
+	var attr_name := CreatureSheet.attribute_name(attack.attribute_used)
 
 	var lines: Array[String] = []
-	lines.append("Custo: %d %s" % [attack.cost_amount, CombatController.cost_type_name(attack.cost_type)])
-	lines.append("Dano: 1d%d (media %.1f) + %d (%s) = media %.1f" % [attack.damage_dice, dice_avg, mod, attr_name, total_avg])
-	lines.append("Alcance: %d quadrado(s)" % attack.range_squares)
+	lines.append(tr("COMBAT.TIP.COST").format({"amount": attack.cost_amount, "resource": CreatureSheet.cost_name(attack.cost_type)}))
+	lines.append(tr("COMBAT.TIP.DAMAGE").format({"die": attack.damage_dice, "avg": "%.1f" % dice_avg,
+		"mod": mod, "attr": attr_name, "total": "%.1f" % total_avg}))
+	lines.append(tr("COMBAT.TIP.RANGE").format({"n": attack.range_squares}))
 	if attack.has_damage_type:
-		lines.append("Tipo: %s" % attack.damage_category_reference)
+		## A categoria sai por chave (o damage_category_reference é texto do
+		## Inspector, e o category_name() entra no log).
+		lines.append(tr("COMBAT.TIP.TYPE").format({"type": tr("DAMAGE.CATEGORY_%d" % DamageType.category_of(attack.damage_type))}))
 	if attack.has_bonus_effect:
-		lines.append("Efeito extra: %s" % EffectCatalog.describe(attack.bonus_effect))
+		lines.append(tr("COMBAT.TIP.EFFECT").format({"effect": EffectCatalog.describe(attack.bonus_effect)}))
 	if attack.description != "":
 		lines.append("")
 		lines.append(attack.description)
@@ -2174,7 +2183,7 @@ func _on_cell_pressed(pos: Vector2i) -> void:
 ## obstaculo), ou uma mensagem generica se a celula estiver vazia.
 func _show_cell_inspection(pos: Vector2i) -> void:
 	var description := _cell_description(pos)
-	inspect_label.text = description if description != "" else "Celula vazia — nada pra ver aqui."
+	inspect_label.text = description if description != "" else tr("COMBAT.HUD.INSPECT_EMPTY")
 
 ## Resolve se um ataque acerta o alvo, dado o "natural" (1-20) ja rolado pelo
 ## atacante (o chamador trata 1/20 natural do ATACANTE antes de chegar aqui).
@@ -2215,21 +2224,21 @@ func _show_area_attack_confirmation(attack: AttackData) -> void:
 	summary.autowrap_mode = TextServer.AUTOWRAP_WORD
 	summary.custom_minimum_size = Vector2(220, 0)
 	if targets.is_empty():
-		summary.text = "%s (raio %d): ninguem no alcance a partir daqui." % [attack.attack_name, attack.range_squares]
+		summary.text = tr("COMBAT.AREA.NONE").format({"name": attack.attack_name, "range": attack.range_squares})
 	else:
 		var names: Array[String] = []
 		for t in targets:
 			names.append(t.creature.creature_name)
-		summary.text = "%s (raio %d) vai atingir: %s." % [attack.attack_name, attack.range_squares, ", ".join(names)]
+		summary.text = tr("COMBAT.AREA.HIT").format({"name": attack.attack_name, "range": attack.range_squares, "targets": ", ".join(names)})
 	action_panel.add_child(summary)
 
 	var confirm_btn := Button.new()
-	confirm_btn.text = "Confirmar"
+	confirm_btn.text = tr("COMMON.CONFIRM")
 	confirm_btn.pressed.connect(_confirm_area_attack.bind(attack))
 	action_panel.add_child(confirm_btn)
 
 	var cancel_btn := Button.new()
-	cancel_btn.text = "Cancelar"
+	cancel_btn.text = tr("COMMON.CANCEL")
 	cancel_btn.pressed.connect(_cancel_area_attack)
 	action_panel.add_child(cancel_btn)
 

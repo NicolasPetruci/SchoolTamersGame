@@ -65,7 +65,7 @@ func test_farewell_shows_the_note_and_keeping_marks_it_read() -> void:
 	var letter := _open(0)
 	assert_str(_ui.title_text()).is_equal("Bilhete dos pais")
 	assert_str(_ui.body_text()).contains("três pães caseiros")
-	assert_str(_ui.received_text()).is_equal("Veio junto: 3 × Pão caseiro.")
+	assert_str(_ui.received_text()).is_equal("Veio junto: 3 × Pão Caseiro.")
 	assert_array(_texts()).is_equal(["Guardar a carta"])
 	assert_object(_focused()).is_same(_ui.buttons()[0])
 	assert_bool(_ui.is_in_group(&"blocks_player_movement")).is_true()
@@ -85,7 +85,7 @@ func test_cancel_keeps_a_letter_without_request() -> void:
 
 func test_asking_letter_shows_the_options_and_cancel_does_not_close() -> void:
 	var letter := _open(2)
-	assert_array(_texts()).is_equal(["Pão caseiro", "Torta da mamãe", "Chá de ervas da vó", "Adorno entalhado", "Ninho de palha trançada", "Não preciso de nada"])
+	assert_array(_texts()).is_equal(["Pão Caseiro", "Torta da Mamãe", "Chá de Ervas da Vó", "Adorno Entalhado", "Ninho de Palha Trançada", "Não preciso de nada"])
 	assert_object(_focused()).is_same(_ui.buttons()[0])
 	_push(&"ui_cancel")
 	assert_bool(_ui.is_open()).is_true()
@@ -105,15 +105,15 @@ func test_focus_ring_wraps_and_never_leaves_the_screen() -> void:
 
 func test_choosing_asks_for_confirmation_with_focus_on_back() -> void:
 	var letter := _open(2)
-	_press("Torta da mamãe")
-	assert_str(_ui.prompt_text()).is_equal("Pedir Torta da mamãe?")
+	_press("Torta da Mamãe")
+	assert_str(_ui.prompt_text()).is_equal("Pedir Torta da Mamãe?")
 	assert_array(_texts()).is_equal(["Voltar", "Pedir"])
 	assert_object(_focused()).is_same(_ui.buttons()[0])
 	_push(&"ui_accept")
 	assert_bool(letter.request_answered).is_false()
 	assert_int(_ui.step()).is_equal(LetterUiScript.Step.OPTIONS)
 	assert_object(_focused()).is_same(_ui.buttons()[1])
-	_press("Torta da mamãe")
+	_press("Torta da Mamãe")
 	_press("Pedir")
 	assert_str(String(letter.request_id)).is_equal("torta_da_mamae")
 	assert_bool(letter.read).is_true()
@@ -122,13 +122,13 @@ func test_choosing_asks_for_confirmation_with_focus_on_back() -> void:
 
 func test_father_work_asks_for_the_type_and_cancel_goes_back() -> void:
 	var letter := _open(2)
-	_press("Adorno entalhado")
+	_press("Adorno Entalhado")
 	assert_int(_ui.step()).is_equal(LetterUiScript.Step.TYPE)
 	assert_array(_texts()).is_equal(["Bestas", "Mortos-Vivos", "Celestiais", "Dracônicos", "Elementais", "Golens", "Espirituais", "Voltar"])
 	_push(&"ui_cancel")
 	assert_int(_ui.step()).is_equal(LetterUiScript.Step.OPTIONS)
 	assert_object(_focused()).is_same(_ui.buttons()[3])
-	_press("Ninho de palha trançada")
+	_press("Ninho de Palha Trançada")
 	_press("Golens")
 	assert_str(_ui.prompt_text()).is_equal("Pedir Ninho de Palha Trançada (Golens)?")
 	_push(&"ui_cancel")
@@ -180,7 +180,7 @@ func test_previous_focus_returns_on_close() -> void:
 
 func test_every_step_fits_the_smallest_window_without_scrolling() -> void:
 	_open(2, Vector2i(640, 360))
-	for step_button: String in ["", "Adorno entalhado", "Bestas"]:
+	for step_button: String in ["", "Adorno Entalhado", "Bestas"]:
 		if step_button != "":
 			_press(step_button)
 		await await_millis(50)

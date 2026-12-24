@@ -10,6 +10,7 @@ extends RefCounted
 ## slot_{N-1}.tres do protótipo, importado uma vez e renomeado para .tres.old.
 ## Resultado de leitura no formato da arquitetura: {ok, error, value}.
 
+const NameMatch := preload("res://common/name_match.gd")
 const DEFAULT_DIR := "user://saves"
 const SLOT_COUNT := 3
 
@@ -265,17 +266,18 @@ func _load_legacy(slot: int) -> SaveGameData:
 
 ## Criatura chocada com adorno de skill antes da 4.1: a habilidade está no
 ## .tres, mas o birth_adornment_id não existia. Acha o adorno de skill com a
-## mesma habilidade (que não é a da espécie), senão o JSON a perderia.
+## mesma habilidade (que não é a da espécie), senão o JSON a perderia. A
+## comparação ignora acento e caixa: o save antigo tem o nome sem acento.
 static func _infer_birth_adornment(creature: CreatureData) -> void:
 	if creature.birth_adornment_id != &"" or creature.special_ability == null:
 		return
 	var name := creature.special_ability.ability_name
 	var template := ContentDB.species(creature.species_id) if ContentDB.has_species(creature.species_id) else null
-	if template != null and template.special_ability != null and template.special_ability.ability_name == name:
+	if template != null and template.special_ability != null and NameMatch.same(template.special_ability.ability_name, name):
 		return
 	for id in ContentDB.adornment_ids():
 		var adornment := ContentDB.adornment(id)
-		if adornment.kind == AdornmentData.Kind.SKILL and adornment.ability != null and adornment.ability.ability_name == name:
+		if adornment.kind == AdornmentData.Kind.SKILL and adornment.ability != null and NameMatch.same(adornment.ability.ability_name, name):
 			creature.birth_adornment_id = id
 			Log.info("save", "Save antigo: '%s' nasceu com o adorno '%s'" % [creature.creature_name, id])
 			return

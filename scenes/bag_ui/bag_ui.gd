@@ -36,11 +36,11 @@ var active_combat_unit: CombatUnit = null
 ## abas de item (so' a de Criaturas), pra' nao dar pra' sair sem escolher.
 var forced_swap: bool = false
 
-const TAB_LABELS := {
-	Tab.CREATURES: "Criaturas",
-	Tab.HEALING: "Cura",
-	Tab.GENERAL: "Gerais",
-	Tab.KEY: "Chave",
+const TAB_LABEL_KEYS := {
+	Tab.CREATURES: "BAG_PAGE.POCKET_0",
+	Tab.HEALING: "BAG_PAGE.POCKET_1",
+	Tab.GENERAL: "BAG_PAGE.POCKET_2",
+	Tab.KEY: "BAG_PAGE.POCKET_3",
 }
 
 const ACTIVE_TAB_COLOR := Color(1.0, 0.85, 0.4)
@@ -88,7 +88,7 @@ func toggle() -> void:
 func open() -> void:
 	## Aplicado aqui (e nao em _build_ui) porque quem abre pode setar
 	## forced_swap depois do add_child — open() sempre vem por ultimo.
-	_title_label.text = "Escolha a proxima criatura" if forced_swap else "BOLSA"
+	_title_label.text = tr("BAG.CHOOSE_NEXT") if forced_swap else tr("BAG.TITLE")
 	_tab_bar.visible = not forced_swap
 	_bottom_row.visible = not forced_swap
 	_repertoire_button.visible = _can_open_repertoire()
@@ -128,7 +128,7 @@ func _build_ui() -> void:
 	add_child(content)
 
 	_title_label = Label.new()
-	_title_label.text = "BOLSA"
+	_title_label.text = tr("BAG.TITLE")
 	_title_label.add_theme_font_size_override("font_size", 28)
 	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(_title_label)
@@ -164,14 +164,14 @@ func _build_ui() -> void:
 	_bottom_row.add_child(_repertoire_button)
 
 	var close_btn := Button.new()
-	close_btn.text = "Fechar"
+	close_btn.text = tr("COMMON.CLOSE")
 	close_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	close_btn.pressed.connect(close)
 	_bottom_row.add_child(close_btn)
 
 func _add_tab_button(parent: HBoxContainer, tab: Tab) -> void:
 	var btn := Button.new()
-	btn.text = TAB_LABELS[tab]
+	btn.text = tr(TAB_LABEL_KEYS[tab])
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn.pressed.connect(_on_tab_pressed.bind(tab))
 	parent.add_child(btn)
@@ -250,19 +250,21 @@ func _creature_icon(creature: CreatureData) -> Texture2D:
 
 func _build_creatures_tab(inventory: InventoryData) -> void:
 	var header := Label.new()
-	header.text = "Monstros Domados (%d/%d)" % [inventory.tamed_creatures.size(), InventoryData.MAX_TAMED_CREATURES]
+	header.text = tr("BAG_PAGE.TEAM").format({"n": inventory.tamed_creatures.size(), "max": InventoryData.MAX_TAMED_CREATURES})
 	_content_container.add_child(header)
 
 	for creature in inventory.tamed_creatures:
-		var label := "%s (Lv %d/%d)" % [creature.creature_name, creature.level, CreatureData.MAX_LEVEL]
+		var points := ""
 		if creature.pending_attribute_points > 0:
-			label += " [+%d ponto(s)!]" % creature.pending_attribute_points
+			points = tr("BAG_PAGE.POINTS").format({"n": creature.pending_attribute_points})
+		var label := tr("BAG_PAGE.CREATURE_ROW").format({"name": creature.creature_name,
+			"level": creature.level, "max": CreatureData.MAX_LEVEL, "points": points})
 		if combat_mode and not creature.is_alive():
-			label += " [sem forcas]"
+			label += tr("BAG.TAG_FAINTED")
 		elif combat_mode and creatures_out.has(creature):
-			label += " [fora da luta]"
+			label += tr("BAG.TAG_OUT")
 		elif combat_mode and creature == active_combat_creature:
-			label += " [lutando agora]"
+			label += tr("BAG.TAG_ACTIVE")
 		var btn := _make_row_button(_creature_icon(creature), label)
 		btn.pressed.connect(_show_creature_detail.bind(creature))
 		_content_container.add_child(btn)
@@ -272,7 +274,7 @@ func _build_creatures_tab(inventory: InventoryData) -> void:
 		## combate tambem rejeita, ver CombatController.replace_player_creature).
 		if combat_mode and bench_creatures.has(creature) and creature.is_alive() and not creatures_out.has(creature):
 			var swap_btn := Button.new()
-			swap_btn.text = "Trocar por %s" % creature.creature_name
+			swap_btn.text = tr("STABLE.SWAP").format({"name": creature.creature_name})
 			swap_btn.pressed.connect(_on_creature_swap_pressed.bind(creature))
 			_content_container.add_child(swap_btn)
 
@@ -290,12 +292,12 @@ func _build_creatures_tab(inventory: InventoryData) -> void:
 func _build_item_tab(stacks: Array[ItemStackData]) -> void:
 	if stacks.is_empty():
 		var empty_label := Label.new()
-		empty_label.text = "(vazio)"
+		empty_label.text = tr("COMMON.EMPTY")
 		_content_container.add_child(empty_label)
 		return
 
 	for stack in stacks:
-		var btn := _make_row_button(_item_icon(stack.item), "%s x%d" % [stack.item.item_name, stack.quantity])
+		var btn := _make_row_button(_item_icon(stack.item), tr("BAG_PAGE.ITEM_ROW").format({"name": stack.item.item_name, "n": stack.quantity}))
 		## So' itens de CURA sao clicaveis em combat_mode (ver item_use_requested)
 		## — gerais/chave continuam so' informativos, mesmo durante um combate.
 		if combat_mode and stack.item is HealingItemData:

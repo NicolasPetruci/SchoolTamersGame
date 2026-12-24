@@ -37,12 +37,12 @@ func _build_ui() -> void:
 	add_child(panel)
 
 	_title_label = Label.new()
-	_title_label.text = "Multiplayer (LAN)"
+	_title_label.text = tr("MULTI.TITLE")
 	panel.add_child(_title_label)
 	panel.add_child(Label.new())
 
 	var host_btn := Button.new()
-	host_btn.text = "Hospedar"
+	host_btn.text = tr("MULTI.HOST")
 	host_btn.pressed.connect(_on_host_pressed)
 	panel.add_child(host_btn)
 
@@ -53,11 +53,11 @@ func _build_ui() -> void:
 	panel.add_child(Label.new())
 
 	_ip_input = LineEdit.new()
-	_ip_input.placeholder_text = "IP do host (ex: 192.168.0.10)"
+	_ip_input.placeholder_text = tr("MULTI.IP_PLACEHOLDER")
 	panel.add_child(_ip_input)
 
 	var join_btn := Button.new()
-	join_btn.text = "Entrar"
+	join_btn.text = tr("MULTI.JOIN")
 	join_btn.pressed.connect(_on_join_pressed)
 	panel.add_child(join_btn)
 
@@ -70,43 +70,43 @@ func _build_ui() -> void:
 	panel.add_child(Label.new())
 
 	var back_btn := Button.new()
-	back_btn.text = "Voltar"
+	back_btn.text = tr("COMMON.BACK")
 	back_btn.pressed.connect(_on_back_pressed)
 	panel.add_child(back_btn)
 
 func _on_host_pressed() -> void:
 	if not NetworkManager.host_game():
-		_status_label.text = "Falha ao criar o servidor (porta em uso?)."
+		_status_label.text = tr("MULTI.ERR_HOST")
 		return
 	var ips := NetworkManager.get_lan_ip_candidates()
-	_ip_list_label.text = "Seu IP: %s" % ", ".join(ips) if not ips.is_empty() else "Nao achei nenhum IP de LAN — confira sua rede."
-	_status_label.text = "Aguardando o outro jogador entrar..."
+	_ip_list_label.text = tr("MULTI.YOUR_IP").format({"ips": ", ".join(ips)}) if not ips.is_empty() else tr("MULTI.NO_IP")
+	_status_label.text = tr("MULTI.WAITING")
 
 func _on_join_pressed() -> void:
 	var ip := _ip_input.text.strip_edges()
 	if ip.is_empty():
-		_status_label.text = "Digite o IP do host."
+		_status_label.text = tr("MULTI.ERR_NO_IP_TYPED")
 		return
 	if not NetworkManager.join_game(ip):
-		_status_label.text = "Falha ao tentar conectar."
+		_status_label.text = tr("MULTI.ERR_CONNECT")
 		return
-	_status_label.text = "Conectando..."
+	_status_label.text = tr("MULTI.CONNECTING")
 
 ## So' dispara no lado do HOST (quem aceita a conexao) — assim que o outro
 ## jogador entra, os dois vao pro overworld sincronizado.
 func _on_player_connected(_peer_id: int) -> void:
 	if not NetworkManager.is_host:
 		return
-	_status_label.text = "Jogador conectado! Entrando no mundo..."
+	_status_label.text = tr("MULTI.PLAYER_CONNECTED")
 	get_tree().change_scene_to_file("res://scenes/main/main.tscn")
 
 ## So' dispara no lado do CLIENTE (confirmacao de que a conexao deu certo).
 func _on_connection_succeeded() -> void:
-	_status_label.text = "Conectado! Entrando no mundo..."
+	_status_label.text = tr("MULTI.CONNECTED")
 	get_tree().change_scene_to_file("res://scenes/main/main.tscn")
 
 func _on_connection_failed() -> void:
-	_status_label.text = "Nao foi possivel conectar. Confira o IP e tente de novo."
+	_status_label.text = tr("MULTI.ERR_CONNECT")
 
 func _on_back_pressed() -> void:
 	NetworkManager.disconnect_game()

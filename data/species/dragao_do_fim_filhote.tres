@@ -11,7 +11,7 @@
 
 [sub_resource type="Resource" id="Resource_attack_garra"]
 script = ExtResource("7")
-attack_name = "Garra Draconica"
+attack_name = "Garra Dracônica"
 description = "Um golpe de garras afiadas que suga a vitalidade do alvo."
 cost_amount = 5
 damage_dice = 8
@@ -30,8 +30,8 @@ Negativo: no maximo 1 aplicado por alvo ao mesmo tempo (regra geral do sistema).
 
 [sub_resource type="Resource" id="Resource_attack_fogo"]
 script = ExtResource("7")
-attack_name = "Fogo Draconico"
-description = "Uma explosao de fogo ancestral num raio ao redor do conjurador, queimando tudo que estiver por perto."
+attack_name = "Fogo Dracônico"
+description = "Uma explosão de fogo ancestral num raio ao redor do conjurador, queimando tudo que estiver por perto."
 kind = 0
 attribute_used = 1
 cost_type = 2
@@ -82,7 +82,7 @@ current_value = 12
 [resource]
 script = ExtResource("1")
 creature_name = "Fagulha"
-species = "Dragao do Fim (Filhote)"
+species = "Dragão do Fim (Filhote)"
 attributes = SubResource("Resource_attrs")
 types = Array[int]([5, 4])
 vida = SubResource("Resource_vida")

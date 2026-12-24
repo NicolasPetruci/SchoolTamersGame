@@ -9,7 +9,7 @@
 [sub_resource type="Resource" id="Resource_filhote"]
 script = ExtResource("2")
 stage_label = "Filhote"
-species_name = "Dragao do Fim (Filhote)"
+species_name = "Dragão do Fim (Filhote)"
 types = Array[int]([5, 4])
 passive_trait = ExtResource("3")
 
@@ -17,19 +17,19 @@ passive_trait = ExtResource("3")
 script = ExtResource("2")
 stage_label = "Desenvolvido"
 min_level = 9
-species_name = "Dragao do Fim (Desenvolvido)"
+species_name = "Dragão do Fim (Desenvolvido)"
 attribute_bonuses = Array[int]([0, 1, 6])
 passive_trait = ExtResource("4")
 
 [sub_resource type="Resource" id="Resource_alpha"]
 script = ExtResource("2")
-stage_label = "Alpha"
+stage_label = "Alfa"
 min_level = 16
-species_name = "Dragao do Fim (Alpha)"
+species_name = "Dragão do Fim (Alfa)"
 attribute_bonuses = Array[int]([0, 1, 6])
 passive_trait = ExtResource("5")
 
 [resource]
 script = ExtResource("1")
-line_name = "Dragao do Fim"
+line_name = "Dragão do Fim"
 stages = Array[ExtResource("2")]([SubResource("Resource_filhote"), SubResource("Resource_desenvolvido"), SubResource("Resource_alpha")])

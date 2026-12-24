@@ -22,12 +22,12 @@ func _build_ui() -> void:
 	add_child(panel)
 
 	var title := Label.new()
-	title.text = "Opcoes"
+	title.text = tr("MENU.OPTIONS")
 	panel.add_child(title)
 	panel.add_child(Label.new())
 
 	var volume_label := Label.new()
-	volume_label.text = "Volume"
+	volume_label.text = tr("OPTIONS.VOLUME")
 	panel.add_child(volume_label)
 
 	var volume_slider := HSlider.new()
@@ -41,7 +41,7 @@ func _build_ui() -> void:
 	panel.add_child(Label.new())
 
 	var fullscreen_check := CheckBox.new()
-	fullscreen_check.text = "Tela cheia"
+	fullscreen_check.text = tr("OPTIONS.FULLSCREEN")
 	fullscreen_check.button_pressed = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
 	fullscreen_check.toggled.connect(_on_fullscreen_toggled)
 	panel.add_child(fullscreen_check)
@@ -49,7 +49,7 @@ func _build_ui() -> void:
 	panel.add_child(Label.new())
 
 	var back_btn := Button.new()
-	back_btn.text = "Voltar"
+	back_btn.text = tr("COMMON.BACK")
 	back_btn.pressed.connect(_on_back_pressed)
 	panel.add_child(back_btn)
 

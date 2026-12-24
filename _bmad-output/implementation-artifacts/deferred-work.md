@@ -210,3 +210,9 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 - Com o Caderno aberto na região, o congelamento só desliga o `_physics_process` do avatar e dos monstros: animações, `_process` e timers internos seguem (o mesmo padrão da entrada do combate). Parar tudo de vez (`process_mode`) quando o Caderno ganhar conteúdo animado.
 - As ações `open_notebook`, `notebook_tab_prev` e `notebook_tab_next` aceitam modificadores (Shift+Tab, Ctrl+E). Sem efeito hoje; marcar como exatas se um atalho com modificador usar essas teclas.
 - `smoke_bump` às vezes passa dos 6000 quadros, porque o encontro usa dados sem semente. Fixar a semente da fumaça ou subir o limite.
+
+## Story 4.11 (2026-12-24)
+
+- Log de combate ainda sem acento e fora do `ui.csv`: `combat_controller.gd`, `combat_effects.gd`, `combat_ai.gd`, `effect_catalog.gd` e as frases `_log` do `combat.gd`. O `EffectCatalog.describe` também aparece na dica dos golpes com efeito extra. Mudar essas frases muda o hash da fumaça: atualizar o `$ExpectedHash` com prova.
+- Nomes de tipo, dano, defesa e efeito em `resources/` seguem sem acento, porque entram no log.
+- `CombatController.cost_type_name()` ficou sem uso.

@@ -11,7 +11,7 @@ param(
 	[string]$Godot = $env:GODOT
 )
 
-$ExpectedHash = "6dbc93124bba5bb80fe9ffd2192308f3"
+$ExpectedHash = "4cb816d1e1483524064681b25e8dac9c"
 
 if (-not $Godot -or -not (Test-Path $Godot)) {
 	Write-Error "Informe o executavel do Godot com -Godot ou na variavel GODOT."

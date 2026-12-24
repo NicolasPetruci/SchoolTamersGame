@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 trait_name = "Rei do Fim"
-description = "Ganha imunidade aos tipos de dano aos quais originalmente era fraco. Cada ataque desses tipos aumenta seu proprio dano em 10%, ate um teto de 50%."
+description = "Ganha imunidade aos tipos de dano aos quais originalmente era fraco. Cada ataque desses tipos aumenta seu próprio dano em 10%, até um teto de 50%."
 kind = 2
 rage_increment_percent = 0.1
 rage_cap_percent = 0.5
