@@ -78,7 +78,10 @@ func test_each_provisional_species_is_a_full_copy_of_a_current_one() -> void:
 		assert_array(copy.attacks.map(func(a: Resource) -> String: return a.attack_name)) \
 				.is_equal(base.attacks.map(func(a: Resource) -> String: return a.attack_name))
 		assert_bool(copy.special_ability == null).is_equal(base.special_ability == null)
-		assert_int(copy.hatch_days).is_equal(0)
+		## Story 5.3: as provisórias põem ovo, com dias e chance por base.
+		var egg: Array = {&"Slime": [3, 25], &"Fera Selvagem": [5, 15], &"Lobo": [7, 10]}[StringName(base.species)]
+		assert_int(copy.hatch_days).is_equal(egg[0])
+		assert_int(copy.egg_drop_chance).is_equal(egg[1])
 	assert_int(used.size()).is_equal(3)
 
 

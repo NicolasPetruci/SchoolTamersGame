@@ -23,6 +23,9 @@ const SPECIES_DIR := "res://data/species/"
 const REGIONS_DIR := "res://data/regions/"
 ## Chocagem de 1 a 10 dias (FR28); 0 = espécie sem ovo.
 const MAX_HATCH_DAYS := 10
+## Faixa da chance de uma fêmea deixar ovo (FR27); 0 = não solta.
+const MIN_EGG_DROP_CHANCE := 10
+const MAX_EGG_DROP_CHANCE := 25
 const RACES_DIR := "res://data/races/"
 const CLASSES_DIR := "res://data/classes/"
 const SKILLS_DIR := "res://data/skills/"
@@ -308,6 +311,9 @@ func validate_ecosystem(ecosystem: EcosystemScript, where: String = "") -> Packe
 		for id: StringName in ids:
 			if not _species.has(id):
 				errors.append("ecossistema '%s' usa a especie '%s', que nao existe" % [where, id])
+			## Story 5.3: toda espécie que aparece escondida põe ovo (ninho e drop).
+			elif _species[id].hatch_days <= 0 or _species[id].egg_drop_chance <= 0:
+				errors.append("ecossistema '%s' usa a especie '%s', que nao poe ovo" % [where, id])
 			if seen.has(id):
 				errors.append("ecossistema '%s' repete a especie '%s'" % [where, id])
 			seen[id] = true
@@ -347,6 +353,14 @@ func validate_kind(dir: String, type_name: String) -> PackedStringArray:
 			errors.append("'%s' tem id '%s' diferente do nome do arquivo" % [path, res.id])
 		if res is CreatureData and (res.hatch_days < 0 or res.hatch_days > MAX_HATCH_DAYS):
 			errors.append("especie '%s' com hatch_days %d fora de 0..%d" % [id, res.hatch_days, MAX_HATCH_DAYS])
+		## Story 5.3: chance de drop 0 (não solta) ou de 10 a 25%, e quem solta ovo
+		## precisa de dias de choco para ele nascer.
+		if res is CreatureData:
+			var chance: int = res.egg_drop_chance
+			if chance != 0 and (chance < MIN_EGG_DROP_CHANCE or chance > MAX_EGG_DROP_CHANCE):
+				errors.append("especie '%s' com egg_drop_chance %d (esperado 0 ou %d..%d)" % [id, chance, MIN_EGG_DROP_CHANCE, MAX_EGG_DROP_CHANCE])
+			if chance > 0 and res.hatch_days <= 0:
+				errors.append("especie '%s' solta ovo (egg_drop_chance %d) sem hatch_days" % [id, chance])
 		## Story 3.2: ainda não existe clima; até existir, só -1 (só incubadora).
 		if res is CreatureData and res.hatch_climate != -1:
 			errors.append("especie '%s' com hatch_climate %d, mas o jogo ainda nao tem clima" % [id, res.hatch_climate])

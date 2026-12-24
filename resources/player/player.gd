@@ -20,3 +20,6 @@ extends Resource
 ## Áreas reveladas por um mapa (Story 5.1), para sempre. O que se abre andando
 ## vale só para a visita e não é salvo.
 @export var revealed_areas: Array[StringName] = []
+## Ninhos colhidos (Story 5.3): id do ninho -> dia da colheita. Ninho fora daqui
+## está cheio.
+@export var nests_taken: Dictionary = {}

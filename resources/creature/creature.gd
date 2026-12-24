@@ -11,6 +11,14 @@ extends Resource
 ## Dias para o ovo da espécie chocar (Story 3.1; FR28: 1 a 10). 0 = espécie
 ## sem ovo (as selvagens atuais). A contagem é do Hatchery (Story 3.2).
 @export_range(0, 10) var hatch_days: int = 0
+## Chance (por cento) de uma fêmea derrotada deixar um ovo (Story 5.3, FR27: 10
+## a 25). 0 = a espécie não solta ovo no combate.
+@export_range(0, 25) var egg_drop_chance: int = 0
+## Sexo da criatura selvagem (Story 5.3). Só o encontro escondido o define; o
+## combate o mostra apenas no desenho. A criatura domada não o usa nem o salva
+## (o save não o grava); é @export só para o duplicate() o levar.
+enum Sex { NONE, MALE, FEMALE }
+@export var sex: Sex = Sex.NONE
 ## Clima em que o ovo choca fora da incubadora (Story 3.2, FR28). -1 = só na
 ## incubadora. Ainda não há sistema de clima: só -1 é válido no conteúdo.
 @export var hatch_climate: int = -1

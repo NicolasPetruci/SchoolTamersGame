@@ -41,6 +41,7 @@ static func player_to_dict(player: PlayerData) -> Dictionary:
 		"economy": _economy_to_dict(player.economy),
 		"mail": _mail_to_dict(player.mail),
 		"revealed_areas": _ids_to_strings(player.revealed_areas),
+		"nests_taken": _nests_to_dict(player.nests_taken),
 	}
 	if player.student != null:
 		d["student"] = student_to_dict(player.student)
@@ -127,9 +128,32 @@ static func player_from_dict(d: Dictionary) -> PlayerData:
 	## Chave opcional (Story 5.1): save sem ela abre sem área revelada. Lixo e
 	## repetição saem, como nos beats. Também não sobe a versão do save.
 	player.revealed_areas = _beat_ids(d.get("revealed_areas"))
+	## Chave opcional (Story 5.3): save sem ela abre com os ninhos cheios. Também
+	## não sobe a versão do save.
+	player.nests_taken = _nests_from(d.get("nests_taken"), calendar.day)
 	player.hatchery = hatchery_from_dict(_dict(d.get("hatchery")))
 	Hatchery.ensure_state(player)
 	return player
+
+
+static func _nests_to_dict(nests: Dictionary) -> Dictionary:
+	var d := {}
+	for id: StringName in nests:
+		d[String(id)] = int(nests[id])
+	return d
+
+
+## Id vazio ou dia inválido (não número, antes do Dia 1 ou no futuro) sai: o
+## ninho volta cheio, em vez de ficar preso vazio.
+static func _nests_from(raw: Variant, today: int) -> Dictionary:
+	var nests := {}
+	var table := _dict(raw)
+	for key in table:
+		var id := _id(key)
+		var day := _int(table[key], 0)
+		if id != &"" and day >= 1 and day <= today:
+			nests[id] = day
+	return nests
 
 
 # --- Criatura ---

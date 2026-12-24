@@ -222,3 +222,9 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 - `main.gd`: o monstro que esbarra com um diálogo aberto fica parado para sempre. Na região já ganha a recarga; no `main.tscn` (multiplayer) segue assim.
 - `REGION.NAME.LITORAL` existe, mas o nome da região ainda não aparece ao chegar.
 - Abrir `region.tscn` ou `main.tscn` direto no editor entra pelo caminho de multiplayer (peer padrão do Godot). Pelo menu é solo, porque ele chama `disconnect_game()`.
+
+## Story 5.3 (2026-12-24)
+
+- Ovo das espécies provisórias: a criatura nasce no nível do modelo (2, 3 ou 5) e o diálogo mostra o nome provisório ("Provisória do Litoral (Noite 2)"). O bestiário resolve os dois.
+- As rolagens de ovo no fim da luta levam 1,5 s por fêmea, sem atalho para pular.
+- O inimigo pode agir primeiro e vencer antes do primeiro turno do jogador (3 de 1321 lutas simuladas com um inicial de nível 1). Avaliar no balanceamento.

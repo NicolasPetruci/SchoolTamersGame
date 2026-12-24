@@ -30,6 +30,8 @@ const WALKABLE: Array[String] = [SAND, BUSH, GRASS, PATH, PLAZA, PIER]
 @export var rows: PackedStringArray = PackedStringArray()
 ## Id do lugar (NPC, ponte, cais) -> célula (col, row).
 @export var places: Dictionary = {}
+## Id do ninho -> célula (Story 5.3). O id vai para o save: não renomear.
+@export var nests: Dictionary = {}
 ## Onde o aluno aparece chegando da escola.
 @export var arrival_cell: Vector2i = Vector2i.ZERO
 ## O ponto de volta (cais).
