@@ -9,6 +9,8 @@ signal lobby_created(result: int, lobby_id: int)
 signal lobby_match_list(lobbies: Array)
 signal lobby_joined(lobby_id: int, permissions: int, locked: bool, response: int)
 signal lobby_chat_update(lobby_id: int, changed_id: int, making_change_id: int, chat_state: int)
+signal leaderboard_find_result(handle: int, found: int)
+signal leaderboard_score_uploaded(success: bool, handle: int, score: Dictionary)
 
 
 ## Peer falso: um OfflineMultiplayerPeer que sabe entrar numa sala.
@@ -42,6 +44,10 @@ var list_requests := 0
 var lobbies := {}
 var peers: Array = []
 var peer_result := OK
+## [nome, ordenação, exibição] de cada procura de leaderboard.
+var boards: Array = []
+## [pontuação, keep_best, handle] de cada envio.
+var uploads: Array = []
 
 
 ## Um serviço já ligado a este Steam e aos peers falsos.
@@ -152,3 +158,11 @@ func addRequestLobbyListDistanceFilter(distance: int) -> void:
 
 func requestLobbyList() -> void:
 	list_requests += 1
+
+
+func findOrCreateLeaderboard(leaderboard_name: String, sort_method: int, display_type: int) -> void:
+	boards.append([leaderboard_name, sort_method, display_type])
+
+
+func uploadLeaderboardScore(score: int, keep_best: bool, _details: PackedInt32Array, handle: int) -> void:
+	uploads.append([score, keep_best, handle])

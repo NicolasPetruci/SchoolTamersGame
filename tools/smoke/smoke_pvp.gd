@@ -5,7 +5,8 @@ extends SceneTree
 ## criaturas, para as durações serem comparadas sem depender de sorte. Na 5ª o
 ## host encena a 8.5 com seeds e posições marcadas: janela de reação aceita,
 ## recusada e estourada (relógio curto) e Intervir fora da vez, para cada lado,
-## a troca obrigatória dos dois e a fuga que encerra.
+## a troca obrigatória dos dois e a fuga que encerra. No fim (Story 8.6) cada
+## lado mostra a própria conta de pontos; a partida local não grava.
 ##   godot --headless --path . -s tools/smoke/smoke_pvp.gd
 ##   godot --headless --path . -s tools/smoke/smoke_pvp.gd -- queda
 ## A segunda forma derruba o cliente no meio: o host tem de avisar e sair.
@@ -23,6 +24,9 @@ const RUN_TIMEOUT_MSEC := 55000
 const PVP_SCENE := "res://scenes/pvp/pvp_match.tscn"
 ## Relógio curto da janela que a encenação deixa estourar (segundos).
 const SHORT_WINDOW := 0.8
+## Ranking com que os dois saves começam.
+const RANKED_POINTS := 50
+const RANKED_STREAK := 2
 ## Turno do host em que a encenação começa (depois de as durações andarem).
 const SCENE_TURN := 5
 ## Time (ativa, reserva) e bolsa de cada lado. Nomes e itens diferentes, para
@@ -91,12 +95,18 @@ func _process(_delta: float) -> bool:
 		return true
 	if _frames == 2:
 		_setup_side()
-	if _match != null and _match.over:
+	if _match != null and _match.over and not _match.awaiting_result:
 		if _over_at == 0:
 			_over_at = Time.get_ticks_msec()
 		elif not _left and Time.get_ticks_msec() - _over_at > 300:
 			_left = true
 			_summary["result_text"] = _match.dialog.text() if _match.dialog != null else ""
+			if _match.result_screen != null:
+				_match.result_screen.skip()
+				_summary["result_text"] = _match.result_screen.summary()
+				var result: Dictionary = _match.ranked_result
+				_summary["ranked"] = {"won": result.won, "roll": result.roll, "rival_roll": result.rival_roll,
+						"points": result.points, "streak": result.after.streak, "counted": result.counted, "saved": result.saved}
 			_summary["students"] = _match.students.size()
 			if _combat != null:
 				_summary["bench_work"] = _bench_work()
@@ -205,12 +215,34 @@ func _compare() -> void:
 			break
 	if host.rolls != client.rolls or host.rolls.is_empty():
 		problems.append("rolagens diferentes: host %d, cliente %d" % [host.rolls.size(), client.rolls.size()])
+	problems.append_array(_check_ranked(host, client))
 	if host.result_text == client.result_text:
 		problems.append("os dois lados com o mesmo resultado: %s" % host.result_text)
 	print("SMOKE PVP: arena %s; %d estados e %d rolagens iguais; acoes host %s; acoes cliente %s" % [
 			host.arena.size, host.states.size(), host.rolls.size(), host.used, client.used])
 	print("SMOKE PVP: host '%s' / cliente '%s' em %.1f s" % [host.result_text, client.result_text, (Time.get_ticks_msec() - _started_msec) / 1000.0])
 	_report(problems)
+
+
+## A conta dos dois lados: o dado de um é o "do adversário" no outro, o vencedor
+## soma 1d10 + sequência, quem perdeu tira 1d20, e nada é gravado (local).
+func _check_ranked(host: Dictionary, client: Dictionary) -> Array[String]:
+	var problems: Array[String] = []
+	var a: Dictionary = host.get("ranked", {})
+	var b: Dictionary = client.get("ranked", {})
+	if a.is_empty() or b.is_empty():
+		return ["sem a conta de pontos: host %s, cliente %s" % [a, b]]
+	if a.roll != b.rival_roll or b.roll != a.rival_roll or a.won == b.won:
+		problems.append("rolagens de pontos diferentes: %s %s" % [a, b])
+	for side: Dictionary in [a, b]:
+		var streak := RANKED_STREAK + 1 if side.won else 0
+		var expected: int = RANKED_POINTS + int(side.roll) + streak if side.won else RANKED_POINTS - int(side.roll)
+		if int(side.roll) < 1 or int(side.roll) > (10 if side.won else 20) or int(side.points) != expected \
+				or int(side.streak) != streak or side.counted or side.saved:
+			problems.append("conta errada: %s" % side)
+	print("SMOKE PVP: pontos host %s" % host.result_text)
+	print("SMOKE PVP: pontos cliente %s" % client.result_text)
+	return problems
 
 
 func _report(problems: Array[String]) -> void:
@@ -269,6 +301,8 @@ func _setup_side() -> void:
 		player.inventory.add_creature(creature)
 	for id: StringName in BAGS[_role]:
 		player.inventory.add_item(root.get_node("ContentDB").item(id), BAGS[_role][id])
+	player.ranked.points = RANKED_POINTS
+	player.ranked.streak = RANKED_STREAK
 	player.student = load("res://systems/progression/student_factory.gd").create("Fumaça", 0, &"orc", [], [], &"mago", 0, {1: 1}, 1)
 	player.student.known_skills.assign([&"ataque_rapido", &"cura_rapida"])
 	player.student.active_skills.clear()
@@ -278,6 +312,7 @@ func _setup_side() -> void:
 	_summary["save_before"] = _save_hash()
 	var data: Resource = save_manager.load_slot(1)
 	game_state.pvp_team = load("res://systems/net/team_validator.gd").pack(data.player_data)
+	game_state.pvp_slot = 1
 	if _refusal == "recusa" and _role == "client":
 		game_state.pvp_team.creatures[0].vida.max = 9999
 	if _role == "host":

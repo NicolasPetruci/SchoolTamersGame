@@ -11,6 +11,7 @@ extends RefCounted
 ## Resultado de leitura no formato da arquitetura: {ok, error, value}.
 
 const NameMatch := preload("res://common/name_match.gd")
+const JsonSplice := preload("res://systems/save/json_splice.gd")
 const DEFAULT_DIR := "user://saves"
 const SLOT_COUNT := 3
 
@@ -81,7 +82,16 @@ func write(slot: int, player: PlayerData, overworld_position: Vector2, saved_at:
 		"player": SaveSerializer.player_to_dict(player),
 		"overworld_position": {"x": overworld_position.x, "y": overworld_position.y},
 	}
-	if not _write_text(tmp_path(slot), JSON.stringify(envelope, "\t")):
+	if not _commit(slot, JSON.stringify(envelope, "\t")):
+		return false
+	Log.info("save", "Jogo salvo no slot %d" % slot)
+	return true
+
+
+## O texto novo vai para o .tmp e só depois toma o lugar do atual, que vira o
+## .bak (ou .torn, se rasgado).
+func _commit(slot: int, text: String) -> bool:
+	if not _write_text(tmp_path(slot), text):
 		DirAccess.remove_absolute(tmp_path(slot))
 		return false
 	if FileAccess.file_exists(json_path(slot)):
@@ -89,9 +99,39 @@ func write(slot: int, player: PlayerData, overworld_position: Vector2, saved_at:
 		if not _move(json_path(slot), keep_as):
 			DirAccess.remove_absolute(tmp_path(slot))
 			return false
-	if not _move(tmp_path(slot), json_path(slot)):
+	return _move(tmp_path(slot), json_path(slot))
+
+
+# --- Ranking do PvP (Story 8.6) ---
+
+## O ranking gravado no slot, ou null se vazio ou rasgado. Não monta o jogo.
+func read_ranked(slot: int) -> RankedState:
+	if not is_valid_slot(slot) or not FileAccess.file_exists(json_path(slot)):
+		return null
+	var parsed := _parse_file(json_path(slot))
+	return RankedRules.from_dict(parsed.value["player"].get("ranked")) if parsed.ok else null
+
+
+## Troca só o ranking no arquivo do slot: o resto do texto fica byte a byte
+## igual (inclusive a versão do save e a data), mesmo num save que ainda passaria
+## por migração. Mesma gravação atômica e backup dos saves normais.
+func write_ranked(slot: int, ranked: RankedState) -> bool:
+	if ranked == null or read_ranked(slot) == null:
+		Log.warn("save", "Ranking não gravado: slot %d vazio ou rasgado" % slot)
 		return false
-	Log.info("save", "Jogo salvo no slot %d" % slot)
+	var wanted := RankedRules.to_dict(ranked)
+	var value := JSON.stringify(wanted, "\t").replace("\n", "\n\t\t")
+	var path: Array[String] = ["player", "ranked"]
+	var text := JsonSplice.set_value(FileAccess.get_file_as_string(json_path(slot)), path, value)
+	## Confere antes de tocar no arquivo.
+	var check := JSON.new()
+	if text == "" or check.parse(text) != OK or not check.data is Dictionary or not check.data.get("player") is Dictionary \
+			or RankedRules.to_dict(RankedRules.from_dict(check.data["player"].get("ranked"))) != wanted:
+		Log.error("save", "Ranking não gravado: o slot %d não aceitou a troca" % slot)
+		return false
+	if not _commit(slot, text):
+		return false
+	Log.info("save", "Ranking gravado no slot %d" % slot)
 	return true
 
 

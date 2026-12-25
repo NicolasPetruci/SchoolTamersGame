@@ -31,6 +31,8 @@ const MAX_MEMBERS := 2
 const MAX_ROOMS := 50
 ## Texto que vem de outra pessoa é cortado: protege a tela.
 const MAX_NAME_LENGTH := 24
+## O leaderboard do PvP (Story 8.6).
+const LEADERBOARD_NAME := "school_tamers_ranked"
 
 ## Valores do GodotSteam 4.24, conferidos no ClassDB.
 const INIT_OK := 0
@@ -44,6 +46,8 @@ const ENTER_DOESNT_EXIST := 2
 const ENTER_FULL := 4
 ## LEFT | DISCONNECTED | KICKED | BANNED.
 const MEMBER_GONE_MASK := 2 | 4 | 8 | 16
+const SORT_DESCENDING := 2
+const DISPLAY_NUMERIC := 1
 
 ## Motivos de erro: chaves de tradução.
 const ERR_NO_EXTENSION := "MULTI.ERR_NO_EXTENSION"
@@ -68,6 +72,8 @@ signal rooms_listed(rooms: Array[Dictionary])
 signal transport_ready(peer: MultiplayerPeer, hosting: bool)
 ## A sala do peer entregue foi largada: quem o ligou o fecha.
 signal room_left
+## Resposta de um `upload_score`.
+signal score_uploaded(score: int, success: bool)
 
 ## Injetáveis: os testes trocam pelo Steam falso, para nunca iniciar o de verdade.
 var find_api := _find_singleton
@@ -93,6 +99,12 @@ var _remaining_sec := 0.0
 ## Há um pedido de lista à espera (LISTING ou já hospedando).
 var _searching := false
 var _has_transport := false
+## Handle do leaderboard (0 = ainda não achado).
+var _board := 0
+## Pontuação à espera do handle (-1 = nenhuma).
+var _wanted_score := -1
+## Pontuações enviadas sem resposta, na ordem.
+var _sent_scores: Array[int] = []
 
 
 func _ready() -> void:
@@ -140,6 +152,8 @@ func ensure_started() -> String:
 	_api.lobby_match_list.connect(_on_lobby_match_list)
 	_api.lobby_joined.connect(_on_lobby_joined)
 	_api.lobby_chat_update.connect(_on_lobby_chat_update)
+	_api.leaderboard_find_result.connect(_on_leaderboard_find_result)
+	_api.leaderboard_score_uploaded.connect(_on_leaderboard_score_uploaded)
 	## Aquece a retransmissão da Valve, usada quando não há rota direta.
 	_api.initRelayNetworkAccess()
 	_set_state(State.IDLE)
@@ -230,6 +244,21 @@ func set_room_range(league_range: int) -> void:
 		_api.setLobbyData(_lobby_id, KEY_RANGE, str(league_range))
 
 
+## Manda a pontuação ao leaderboard, sempre substituindo a anterior
+## (ForceUpdate): perder também tem de descer. false = o Steam não está pronto.
+## A resposta vem por `score_uploaded`; sem resposta, quem pediu tenta de novo
+## outra vez.
+func upload_score(score: int) -> bool:
+	if state == State.OFF or not _api.loggedOn():
+		return false
+	if _board != 0:
+		_send_score(score)
+	else:
+		_wanted_score = score
+		_api.findOrCreateLeaderboard(LEADERBOARD_NAME, SORT_DESCENDING, DISPLAY_NUMERIC)
+	return true
+
+
 ## Texto de outra pessoa: sem caracteres de controle ou de direção, e curto.
 static func clean_name(raw: String) -> String:
 	var clean := ""
@@ -272,6 +301,39 @@ func _disconnect_api() -> void:
 	_api.lobby_match_list.disconnect(_on_lobby_match_list)
 	_api.lobby_joined.disconnect(_on_lobby_joined)
 	_api.lobby_chat_update.disconnect(_on_lobby_chat_update)
+	_api.leaderboard_find_result.disconnect(_on_leaderboard_find_result)
+	_api.leaderboard_score_uploaded.disconnect(_on_leaderboard_score_uploaded)
+	_board = 0
+	_wanted_score = -1
+	_sent_scores.clear()
+
+
+func _send_score(score: int) -> void:
+	_sent_scores.append(score)
+	## keep_best = false é o ForceUpdate.
+	_api.uploadLeaderboardScore(score, false, PackedInt32Array(), _board)
+
+
+func _on_leaderboard_find_result(handle: int, found: int) -> void:
+	if _wanted_score < 0:
+		return
+	var score := _wanted_score
+	_wanted_score = -1
+	if found == 0 or handle == 0:
+		Log.warn("net", "Leaderboard '%s' nao abriu" % LEADERBOARD_NAME)
+		score_uploaded.emit(score, false)
+		return
+	_board = handle
+	_send_score(score)
+
+
+func _on_leaderboard_score_uploaded(success: Variant, _handle: int, _result: Variant) -> void:
+	if _sent_scores.is_empty():
+		return
+	var score: int = _sent_scores.pop_front()
+	if not success:
+		Log.warn("net", "Leaderboard: envio da pontuacao falhou")
+	score_uploaded.emit(score, bool(success))
 
 
 func _on_lobby_created(result: int, lobby_id: int) -> void:

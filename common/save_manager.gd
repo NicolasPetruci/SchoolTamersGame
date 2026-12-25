@@ -42,6 +42,16 @@ func slot_info(slot: int) -> Dictionary:
 	return service.slot_info(slot)
 
 
+## O ranking do PvP no slot (Story 8.6), ou null.
+func ranked_of(slot: int) -> RankedState:
+	return service.read_ranked(slot)
+
+
+## Grava só o ranking; o resto do save não muda.
+func save_ranked(slot: int, ranked: RankedState) -> bool:
+	return service.write_ranked(slot, ranked)
+
+
 func restore_backup(slot: int) -> bool:
 	return service.restore_backup(slot)
 

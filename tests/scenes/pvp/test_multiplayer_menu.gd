@@ -225,3 +225,15 @@ func test_local_test_only_in_debug() -> void:
 	_open(false)
 	assert_bool(menu._local_row.visible).is_false()
 	assert_array(menu._focus_ring()).not_contains([menu._local_host_button])
+
+
+func test_opening_the_screen_retries_the_pending_score_of_the_chosen_save() -> void:
+	var ranked := SaveManager.ranked_of(1)
+	ranked.upload_pending = true
+	SaveManager.save_ranked(1, ranked)
+	_open()
+	assert_int(GameState.pvp_slot).is_equal(1)
+	fake.leaderboard_find_result.emit(77, 1)
+	assert_array(fake.uploads).is_equal([[2000042, false, 77]])
+	fake.leaderboard_score_uploaded.emit(true, 77, {})
+	assert_bool(SaveManager.ranked_of(1).upload_pending).is_false()

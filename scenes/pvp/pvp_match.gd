@@ -9,17 +9,24 @@ extends Node
 ## quantas sobram (ou com o motivo da recusa); o cliente confere, monta o
 ## combate e avisa; só então o host monta o dele e a luta
 ## começa, para nenhum estado chegar antes da hora.
+##
+## No fim (Story 8.6) o host rola os dois dados de pontos e manda só as
+## rolagens; cada lado confere, faz a própria conta, grava no próprio save e só
+## então mostra a tela. O cliente desliga depois disso, e o host espera.
 
 const CombatScene := preload("res://scenes/combat/combat.tscn")
 const NetBridgeScript := preload("res://systems/net/combat_net_bridge.gd")
 const OverworldUiScript := preload("res://scenes/common/overworld_ui.gd")
 const SteamServiceScript := preload("res://systems/net/steam_service.gd")
+const ResultScreenScript := preload("res://scenes/pvp/pvp_result_screen.gd")
 const MENU_SCENE := "res://scenes/main_menu/main_menu.tscn"
 ## Acima do combate (20) e do popup do dado (23).
 const DIALOG_LAYER := 28
 ## Quanto o host espera o cliente desligar antes de fechar mesmo assim, para o
 ## estado final não se perder.
 const CLOSE_TIMEOUT_SEC := 2.0
+## Quanto o cliente espera as rolagens depois do fim da luta.
+const RESULT_TIMEOUT_SEC := 10.0
 
 var combat: CanvasLayer
 var dialog: ChoiceDialog
@@ -34,6 +41,17 @@ var version := SteamServiceScript.game_version()
 var students: Array = []
 ## Só no cliente: o que o host mandou para montar a luta (a fumaça confere).
 var setup_received: Dictionary = {}
+## Só a partida pelo Steam vale pontos; fixado quando a luta começa, porque a
+## conexão fecha antes de a tela aparecer.
+var counts_points := false
+## O save cujo ranking a partida muda.
+var slot := 0
+## Só no cliente: a luta acabou e as rolagens ainda não chegaram.
+var awaiting_result := false
+## A conta desta partida (RankedRules.apply_result mais "rival_roll", "counted"
+## e "saved"); vazia sem resultado.
+var ranked_result: Dictionary = {}
+var result_screen: ResultScreenScript
 
 var _status: Label
 var _joined := false
@@ -41,11 +59,16 @@ var _leaving := false
 ## Só no host: os times entre o pedido do cliente e o "pronto" dele.
 var _teams: Array = []
 var _arena_seed := 0
+var _victory := false
+## O ranking do save ao abrir a partida, se a leitura no fim falhar.
+var _ranked_at_start: RankedState
 
 
 func _ready() -> void:
 	## O aviso do controle desconectado não pausa a árvore numa partida em rede.
 	add_to_group(&"keeps_running")
+	slot = GameState.pvp_slot
+	_ranked_at_start = SaveManager.ranked_of(slot)
 	_build_ui()
 	NetworkManager.peer_ready.connect(_on_peer_ready)
 	NetworkManager.player_disconnected.connect(_on_player_disconnected)
@@ -235,6 +258,7 @@ func _start_combat(mode: String, arena_seed: int, teams: Array, rival_reserves: 
 	combat.local_side = NetBridgeScript.HOST_SIDE if mode == "host" else NetBridgeScript.CLIENT_SIDE
 	combat.remote_peer_id = peers[0] if mode == "host" else 1
 	combat.arena_seed = arena_seed
+	counts_points = NetworkManager.via_steam
 	combat.grants_creature_xp = false
 	combat.team_items = [NetBridgeScript.read_items(teams[0].get("items", [])), NetBridgeScript.read_items(teams[1].get("items", []))]
 	combat.rival_reserves = rival_reserves
@@ -254,15 +278,91 @@ func _start_combat(mode: String, arena_seed: int, teams: Array, rival_reserves: 
 
 
 func _on_combat_finished(victory: bool) -> void:
-	_finish_with_message(tr("PVP.WIN") if victory else tr("PVP.LOSE"))
-	## O cliente já tem o estado final: desliga, e o host pode fechar sem perder
-	## nada. Adiado porque estamos dentro do RPC.
+	if over:
+		return
+	over = true
+	_victory = victory
+	combat.stop_net_input()
 	if not NetworkManager.is_host:
-		NetworkManager.disconnect_game.call_deferred()
+		awaiting_result = true
+		get_tree().create_timer(RESULT_TIMEOUT_SEC).timeout.connect(_on_result_timeout)
+		return
+	## O estado final já saiu (o combate manda antes de avisar o fim), e as
+	## rolagens seguem pelo mesmo canal confiável, atrás dele. Os dados saem
+	## depois da luta, sem mexer nas rolagens dela.
+	var winner := NetBridgeScript.HOST_SIDE if victory else NetBridgeScript.CLIENT_SIDE
+	var rolls: Array[int] = []
+	for side in 2:
+		rolls.append(Dice.range_i(1, RankedRules.roll_sides(side == winner)))
+	if combat.remote_peer_id in multiplayer.get_peers():
+		rpc_result.rpc_id(combat.remote_peer_id, {"winner": winner, "rolls": [rolls[0], rolls[1]]})
+	_apply_result(rolls, NetBridgeScript.HOST_SIDE)
+
+
+## Só no cliente, e uma vez: repetido, atrasado ou antes do fim da luta não
+## vale. Vencedor diferente do que o último estado da luta mostra, ou dado fora
+## da faixa, é recusado sem mexer em pontos.
+@rpc("authority", "call_remote", "reliable")
+func rpc_result(raw: Variant) -> void:
+	if NetworkManager.is_host or not awaiting_result:
+		return
+	var side := NetBridgeScript.CLIENT_SIDE
+	var expected := side if _victory else NetBridgeScript.HOST_SIDE
+	if combat != null and combat.state.winner_side() != expected:
+		expected = -1
+	var rolls := RankedRules.read_rolls(raw, expected)
+	if rolls.is_empty():
+		Log.warn("net", "Resultado do host recusado")
+		_drop_result("RANK.BAD_RESULT")
+		return
+	awaiting_result = false
+	_apply_result(rolls, side)
+	## Adiado porque estamos dentro do RPC.
+	NetworkManager.disconnect_game.call_deferred()
+
+
+func _on_result_timeout() -> void:
+	if awaiting_result:
+		_drop_result("RANK.NO_RESULT")
+
+
+## Fim sem pontos: o resultado não chegou ou não vale.
+func _drop_result(key: String) -> void:
+	awaiting_result = false
+	_open_message(tr(key))
+	NetworkManager.disconnect_game.call_deferred()
+
+
+## A conta e a gravação acontecem antes de a tela existir: fechar o jogo no meio
+## da animação não perde nem repete os pontos.
+func _apply_result(rolls: Array[int], side: int) -> void:
+	if not ranked_result.is_empty():
+		return
+	var current := SaveManager.ranked_of(slot)
+	var base := current if current != null else _ranked_at_start
+	ranked_result = RankedRules.apply_result(base if base != null else RankedState.new(), _victory, rolls[side])
+	ranked_result["rival_roll"] = rolls[1 - side]
+	ranked_result["rival_sides"] = RankedRules.roll_sides(not _victory)
+	ranked_result["counted"] = counts_points
+	ranked_result["saved"] = false
+	if counts_points and current != null:
+		var after: RankedState = ranked_result.after
+		after.upload_pending = true
+		ranked_result.saved = SaveManager.save_ranked(slot, after)
+		if ranked_result.saved:
+			NetworkManager.ranked_sync.send(slot)
+	var student: StudentData = students[side] if side < students.size() else null
+	result_screen = ResultScreenScript.new()
+	result_screen.leave_requested.connect(leave)
+	add_child(result_screen)
+	result_screen.show_result(ranked_result, "" if student == null else student.student_name)
 
 
 ## Queda do outro lado antes do fim: aviso e menu (os pontos são da 8.7).
 func _on_player_disconnected(_peer_id: int) -> void:
+	if awaiting_result:
+		_drop_result("RANK.NO_RESULT")
+		return
 	if over:
 		return
 	_finish_with_message(tr("PVP.DISCONNECTED"))
@@ -275,6 +375,10 @@ func _finish_with_message(text: String) -> void:
 	over = true
 	if combat != null:
 		combat.stop_net_input()
+	_open_message(text)
+
+
+func _open_message(text: String) -> void:
 	dialog = OverworldUiScript.open_choice(self, text, [tr("PVP.BACK")], _on_dialog_chosen)
 	dialog.layer = DIALOG_LAYER
 
