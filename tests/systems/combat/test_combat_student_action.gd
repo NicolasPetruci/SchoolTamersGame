@@ -185,10 +185,11 @@ func test_rejected_during_forced_swap_and_action_kept() -> void:
 	assert_bool(_action_ready()).is_true()
 
 
-func test_rejected_outside_solo() -> void:
+## Story 8.5: o Intervir também vale em rede (os dois lados em test_pvp_student).
+func test_accepted_in_network_too() -> void:
 	state.network_mode = "host"
-	assert_bool(controller.submit(_attack_cmd(enemy))).is_false()
-	assert_bool(_action_ready()).is_true()
+	assert_bool(controller.submit(_attack_cmd(enemy))).is_true()
+	assert_bool(_action_ready()).is_false()
 
 
 ## Ponto de interrupção: enviado de dentro de uma resolução, o comando do aluno

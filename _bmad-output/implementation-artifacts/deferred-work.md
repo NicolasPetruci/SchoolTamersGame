@@ -323,3 +323,9 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 ## Deferred from: Story 8.4 (2026-12-24)
 
 - Decidir com Nicolas se o item usado no PvP deve ser gasto do save (hoje não é).
+
+## Deferred from: Story 8.5 (2026-12-24)
+
+- Turno e troca obrigatória sem limite de tempo no PvP: sugerido 60 s a Nicolas, sem resposta ainda.
+- O painel do aluno cobre o fim do log do combate: resolver na 9.5.
+- Incluir a camada 35 (aviso do controle) no mapa de camadas da arquitetura.

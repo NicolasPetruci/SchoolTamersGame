@@ -145,10 +145,11 @@ func test_no_forced_swap_when_enemies_are_out() -> void:
 	assert_bool(controller.needs_forced_swap()).is_false()
 
 
-func test_no_forced_swap_online() -> void:
+## Story 8.5: em rede a troca obrigatória também vale.
+func test_forced_swap_online_too() -> void:
 	_knock_out(player)
 	state.network_mode = "host"
-	assert_bool(controller.needs_forced_swap()).is_false()
+	assert_bool(controller.needs_forced_swap()).is_true()
 
 
 func test_forced_swap_is_free_same_cell_same_initiative() -> void:

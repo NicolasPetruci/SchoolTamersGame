@@ -296,9 +296,23 @@ var forced_seed: int = -1
 var _dice_popup: DicePopup
 
 ## Aluno do jogador (Story 2.3). Quem monta a luta seta antes de
-## start_combat(), como network_mode; só vale no solo (o aluno em rede é do
-## Epic 8). Null = luta sem aluno e sem painel.
+## start_combat(), como network_mode; só vale no solo. Null = luta sem aluno e
+## sem painel.
 var student: StudentData
+## PvP (Story 8.5): o aluno de cada lado ([host, cliente]), em cópia com os
+## recursos cheios. No cliente o do host tem só o nome.
+var team_students: Array = [null, null]
+## Só no cliente: o que o host está esperando (CombatNetBridge.flow_of).
+var _net_swap: Array = []
+var _net_window: Dictionary = {}
+## Número da janela de reação no prompt e da última que este lado respondeu (o
+## cliente não a reabre enquanto a resposta viaja).
+var _shown_window := -1
+var _answered_window := -1
+## Host: o comando em resolução veio do outro jogador (não apaga a minha mira).
+var _applying_remote := false
+## Bolsa da troca obrigatória em rede (não fecha pelo cancelar).
+var _forced_bag: CanvasLayer
 ## A luta de treino da escola não dá XP às criaturas: elas crescem explorando.
 ## Quem monta a luta ajusta antes do start_combat.
 var grants_creature_xp := true
@@ -366,13 +380,21 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 	state.reset_sides()
 	_client_notice = []
 	_notice_text = ""
-	## Feature ainda não sincronizada em rede: fora do solo a luta fica sem aluno.
-	state.student = student if network_mode == "local" else null
+	## No solo só o lado do jogador tem aluno; em rede, o de cada lado.
+	if network_mode == "local":
+		state.student = student
+	else:
+		for side in 2:
+			state.side_state(side).student = team_students[side]
 	state.student_action_available.clear()
+	_net_swap = []
+	_net_window = {}
+	_shown_window = -1
+	_answered_window = -1
 	state.wild_fight = wild_fight
 	state.items_allowed = items_allowed
 	## Repertório travado durante a luta (Story 2.6, FR20): as ativas não mudam.
-	if state.student != null:
+	if network_mode == "local" and state.student != null:
 		_locked_student = state.student
 		_locked_student.lock_repertoire(self)
 
@@ -647,7 +669,7 @@ func _build_ui() -> void:
 	if network_mode != "local":
 		_reserve_label = Label.new()
 		_reserve_label.name = "RivalReserves"
-		_reserve_label.position = Vector2(20, 148)
+		_reserve_label.position = Vector2(20, 170)
 		_reserve_label.add_theme_font_size_override("font_size", 13)
 		_apply_label_backdrop(_reserve_label, 6.0)
 		add_child(_reserve_label)
@@ -707,7 +729,7 @@ func _build_ui() -> void:
 	## (Story 2.3, UX-DR7). Ancorado no canto e crescendo para cima/esquerda,
 	## para seguir o tamanho da tela; o log fica no alto, a inspecao a esquerda.
 	_student_panel = null
-	if state.student != null:
+	if _my_student() != null:
 		_student_panel = StudentPanel.new()
 		_student_panel.anchor_left = 1.0
 		_student_panel.anchor_right = 1.0
@@ -721,7 +743,7 @@ func _build_ui() -> void:
 		_student_panel.offset_bottom = -(ACTION_BAR_HEIGHT + 12.0)
 		_student_panel.can_intervene = _intervene_open
 		add_child(_student_panel)
-		_student_panel.bind(state.student)
+		_student_panel.bind(_my_student())
 		_student_panel.intervene_requested.connect(_open_student_menu)
 
 		## Menu do Intervir: mesmo canto, à esquerda do painel (posição exata
@@ -760,11 +782,27 @@ func _build_ui() -> void:
 		_reaction_prompt.declined.connect(_on_reaction_declined)
 		_refresh_student_panel()
 
-## Dá para intervir agora? Em qualquer turno (inclusive o inimigo), mas não com
-## a troca obrigatória aberta (o combate está pausado) nem com a luta acabada.
-## Com a janela de reação aberta o combate está pausado (Story 2.5).
+## O aluno de quem joga nesta máquina (null sem aluno).
+func _my_student() -> StudentData:
+	return state.side_state(local_side).student
+
+
+## Em rede: o host espera uma troca obrigatória ou a resposta de uma reação.
+func _net_flow_blocked() -> bool:
+	if network_mode == "client":
+		return not _net_swap.is_empty() or not _net_window.is_empty()
+	return controller.is_reaction_window_open() or not controller.pending_forced_swaps().is_empty()
+
+
+## Dá para intervir agora? Em qualquer turno (inclusive o do outro lado), mas
+## não com o combate pausado (troca obrigatória, janela de reação) nem com a
+## luta acabada.
 func _intervene_open() -> bool:
-	return not _awaiting_forced_swap and not _combat_bag_open and controller.phase() != CombatController.Phase.FINISHED and controller.phase() != CombatController.Phase.REACTION_WINDOW
+	if _awaiting_forced_swap or _combat_bag_open:
+		return false
+	if network_mode != "local":
+		return not _net_over and not _net_flow_blocked()
+	return controller.phase() != CombatController.Phase.FINISHED and controller.phase() != CombatController.Phase.REACTION_WINDOW
 
 ## Painel do aluno relê os recursos e a ação da rodada (barato: 3 Stat e um bool).
 ## O menu do Intervir fecha sozinho se intervir deixou de valer (luta acabou,
@@ -773,7 +811,7 @@ func _intervene_open() -> bool:
 func _refresh_student_panel(_ctx: Dictionary = {}) -> void:
 	if _student_panel == null:
 		return
-	_student_panel.refresh(state.student_action_ready(TEAM_PLAYER))
+	_student_panel.refresh(state.student_action_ready(local_side))
 	if _student_menu == null or not _student_menu.is_open():
 		return
 	if not _can_open_student_menu():
@@ -783,7 +821,7 @@ func _refresh_student_panel(_ctx: Dictionary = {}) -> void:
 
 
 func _can_open_student_menu() -> bool:
-	return state.has_student() and state.student_action_ready(TEAM_PLAYER) and _intervene_open()
+	return _my_student() != null and state.student_action_ready(local_side) and _intervene_open()
 
 
 ## Intervir (Story 2.4, FR17): abre o menu com as 4 skills ativas, Atacar e os
@@ -816,10 +854,11 @@ func _cancel_pending_for_student_menu() -> void:
 ## usar agora, os alvos (inimigos vivos; o aluno está fora da grade e não tem
 ## alcance) e o que o comando precisa. Só lê o estado; a regra é do controlador.
 func _student_menu_options() -> Array:
-	var aluno := state.student
+	var aluno := _my_student()
+	var own := state.side_state(local_side)
 	var options: Array = []
 	var enemies := _student_enemy_targets()
-	var ally := state.player_unit()
+	var ally := state.side_unit(local_side)
 	var ally_ok := ally != null and ally.is_alive()
 	var ids := aluno.active_skill_ids()
 	for i in StudentData.ACTIVE_SKILL_SLOTS:
@@ -855,19 +894,19 @@ func _student_menu_options() -> Array:
 	attack["targets"] = enemies
 	options.append(attack)
 
-	if GameState.player != null and GameState.player.inventory != null:
-		for stack: ItemStackData in GameState.player.inventory.healing_items:
-			if stack == null or stack.item == null or stack.quantity <= 0:
-				continue
-			var item_label := tr("COMBAT.STUDENT.OPTION").format({"name": stack.item.item_name, "detail": tr("COMBAT.STUDENT.ITEM_DETAIL").format({"qty": stack.quantity})})
-			var reason := ""
-			if not state.items_allowed:
-				reason = "COMBAT.STUDENT.REASON_NO_ITEMS"
-			elif player_bonus_actions_remaining <= 0:
-				reason = "COMBAT.STUDENT.REASON_NO_BONUS"
-			elif not ally_ok:
-				reason = "COMBAT.STUDENT.REASON_NO_ALLY"
-			options.append(_student_option(&"item", item_label, reason, {"action": CombatController.STUDENT_ITEM, "item": stack}))
+	## No solo a bolsa do lado é a própria lista do inventário.
+	for stack: ItemStackData in own.bag:
+		if stack == null or stack.item == null or stack.quantity <= 0:
+			continue
+		var item_label := tr("COMBAT.STUDENT.OPTION").format({"name": stack.item.item_name, "detail": tr("COMBAT.STUDENT.ITEM_DETAIL").format({"qty": stack.quantity})})
+		var reason := ""
+		if not state.items_allowed:
+			reason = "COMBAT.STUDENT.REASON_NO_ITEMS"
+		elif own.bonus_actions <= 0:
+			reason = "COMBAT.STUDENT.REASON_NO_BONUS"
+		elif not ally_ok:
+			reason = "COMBAT.STUDENT.REASON_NO_ALLY"
+		options.append(_student_option(&"item", item_label, reason, {"action": CombatController.STUDENT_ITEM, "item": stack}))
 	return options
 
 
@@ -884,7 +923,7 @@ func _student_option(id: StringName, label: String, reason_key: String, command:
 func _student_enemy_targets() -> Array:
 	var targets: Array = []
 	for u in state.units:
-		if u.team != TEAM_PLAYER and u.is_alive():
+		if u.team != local_side and u.is_alive():
 			targets.append({"name": u.creature.creature_name, "value": state.index_of(u)})
 	return targets
 
@@ -894,7 +933,8 @@ func _student_resource_name(skill: StudentSkillData) -> String:
 		StudentSkillData.CostResource.VIGOR:
 			return tr("RESOURCE.VIGOR")
 		StudentSkillData.CostResource.ENERGIA:
-			return tr(state.student.energy_resource_key) if state.student.energy_resource_key != "" else tr("RESOURCE.ENERGY")
+			var key := _my_student().energy_resource_key
+			return tr(key) if key != "" else tr("RESOURCE.ENERGY")
 	return ""
 
 
@@ -906,8 +946,10 @@ func _student_cost_text(skill: StudentSkillData) -> String:
 
 ## Escolha do menu -> comando do aluno pelo mesmo submit() de todo mundo. O
 ## controlador executa no próximo ponto de interrupção (agora, com nada
-## resolvendo) e diz se gastou a ação; o painel relê.
+## resolvendo) e diz se gastou a ação; o painel relê. O cliente só pede.
 func _on_student_action_chosen(option: Dictionary, target: int) -> void:
+	if network_mode != "local" and _net_over:
+		return
 	var extra := {}
 	if option.has("skill_id"):
 		extra["skill_id"] = option.skill_id
@@ -915,8 +957,20 @@ func _on_student_action_chosen(option: Dictionary, target: int) -> void:
 		extra["item"] = option.item
 	if target >= 0:
 		extra["target"] = target
-	controller.submit(CombatController.student_command(TEAM_PLAYER, option.get("action", &""), extra))
+	if network_mode == "client":
+		var request := {"type": String(CombatController.STUDENT_ACTION), "action": String(option.get("action", &""))}
+		if extra.has("skill_id"):
+			request["skill_id"] = String(extra.skill_id)
+		if extra.has("item"):
+			request["item_id"] = String(extra.item.item.id)
+		if extra.has("target"):
+			request["target"] = extra.target
+		net_bridge.send_request(request)
+		return
+	controller.submit(CombatController.student_command(local_side, option.get("action", &""), extra))
 	_refresh_student_panel()
+	## A ação que não aconteceu não passa a vez: o outro lado ainda lê o log.
+	_push_state()
 
 
 # --- Janela de reação (Story 2.5, FR18, UX-DR8) ---
@@ -927,55 +981,85 @@ func _reaction_prompt_open() -> bool:
 
 ## O controlador pausou numa janela de reação: o resto da HUD escurece (a
 ## grade não), mira/menu do Intervir/barra de ações saem (voltam pelo
-## turn_ready da continuação) e o prompt mostra as opções.
+## turn_ready da continuação) e o prompt mostra as opções. Em rede o dono é
+## quem vê o prompt; o outro só espera.
 func _on_reaction_window_opened(ctx: Dictionary) -> void:
+	if network_mode != "local":
+		_apply_net_flow(NetBridgeScript.flow_of(controller, local_side))
+		_push_state()
+		return
 	if _reaction_prompt == null:
 		## Sem prompt (não deveria acontecer: só há janela com aluno) a luta
 		## não pode travar: recusa.
 		controller.submit(CombatController.reaction_command(ctx.side, &"", false))
 		return
+	_clear_for_window()
+	_set_hud_dimmed(true)
+	_reaction_prompt.open(_reaction_prompt_options(ctx.options, ctx.triggers.map(NetBridgeScript.trigger_data)))
+	_refresh_student_panel()
+
+
+## Com a janela aberta saem o menu do Intervir, a mira e a barra de ações.
+func _clear_for_window() -> void:
 	if _student_menu != null and _student_menu.is_open():
 		_student_menu.close()
 	_cancel_pending_for_student_menu()
-	for child in action_panel.get_children():
-		child.queue_free()
-	for child in main_action_menu.get_children():
-		child.queue_free()
-	_set_hud_dimmed(true)
-	_reaction_prompt.open(_reaction_prompt_options(ctx))
-	_refresh_student_panel()
+	pending_mode = ""
+	_clear_menus()
 
 
 func _on_reaction_window_closed() -> void:
+	_close_reaction_prompt()
+	_refresh_student_panel()
+
+
+func _close_reaction_prompt() -> void:
 	_set_hud_dimmed(false)
 	if _reaction_prompt_open():
 		_reaction_prompt.close()
-	_refresh_student_panel()
 
 
 ## Resposta recusada pelo controlador não pode travar a luta (o prompt já
 ## fechou): aceitar recusado vira recusa; se nem a recusa vale, a janela já não
 ## está aberta e a HUD volta ao normal.
 func _on_reaction_accepted(skill_id: StringName) -> void:
-	if not controller.submit(CombatController.reaction_command(TEAM_PLAYER, skill_id, true)):
+	if network_mode != "local":
+		_answer_net_reaction(skill_id, true)
+	elif not controller.submit(CombatController.reaction_command(TEAM_PLAYER, skill_id, true)):
 		_on_reaction_declined()
 
 
 func _on_reaction_declined() -> void:
-	if not controller.submit(CombatController.reaction_command(TEAM_PLAYER, &"", false)):
+	if network_mode != "local":
+		_answer_net_reaction(&"", false)
+	elif not controller.submit(CombatController.reaction_command(TEAM_PLAYER, &"", false)):
 		_on_reaction_window_closed()
 
 
+## A resposta em rede leva o número da janela que estava no prompt.
+func _answer_net_reaction(skill_id: StringName, accept: bool) -> void:
+	_set_hud_dimmed(false)
+	if _net_over:
+		return
+	if network_mode == "client":
+		_answered_window = _shown_window
+		_show_waiting(tr("PVP.WAITING"))
+		net_bridge.send_request({"type": String(CombatController.STUDENT_REACTION), "skill_id": String(skill_id),
+				"accept": accept, "window": _shown_window})
+		return
+	controller.submit(CombatController.reaction_command(local_side, skill_id, accept, _shown_window))
+
+
 ## Opções do prompt: nome, custo, efeito e o motivo do gatilho, por chave.
-func _reaction_prompt_options(ctx: Dictionary) -> Array:
+## `triggers` = CombatNetBridge.trigger_data de cada opção.
+func _reaction_prompt_options(ids: Array, triggers: Array) -> Array:
 	var options: Array = []
-	var ids: Array = ctx.get("options", [])
-	var triggers: Array = ctx.get("triggers", [])
 	for i in ids.size():
-		var skill: StudentSkillData = ContentDB.student_skill(ids[i])
+		var skill_id := StringName(ids[i])
+		var skill: StudentSkillData = ContentDB.student_skill(skill_id)
 		var trigger: Dictionary = triggers[i] if i < triggers.size() else {}
 		options.append({
-			"skill_id": ids[i],
+			"skill_id": skill_id,
 			"name": tr(skill.name_key),
 			"cost": _student_cost_text(skill),
 			"effect": tr(skill.effect_key),
@@ -985,18 +1069,108 @@ func _reaction_prompt_options(ctx: Dictionary) -> Array:
 
 
 func _reaction_reason_text(trigger: Dictionary) -> String:
-	var trigger_ctx: Dictionary = trigger.get("ctx", {})
-	var attacker := trigger_ctx.get("attacker") as CombatUnit
-	var enemy := attacker.creature.creature_name if attacker != null else ""
-	match trigger.get("trigger", &""):
+	var texts := {"enemy": trigger.get("enemy", ""), "attack": trigger.get("attack", "")}
+	match StringName(trigger.get("trigger", "")):
 		ReactionSystem.TRIGGER_ATTACK_MISSED:
-			return tr("COMBAT.REACTION.REASON_MISSED").format({"enemy": enemy})
+			return tr("COMBAT.REACTION.REASON_MISSED").format(texts)
 		ReactionSystem.TRIGGER_TECHNIQUE_USED:
-			var attack := trigger_ctx.get("attack") as AttackData
-			return tr("COMBAT.REACTION.REASON_TECHNIQUE").format({"enemy": enemy, "attack": attack.attack_name if attack != null else ""})
+			return tr("COMBAT.REACTION.REASON_TECHNIQUE").format(texts)
 		ReactionSystem.TRIGGER_HIT_STREAK_2:
-			return tr("COMBAT.REACTION.REASON_STREAK").format({"enemy": enemy})
+			return tr("COMBAT.REACTION.REASON_STREAK").format(texts)
 	return ""
+
+
+# --- Espera em rede: troca obrigatória e reação (Story 8.5) ---
+
+## Põe a tela deste lado de acordo com o que o host espera (flow_of), igual no
+## host e no cliente. Sem nada pendente, fecha o prompt e a bolsa obrigatória.
+## Devolve true com o combate pausado.
+func _apply_net_flow(flow: Dictionary) -> bool:
+	var window: Dictionary = flow.get("window", {})
+	var swap: Array = flow.get("swap", [])
+	if window.is_empty() or window.side != local_side:
+		_close_reaction_prompt()
+	if not swap.has(local_side):
+		_close_forced_bag()
+	if window.is_empty() and swap.is_empty():
+		_refresh_student_panel()
+		return false
+	_close_combat_bag()
+	_clear_for_window()
+	if not window.is_empty():
+		if window.side != local_side:
+			_show_waiting(tr("PVP.WAITING"))
+		elif _reaction_prompt != null and window.id != _answered_window:
+			if not _reaction_prompt_open() or window.id != _shown_window:
+				_shown_window = window.id
+				_set_hud_dimmed(true)
+				_reaction_prompt.open(_reaction_prompt_options(window.options, window.triggers))
+			_reaction_prompt.show_time(window.left, window.limit)
+	elif swap.has(local_side):
+		_open_net_swap_bag()
+	else:
+		_show_waiting(tr("PVP.WAITING_SWAP"))
+	_refresh_student_panel()
+	return true
+
+
+## A ação do aluno derrubou a criatura de quem não está na vez, ou o portão do
+## turno parou (host).
+func _on_forced_swap_needed() -> void:
+	_apply_net_flow(NetBridgeScript.flow_of(controller, local_side))
+	_push_state()
+
+
+func _open_net_swap_bag() -> void:
+	if is_instance_valid(_forced_bag) and not _forced_bag.is_queued_for_deletion():
+		return
+	var side := state.side_state(local_side)
+	var unit := state.side_unit(local_side)
+	var bag: CanvasLayer = bag_ui_scene.instantiate()
+	bag.combat_mode = true
+	bag.forced_swap = true
+	bag.active_combat_creature = unit.creature
+	bag.active_combat_unit = unit
+	bag.bench_creatures = side.bench
+	bag.creatures_out = side.creatures_out
+	bag.combat_inventory = _net_inventory(side)
+	bag.layer = 25
+	add_child(bag)
+	bag.creature_swap_requested.connect(_on_net_swap_chosen)
+	bag.open()
+	_forced_bag = bag
+	_focus_first_button.call_deferred(bag)
+
+
+## Quem joga no controle precisa de um foco de partida: a bolsa obrigatória não
+## tem como ser fechada e reaberta.
+func _focus_first_button(root_node: Node) -> void:
+	if not is_instance_valid(root_node):
+		return
+	for button: Button in root_node.find_children("*", "Button", true, false):
+		if button.is_visible_in_tree() and not button.disabled and button.focus_mode != Control.FOCUS_NONE:
+			button.grab_focus()
+			return
+
+
+func _on_net_swap_chosen(creature: CreatureData) -> void:
+	var index := state.side_state(local_side).bench.find(creature)
+	if _net_over or index < 0 or not state.is_eligible_substitute(creature, local_side):
+		return
+	_close_forced_bag()
+	if network_mode == "client":
+		_show_waiting(tr("PVP.WAITING"))
+		net_bridge.send_request({"type": String(CombatController.FORCED_SWAP), "bench_index": index})
+		return
+	controller.submit(CombatController.forced_swap_command(local_side, index))
+	if not controller.pending_forced_swaps().is_empty():
+		_apply_net_flow(NetBridgeScript.flow_of(controller, local_side))
+	_push_state()
+
+
+func _close_forced_bag() -> void:
+	if is_instance_valid(_forced_bag) and not _forced_bag.is_queued_for_deletion():
+		_forced_bag.close()
 
 
 ## HUD que escurece com a janela aberta; a grade (grid_viewport) fica de fora.
@@ -1113,6 +1287,10 @@ func _is_local_player_turn() -> bool:
 ## depende de turno (ver nota em _is_local_player_turn). O arrasto do mouse
 ## (ver _on_cell_raw_input) faz a mesma coisa, so' que pelo clique-e-arraste.
 func _process(delta: float) -> void:
+	## O relógio da reação é do host e não para com menu aberto nem com o aviso
+	## do controle (Story 8.5).
+	if network_mode == "host" and not _net_over:
+		controller.tick_reaction(delta)
 	if grid_container == null:
 		return
 	## Setas/D-pad navegam no menu do Intervir aberto, não na câmera.
@@ -1439,6 +1617,15 @@ func _cell_description(pos: Vector2i) -> String:
 ## Portão do começo de turno (CombatController.turn_gate): troca obrigatória
 ## (só solo, checada antes de avançar a vez) e fim de luta.
 func _turn_gate() -> StringName:
+	if network_mode != "local":
+		## Story 8.5: fim da partida antes; depois a troca obrigatória de cada
+		## lado, que pausa o combate do host até a escolha.
+		if _check_victory():
+			return CombatController.GATE_FINISHED
+		if not controller.pending_forced_swaps().is_empty():
+			_on_forced_swap_needed()
+			return CombatController.GATE_PAUSE
+		return CombatController.GATE_CONTINUE
 	if _awaiting_forced_swap:
 		return CombatController.GATE_PAUSE
 	if controller.needs_forced_swap():
@@ -1460,7 +1647,12 @@ func _on_turn_ready(unit: CombatUnit, first: bool) -> void:
 		elif _is_local_player_turn():
 			## Mesmo com uma mira aberta: depois de trocar, usar item ou
 			## desfazer, o menu e a mira voltam ao normal (como no protótipo).
-			_show_action_menu()
+			## O que o outro jogador faz na minha vez não apaga a minha mira nem
+			## o meu submenu (Story 8.5).
+			if not (_applying_remote and (pending_mode != "" or _has_menu_buttons())):
+				_show_action_menu()
+		elif network_mode != "local":
+			_show_waiting_message()
 		_push_state()
 		return
 
@@ -1483,6 +1675,9 @@ func _on_turn_ready(unit: CombatUnit, first: bool) -> void:
 	_push_state()
 
 ## Inimigo (e a ajudante) no solo. No PvP os dois lados são de jogadores.
+func _has_menu_buttons() -> bool:
+	return main_action_menu.get_children().any(func(c: Node) -> bool: return not c.is_queued_for_deletion())
+
 func _is_ai_controlled(unit: CombatUnit) -> bool:
 	return network_mode == "local" and (unit.team == TEAM_ENEMY or unit.is_helper)
 
@@ -1519,6 +1714,7 @@ func _connect_controller() -> void:
 	events.round_started.connect(_refresh_student_panel)
 	controller.reaction_window_opened.connect(_on_reaction_window_opened)
 	controller.reaction_window_closed.connect(_on_reaction_window_closed)
+	controller.forced_swap_needed.connect(_on_forced_swap_needed)
 
 ## Pilha de item vazia sai do inventário (o controlador só desconta). No PvP a
 ## bolsa é cópia: nada volta para o save.
@@ -1565,9 +1761,16 @@ func _clear_menus() -> void:
 
 ## Na vez do outro jogador: sem menu, só o aviso.
 func _show_waiting_message() -> void:
+	_show_waiting(tr("COMBAT.HUD.WAITING").format({"name": current_unit.creature.creature_name}))
+
+
+func _show_waiting(text: String) -> void:
 	_clear_menus()
 	var lbl := Label.new()
-	lbl.text = tr("COMBAT.HUD.WAITING").format({"name": current_unit.creature.creature_name})
+	lbl.name = "Waiting"
+	lbl.text = text
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl.custom_minimum_size = Vector2(PANEL_WIDTH + 60.0, 0)
 	_apply_label_backdrop(lbl, 6.0)
 	action_panel.add_child(lbl)
 
@@ -1577,12 +1780,17 @@ func _show_waiting_message() -> void:
 func _on_net_request(raw: Variant) -> void:
 	if _net_over:
 		return
-	var command := NetBridgeScript.sanitize_command(raw, state, NetBridgeScript.CLIENT_SIDE)
+	var command := NetBridgeScript.sanitize_command(raw, state, NetBridgeScript.CLIENT_SIDE, controller.window_info())
 	if command.is_empty():
 		Log.warn("net", "Pedido do cliente recusado")
 		_client_notice = ["PVP.ACTION_REFUSED", {}]
 	else:
+		_applying_remote = true
 		controller.submit(command)
+		_applying_remote = false
+		## A escolha do cliente pode deixar só a minha, ou só a do outro.
+		if command.type == CombatController.FORCED_SWAP and not controller.pending_forced_swaps().is_empty():
+			_apply_net_flow(NetBridgeScript.flow_of(controller, local_side))
 	_push_state()
 
 
@@ -1590,13 +1798,16 @@ func _push_state(winner: int = -1) -> void:
 	if network_mode != "host" or net_bridge == null or _net_over:
 		return
 	var awaiting := controller.phase() == CombatController.Phase.AWAITING_COMMAND
-	var snapshot := NetBridgeScript.serialize_state(state, _shared_log, awaiting, winner, NetBridgeScript.CLIENT_SIDE, _client_notice)
+	var snapshot := NetBridgeScript.serialize_state(state, _shared_log, awaiting, winner, NetBridgeScript.CLIENT_SIDE, _client_notice,
+			NetBridgeScript.flow_of(controller, NetBridgeScript.CLIENT_SIDE))
 	_client_notice = []
 	net_bridge.send_state(snapshot)
 	net_state_synced.emit(snapshot)
 
 
-## Cliente: aplica o estado do host e redesenha, sem recalcular nada.
+## Cliente: aplica o estado do host e redesenha, sem recalcular nada. O que
+## está aberto (menu do Intervir, bolsa, mira, prompt) só fecha se a ação
+## deixou de valer.
 func _on_net_state(snapshot: Dictionary) -> void:
 	if _net_over:
 		return
@@ -1605,26 +1816,42 @@ func _on_net_state(snapshot: Dictionary) -> void:
 	log_lines.assign(snapshot.log)
 	log_label.text = "\n".join(log_lines)
 	net_state_synced.emit(snapshot)
-	pending_mode = ""
-	pending_attack = null
-	pending_ability = null
+	_net_swap = snapshot.swap
+	_net_window = snapshot.window
+	var winner: int = snapshot.winner
+	var blocked := winner >= 0 or not _net_swap.is_empty() or not _net_window.is_empty()
+	var mine := current_unit != null and _is_own(current_unit)
+	## Estado do meio de uma resolução do host, na minha vez: o final vem logo,
+	## e os menus ficam como estão.
+	var transient: bool = not blocked and not snapshot.awaiting and mine
+	var keep: bool = not blocked and mine and current_unit == previous and _client_can_act \
+			and (pending_mode != "" or _has_menu_buttons())
+	if not transient:
+		_client_can_act = not blocked and snapshot.awaiting and mine
+		if not keep:
+			pending_mode = ""
+			pending_attack = null
+			pending_ability = null
 	if current_unit != null and current_unit != previous:
 		_camera_focus_pos = current_unit.grid_pos
 		_apply_camera_offset()
-	var winner: int = snapshot.winner
-	_client_can_act = winner < 0 and snapshot.awaiting and current_unit != null and _is_own(current_unit)
 	## A bolsa aberta não sobrevive à vez.
-	if current_unit == null or not _is_own(current_unit):
+	if not mine:
 		_close_combat_bag()
 	var notice: Array = snapshot.notice
 	if not notice.is_empty():
+		## Resposta recusada: se a janela continua aberta, o prompt volta.
+		_answered_window = -1
 		_show_notice(notice[0], notice[1])
 	_refresh_grid_ui()
 	if winner >= 0:
 		_end_net_match(winner)
+	elif _apply_net_flow({"swap": _net_swap, "window": _net_window}) or transient:
+		return
 	elif _client_can_act:
-		_show_action_menu()
-	elif current_unit != null and not _is_own(current_unit):
+		if not keep:
+			_show_action_menu()
+	elif current_unit != null and not mine:
 		_show_waiting_message()
 	else:
 		_clear_menus()
@@ -1648,6 +1875,10 @@ func stop_net_input() -> void:
 	_client_can_act = false
 	pending_mode = ""
 	_close_combat_bag()
+	_close_forced_bag()
+	_close_reaction_prompt()
+	if _student_menu != null and _student_menu.is_open():
+		_student_menu.close()
 	_clear_menus()
 	_refresh_grid_ui()
 
@@ -2021,6 +2252,10 @@ func _refresh_grid_ui() -> void:
 
 	if _reserve_label != null:
 		_reserve_label.text = tr("PVP.RIVAL_RESERVES").format({"n": state.side_state(1 - local_side).reserve_count()})
+		## Do aluno do adversário só o que o solo mostra: nome e se já agiu.
+		if state.has_student(1 - local_side):
+			var key := "PVP.RIVAL_STUDENT_READY" if state.student_action_ready(1 - local_side) else "PVP.RIVAL_STUDENT_SPENT"
+			_reserve_label.text += "\n" + tr(key).format({"name": state.side_state(1 - local_side).student.student_name})
 	_refresh_hp_bar()
 	_refresh_student_panel()
 

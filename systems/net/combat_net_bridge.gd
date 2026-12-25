@@ -18,8 +18,8 @@ signal state_received(snapshot: Dictionary)
 ## Só no cliente: uma rolagem, com índices no lugar das unidades.
 signal roll_received(data: Dictionary)
 
-## Comandos que o cliente pode pedir. Aluno e reações ficam de fora até a 8.5;
-## "pass" é interno.
+## Comandos da criatura da vez que o cliente pode pedir; "pass" é interno. Os do
+## aluno e a troca obrigatória têm saneamento próprio.
 const ACCEPTED_TYPES: Array[StringName] = [&"basic_attack", &"technique", &"area_attack",
 		&"ability", &"defend", &"move", &"undo_move", &"attack_tree", &"flee", &"use_item", &"swap"]
 const CELL_TYPES: Array[StringName] = [&"basic_attack", &"technique", &"ability", &"move", &"attack_tree"]
@@ -84,18 +84,28 @@ func rpc_roll(data: Dictionary) -> void:
 
 ## Pedido cru -> comando do controlador, ou {} se não vale. Só passa o que é da
 ## lista, com o tipo e os limites de cada campo conferidos; campo desconhecido
-## (ai_reason, actor...) é descartado, e o `actor` é sempre a unidade da vez do
-## host. Alcance, recurso e célula ocupada são regra do controlador.
-static func sanitize_command(raw: Variant, state: CombatState, sender_side: int) -> Dictionary:
-	if not raw is Dictionary:
-		return {}
-	var unit := state.current_unit
-	if unit == null or unit.team != sender_side or unit.is_helper:
+## (ai_reason, actor, side...) é descartado, o lado é sempre o de quem mandou e o
+## `actor` é sempre a unidade da vez do host. Alcance, recurso e célula ocupada
+## da criatura são regra do controlador. Intervir, reação e troca obrigatória
+## (Story 8.5) valem fora da vez; `window` é a janela aberta no controlador
+## (CombatController.window_info).
+static func sanitize_command(raw: Variant, state: CombatState, sender_side: int, window: Dictionary = {}) -> Dictionary:
+	if not raw is Dictionary or sender_side < 0 or sender_side > 1:
 		return {}
 	var raw_type: Variant = raw.get("type")
 	if not (raw_type is String or raw_type is StringName):
 		return {}
 	var type := StringName(raw_type)
+	match type:
+		CombatController.STUDENT_ACTION:
+			return _sanitize_student_action(raw, state, sender_side)
+		CombatController.STUDENT_REACTION:
+			return _sanitize_reaction(raw, sender_side, window)
+		CombatController.FORCED_SWAP:
+			return _sanitize_forced_swap(raw, state, sender_side)
+	var unit := state.current_unit
+	if unit == null or unit.team != sender_side or unit.is_helper:
+		return {}
 	if not ACCEPTED_TYPES.has(type):
 		return {}
 	var extra := {}
@@ -119,49 +129,166 @@ static func sanitize_command(raw: Variant, state: CombatState, sender_side: int)
 	## banco do lado de quem pede. O alvo é sempre a própria criatura em campo.
 	var side := state.side_state(unit.team)
 	if type == &"use_item":
-		var item_id: Variant = raw.get("item_id")
-		if not (item_id is String or item_id is StringName) or item_id.length() > MAX_ID_LENGTH:
+		var stack := _usable_stack(raw.get("item_id"), state, side)
+		if stack == null:
 			return {}
-		var stack := side.stack_of(StringName(item_id))
-		if stack == null or not stack.item is HealingItemData or side.bonus_actions <= 0 or not state.items_allowed:
-			return {}
-		extra["item_id"] = StringName(item_id)
+		extra["item_id"] = stack.item.id
 	if type == &"swap":
-		var bench_index: Variant = raw.get("bench_index")
-		if typeof(bench_index) != TYPE_INT or bench_index < 0 or bench_index >= side.bench.size() or side.bonus_actions <= 0:
-			return {}
-		if not state.is_eligible_substitute(side.bench[bench_index], unit.team):
+		var bench_index := _bench_index(raw.get("bench_index"), state, unit.team)
+		if bench_index < 0 or side.bonus_actions <= 0:
 			return {}
 		extra["bench_index"] = bench_index
 	return CombatController.command(type, state.index_of(unit), extra)
 
 
+static func _is_short_text(value: Variant) -> bool:
+	return (value is String or value is StringName) and value.length() <= MAX_ID_LENGTH
+
+
+## A pilha de cura que o lado pode usar agora, ou null.
+static func _usable_stack(item_id: Variant, state: CombatState, side: CombatState.SideState) -> ItemStackData:
+	if not _is_short_text(item_id) or side.bonus_actions <= 0 or not state.items_allowed:
+		return null
+	var stack := side.stack_of(StringName(item_id))
+	return stack if stack != null and stack.item is HealingItemData else null
+
+
+## A posição no banco, se for de uma substituta elegível; senão -1.
+static func _bench_index(value: Variant, state: CombatState, team: int) -> int:
+	var bench := state.side_state(team).bench
+	if typeof(value) != TYPE_INT or value < 0 or value >= bench.size() or not state.is_eligible_substitute(bench[value], team):
+		return -1
+	return value
+
+
+## Intervir: o aluno de quem pede, com a ação livre, e a escolha inteira válida
+## (skill ativa dele e paga, alvo vivo do outro lado, item da bolsa dele).
+static func _sanitize_student_action(raw: Dictionary, state: CombatState, side: int) -> Dictionary:
+	if not state.has_student(side) or not state.student_action_ready(side):
+		return {}
+	var raw_action: Variant = raw.get("action")
+	if not _is_short_text(raw_action):
+		return {}
+	var action := StringName(raw_action)
+	var student := state.side_state(side).student
+	var ally := state.side_unit(side)
+	var ally_ok := ally != null and ally.is_alive()
+	var extra := {}
+	var needs_target := false
+	match action:
+		CombatController.STUDENT_ATTACK:
+			needs_target = true
+		CombatController.STUDENT_SKILL:
+			var raw_skill: Variant = raw.get("skill_id")
+			if not _is_short_text(raw_skill):
+				return {}
+			var skill_id := StringName(raw_skill)
+			if not student.active_skill_ids().has(skill_id) or not ContentDB.has_student_skill(skill_id):
+				return {}
+			var skill: StudentSkillData = ContentDB.student_skill(skill_id)
+			if skill.kind != StudentSkillData.Kind.ATIVA or not CombatController.student_can_pay(student, skill):
+				return {}
+			match skill.effect:
+				StudentSkillData.Effect.ATAQUE:
+					needs_target = true
+				StudentSkillData.Effect.CURA_PERCENTUAL:
+					if not ally_ok or CombatController.student_heal_target_full(ally):
+						return {}
+				_:
+					## O Encanto continua só contra selvagens.
+					return {}
+			extra["skill_id"] = skill_id
+		CombatController.STUDENT_ITEM:
+			var stack := _usable_stack(raw.get("item_id"), state, state.side_state(side))
+			if stack == null or not ally_ok:
+				return {}
+			extra["item"] = stack
+		_:
+			return {}
+	if needs_target:
+		var target: Variant = raw.get("target")
+		if typeof(target) != TYPE_INT or target < 0 or target >= state.units.size():
+			return {}
+		if not state.units[target].is_alive() or state.units[target].team == side:
+			return {}
+		extra["target"] = target
+	return CombatController.student_command(side, action, extra)
+
+
+## Reação: só com a janela aberta para quem pede, para o número dela, e (se
+## aceita) com uma das opções.
+static func _sanitize_reaction(raw: Dictionary, side: int, window: Dictionary) -> Dictionary:
+	if window.is_empty() or window.side != side:
+		return {}
+	var id: Variant = raw.get("window")
+	var accept: Variant = raw.get("accept")
+	if typeof(id) != TYPE_INT or id != window.id or typeof(accept) != TYPE_BOOL:
+		return {}
+	var skill_id := &""
+	if accept:
+		var raw_skill: Variant = raw.get("skill_id")
+		if not _is_short_text(raw_skill) or not window.options.has(StringName(raw_skill)):
+			return {}
+		skill_id = StringName(raw_skill)
+	return CombatController.reaction_command(side, skill_id, accept, id)
+
+
+static func _sanitize_forced_swap(raw: Dictionary, state: CombatState, side: int) -> Dictionary:
+	## Só com a criatura do lado fora de campo: troca de pé é a da bolsa.
+	var unit := state.side_unit(side)
+	if unit == null or unit.is_alive():
+		return {}
+	var index := _bench_index(raw.get("bench_index"), state, side)
+	if index < 0:
+		return {}
+	return CombatController.forced_swap_command(side, index)
+
+
 # --- Estado ---
 
-## Lado vencedor (0 ou 1), ou -1 com a luta em andamento. Se os dois caem na
-## mesma ação (reflexo), vence quem agiu, como o solo dá a vitória antes da
-## derrota. Fugir conta como sair de campo, ou seja, derrota de quem fugiu.
+## Lado vencedor (0 ou 1), ou -1 com a luta em andamento (a regra é do estado).
 static func winner_side(state: CombatState) -> int:
-	var standing := {}
-	for u in state.units:
-		if u.is_alive():
-			standing[u.team] = true
-	if standing.has(HOST_SIDE) and standing.has(CLIENT_SIDE):
-		return -1
-	if standing.has(HOST_SIDE):
-		return HOST_SIDE
-	if standing.has(CLIENT_SIDE):
-		return CLIENT_SIDE
-	return state.current_unit.team if state.current_unit != null else HOST_SIDE
+	return state.winner_side()
+
+
+## O que o host está esperando, para o `viewer`: os lados que escolhem a
+## substituta e a janela de reação. Das opções e do relógio só o dono sabe; o
+## outro recebe apenas o lado.
+static func flow_of(controller: CombatController, viewer: int = CLIENT_SIDE) -> Dictionary:
+	var window := {}
+	var info := controller.window_info()
+	if not info.is_empty():
+		window = {"side": info.side}
+		if info.side == viewer:
+			window["id"] = info.id
+			window["left"] = info.left
+			window["limit"] = info.limit
+			window["options"] = info.options.map(func(id: StringName) -> String: return String(id))
+			window["triggers"] = info.triggers.map(func(trigger: Dictionary) -> Dictionary: return trigger_data(trigger))
+	return {"swap": Array(controller.swap_waiting()), "window": window}
+
+
+## O motivo do gatilho, só com os nomes que o prompt mostra.
+static func trigger_data(trigger: Dictionary) -> Dictionary:
+	var ctx: Dictionary = trigger.get("ctx", {})
+	var attacker := ctx.get("attacker") as CombatUnit
+	var attack := ctx.get("attack") as AttackData
+	return {
+		"trigger": String(trigger.get("trigger", &"")),
+		"enemy": attacker.creature.creature_name if attacker != null else "",
+		"attack": attack.attack_name if attack != null else "",
+	}
 
 
 ## Estado completo, não diferencial: uma mensagem repetida ou perdida não
 ## desalinha os dois lados. Vai tudo o que a tela mostra ou usa para calcular.
-## De cada lado só a criatura em campo (com a ficha dela) e quantas restam; a
-## bolsa, o banco e as ações bônus são só os de `viewer`, quem recebe.
+## De cada lado só a criatura em campo (com a ficha dela), quantas restam e o que
+## o solo mostra do aluno (nome e se já agiu); a bolsa, o banco, as ações bônus e
+## os recursos do aluno são só os de `viewer`, quem recebe.
 ## `notice` é o motivo de uma recusa, [chave, argumentos], só dele também.
+## `flow` é o flow_of().
 static func serialize_state(state: CombatState, log_lines: Array[String], awaiting: bool, winner: int,
-		viewer: int = CLIENT_SIDE, notice: Array = []) -> Dictionary:
+		viewer: int = CLIENT_SIDE, notice: Array = [], flow: Dictionary = {}) -> Dictionary:
 	var units := []
 	for u in state.units:
 		var guards := []
@@ -207,7 +334,11 @@ static func serialize_state(state: CombatState, log_lines: Array[String], awaiti
 		"turn_start": _cell_pair(state.turn_start_pos),
 		"round": state.round_number,
 		"reserves": [state.side_state(HOST_SIDE).reserve_count(), state.side_state(CLIENT_SIDE).reserve_count()],
-		"own": _private_side(state.side_state(viewer), viewer),
+		"fled": [state.side_state(HOST_SIDE).fled, state.side_state(CLIENT_SIDE).fled],
+		"students": [_public_student(state, HOST_SIDE), _public_student(state, CLIENT_SIDE)],
+		"own": _private_side(state, viewer),
+		"swap": flow.get("swap", []).duplicate(),
+		"window": flow.get("window", {}).duplicate(true),
 		"notice": notice.duplicate(true),
 		"log": log_lines.duplicate(),
 		"awaiting": awaiting,
@@ -215,7 +346,18 @@ static func serialize_state(state: CombatState, log_lines: Array[String], awaiti
 	}
 
 
-static func _private_side(side: CombatState.SideState, viewer: int) -> Dictionary:
+## O que os dois veem do aluno de um lado; {} sem aluno.
+static func _public_student(state: CombatState, side: int) -> Dictionary:
+	if not state.has_student(side):
+		return {}
+	return {"name": state.side_state(side).student.student_name, "acted": not state.student_action_ready(side)}
+
+
+static func _private_side(state: CombatState, viewer: int) -> Dictionary:
+	var side := state.side_state(viewer)
+	var student := {}
+	if side.student != null:
+		student = {"vida": _stat_pair(side.student.vida), "vigor": _stat_pair(side.student.vigor), "energy": _stat_pair(side.student.energia)}
 	var bench := []
 	for creature in side.bench:
 		var data := _resources(creature)
@@ -224,7 +366,7 @@ static func _private_side(side: CombatState.SideState, viewer: int) -> Dictionar
 	var out := []
 	for creature: CreatureData in side.creatures_out:
 		out.append(side.slot_of(creature))
-	return {"side": viewer, "bonus": side.bonus_actions, "bag": pack_items(side.bag), "bench": bench, "out": out}
+	return {"side": viewer, "bonus": side.bonus_actions, "bag": pack_items(side.bag), "bench": bench, "out": out, "student": student}
 
 
 ## Só no cliente: copia o estado do host, sem calcular regra nenhuma. As
@@ -272,6 +414,7 @@ static func apply_state(state: CombatState, snapshot: Dictionary) -> void:
 		state.units[i].active_negative_effect = null if negative.is_empty() else {"kind": negative[0],
 				"turns_left": negative[1], "magnitude": negative[2], "source": _unit_of(state, negative[3])}
 	_apply_private(state, snapshot)
+	_apply_students(state, snapshot)
 	state.terrain_obstacles.clear()
 	for entry: Array in snapshot.obstacles:
 		state.terrain_obstacles[Vector2i(entry[0], entry[1])] = entry[2]
@@ -304,6 +447,21 @@ static func _apply_private(state: CombatState, snapshot: Dictionary) -> void:
 			side.creatures_out[side.roster[slot]] = true
 	var other: int = CLIENT_SIDE if own.side == HOST_SIDE else HOST_SIDE
 	state.side_state(other).hidden_reserves = snapshot.reserves[other]
+
+
+## Dos alunos: os recursos do meu e, dos dois, se a ação da rodada está livre.
+static func _apply_students(state: CombatState, snapshot: Dictionary) -> void:
+	var own: Dictionary = snapshot.own
+	var mine := state.side_state(own.side).student
+	if mine != null and not own.student.is_empty():
+		_apply_stat(mine.vida, own.student.vida)
+		_apply_stat(mine.vigor, own.student.vigor)
+		_apply_stat(mine.energia, own.student.energy)
+	for side in 2:
+		state.side_state(side).fled = snapshot.fled[side]
+		var data: Dictionary = snapshot.students[side]
+		if not data.is_empty() and state.has_student(side):
+			state.student_action_available[side] = not data.acted
 
 
 ## Vida, vigor e energias atuais, como [atual, máximo].

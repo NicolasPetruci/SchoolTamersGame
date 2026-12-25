@@ -279,11 +279,12 @@ func test_no_window_without_student() -> void:
 	assert_object(state.current_unit).is_same(player)
 
 
-func test_no_window_outside_solo() -> void:
+## Story 8.5: em rede a reação também abre (os dois lados em test_pvp_student).
+func test_window_opens_in_network_too() -> void:
 	state.network_mode = "host"
 	_force_enemy_miss()
 	_enemy_basic_attack()
-	assert_int(opened.size()).is_equal(0)
+	assert_int(opened.size()).is_equal(1)
 
 
 func test_no_window_when_the_player_creature_misses() -> void:

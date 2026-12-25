@@ -29,8 +29,8 @@ var leave_runner := Callable()
 var over := false
 ## Jogos de versões diferentes não se enfrentam. Os testes trocam.
 var version := SteamServiceScript.game_version()
-## Os alunos dos dois lados (host, cliente), null em save sem aluno. Guardados
-## para a Story 8.5; ainda não entram na luta.
+## Os alunos dos dois lados (host, cliente), null em save sem aluno. No cliente
+## o do host é só o nome (Story 8.5).
 var students: Array = []
 ## Só no cliente: o que o host mandou para montar a luta (a fumaça confere).
 var setup_received: Dictionary = {}
@@ -44,6 +44,8 @@ var _arena_seed := 0
 
 
 func _ready() -> void:
+	## O aviso do controle desconectado não pausa a árvore numa partida em rede.
+	add_to_group(&"keeps_running")
 	_build_ui()
 	NetworkManager.peer_ready.connect(_on_peer_ready)
 	NetworkManager.player_disconnected.connect(_on_player_disconnected)
@@ -107,13 +109,15 @@ func rpc_join(raw: Variant) -> void:
 	rpc_setup.rpc_id(sender, setup_for_client(version, _arena_seed, _teams))
 
 
-## O que o cliente recebe para montar a luta: o time e a bolsa dele; do host, só
-## o aluno, a criatura que entra em campo e quantas sobram. A bolsa e o banco do
-## host não saem daqui (Story 8.4).
+## O que o cliente recebe para montar a luta: o time, o aluno e a bolsa dele; do
+## host, só o nome do aluno, a criatura que entra em campo e quantas sobram. A
+## bolsa, o banco (Story 8.4) e as skills e recursos do aluno do host (Story 8.5)
+## não saem daqui.
 static func setup_for_client(game_version: String, arena_seed: int, teams: Array) -> Dictionary:
 	var creatures: Array = teams[0].creatures
 	return {"version": game_version, "arena_seed": arena_seed, "team": teams[1],
-			"rival": {"student": teams[0].student, "creatures": [creatures[0]]}, "rival_reserves": creatures.size() - 1}
+			"rival": {"student": {}, "creatures": [creatures[0]]}, "rival_reserves": creatures.size() - 1,
+			"rival_student": teams[0].student.get("student_name", "")}
 
 
 ## O cliente também confere o que o host mandou antes de montar a luta.
@@ -138,7 +142,7 @@ func rpc_setup(raw: Variant) -> void:
 			problem = TeamValidator.ERR_SHAPE
 		if problem == "":
 			problem = TeamValidator.check(team)
-	if problem != "" or not _start_combat("client", data.arena_seed, [rival, team], reserves):
+	if problem != "" or not _start_combat("client", data.arena_seed, [rival, team], reserves, _text_of(data.get("rival_student"))):
 		problem = problem if problem != "" else TeamValidator.ERR_SHAPE
 		rpc_client_refused.rpc_id(1, {"reason": problem})
 		_finish_with_message(_refused_text(problem, false))
@@ -194,6 +198,8 @@ func _refused_text(reason: String, yours: bool) -> String:
 ## O time como será jogado, sem o que veio a mais no dicionário.
 func _clean_team(team: Dictionary) -> Dictionary:
 	var student := TeamValidator.read_student(team)
+	if student != null:
+		student.student_name = SteamServiceScript.clean_name(student.student_name)
 	return {
 		"student": {} if student == null else SaveSerializer.student_to_dict(student),
 		"creatures": NetBridgeScript.pack_team(NetBridgeScript.read_team(team.creatures)),
@@ -201,9 +207,21 @@ func _clean_team(team: Dictionary) -> Dictionary:
 	}
 
 
-## `teams` = [host, cliente]. No cliente o do host é só a criatura em campo, e
-## `rival_reserves` diz quantas ele tem fora.
-func _start_combat(mode: String, arena_seed: int, teams: Array, rival_reserves: int = -1) -> bool:
+## O aluno de um time já limpo, em cópia nova e com os recursos cheios, como as
+## criaturas; nada volta para o save.
+static func _ready_student(team: Dictionary) -> StudentData:
+	var student := TeamValidator.read_student(team)
+	if student == null:
+		return null
+	student.student_name = SteamServiceScript.clean_name(student.student_name)
+	for stat: Stat in [student.vida, student.vigor, student.energia]:
+		stat.current_value = stat.max_value
+	return student
+
+
+## `teams` = [host, cliente]. No cliente o do host é só a criatura em campo,
+## `rival_reserves` diz quantas ele tem fora e `rival_student` o nome do aluno.
+func _start_combat(mode: String, arena_seed: int, teams: Array, rival_reserves: int = -1, rival_student: String = "") -> bool:
 	var host_team := NetBridgeScript.read_team(teams[0].creatures)
 	var client_team := NetBridgeScript.read_team(teams[1].creatures)
 	if host_team.is_empty() or client_team.is_empty():
@@ -223,7 +241,11 @@ func _start_combat(mode: String, arena_seed: int, teams: Array, rival_reserves: 
 	if mode == "host":
 		## A seed dos dados fica só aqui.
 		combat.forced_seed = Crypto.new().generate_random_bytes(8).decode_s64(0) & 0x7FFFFFFFFFFFFFFF
-	students = [TeamValidator.read_student(teams[0]), TeamValidator.read_student(teams[1])]
+	students = [_ready_student(teams[0]), _ready_student(teams[1])]
+	if mode == "client" and rival_student != "":
+		students[0] = StudentData.new()
+		students[0].student_name = rival_student
+	combat.team_students = students
 	combat.finished.connect(_on_combat_finished)
 	add_child(combat)
 	_status.text = ""

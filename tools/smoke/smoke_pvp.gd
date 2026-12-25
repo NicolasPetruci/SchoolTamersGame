@@ -1,8 +1,11 @@
 extends SceneTree
-## Fumaça das Stories 8.3 e 8.4: uma partida 1v1 inteira entre dois processos
+## Fumaça das Stories 8.3 a 8.5: uma partida 1v1 inteira entre dois processos
 ## locais. Os dois lados usam item e trocam pela bolsa no primeiro turno (a
 ## fumaça exige os dois), e na 2ª rodada o host põe guardas e efeitos nas duas
-## criaturas, para as durações serem comparadas sem depender de sorte.
+## criaturas, para as durações serem comparadas sem depender de sorte. Na 5ª o
+## host encena a 8.5 com seeds e posições marcadas: janela de reação aceita,
+## recusada e estourada (relógio curto) e Intervir fora da vez, para cada lado,
+## a troca obrigatória dos dois e a fuga que encerra.
 ##   godot --headless --path . -s tools/smoke/smoke_pvp.gd
 ##   godot --headless --path . -s tools/smoke/smoke_pvp.gd -- queda
 ## A segunda forma derruba o cliente no meio: o host tem de avisar e sair.
@@ -18,6 +21,10 @@ const ACTION_MSEC := 60
 const SIDE_TIMEOUT_MSEC := 45000
 const RUN_TIMEOUT_MSEC := 55000
 const PVP_SCENE := "res://scenes/pvp/pvp_match.tscn"
+## Relógio curto da janela que a encenação deixa estourar (segundos).
+const SHORT_WINDOW := 0.8
+## Turno do host em que a encenação começa (depois de as durações andarem).
+const SCENE_TURN := 5
 ## Time (ativa, reserva) e bolsa de cada lado. Nomes e itens diferentes, para
 ## ver no fio que os do host não chegam ao cliente antes da hora.
 const TEAMS := {"host": [["HostAtiva", &"lobo_sombrio"], ["HostReserva", &"slime"]],
@@ -55,6 +62,10 @@ var _sent_garbage := false
 var _sent_out_of_turn := false
 var _over_at := 0
 var _left := false
+## Encenação da 8.5: no host, se já começou; em cada lado, o último passo visto.
+var _staging := false
+var _stage_done := ""
+var _stage_error := ""
 
 
 func _initialize() -> void:
@@ -98,7 +109,8 @@ func _process(_delta: float) -> bool:
 			_network.disconnect_game()
 			_write_result("")
 			return true
-		_drive()
+		if not _answer():
+			_drive()
 	return false
 
 
@@ -177,6 +189,12 @@ func _compare() -> void:
 		if int(sides[side].get("students", 0)) != 2:
 			problems.append("%s: os alunos nao chegaram" % side)
 	problems.append_array(_check_bag_and_effects(host, client))
+	for side in ["host", "client"]:
+		for key in ["aceitou", "recusou", "estouro_visto", "intervir", "troca_obrigatoria", "esperou_janela", "esperou_troca"]:
+			if int(sides[side].used.get(key, 0)) < 1:
+				problems.append("%s: faltou %s" % [side, key])
+		if str(sides[side].get("stage_error", "")) != "":
+			problems.append("%s: encenacao: %s" % [side, sides[side].stage_error])
 	if host.arena != client.arena:
 		problems.append("arenas diferentes")
 	if host.states.size() != client.states.size() or host.states.is_empty():
@@ -252,6 +270,8 @@ func _setup_side() -> void:
 	for id: StringName in BAGS[_role]:
 		player.inventory.add_item(root.get_node("ContentDB").item(id), BAGS[_role][id])
 	player.student = load("res://systems/progression/student_factory.gd").create("Fumaça", 0, &"orc", [], [], &"mago", 0, {1: 1}, 1)
+	player.student.known_skills.assign([&"ataque_rapido", &"cura_rapida"])
+	player.student.active_skills.clear()
 	game_state.player = player
 	save_manager.save_game(1, Vector2.ZERO)
 	game_state.player = null
@@ -298,7 +318,8 @@ func _on_state(snapshot: Dictionary) -> void:
 		## O que o cliente tem DEPOIS de aplicar, não a mensagem recebida.
 		var lines: Array[String] = []
 		lines.assign(_combat.log_lines)
-		current = bridge.serialize_state(_combat.state, lines, snapshot.awaiting, snapshot.winner, 1, snapshot.notice)
+		current = bridge.serialize_state(_combat.state, lines, snapshot.awaiting, snapshot.winner, 1, snapshot.notice,
+				{"swap": snapshot.swap, "window": snapshot.window})
 	_states.append(JSON.stringify(current, "", true))
 	if not _summary.has("arena"):
 		var cells: Array = _combat.valid_cells.keys()
@@ -341,6 +362,7 @@ func _write_result(error: String) -> void:
 	_summary["states"] = _states
 	_summary["rolls"] = _rolls
 	_summary["used"] = _used
+	_summary["stage_error"] = _stage_error
 	_summary["save_after"] = _save_hash()
 	_summary.get_or_add("save_before", "")
 	_summary.get_or_add("result_text", "")
@@ -357,7 +379,82 @@ func _use(what: String) -> void:
 	_used[what] = int(_used.get(what, 0)) + 1
 
 
+## O passo da encenação, escrito pelo host na pasta que os dois lados leem.
+func _stage() -> String:
+	return FileAccess.get_file_as_string(_dir.path_join("cena.txt")) if FileAccess.file_exists(_dir.path_join("cena.txt")) else ""
+
+
+func _set_stage(step: String) -> void:
+	var file := FileAccess.open(_dir.path_join("cena.txt"), FileAccess.WRITE)
+	file.store_string(step)
+	file.close()
+
+
+## Prompt, bolsa obrigatória, aviso de espera e o Intervir pedido pela
+## encenação. Devolve true quando não é hora de jogar o turno.
+func _answer() -> bool:
+	var stage := _stage()
+	var mode := stage.get_slice(" ", 0)
+	for child: Node in _combat.action_panel.get_children():
+		if child is Label and not child.is_queued_for_deletion():
+			if child.text == tr("PVP.WAITING") and mode in ["aceita", "recusa", "estouro"]:
+				_use_once("esperou_janela", stage)
+			elif child.text == tr("PVP.WAITING_SWAP"):
+				_use_once("esperou_troca", stage)
+	if Time.get_ticks_msec() - _last_action < ACTION_MSEC:
+		return stage != ""
+	var prompt: Object = _combat._reaction_prompt
+	if prompt != null and prompt.is_open():
+		if mode == "estouro":
+			## Ninguém responde: quem recusa é o relógio do host.
+			if prompt.ring_visible() and prompt.seconds_left() > 0.0:
+				_use_once("estouro_visto", stage)
+			return true
+		_last_action = Time.get_ticks_msec()
+		if mode == "aceita":
+			_use("aceitou")
+			prompt.press(0)
+		else:
+			if mode == "recusa":
+				_use("recusou")
+			prompt.decline()
+		return true
+	var bag: Variant = _combat._forced_bag
+	if is_instance_valid(bag) and not bag.is_queued_for_deletion():
+		_last_action = Time.get_ticks_msec()
+		for creature: Resource in bag.bench_creatures:
+			if _combat.state.is_eligible_substitute(creature, _combat.local_side):
+				_use("troca_obrigatoria")
+				bag._on_creature_swap_pressed(creature)
+				break
+		return true
+	if stage == "intervir %d" % _combat.local_side and _stage_done != stage \
+			and _combat.state.student_action_ready(_combat.local_side) and _combat._can_open_student_menu():
+		_last_action = Time.get_ticks_msec()
+		_stage_done = stage
+		_use("intervir")
+		_combat._open_student_menu()
+		_combat._student_menu.close()
+		_combat._on_student_action_chosen({"action": &"attack"}, 1 - _combat.local_side)
+	return stage != ""
+
+
+var _counted := {}
+
+
+func _use_once(what: String, stage: String) -> void:
+	if not _counted.has(what + stage):
+		_counted[what + stage] = true
+		_use(what)
+
+
 func _drive() -> void:
+	if _role == "host" and _my_turns >= SCENE_TURN and not _staging and _combat._is_local_player_turn():
+		_staging = true
+		_run_stage()
+		return
+	if _staging:
+		return
 	if Time.get_ticks_msec() - _last_action < ACTION_MSEC:
 		return
 	if not _combat._is_local_player_turn():
@@ -411,10 +508,6 @@ func _play() -> void:
 	if _step > 6:
 		_act(&"defend")
 		return
-	## Partida longa demais: o cliente tenta fugir.
-	if _my_turns > 9 and _role == "client":
-		_act(&"flee")
-		return
 	if _my_turns == 1:
 		match _step:
 			1:
@@ -464,6 +557,122 @@ func _play() -> void:
 					_act(&"basic_attack", {"cell": foe.grid_pos})
 					return
 	_act(&"defend")
+
+
+# --- Encenação da 8.5 (só no host) ---
+
+func _wait(msec: int) -> void:
+	var until := Time.get_ticks_msec() + msec
+	while Time.get_ticks_msec() < until:
+		await process_frame
+
+
+func _until(condition: Callable, what: String) -> bool:
+	var until := Time.get_ticks_msec() + 9000
+	while not condition.call():
+		if Time.get_ticks_msec() > until or _combat == null or _left:
+			_stage_error = "parou em " + what
+			return false
+		await process_frame
+	return true
+
+
+## Defende até a vez ser do lado pedido e deixa os dois inteiros, sem guardas,
+## colados e com a ação do aluno livre.
+func _prepare(team: int) -> void:
+	var controller_script: GDScript = load("res://systems/combat/combat_controller.gd")
+	for i in 3:
+		if _combat.current_unit.team == team:
+			break
+		_combat.controller.submit(controller_script.command(&"defend", _combat.state.index_of(_combat.current_unit)))
+		await _wait(100)
+	for side in 2:
+		var unit: Object = _combat.units[side]
+		unit.creature.vida.current_value = unit.creature.vida.max_value
+		unit.active_guards.clear()
+		unit.is_defending = false
+		unit.dodges_remaining = 0
+		_combat.state.student_action_available[side] = true
+		var student: Object = _combat.state.side_state(side).student
+		student.vigor.current_value = student.vigor.max_value
+		student.energia.current_value = student.energia.max_value
+	var from: Vector2i = _combat.units[0].grid_pos
+	for pos: Vector2i in _combat.valid_cells:
+		if _distance(pos, from) == 1 and not _combat.state.is_movement_blocked(pos):
+			_combat.units[1].grid_pos = pos
+			break
+	_combat._refresh_grid_ui()
+	_combat._push_state()
+
+
+## A criatura do lado `1 - side` ataca a do lado `side` com o d20 marcado.
+func _strike(side: int, dice_seed: int) -> void:
+	var controller_script: GDScript = load("res://systems/combat/combat_controller.gd")
+	load("res://common/dice.gd").set_seed(dice_seed)
+	_combat.controller.submit(controller_script.command(&"basic_attack", _combat.state.index_of(_combat.units[1 - side]),
+			{"cell": _combat.units[side].grid_pos}))
+
+
+func _run_stage() -> void:
+	_set_stage("pronta")
+	await _wait(400)
+	var controller: Object = _combat.controller
+	var state: Object = _combat.state
+	## A ação gasta se vê pelo evento: a rodada pode virar logo depois e
+	## devolvê-la.
+	var acted: Array[int] = []
+	_combat.events.student_acted.connect(func(ctx: Dictionary) -> void: acted.append(ctx.side))
+	for mode: String in ["aceita", "recusa", "estouro"]:
+		for side: int in [1, 0]:
+			await _prepare(1 - side)
+			var target: Object = _combat.units[side]
+			var dodge: int = target.creature.dodge_class
+			target.dodges_remaining = 1
+			target.creature.dodge_class = 100
+			controller.reaction_time_limit = SHORT_WINDOW if mode == "estouro" else 15.0
+			acted.clear()
+			_set_stage("%s %d" % [mode, side])
+			## Seed 1: d20 18, longe do 20 que acertaria qualquer CA.
+			_strike(side, 1)
+			target.creature.dodge_class = dodge
+			if controller.window_info().get("side", -1) != side:
+				_stage_error = "a janela nao abriu para o lado %d" % side
+				return
+			if not await _until(func() -> bool: return not controller.is_reaction_window_open(), _stage()):
+				return
+			if acted.has(side) != (mode == "aceita"):
+				_stage_error = "acao do aluno errada depois de " + _stage()
+				return
+			await _wait(200)
+	controller.reaction_time_limit = 15.0
+	for side: int in [1, 0]:
+		await _prepare(1 - side)
+		acted.clear()
+		_set_stage("intervir %d" % side)
+		if not await _until(func() -> bool: return acted.has(side), _stage()):
+			return
+		await _wait(200)
+	for side: int in [1, 0]:
+		await _prepare(1 - side)
+		var target: Object = _combat.units[side]
+		target.creature.vida.current_value = 1
+		var dodge: int = target.creature.dodge_class
+		target.creature.dodge_class = 0
+		_set_stage("troca %d" % side)
+		_strike(side, 57)  ## 20 natural
+		target.creature.dodge_class = dodge
+		if Array(controller.swap_waiting()) != [side]:
+			_stage_error = "a troca obrigatoria nao foi pedida ao lado %d" % side
+			return
+		if not await _until(func() -> bool: return controller.pending_forced_swaps().is_empty(), _stage()):
+			return
+		await _wait(200)
+	## Fim sem sorte: o cliente foge no 20 natural.
+	await _prepare(1)
+	_set_stage("fim")
+	load("res://common/dice.gd").set_seed(57)
+	controller.submit(load("res://systems/combat/combat_controller.gd").command(&"flee", state.index_of(_combat.units[1])))
+	_combat._push_state()
 
 
 ## Só no host, que é quem manda: guardas, efeito negativo, veneno e modificador

@@ -27,6 +27,11 @@ const SYNERGY_MAX := 3
 ## Fuga tem sucesso com 1d20 > este valor (ou 20 natural).
 @export var flee_threshold: int = 10
 
+@export_group("PvP")
+## Janela de reação do aluno em rede (Story 8.5, arquitetura P1): estourou,
+## conta como recusa. No solo não há limite.
+@export var reaction_window_sec: float = 15.0
+
 @export_group("Arena")
 @export var arena_min_width: int = 7
 @export var arena_max_width: int = 20
