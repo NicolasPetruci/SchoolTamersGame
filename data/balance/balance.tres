@@ -10,6 +10,7 @@ xp_percent_of_enemy_level = 0.1
 enemy_xp_level_factor = 100
 category_weakness_multiplier = 1.5
 flee_threshold = 10
+reaction_window_sec = 15.0
 arena_min_width = 7
 arena_max_width = 20
 arena_min_height = 5

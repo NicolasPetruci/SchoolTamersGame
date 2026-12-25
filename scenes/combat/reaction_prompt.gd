@@ -7,8 +7,9 @@ extends PanelContainer
 ##
 ## Jogável só com teclado/controle: o direcional escolhe (dá a volta, o foco
 ## não escapa para a grade), ui_accept (A/Enter) aceita a opção com foco e
-## ui_cancel (B/Esc) recusa. No solo espera sem limite (o timer de 15 s do PvP
-## é da Story 8.5). Entra por preload (sem class_name).
+## ui_cancel (B/Esc) recusa. No solo espera sem limite; no PvP (Story 8.5) o
+## anel mostra o tempo que o host mandou, sem decidir nada: quem recusa no
+## estouro é o host. Entra por preload (sem class_name).
 
 ## Cores da DESIGN.md.
 const COLOR_BACKGROUND := Color("#141a2e")  ## night-900
@@ -18,6 +19,8 @@ const COLOR_TEXT := Color("#f2ecdd")        ## text-light
 const COLOR_MUTED := Color("#9aa3bf")       ## muted
 const COLOR_FOCUS := Color("#f2c14e")       ## star-gold
 const CARD_WIDTH := 220.0
+const RING_SIZE := 30.0
+const RING_WIDTH := 4.0
 
 ## O jogador aceitou a reação `skill_id`.
 signal accepted(skill_id: StringName)
@@ -32,6 +35,9 @@ var _title: Label
 var _cards: HBoxContainer
 var _decline: Button
 var _previous_focus: Control
+var _ring: Control
+var _seconds_left := 0.0
+var _seconds_total := 0.0
 
 
 func _ready() -> void:
@@ -61,6 +67,7 @@ func close() -> void:
 		return
 	_open = false
 	visible = false
+	show_time(0.0, 0.0)
 	_clear_cards()
 	if is_instance_valid(_previous_focus) and not _previous_focus.is_queued_for_deletion() and _previous_focus.is_inside_tree() and _previous_focus.is_visible_in_tree() and _previous_focus.focus_mode != Control.FOCUS_NONE:
 		_previous_focus.grab_focus()
@@ -69,6 +76,44 @@ func close() -> void:
 
 func is_open() -> bool:
 	return _open
+
+
+## Liga o anel com o tempo restante; total 0 esconde (solo).
+func show_time(left: float, total: float) -> void:
+	if not _built:
+		_build_ui()
+	_seconds_left = maxf(0.0, left)
+	_seconds_total = total
+	_ring.visible = total > 0.0
+	_ring.queue_redraw()
+
+
+func _process(delta: float) -> void:
+	if _open and _seconds_total > 0.0 and _seconds_left > 0.0:
+		show_time(_seconds_left - delta, _seconds_total)
+
+
+func _draw_ring() -> void:
+	var center := _ring.size / 2.0
+	var radius := RING_SIZE / 2.0 - RING_WIDTH / 2.0
+	_ring.draw_arc(center, radius, 0.0, TAU, 40, COLOR_CARD, RING_WIDTH)
+	var part := clampf(_seconds_left / _seconds_total, 0.0, 1.0) if _seconds_total > 0.0 else 0.0
+	if part > 0.0:
+		_ring.draw_arc(center, radius, -PI / 2.0, -PI / 2.0 + TAU * part, 40, COLOR_GLOW, RING_WIDTH)
+	var font := _ring.get_theme_default_font()
+	var text := str(ceili(_seconds_left))
+	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
+	_ring.draw_string(font, center + Vector2(-text_size.x / 2.0, 4.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COLOR_TEXT)
+
+
+# --- API de teste do anel ---
+
+func ring_visible() -> bool:
+	return _ring != null and _ring.visible
+
+
+func seconds_left() -> float:
+	return _seconds_left
 
 
 # --- API de teste ---
@@ -240,10 +285,21 @@ func _build_ui() -> void:
 	column.add_theme_constant_override("separation", 8)
 	add_child(column)
 
+	var header := HBoxContainer.new()
+	header.alignment = BoxContainer.ALIGNMENT_CENTER
+	header.add_theme_constant_override("separation", 10)
+	column.add_child(header)
+
 	_title = Label.new()
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.add_theme_color_override("font_color", COLOR_GLOW)
-	column.add_child(_title)
+	header.add_child(_title)
+
+	_ring = Control.new()
+	_ring.custom_minimum_size = Vector2(RING_SIZE, RING_SIZE)
+	_ring.visible = false
+	_ring.draw.connect(_draw_ring)
+	header.add_child(_ring)
 
 	_cards = HBoxContainer.new()
 	_cards.add_theme_constant_override("separation", 8)

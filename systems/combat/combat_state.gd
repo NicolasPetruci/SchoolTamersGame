@@ -37,6 +37,10 @@ class SideState:
 	## Só no cliente, para o outro lado: o banco dele não vem, só quantas
 	## restam. -1 = contar o banco.
 	var hidden_reserves := -1
+	## Aluno deste lado (Story 2.3, FR16; em rede, Story 8.5); null sem aluno.
+	## De propósito NÃO é CombatUnit: fica fora da grade, de `units` e de
+	## `turn_order`, então nunca é alvo e nunca cai.
+	var student: StudentData = null
 
 	## A primeira pilha do item com quantidade, ou null.
 	func stack_of(item_id: StringName) -> ItemStackData:
@@ -85,10 +89,10 @@ var creatures_out: Dictionary:
 	get: return sides[TEAM_PLAYER].creatures_out
 	set(value): sides[TEAM_PLAYER].creatures_out = value
 
-## Aluno do jogador nesta luta (Story 2.3, FR16); null sem aluno (save antigo,
-## fumaças, PvP). De propósito NÃO é CombatUnit: fica fora da grade, de
-## `units` e de `turn_order`, então nunca é alvo e nunca cai.
-var student: StudentData = null
+## Atalho para o aluno do lado 0 (o do solo); o dado é o do SideState.
+var student: StudentData:
+	get: return sides[TEAM_PLAYER].student
+	set(value): sides[TEAM_PLAYER].student = value
 ## Ação da rodada do aluno por lado (arquitetura P1): lado -> bool. Só tem a
 ## chave do lado que tem aluno; renovada no começo de cada rodada.
 var student_action_available: Dictionary = {}
@@ -148,8 +152,56 @@ func standing_enemies() -> Array[CombatUnit]:
 	return out
 
 
-func has_student() -> bool:
-	return student != null
+func has_student(side: int = TEAM_PLAYER) -> bool:
+	return sides[side].student != null
+
+
+## Há aluno em algum dos lados (liga as reações).
+func any_student() -> bool:
+	return has_student(TEAM_PLAYER) or has_student(TEAM_ENEMY)
+
+
+## O lado ainda tem quem lutar no PvP (Story 8.5, FR13): não fugiu e tem
+## criatura em pé ou substituta elegível no banco. O Portal do Fim tira só a
+## criatura, então o lado segue com o banco.
+func side_can_fight(side: int) -> bool:
+	if sides[side].fled:
+		return false
+	for u in units:
+		if u.team == side and u.is_alive() and not u.is_helper:
+			return true
+	return sides[side].reserve_count() > 0
+
+
+## Lado vencedor do PvP (0 ou 1), ou -1 com a luta em andamento. Se os dois
+## ficam sem ninguém na mesma ação (reflexo), vence quem agiu, como o solo dá a
+## vitória antes da derrota. Fugir conta como derrota de quem fugiu.
+func winner_side() -> int:
+	var first := side_can_fight(TEAM_PLAYER)
+	var second := side_can_fight(TEAM_ENEMY)
+	if first and second:
+		return -1
+	if first:
+		return TEAM_PLAYER
+	if second:
+		return TEAM_ENEMY
+	return current_unit.team if current_unit != null else TEAM_PLAYER
+
+
+## A luta já está decidida, pela regra do modo dela.
+func is_over() -> bool:
+	if network_mode == "local":
+		return battle_outcome() != &"ongoing"
+	return winner_side() >= 0
+
+
+## A criatura do lado em campo (no solo, side 0 = a do jogador); nunca a
+## ajudante.
+func side_unit(side: int) -> CombatUnit:
+	for u in units:
+		if u.team == side and not u.is_helper:
+			return u
+	return null
 
 
 ## A ação da rodada do aluno de `side` está livre (false sem aluno).
@@ -259,10 +311,7 @@ func eligible_bench_creature(side: int = TEAM_PLAYER) -> CreatureData:
 
 ## A criatura do jogador em campo (no solo há uma só); nunca a ajudante.
 func player_unit() -> CombatUnit:
-	for u in units:
-		if is_player_creature(u):
-			return u
-	return null
+	return side_unit(TEAM_PLAYER)
 
 
 ## Dentro do retângulo da grade (a célula pode ser buraco: ver valid_cells).

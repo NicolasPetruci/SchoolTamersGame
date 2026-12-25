@@ -490,7 +490,7 @@ func test_hits_on_the_helper_open_no_reaction() -> void:
 	events.hit_landed.emit({"attacker": beast, "target": wolf, "damage": 1, "critical": false, "kind": &"basic"})
 	events.attack_missed.emit({"attacker": beast, "target": wolf, "natural": 2, "kind": &"basic"})
 	assert_int(controller.reactions.streak_of(beast)).is_equal(0)
-	assert_array(controller.reactions.take_post_command_options().options).is_empty()
+	assert_array(controller.reactions.take_post_command_windows()).is_empty()
 
 
 func test_technique_on_the_helper_does_not_open_quick_defense() -> void:
