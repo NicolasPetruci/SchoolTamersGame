@@ -13,6 +13,11 @@ extends Node
 ## No fim (Story 8.6) o host rola os dois dados de pontos e manda só as
 ## rolagens; cada lado confere, faz a própria conta, grava no próprio save e só
 ## então mostra a tela. O cliente desliga depois disso, e o host espera.
+##
+## Desconexão (Story 8.7): numa partida que vale pontos, cada lado grava a marca
+## de partida aberta no próprio save quando a luta começa. Ela sai junto com o
+## resultado, ou quando é o outro que some. Quem fecha o jogo, sai pelo meio ou
+## cai sem o Steam fica com ela, e a tela do PvP cobra na próxima abertura.
 
 const CombatScene := preload("res://scenes/combat/combat.tscn")
 const NetBridgeScript := preload("res://systems/net/combat_net_bridge.gd")
@@ -20,6 +25,7 @@ const OverworldUiScript := preload("res://scenes/common/overworld_ui.gd")
 const SteamServiceScript := preload("res://systems/net/steam_service.gd")
 const ResultScreenScript := preload("res://scenes/pvp/pvp_result_screen.gd")
 const MENU_SCENE := "res://scenes/main_menu/main_menu.tscn"
+const LOBBY_SCENE := "res://scenes/multiplayer_menu/multiplayer_menu.tscn"
 ## Acima do combate (20) e do popup do dado (23).
 const DIALOG_LAYER := 28
 ## Quanto o host espera o cliente desligar antes de fechar mesmo assim, para o
@@ -30,8 +36,10 @@ const RESULT_TIMEOUT_SEC := 10.0
 
 var combat: CanvasLayer
 var dialog: ChoiceDialog
-## Sair da partida. Vazio = voltar ao menu; a fumaça injeta a sua.
+## Sair da partida. Vazio = ir para `exit_scene`; a fumaça injeta a sua.
 var leave_runner := Callable()
+## Para onde se sai: o menu, ou o lobby de quem ficou (Story 8.7).
+var exit_scene := MENU_SCENE
 ## A partida já teve um fim (resultado, recusa ou queda).
 var over := false
 ## Jogos de versões diferentes não se enfrentam. Os testes trocam.
@@ -56,6 +64,12 @@ var result_screen: ResultScreenScript
 var _status: Label
 var _joined := false
 var _leaving := false
+## A janela está fechando: o que desconectar daqui em diante é deste lado.
+var _closing := false
+## A luta começou de verdade (no cliente, com o primeiro estado do host).
+var _fight_started := false
+## A marca desta partida está gravada no save (Story 8.7).
+var _marked := false
 ## Só no host: os times entre o pedido do cliente e o "pronto" dele.
 var _teams: Array = []
 var _arena_seed := 0
@@ -78,6 +92,11 @@ func _ready() -> void:
 	NetworkManager.announce_ready()
 	if NetworkManager.remote_ready:
 		_on_peer_ready()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_closing = true
 
 
 func _build_ui() -> void:
@@ -271,10 +290,42 @@ func _start_combat(mode: String, arena_seed: int, teams: Array, rival_reserves: 
 		students[0].student_name = rival_student
 	combat.team_students = students
 	combat.finished.connect(_on_combat_finished)
+	## O cliente só está na luta quando o primeiro estado do host chega: se o
+	## host sumir antes, a partida não começou e não há o que cobrar.
+	if mode == "client":
+		combat.net_state_synced.connect(func(_snapshot: Dictionary) -> void: _on_fight_started(), CONNECT_ONE_SHOT)
 	add_child(combat)
 	_status.text = ""
 	combat.start_combat(host_team, client_team)
+	if mode == "host":
+		_on_fight_started()
 	return true
+
+
+## A luta começou: a partida que vale pontos fica marcada no save. Sem conseguir
+## gravar, segue sem a marca.
+func _on_fight_started() -> void:
+	if _fight_started or over:
+		return
+	_fight_started = true
+	if counts_points:
+		_marked = _write_mark(true)
+
+
+func _write_mark(open: bool) -> bool:
+	var ranked := SaveManager.ranked_of(slot)
+	if ranked != null:
+		ranked.open_match = open
+		if SaveManager.save_ranked(slot, ranked):
+			return true
+	Log.warn("net", "Marca de partida aberta nao %s no slot %d" % ["gravada" if open else "tirada", slot])
+	return false
+
+
+## A partida acabou sem culpa deste lado.
+func _clear_mark() -> void:
+	if _marked and _write_mark(false):
+		_marked = false
 
 
 func _on_combat_finished(victory: bool) -> void:
@@ -329,6 +380,7 @@ func _on_result_timeout() -> void:
 ## Fim sem pontos: o resultado não chegou ou não vale.
 func _drop_result(key: String) -> void:
 	awaiting_result = false
+	_clear_mark()
 	_open_message(tr(key))
 	NetworkManager.disconnect_game.call_deferred()
 
@@ -348,9 +400,14 @@ func _apply_result(rolls: Array[int], side: int) -> void:
 	if counts_points and current != null:
 		var after: RankedState = ranked_result.after
 		after.upload_pending = true
+		## `after` já vem sem a marca: pontos e marca saem numa gravação só.
 		ranked_result.saved = SaveManager.save_ranked(slot, after)
 		if ranked_result.saved:
+			_marked = false
 			NetworkManager.ranked_sync.send(slot)
+		else:
+			## A partida terminou: não pode virar punição depois.
+			_clear_mark()
 	var student: StudentData = students[side] if side < students.size() else null
 	result_screen = ResultScreenScript.new()
 	result_screen.leave_requested.connect(leave)
@@ -358,28 +415,43 @@ func _apply_result(rolls: Array[int], side: int) -> void:
 	result_screen.show_result(ranked_result, "" if student == null else student.student_name)
 
 
-## Queda do outro lado antes do fim: aviso e menu (os pontos são da 8.7).
+## O outro lado sumiu. Numa queda cada lado vê o outro sumir: quem está sem o
+## Steam foi quem saiu (e fica com a marca); quem está conectado é quem ficou.
 func _on_player_disconnected(_peer_id: int) -> void:
+	## Sair de propósito também derruba o par deste lado: a marca não muda.
+	if _leaving or _closing:
+		return
 	if awaiting_result:
 		_drop_result("RANK.NO_RESULT")
 		return
 	if over:
 		return
-	_finish_with_message(tr("PVP.DISCONNECTED"))
+	if not _fight_started:
+		_finish_with_message(tr("PVP.DISCONNECTED"))
+	elif counts_points and not NetworkManager.has_steam_connection():
+		over = true
+		if combat != null:
+			combat.stop_net_input()
+		_open_message(tr("PVP.LOST_CONNECTION") if _marked else tr("PVP.DISCONNECTED"))
+	else:
+		exit_scene = LOBBY_SCENE
+		_finish_with_message(tr("PVP.OPPONENT_LEFT" if counts_points else "PVP.OPPONENT_LEFT_LOCAL"), "PVP.BACK_LOBBY")
 	NetworkManager.disconnect_game.call_deferred()
 
 
-func _finish_with_message(text: String) -> void:
+## Fim sem resultado e sem culpa deste lado.
+func _finish_with_message(text: String, button_key: String = "PVP.BACK") -> void:
 	if over:
 		return
 	over = true
 	if combat != null:
 		combat.stop_net_input()
-	_open_message(text)
+	_clear_mark()
+	_open_message(text, button_key)
 
 
-func _open_message(text: String) -> void:
-	dialog = OverworldUiScript.open_choice(self, text, [tr("PVP.BACK")], _on_dialog_chosen)
+func _open_message(text: String, button_key: String = "PVP.BACK") -> void:
+	dialog = OverworldUiScript.open_choice(self, text, [tr(button_key)], _on_dialog_chosen)
 	dialog.layer = DIALOG_LAYER
 
 
@@ -387,12 +459,18 @@ func _on_dialog_chosen(_index: int) -> void:
 	leave()
 
 
-## Encerra a conexão e sai. O host espera o cliente desligar primeiro.
+## Encerra a conexão e sai. O host espera o cliente desligar primeiro. Sair com
+## a luta em andamento é abandonar: a marca fica.
 func leave() -> void:
 	if _leaving:
 		return
 	_leaving = true
-	if NetworkManager.is_host and multiplayer.multiplayer_peer != null:
+	var mid_fight := not over
+	if mid_fight:
+		over = true
+		if combat != null:
+			combat.stop_net_input()
+	if not mid_fight and NetworkManager.is_host and multiplayer.multiplayer_peer != null:
 		var deadline := Time.get_ticks_msec() + int(CLOSE_TIMEOUT_SEC * 1000.0)
 		while multiplayer.multiplayer_peer != null and not multiplayer.get_peers().is_empty() and Time.get_ticks_msec() < deadline:
 			await get_tree().process_frame
@@ -400,4 +478,4 @@ func leave() -> void:
 	if leave_runner.is_valid():
 		leave_runner.call()
 	else:
-		get_tree().change_scene_to_file(MENU_SCENE)
+		get_tree().change_scene_to_file(exit_scene)

@@ -56,6 +56,11 @@ func use_steam_service(service: SteamServiceScript) -> void:
 func start_online() -> String:
 	return steam.ensure_started()
 
+## Se este lado ainda está no Steam (Story 8.7): numa queda, quem não está foi
+## quem perdeu a conexão.
+func has_steam_connection() -> bool:
+	return steam.is_online()
+
 ## `port` só muda nos testes e na fumaça de dois processos.
 func host_game(port: int = PORT) -> bool:
 	if not OS.is_debug_build():

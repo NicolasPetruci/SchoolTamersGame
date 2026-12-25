@@ -129,3 +129,35 @@ func test_rolls_of_the_host_are_checked() -> void:
 			{"winner": 1}, "lixo", null]:
 		assert_array(RankedRules.read_rolls(raw, 1)).is_empty()
 	assert_array(RankedRules.read_rolls({"winner": -1, "rolls": [5, 5]}, -1)).is_empty()
+
+
+func test_desertion_takes_the_points_and_the_streak_without_touching_the_league() -> void:
+	assert_int(BalanceConfig.current().pvp_desertion_penalty).is_equal(20)
+	var state := _state(&"ouro", 42, 3)
+	state.open_match = true
+	var penalty := RankedRules.apply_desertion(state)
+	assert_int(penalty.lost).is_equal(20)
+	assert_int(penalty.after.points).is_equal(22)
+	assert_int(penalty.after.streak).is_equal(0)
+	assert_str(String(penalty.after.league)).is_equal("ouro")
+	assert_bool(penalty.after.open_match).is_false()
+	assert_bool(penalty.after.upload_pending).is_true()
+	## O estado recebido não muda.
+	assert_int(state.points).is_equal(42)
+	assert_bool(state.open_match).is_true()
+
+
+func test_desertion_stops_at_zero() -> void:
+	assert_int(RankedRules.apply_desertion(_state(&"ferro", 7, 0)).lost).is_equal(7)
+	var penalty := RankedRules.apply_desertion(_state(&"ferro", 0, 1))
+	assert_int(penalty.lost).is_equal(0)
+	assert_int(penalty.after.points).is_equal(0)
+
+
+func test_open_match_is_saved_only_when_open_and_the_result_closes_it() -> void:
+	var state := _state(&"ferro", 10, 0)
+	assert_dict(RankedRules.to_dict(state)).not_contains_keys(["open_match"])
+	state.open_match = true
+	assert_bool(RankedRules.from_dict(RankedRules.to_dict(state)).open_match).is_true()
+	assert_bool(RankedRules.from_dict({"open_match": "sim"}).open_match).is_false()
+	assert_bool(RankedRules.apply_result(state, true, 3).after.open_match).is_false()

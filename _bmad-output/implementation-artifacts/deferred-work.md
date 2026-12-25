@@ -335,3 +335,9 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 - O leaderboard tem uma entrada por conta Steam e recebe o save que jogou por último: decidir com Nicolas se deve valer o melhor save.
 - Não se sabe se o AppID 480 aceita criar o leaderboard; conferir no teste com o Steam e refazer com o AppID próprio (Epic 10).
 - O host escolhe os dados de pontos; um host adulterado pode escolher valores dentro da faixa.
+
+## Deferred from: Story 8.7 (2026-12-24)
+
+- Fechar o jogo enquanto o cliente espera o resultado (até 10 s) ainda cobra os 20 pontos, mesmo com a luta encerrada.
+- Conferir com o Steam real se `loggedOn()` já é falso quando a rede de quem caiu some; se não for, essa pessoa escapa da punição.
+- Copiar ou restaurar arquivos de save à mão pode duplicar ou apagar a marca de partida aberta.

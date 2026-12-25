@@ -54,6 +54,8 @@ static func score(state: RankedState) -> int:
 static func apply_result(state: RankedState, won: bool, roll: int, config: BalanceConfig = BalanceConfig.current()) -> Dictionary:
 	var before := from_dict(to_dict(state))
 	var after := from_dict(to_dict(state))
+	## O resultado fecha a partida: a marca sai na mesma gravação dos pontos.
+	after.open_match = false
 	var bonus := 0
 	if won:
 		after.streak = mini(before.streak + 1, MAX_STREAK)
@@ -70,6 +72,21 @@ static func apply_result(state: RankedState, won: bool, roll: int, config: Balan
 		after.points -= config.pvp_promotion_points
 	return {"won": won, "roll": roll, "sides": roll_sides(won, config), "streak_bonus": bonus,
 			"change": points - before.points, "before": before, "points": points, "after": after, "promoted": promoted}
+
+
+## A punição de quem saiu no meio de uma partida (Story 8.7, FR63): perde os
+## pontos do BalanceConfig (piso 0) e a sequência, a marca sai e o leaderboard
+## fica pendente. Devolve {after, lost, penalty} sem mudar `state`; `lost` é o
+## que saiu de verdade.
+static func apply_desertion(state: RankedState, config: BalanceConfig = BalanceConfig.current()) -> Dictionary:
+	var after := from_dict(to_dict(state))
+	var penalty := maxi(0, config.pvp_desertion_penalty)
+	var before := after.points
+	after.points = maxi(before - penalty, 0)
+	after.streak = 0
+	after.open_match = false
+	after.upload_pending = true
+	return {"after": after, "lost": before - after.points, "penalty": penalty}
 
 
 ## O que falta para subir: {league, points, wins}. Vazio na liga mais alta.
@@ -108,6 +125,9 @@ static func to_dict(state: RankedState) -> Dictionary:
 	## Chave opcional: só aparece com envio pendente.
 	if state.upload_pending:
 		d["pending_upload"] = true
+	## Idem: só com partida aberta.
+	if state.open_match:
+		d["open_match"] = true
 	return d
 
 
@@ -123,6 +143,8 @@ static func from_dict(raw: Variant) -> RankedState:
 	state.streak = _number(raw.get("streak"), MAX_STREAK)
 	var pending: Variant = raw.get("pending_upload")
 	state.upload_pending = pending is bool and pending
+	var open: Variant = raw.get("open_match")
+	state.open_match = open is bool and open
 	return state
 
 

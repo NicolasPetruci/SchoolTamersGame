@@ -3,9 +3,11 @@ extends Control
 ## Lobby do PvP: escolher o save cujo time vai lutar, ver o ranking dele e
 ## procurar um oponente da liga (Story 8.2, Matchmaker). Conectados, abre a
 ## partida 1v1 (scenes/pvp/pvp_match.tscn, Story 8.3). Cabe em 640×360.
+## Ao abrir, cobra quem saiu no meio de uma partida (Story 8.7).
 
 const PVP_SCENE := "res://scenes/pvp/pvp_match.tscn"
 const MENU_SCENE := "res://scenes/main_menu/main_menu.tscn"
+const OverworldUiScript := preload("res://scenes/common/overworld_ui.gd")
 const COLOR_FOCUS := Color("#f2c14e")
 const PANEL_WIDTH := 608.0
 
@@ -18,8 +20,12 @@ var scene_runner := Callable()
 var local_tools := OS.is_debug_build()
 
 var matchmaker: Matchmaker
+## O aviso da punição (Story 8.7); null se não houve.
+var penalty_dialog: ChoiceDialog
 
 var _mode := Mode.NO_STEAM
+## Slots com punição que não pôde ser gravada: não jogam até ela entrar.
+var _unpaid: Array[int] = []
 var _steam_ready := false
 ## Ranking do save escolhido; null sem save.
 var _ranked: RankedState
@@ -45,6 +51,8 @@ func _ready() -> void:
 	anchor_bottom = 1.0
 	GameState.pvp_team = {}
 	GameState.pvp_slot = 0
+	## Antes de tudo: a tela já mostra o ranking com a punição.
+	var notice := _charge_desertions()
 	_build_ui()
 	NetworkManager.host_ready.connect(_on_host_ready)
 	NetworkManager.player_connected.connect(_on_player_connected)
@@ -56,6 +64,47 @@ func _ready() -> void:
 	matchmaker.stopped.connect(_on_search_stopped)
 	_select_first_slot()
 	_start_online()
+	## Sem time só porque o slot ficou travado: o aviso de baixo diz o motivo certo.
+	if not _unpaid.is_empty() and _status_label.text == tr("MULTI.NEED_TEAM"):
+		_status_label.text = tr("RANK.LEFT_NOT_SAVED").format({"slot": _unpaid[0]})
+	if notice != "":
+		penalty_dialog = OverworldUiScript.open_choice(self, notice, [tr("COMMON.OK")])
+
+
+## Cobra cada slot que ficou com a marca de partida aberta, uma vez: a mesma
+## gravação tira a marca. Devolve o aviso ("" = nada a avisar). O que não gravou
+## não é dado como aplicado e é tentado de novo na próxima abertura.
+func _charge_desertions() -> String:
+	var charged := {}
+	var saves := 0
+	for slot in range(1, SaveManager.SLOT_COUNT + 1):
+		var ranked := SaveManager.ranked_of(slot)
+		if ranked == null:
+			continue
+		saves += 1
+		if not ranked.open_match:
+			continue
+		var penalty := RankedRules.apply_desertion(ranked)
+		if SaveManager.save_ranked(slot, penalty.after):
+			charged[slot] = penalty
+		else:
+			_unpaid.append(slot)
+	var lines: Array[String] = []
+	for slot: int in charged:
+		var lost: int = charged[slot].lost
+		var key := "RANK.LEFT"
+		if lost == 0:
+			key = "RANK.LEFT_AT_ZERO"
+		elif lost < charged[slot].penalty:
+			key = "RANK.LEFT_FLOOR"
+		var line := tr(key).format({"n": lost})
+		## Com mais de um save, diz de qual saiu.
+		if saves > 1:
+			line = tr("RANK.LEFT_SLOT").format({"slot": slot, "name": SaveManager.slot_info(slot).player_name, "text": line})
+		lines.append(line)
+	for slot in _unpaid:
+		lines.append(tr("RANK.LEFT_NOT_SAVED").format({"slot": slot}))
+	return "\n".join(PackedStringArray(lines))
 
 
 func _process(delta: float) -> void:
@@ -242,7 +291,7 @@ func _fill_slot(slot: int) -> void:
 		text = tr("SAVE.NO_CREATURES") if info.lead_name == "" else tr("SAVE.LEAD").format({"name": info.lead_name, "level": info.lead_level})
 	button.text = tr("SAVE.SLOT").format({"n": slot, "summary": text})
 	button.tooltip_text = button.text
-	button.set_meta(&"playable", info.state == SaveService.STATE_OK and info.lead_name != "")
+	button.set_meta(&"playable", info.state == SaveService.STATE_OK and info.lead_name != "" and slot not in _unpaid)
 	button.disabled = not button.get_meta(&"playable")
 
 

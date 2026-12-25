@@ -241,6 +241,8 @@ const SYNERGY_MAX := 3
 @export var pvp_promotion_points: int = 100
 ## ...e esta sequência de vitórias, ao mesmo tempo.
 @export var pvp_promotion_streak: int = 3
+## Quem sai no meio de uma partida perde estes pontos e a sequência (Story 8.7).
+@export var pvp_desertion_penalty: int = 20
 
 @export_group("Debug")
 ## Combate de debug (tecla C): criatura do jogador contra a do inimigo.
