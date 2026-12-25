@@ -9,7 +9,9 @@ extends SceneTree
 ## lado mostra a própria conta de pontos; a partida local não grava.
 ##   godot --headless --path . -s tools/smoke/smoke_pvp.gd
 ##   godot --headless --path . -s tools/smoke/smoke_pvp.gd -- queda
-## A segunda forma derruba o cliente no meio: o host tem de avisar e sair.
+## A segunda forma derruba o cliente no meio: o host tem de avisar e sair. Aqui a
+## partida vale pontos por injeção (Steam falso, sem rede do Steam): quem caiu
+## abre o PvP de novo e perde 20 uma vez só; quem ficou não muda (Story 8.7).
 ## "-- recusa" manda um time impossível do cliente e "-- versao" uma versão
 ## diferente: os dois lados têm de dizer o motivo sem começar a luta.
 ## Sem papel nos argumentos é o condutor: abre host e cliente em 127.0.0.1 (cada um com
@@ -22,6 +24,7 @@ const ACTION_MSEC := 60
 const SIDE_TIMEOUT_MSEC := 45000
 const RUN_TIMEOUT_MSEC := 55000
 const PVP_SCENE := "res://scenes/pvp/pvp_match.tscn"
+const MENU_SCENE := "res://scenes/multiplayer_menu/multiplayer_menu.tscn"
 ## Relógio curto da janela que a encenação deixa estourar (segundos).
 const SHORT_WINDOW := 0.8
 ## Ranking com que os dois saves começam.
@@ -70,6 +73,8 @@ var _left := false
 var _staging := false
 var _stage_done := ""
 var _stage_error := ""
+## Só na queda: o Steam falso deste lado.
+var _fake: RefCounted
 
 
 func _initialize() -> void:
@@ -110,18 +115,71 @@ func _process(_delta: float) -> bool:
 			_summary["students"] = _match.students.size()
 			if _combat != null:
 				_summary["bench_work"] = _bench_work()
+			if _drop:
+				_summary["exit_scene"] = _match.exit_scene
+				_summary["ranked_file"] = _ranked_file()
 			_match.leave_runner = func() -> void: _write_result("")
 			_match.leave()
 		return _summary.has("done")
 	if _combat != null and not _left:
+		if _drop and _match._fight_started and not _match.over and not _summary.has("marked"):
+			_summary["marked"] = _ranked_file().open
 		if _drop and _role == "client" and _my_turns >= 2:
 			_left = true
-			_network.disconnect_game()
+			_drop_and_reopen()
 			_write_result("")
 			return true
 		if not _answer():
 			_drive()
 	return false
+
+
+## A conexão deste lado cai (sem o Steam), o jogo "fecha" e a tela do PvP é
+## aberta duas vezes, como o jogador faria.
+func _drop_and_reopen() -> void:
+	_fake.online = false
+	_network.disconnect_game()
+	_match.free()
+	_match = null
+	_combat = null
+	_fake.online = true
+	var openings := []
+	for i in 2:
+		var menu: Control = load(MENU_SCENE).instantiate()
+		root.add_child(menu)
+		var opening := _ranked_file()
+		opening["text"] = menu.penalty_dialog.text() if menu.penalty_dialog != null else ""
+		openings.append(opening)
+		menu.free()
+	_summary["openings"] = openings
+
+
+func _ranked_file() -> Dictionary:
+	var ranked: Resource = root.get_node("SaveManager").ranked_of(1)
+	return {"points": ranked.points, "streak": ranked.streak, "open": ranked.open_match}
+
+
+## Story 8.7: os dois marcaram a partida; quem caiu perde 20 uma vez só e quem
+## ficou volta ao lobby com o save como estava.
+func _check_drop(host: Dictionary, client: Dictionary) -> Array[String]:
+	var problems: Array[String] = []
+	if not host.get("marked", false) or not client.get("marked", false):
+		problems.append("sem a marca no meio da luta: host %s, cliente %s" % [host.get("marked"), client.get("marked")])
+	if host.result_text != "O oponente saiu. Esta partida não vale pontos para você." or not str(host.get("exit_scene", "")).contains("multiplayer_menu"):
+		problems.append("o host nao avisou a queda: '%s', %s" % [host.result_text, host.get("exit_scene")])
+	var stayed: Dictionary = host.get("ranked_file", {})
+	if int(stayed.get("points", -1)) != RANKED_POINTS or int(stayed.get("streak", -1)) != RANKED_STREAK or stayed.get("open", true):
+		problems.append("quem ficou mudou: %s" % stayed)
+	var openings: Array = client.get("openings", [])
+	if openings.size() != 2:
+		return problems + ["o cliente nao reabriu o PvP"]
+	for i in 2:
+		var opening: Dictionary = openings[i]
+		if int(opening.points) != RANKED_POINTS - 20 or int(opening.streak) != 0 or opening.open \
+				or opening.text != ["Você saiu de uma partida: −20 pts", ""][i]:
+			problems.append("abertura %d de quem caiu: %s" % [i + 1, opening])
+	print("SMOKE PVP queda: quem ficou %s; quem caiu %s" % [stayed, openings])
+	return problems
 
 
 # --- Condutor ---
@@ -173,7 +231,8 @@ func _compare() -> void:
 		sides[side] = data
 		if data.error != "":
 			problems.append("%s: %s" % [side, data.error])
-		if data.save_before == "" or data.save_before != data.save_after:
+		## Na queda o save de quem caiu muda: é a punição.
+		if data.save_before == "" or data.save_before != data.save_after and not (_drop and side == "client"):
 			problems.append("%s: o save mudou" % side)
 		for line in FileAccess.get_file_as_string(_dir.path_join(side + ".log")).split("\n"):
 			if line.contains("SCRIPT ERROR") or line.begins_with("ERROR:") and not line.contains("at exit"):
@@ -191,8 +250,7 @@ func _compare() -> void:
 		return
 	if _drop:
 		print("SMOKE PVP queda: host '%s'" % host.result_text)
-		if not str(host.result_text).contains("saiu"):
-			problems.append("o host nao avisou a queda")
+		problems.append_array(_check_drop(host, client))
 		_report(problems)
 		return
 	for side in ["host", "client"]:
@@ -306,6 +364,10 @@ func _setup_side() -> void:
 	player.student = load("res://systems/progression/student_factory.gd").create("Fumaça", 0, &"orc", [], [], &"mago", 0, {1: 1}, 1)
 	player.student.known_skills.assign([&"ataque_rapido", &"cura_rapida"])
 	player.student.active_skills.clear()
+	if _drop:
+		_fake = load("res://tests/systems/net/fake_steam.gd").new()
+		_network.use_steam_service(_fake.service())
+		_network.start_online()
 	game_state.player = player
 	save_manager.save_game(1, Vector2.ZERO)
 	game_state.player = null
@@ -334,6 +396,9 @@ func _open_match() -> void:
 	_match.child_entered_tree.connect(_on_match_child)
 	if _refusal == "versao" and _role == "client":
 		_match.version = "0.0.1"
+	## Na queda a partida vale pontos sem Steam nenhum, só por injeção.
+	if _drop:
+		_network.via_steam = true
 	root.add_child(_match)
 
 

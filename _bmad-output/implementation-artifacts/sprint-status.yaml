@@ -115,7 +115,7 @@ development_status:
   8-4-efeitos-guardas-e-bolsa-em-rede: done
   8-5-troca-obrigatoria-reacoes-e-pausa-em-rede: done
   8-6-ligas-e-pontuacao: done
-  8-7-desconexao: backlog
+  8-7-desconexao: done
   epic-8-retrospective: optional
   epic-9: backlog
   9-1-renderer-e-tema-de-ui: backlog

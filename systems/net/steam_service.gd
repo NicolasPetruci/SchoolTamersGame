@@ -160,6 +160,13 @@ func ensure_started() -> String:
 	return "" if _api.loggedOn() else ERR_OFFLINE
 
 
+## O Steam deste lado está aberto e com a conta conectada. Só pergunta: não
+## inicia nem desliga nada (Story 8.7: numa queda, separa quem saiu de quem
+## ficou).
+func is_online() -> bool:
+	return state != State.OFF and _api.isSteamRunning() and _api.loggedOn()
+
+
 ## Pede a lista de salas, parado ou hospedando (sem largar a sala). `league`
 ## vazia traz todas as ligas.
 func search(league: StringName = &"") -> bool:
