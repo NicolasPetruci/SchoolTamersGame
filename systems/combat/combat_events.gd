@@ -41,6 +41,9 @@ signal message_logged(text: String)
 signal state_changed
 ## Um comando terminou de ser resolvido.
 signal command_resolved(command: Dictionary)
+## Só em rede (Story 8.4): pedido da bolsa recusado. O motivo vai só para o
+## lado `side`, fora do log, que os dois veem.
+signal action_refused(side: int, key: String, args: Dictionary)
 ## Item usado na bolsa: a cena tira a pilha vazia do inventário (o sistema de
 ## combate não mexe no GameState).
 signal item_consumed(stack: ItemStackData)

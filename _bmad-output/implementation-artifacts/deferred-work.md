@@ -319,3 +319,7 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 - Subir `application/config/version` a cada entrega que mude a rede ou o balanceamento: é ela que impede versões diferentes de se enfrentarem.
 - Partida com amigo, sem valer pontos.
 - Atraso real para uma sala aparecer na busca do Steam: só simulado.
+
+## Deferred from: Story 8.4 (2026-12-24)
+
+- Decidir com Nicolas se o item usado no PvP deve ser gasto do save (hoje não é).

@@ -19,6 +19,9 @@ signal creature_swap_requested(creature: CreatureData)
 ## a interatividade das abas "Cura" (ver _build_item_tab) e "Criaturas" (ver
 ## _build_creatures_tab). No overworld (uso normal) fica sempre false.
 var combat_mode: bool = false
+## Bolsa e time desta luta em vez dos do save (Story 8.4, PvP): cópias, então a
+## ficha também não deixa distribuir pontos.
+var combat_inventory: InventoryData = null
 ## Falso numa luta sem itens (Story 7.1): as abas de item aparecem riscadas e
 ## desabilitadas, com uma linha explicando.
 var items_allowed: bool = true
@@ -224,8 +227,11 @@ func repertoire_ui() -> CanvasLayer:
 	return _repertoire_ui
 
 func _refresh() -> void:
-	if GameState.player == null:
-		return
+	var inventory := combat_inventory
+	if inventory == null:
+		if GameState.player == null:
+			return
+		inventory = GameState.player.inventory
 
 	for tab in _tab_buttons.keys():
 		var btn: Button = _tab_buttons[tab]
@@ -235,7 +241,6 @@ func _refresh() -> void:
 	for child in _content_container.get_children():
 		child.queue_free()
 
-	var inventory: InventoryData = GameState.player.inventory
 	match _active_tab:
 		Tab.CREATURES:
 			_build_creatures_tab(inventory)
@@ -272,7 +277,7 @@ func _build_creatures_tab(inventory: InventoryData) -> void:
 
 	for creature in inventory.tamed_creatures:
 		var points := ""
-		if creature.pending_attribute_points > 0:
+		if creature.pending_attribute_points > 0 and combat_inventory == null:
 			points = tr("BAG_PAGE.POINTS").format({"n": creature.pending_attribute_points})
 		var label := tr("BAG_PAGE.CREATURE_ROW").format({"name": creature.creature_name,
 			"level": creature.level, "max": CreatureData.MAX_LEVEL, "points": points})
@@ -365,6 +370,8 @@ func _show_creature_detail(creature: CreatureData) -> void:
 
 	for child in _attribute_points_container.get_children():
 		child.queue_free()
+	if combat_inventory != null:
+		return
 	CreatureSheet.build_points(_attribute_points_container, creature, _on_attribute_point_chosen)
 
 func _on_attribute_point_chosen(creature: CreatureData, attr: CombatAttributes.AttributeType) -> void:

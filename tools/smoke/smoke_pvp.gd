@@ -1,5 +1,8 @@
 extends SceneTree
-## Fumaça da Story 8.3: uma partida 1v1 inteira entre dois processos locais.
+## Fumaça das Stories 8.3 e 8.4: uma partida 1v1 inteira entre dois processos
+## locais. Os dois lados usam item e trocam pela bolsa no primeiro turno (a
+## fumaça exige os dois), e na 2ª rodada o host põe guardas e efeitos nas duas
+## criaturas, para as durações serem comparadas sem depender de sorte.
 ##   godot --headless --path . -s tools/smoke/smoke_pvp.gd
 ##   godot --headless --path . -s tools/smoke/smoke_pvp.gd -- queda
 ## A segunda forma derruba o cliente no meio: o host tem de avisar e sair.
@@ -15,6 +18,12 @@ const ACTION_MSEC := 60
 const SIDE_TIMEOUT_MSEC := 45000
 const RUN_TIMEOUT_MSEC := 55000
 const PVP_SCENE := "res://scenes/pvp/pvp_match.tscn"
+## Time (ativa, reserva) e bolsa de cada lado. Nomes e itens diferentes, para
+## ver no fio que os do host não chegam ao cliente antes da hora.
+const TEAMS := {"host": [["HostAtiva", &"lobo_sombrio"], ["HostReserva", &"slime"]],
+		"client": [["ClienteAtiva", &"slime"], ["ClienteReserva", &"lobo_sombrio"]]}
+const BAGS := {"host": {&"peixe_na_brasa": 3, &"cha_gelado": 1}, "client": {&"pocao_pequena": 3}}
+const HOST_ITEMS := ["peixe_na_brasa", "cha_gelado"]
 
 var _role := ""
 var _drop := false
@@ -31,6 +40,12 @@ var _combat: CanvasLayer
 var _states: Array[String] = []
 var _rolls: Array[String] = []
 var _used := {}
+var _item_done := false
+var _swap_done := false
+var _effects_done := false
+## Só no cliente: o que chegou pelo fio antes de a reserva do host entrar.
+var _wire_leaks: Array[String] = []
+var _host_swapped := false
 var _summary := {}
 var _my_turns := 0
 var _round_seen := -1
@@ -72,6 +87,8 @@ func _process(_delta: float) -> bool:
 			_left = true
 			_summary["result_text"] = _match.dialog.text() if _match.dialog != null else ""
 			_summary["students"] = _match.students.size()
+			if _combat != null:
+				_summary["bench_work"] = _bench_work()
 			_match.leave_runner = func() -> void: _write_result("")
 			_match.leave()
 		return _summary.has("done")
@@ -159,6 +176,7 @@ func _compare() -> void:
 	for side in ["host", "client"]:
 		if int(sides[side].get("students", 0)) != 2:
 			problems.append("%s: os alunos nao chegaram" % side)
+	problems.append_array(_check_bag_and_effects(host, client))
 	if host.arena != client.arena:
 		problems.append("arenas diferentes")
 	if host.states.size() != client.states.size() or host.states.is_empty():
@@ -185,6 +203,38 @@ func _report(problems: Array[String]) -> void:
 	quit(0 if problems.is_empty() else 1)
 
 
+## As duas ações aconteceram dos dois lados, os estados (já comparados um a um)
+## levaram guarda, efeito e modificador com a duração andando, e nada do host
+## vazou para o cliente.
+func _check_bag_and_effects(host: Dictionary, client: Dictionary) -> Array[String]:
+	var problems: Array[String] = []
+	for side: Dictionary in [host, client]:
+		var work: Dictionary = side.get("bench_work", {})
+		if int(side.used.get("use_item", 0)) != 1 or int(side.used.get("swap", 0)) != 1 or int(work.get("spent", 0)) != 1 \
+				or int(work.get("bonus", -1)) != int(work.get("max_bonus", 0)) - 2:
+			problems.append("item ou troca nao aconteceu: %s %s" % [side.used, work])
+	for leak: String in client.get("wire_leaks", []):
+		problems.append(leak)
+	var seen := [{}, {}]
+	for text: String in host.states:
+		var units: Array = JSON.parse_string(text).units
+		for i in 2:
+			if int(units[i].slot) != 0:
+				seen[i]["swapped"] = true
+			for guard: Array in units[i].guards:
+				seen[i].get_or_add("guard_turns", {})[int(guard[1])] = true
+			if not units[i].negative.is_empty():
+				seen[i].get_or_add("effect_turns", {})[int(units[i].negative[1])] = true
+			for modifier: Array in units[i].modifiers:
+				seen[i].get_or_add("modifier_turns", {})[int(modifier[2])] = true
+	for i in 2:
+		for key in ["swapped", "guard_turns", "effect_turns", "modifier_turns"]:
+			if not seen[i].has(key) or (seen[i][key] is Dictionary and seen[i][key].size() < 2):
+				problems.append("lado %d: faltou ver %s (%s)" % [i, key, seen[i].get(key)])
+	print("SMOKE PVP: trocas e itens dos dois lados; duracoes vistas %s" % [seen])
+	return problems
+
+
 # --- Um lado ---
 
 func _setup_side() -> void:
@@ -193,11 +243,14 @@ func _setup_side() -> void:
 	var save_manager := root.get_node("SaveManager")
 	## Save de verdade no APPDATA deste processo: o time sai dele como no menu.
 	var player: Resource = load("res://resources/player/player.gd").new()
-	var species: StringName = &"lobo_sombrio" if _role == "host" else &"slime"
 	## Nível máximo: Vida e reservas folgadas dentro das regras (o host confere o
 	## time), para a partida passar por todas as ações e acabar na fuga do cliente.
-	var creature: Resource = load("res://common/creature_factory.gd").from_species(species, 30)
-	player.inventory.add_creature(creature)
+	for entry: Array in TEAMS[_role]:
+		var creature: Resource = load("res://common/creature_factory.gd").from_species(entry[1], 30)
+		creature.creature_name = entry[0]
+		player.inventory.add_creature(creature)
+	for id: StringName in BAGS[_role]:
+		player.inventory.add_item(root.get_node("ContentDB").item(id), BAGS[_role][id])
 	player.student = load("res://systems/progression/student_factory.gd").create("Fumaça", 0, &"orc", [], [], &"mago", 0, {1: 1}, 1)
 	game_state.player = player
 	save_manager.save_game(1, Vector2.ZERO)
@@ -241,10 +294,11 @@ func _on_state(snapshot: Dictionary) -> void:
 	var bridge: GDScript = load("res://systems/net/combat_net_bridge.gd")
 	var current: Dictionary = snapshot
 	if _role == "client":
+		_check_wire(snapshot)
 		## O que o cliente tem DEPOIS de aplicar, não a mensagem recebida.
 		var lines: Array[String] = []
 		lines.assign(_combat.log_lines)
-		current = bridge.serialize_state(_combat.state, lines, snapshot.awaiting, snapshot.winner)
+		current = bridge.serialize_state(_combat.state, lines, snapshot.awaiting, snapshot.winner, 1, snapshot.notice)
 	_states.append(JSON.stringify(current, "", true))
 	if not _summary.has("arena"):
 		var cells: Array = _combat.valid_cells.keys()
@@ -253,7 +307,36 @@ func _on_state(snapshot: Dictionary) -> void:
 				"trees": JSON.stringify(current.trees), "obstacles": JSON.stringify(current.obstacles)}
 
 
+## A bolsa do host nunca chega; a reserva dele, só quando entra em campo.
+func _check_wire(snapshot: Dictionary) -> void:
+	var texts := [var_to_str(snapshot)]
+	if _states.is_empty():
+		texts.append(var_to_str(_match.setup_received))
+	if snapshot.units[0].slot != 0:
+		_host_swapped = true
+	for text: String in texts:
+		for item: String in HOST_ITEMS:
+			if text.contains(item):
+				_wire_leaks.append("item do host no fio: " + item)
+		if not _host_swapped and text.contains("HostReserva"):
+			_wire_leaks.append("reserva do host no fio antes de entrar")
+
+
+## Quantos itens este lado gastou e quantas ações bônus sobraram.
+func _bench_work() -> Dictionary:
+	var side: Object = _combat.state.side_state(_combat.local_side)
+	var left := 0
+	for stack: Resource in side.bag:
+		left += stack.quantity
+	var total := 0
+	for quantity: int in BAGS[_role].values():
+		total += quantity
+	return {"spent": total - left, "bonus": side.bonus_actions,
+			"max_bonus": load("res://resources/balance/balance_config.gd").current().bonus_actions_per_combat}
+
+
 func _write_result(error: String) -> void:
+	_summary["wire_leaks"] = _wire_leaks
 	_summary["error"] = error
 	_summary["states"] = _states
 	_summary["rolls"] = _rolls
@@ -301,11 +384,30 @@ func _play() -> void:
 		_sent_garbage = true
 		for garbage: Variant in ["lixo", 7, {"type": "use_item"}, {"type": "swap"}, {"type": "move", "cell": [999, 0]},
 				{"type": "move", "cell": "x"}, {"type": "move", "cell": [1.5, 2]}, {"type": "technique", "cell": [0, 0], "attack_index": 99},
-				{"type": "basic_attack"}, {"type": "pass", "actor": 0}]:
+				{"type": "basic_attack"}, {"type": "pass", "actor": 0}, {"type": "use_item", "item_id": "peixe_na_brasa"},
+				{"type": "use_item", "item_id": 5}, {"type": "swap", "bench_index": 9}, {"type": "swap", "bench_index": "0"}]:
 			_combat.net_bridge.send_request(garbage)
 		_combat._client_can_act = false
 		_use("malformado")
 		return
+	## Pela bolsa de verdade: abrir e escolher, como o jogador.
+	if not _item_done:
+		_item_done = true
+		_combat._open_combat_bag()
+		var bag: CanvasLayer = _combat._combat_bag
+		_use("use_item")
+		bag._on_item_row_pressed(bag.combat_inventory.healing_items[0])
+		return
+	if not _swap_done:
+		_swap_done = true
+		_combat._open_combat_bag()
+		var bag: CanvasLayer = _combat._combat_bag
+		_use("swap")
+		bag._on_creature_swap_pressed(bag.bench_creatures[0])
+		return
+	if _role == "host" and _my_turns == 2 and not _effects_done:
+		_effects_done = true
+		_add_effects()
 	if _step > 6:
 		_act(&"defend")
 		return
@@ -362,6 +464,19 @@ func _play() -> void:
 					_act(&"basic_attack", {"cell": foe.grid_pos})
 					return
 	_act(&"defend")
+
+
+## Só no host, que é quem manda: guardas, efeito negativo, veneno e modificador
+## nas duas criaturas, sem rolagem de resistência.
+func _add_effects() -> void:
+	var catalog: GDScript = load("res://resources/effect_catalog/effect_catalog.gd")
+	for i in 2:
+		var unit: Object = _combat.units[i]
+		_combat.controller.effects.apply_catalog_effect(unit, unit, catalog.Kind.ACELERACAO, 1, 6)
+		_combat.controller.effects.apply_catalog_effect(unit, unit, catalog.Kind.REGENERACAO, 2, 6)
+		unit.apply_modifier(3, -1, 6)
+		unit.active_negative_effect = {"kind": catalog.Kind.LENTIDAO, "turns_left": 6, "magnitude": 1, "source": _combat.units[1 - i]}
+	_combat._push_state()
 
 
 func _act(type: StringName, extra: Dictionary = {}) -> void:

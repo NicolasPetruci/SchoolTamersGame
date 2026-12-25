@@ -115,7 +115,7 @@ func test_create_publishes_the_room_and_hands_the_host_peer() -> void:
 	assert_array(fake.created).is_equal([[2, 2]])
 	fake.lobby_created.emit(1, ROOM)
 	assert_int(service.state).is_equal(Service.State.HOSTING)
-	assert_dict(fake.lobbies[ROOM].data).is_equal({"game": "school_tamers", "version": "0.8.0", "league": "ferro", "range": "0"})
+	assert_dict(fake.lobbies[ROOM].data).is_equal({"game": "school_tamers", "version": ProjectSettings.get_setting("application/config/version"), "league": "ferro", "range": "0"})
 	assert_int(fake.peers[0].hosted).is_equal(ROOM)
 	assert_array(transports).is_equal([true])
 
@@ -205,7 +205,7 @@ func test_list_asks_with_filters_and_keeps_only_rooms_with_space() -> void:
 	fake.add_lobby(3, "ferro", 1, 999, "0.1.0")
 	fake.add_lobby(4, "ferro", 1, 999, "", "spacewar")
 	assert_bool(service.search()).is_true()
-	assert_array(fake.filters).contains([["string", "game", "school_tamers", 0], ["string", "version", "0.8.0", 0], ["slots", 1], ["distance", 3]])
+	assert_array(fake.filters).contains([["string", "game", "school_tamers", 0], ["string", "version", ProjectSettings.get_setting("application/config/version"), 0], ["slots", 1], ["distance", 3]])
 	fake.lobby_match_list.emit([1, 2, 3, 4])
 	assert_array(listed[0]).is_equal([{"id": 1, "league": &"ferro", "range": 0}])
 	assert_int(service.state).is_equal(Service.State.IDLE)

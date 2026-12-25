@@ -1431,7 +1431,12 @@ func _knock_unit_out_of(unit: CombatUnit, from_pos: Vector2i, fall_dir: Vector2i
 func _refuse_useless_item(item: HealingItemData, unit: CombatUnit) -> bool:
 	if ItemUse.target_error(item, unit.creature) == &"":
 		return false
-	_say(tr("COMBAT.ITEM.LOG_NOTHING").format({"item": item.item_name, "target": unit.creature.creature_name}))
+	var args := {"item": item.item_name, "target": unit.creature.creature_name}
+	## Em rede a recusa é privada: o log diria ao adversário o que há na bolsa.
+	if state.network_mode == "local":
+		_say(tr("COMBAT.ITEM.LOG_NOTHING").format(args))
+	else:
+		events.action_refused.emit(unit.team, "COMBAT.ITEM.LOG_NOTHING", args)
 	return true
 
 
@@ -1450,16 +1455,19 @@ func _restore_with_item(user_name: String, item: HealingItemData, unit: CombatUn
 	_changed()
 
 
+## O comando leva o id do item, nunca o objeto (Story 8.4): a pilha é a da
+## bolsa do lado de quem age.
 func _handle_use_item(cmd: Dictionary) -> void:
 	if _refuse_forbidden_item():
 		## A vez continua: a bolsa já fechou quando o pedido chegou.
 		_changed()
 		return
 	var unit := state.current_unit
-	var stack: ItemStackData = cmd.get("item")
+	var side := state.side_state(unit.team)
+	var stack := side.stack_of(StringName(cmd.get("item_id", &"")))
 	## A bolsa é do jogador: nunca na vez da ajudante.
-	if state.network_mode != "local" or state.player_bonus_actions_remaining <= 0 or stack == null or stack.quantity <= 0 or unit.is_helper:
-		Log.warn("combat", "Item recusado (rede, sem acao bonus ou pilha vazia)")
+	if side.bonus_actions <= 0 or stack == null or unit.is_helper:
+		Log.warn("combat", "Item recusado (sem acao bonus ou fora da bolsa)")
 		return
 	var healing_item := stack.item as HealingItemData
 	if healing_item == null:
@@ -1479,44 +1487,62 @@ func _handle_use_item(cmd: Dictionary) -> void:
 		effects.apply_effect(unit.creature.creature_name, healing_item.item_name, healing_item.effect.effect_type, magnitude, unit, -1)
 	stack.quantity -= 1
 	events.item_consumed.emit(stack)
-	state.player_bonus_actions_remaining -= 1
+	## No solo quem tira a pilha vazia do inventário é a cena; no PvP a bolsa é
+	## só daqui.
+	if stack.quantity <= 0 and state.network_mode != "local":
+		side.bag.erase(stack)
+	side.bonus_actions -= 1
 	_changed()
 
 
+## O comando leva a posição no banco do lado de quem age, nunca a criatura.
 func _handle_swap(cmd: Dictionary) -> void:
-	var creature: CreatureData = cmd.get("creature")
-	if state.network_mode != "local" or state.player_bonus_actions_remaining <= 0 or creature == null or state.current_unit.is_helper:
-		Log.warn("combat", "Troca recusada (rede ou sem acao bonus)")
+	var unit := state.current_unit
+	var side := state.side_state(unit.team)
+	var index := int(cmd.get("bench_index", -1))
+	if side.bonus_actions <= 0 or index < 0 or index >= side.bench.size() or unit.is_helper:
+		Log.warn("combat", "Troca recusada (sem acao bonus ou fora do banco)")
 		return
-	if state.creatures_out.has(creature):
+	var creature := side.bench[index]
+	if side.creatures_out.has(creature):
 		## Recusa visível: a bolsa já fechou quando o pedido chega.
 		_say("%s saiu pelo Portal do Fim e nao volta a esta luta." % creature.creature_name)
 		_changed()
 		return
-	if replace_player_creature(creature) == null:
-		Log.warn("combat", "Troca recusada: criatura fora do banco ou caida")
+	var leaving := unit.creature.creature_name
+	if replace_creature(unit, creature) == null:
+		Log.warn("combat", "Troca recusada: criatura caida")
 		return
-	state.player_bonus_actions_remaining -= 1
-	_say("Voce troca para %s!" % creature.creature_name)
+	side.bonus_actions -= 1
+	if state.network_mode == "local":
+		_say("Voce troca para %s!" % creature.creature_name)
+	else:
+		## O log é o mesmo nas duas telas: "você" valeria para quem não trocou.
+		_say(tr("PVP.LOG_SWAP").format({"old": leaving, "new": creature.creature_name}))
 	_changed()
 
 
-## Núcleo da troca voluntária e da obrigatória: o banco recebe a que estava em
-## campo e o estado de batalha é zerado (mesma célula e mesma iniciativa).
-## Recusa criatura fora do banco, sem vida ou que saiu pelo Portal do Fim
-## (devolve null).
+## Núcleo da troca voluntária e da obrigatória: o banco do lado recebe a que
+## estava em campo e o estado de batalha é zerado (mesma célula e mesma
+## iniciativa). Recusa criatura fora do banco, sem vida ou que saiu pelo Portal
+## do Fim (devolve null).
+func replace_creature(unit: CombatUnit, new_creature: CreatureData) -> CombatUnit:
+	if unit == null:
+		return null
+	var side := state.side_state(unit.team)
+	if not side.bench.has(new_creature) or not state.is_eligible_substitute(new_creature, unit.team):
+		return null
+	side.bench.erase(new_creature)
+	side.bench.append(unit.creature)
+	unit.creature = new_creature
+	unit.reset_battle_state()
+	side.creatures_used[new_creature] = true
+	return unit
+
+
+## A troca obrigatória do solo: na criatura do jogador em campo.
 func replace_player_creature(new_creature: CreatureData) -> CombatUnit:
-	if not state.player_bench.has(new_creature) or not is_eligible_substitute(new_creature):
-		return null
-	var player_unit := state.player_unit()
-	if player_unit == null:
-		return null
-	state.player_bench.erase(new_creature)
-	state.player_bench.append(player_unit.creature)
-	player_unit.creature = new_creature
-	player_unit.reset_battle_state()
-	state.player_creatures_used[new_creature] = true
-	return player_unit
+	return replace_creature(state.player_unit(), new_creature)
 
 
 ## Pode entrar em campo: viva e não saiu pelo Portal do Fim (FR14).
@@ -1564,13 +1590,13 @@ func _handle_flee(_cmd: Dictionary) -> void:
 		guaranteed_counter_attack(ai.closest_enemy_of(unit), unit)
 	elif flee_outcome == &"critical":
 		unit.has_fled = true
-		if CombatState.is_player_creature(unit):
-			state.player_fled = true
+		if not unit.is_helper:
+			state.side_state(unit.team).fled = true
 		_say("%s tira 20 e foge do combate com sucesso garantido!" % unit.creature.creature_name)
 	elif flee_outcome == &"fled":
 		unit.has_fled = true
-		if CombatState.is_player_creature(unit):
-			state.player_fled = true
+		if not unit.is_helper:
+			state.side_state(unit.team).fled = true
 		_say("%s fugiu do combate! (rolou %d)" % [unit.creature.creature_name, roll])
 	else:
 		_say("%s tentou fugir mas falhou. (rolou %d)" % [unit.creature.creature_name, roll])
@@ -1765,8 +1791,8 @@ func deal_damage(target: CombatUnit, amount: int, source: CombatUnit = null) -> 
 			## substituta entra sem has_fled.
 			## FR14: a criatura do jogador que sai pelo Portal fica fora até o
 			## fim da luta (não volta por troca, mesmo com vida).
-			if CombatState.is_player_creature(target):
-				state.creatures_out[target.creature] = true
+			if not target.is_helper:
+				state.side_state(target.team).creatures_out[target.creature] = true
 			target.has_fled = true
 			_say("%s ativa Portal do Fim e escapa da batalha com vida! (rolou %d)" % [target.creature.creature_name, roll])
 			_changed()

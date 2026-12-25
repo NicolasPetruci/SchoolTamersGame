@@ -269,6 +269,18 @@ var local_side: int = TEAM_PLAYER
 ## Seed da arena do PvP, a mesma nos dois lados (CombatArena.generate_seeded).
 var arena_seed: int = 0
 var net_bridge: NetBridgeScript
+## PvP (Story 8.4): a bolsa de cada lado ([host, cliente]), quem monta a partida
+## define antes de start_combat(). No cliente a do host vem vazia.
+var team_items: Array = [[], []]
+## Só no cliente: quantas criaturas o host tem fora de campo (-1 = contar).
+var rival_reserves := -1
+## Host: motivo de uma recusa que vai só para o cliente no próximo estado.
+var _client_notice: Array = []
+## Último motivo de recusa mostrado aqui (sai no próximo pedido).
+var _notice_text := ""
+## Quantas criaturas o adversário ainda tem (só em rede).
+var _reserve_label: Label
+var _combat_bag: CanvasLayer
 ## Cliente: o host espera um comando meu (falso entre o pedido e a resposta).
 var _client_can_act := false
 ## A partida em rede acabou: nada mais é pedido nem enviado.
@@ -350,6 +362,10 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 	terrain_heights.clear()
 	terrain_obstacles.clear()
 	trees.clear()
+	## Banco, fuga, ações bônus e bolsa de cada lado começam zerados.
+	state.reset_sides()
+	_client_notice = []
+	_notice_text = ""
 	## Feature ainda não sincronizada em rede: fora do solo a luta fica sem aluno.
 	state.student = student if network_mode == "local" else null
 	state.student_action_available.clear()
@@ -367,8 +383,10 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 
 	_build_ui()
 
-	var player_spawns := CombatArena.spawn_positions(state, 0, player_creatures.size())
-	var enemy_spawns := CombatArena.spawn_positions(state, grid_size.x - 1, enemy_creatures.size())
+	## No PvP só entra uma de cada lado, e o cliente nem recebe o time todo do
+	## host: a célula inicial não pode depender do tamanho do time.
+	var player_spawns := CombatArena.spawn_positions(state, 0, player_creatures.size() if network_mode == "local" else 1)
+	var enemy_spawns := CombatArena.spawn_positions(state, grid_size.x - 1, enemy_creatures.size() if network_mode == "local" else 1)
 
 	## Camera comeca focada na primeira unidade do jogador, com o zoom
 	## inicial ja' ajustado pro tamanho da arena (ver _apply_fit_zoom) — uma
@@ -380,9 +398,10 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 	_apply_fit_zoom()
 	_apply_camera_offset()
 
-	player_bench.clear()
-	_player_creatures_used.clear()
 	if network_mode == "local":
+		## A bolsa do solo é a própria lista do inventário.
+		if GameState.player != null and GameState.player.inventory != null:
+			state.side_state(TEAM_PLAYER).bag = GameState.player.inventory.healing_items
 		## So' 1 criatura sua luta por vez agora — as outras ficam de fora
 		## (ver player_bench) ate' voce trocar pela bolsa (ver
 		## _on_combat_swap_requested/CombatController._handle_swap).
@@ -406,11 +425,10 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 		for i in enemy_creatures.size():
 			_add_unit(enemy_creatures[i], TEAM_ENEMY, enemy_spawns[i])
 	else:
-		## PvP (Story 8.3): só a primeira criatura viva de cada lado, na ordem
-		## host (lado 0) e cliente (lado 1) nos dois processos. Troca e banco
-		## chegam com a 8.4.
-		_add_unit(_first_living_creature(player_creatures), TEAM_PLAYER, player_spawns[0])
-		_add_unit(_first_living_creature(enemy_creatures), TEAM_ENEMY, enemy_spawns[0])
+		## PvP: a primeira criatura viva de cada lado em campo, na ordem host
+		## (lado 0) e cliente (lado 1) nos dois processos; o resto no banco.
+		_add_net_side(TEAM_PLAYER, player_creatures, player_spawns[0])
+		_add_net_side(TEAM_ENEMY, enemy_creatures, enemy_spawns[0])
 		for u in units:
 			if _is_own(u):
 				_hud_tracked_unit = u
@@ -427,9 +445,6 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 	_roll_initiative()
 	turn_index = -1
 	round_number = 1
-	player_bonus_actions_remaining = BalanceConfig.current().bonus_actions_per_combat
-	state.player_fled = false
-	state.creatures_out.clear()
 	_awaiting_forced_swap = false
 	for u in units:
 		u.dodges_remaining = u.effective_max_dodges()
@@ -447,6 +462,20 @@ func _add_unit(creature: CreatureData, team: int, pos: Vector2i) -> void:
 	u.team = team
 	u.grid_pos = pos
 	units.append(u)
+
+
+func _add_net_side(team: int, creatures: Array[CreatureData], pos: Vector2i) -> void:
+	var side := state.side_state(team)
+	var lead := _first_living_creature(creatures)
+	for i in creatures.size():
+		side.roster[i] = creatures[i]
+		if creatures[i] != lead:
+			side.bench.append(creatures[i])
+	side.creatures_used[lead] = true
+	side.bag.assign(team_items[team])
+	if network_mode == "client" and team != local_side:
+		side.hidden_reserves = rival_reserves
+	_add_unit(lead, team, pos)
 
 
 ## Liga a ponte de rede desta luta: o host recebe pedidos e manda estado e
@@ -612,6 +641,16 @@ func _build_ui() -> void:
 	action_panel.position = Vector2(20, 102)
 	action_panel.custom_minimum_size = Vector2(PANEL_WIDTH, 0)
 	add_child(action_panel)
+
+	## Em rede: quantas criaturas o adversário ainda tem, abaixo do painel.
+	_reserve_label = null
+	if network_mode != "local":
+		_reserve_label = Label.new()
+		_reserve_label.name = "RivalReserves"
+		_reserve_label.position = Vector2(20, 148)
+		_reserve_label.add_theme_font_size_override("font_size", 13)
+		_apply_label_backdrop(_reserve_label, 6.0)
+		add_child(_reserve_label)
 
 	## --- Canto inferior-esquerdo, flutuando por cima do tabuleiro, logo
 	## acima da barra de acao: linha de inspecao ---
@@ -1413,6 +1452,8 @@ func _turn_gate() -> StringName:
 ## ou espera). Depois de uma ação que não encerra o turno, só a IA continua.
 ## No host, todo pedido de comando também leva o estado ao cliente.
 func _on_turn_ready(unit: CombatUnit, first: bool) -> void:
+	if network_mode != "local" and not _is_own(unit):
+		_close_combat_bag()
 	if not first:
 		if _is_ai_controlled(unit):
 			_run_ai_turn()
@@ -1474,13 +1515,15 @@ func _connect_controller() -> void:
 	controller.turn_ending.connect(_on_turn_ending)
 	controller.turn_gate = _turn_gate
 	events.item_consumed.connect(_on_item_consumed)
+	events.action_refused.connect(_on_action_refused)
 	events.round_started.connect(_refresh_student_panel)
 	controller.reaction_window_opened.connect(_on_reaction_window_opened)
 	controller.reaction_window_closed.connect(_on_reaction_window_closed)
 
-## Pilha de item vazia sai do inventário (o controlador só desconta).
+## Pilha de item vazia sai do inventário (o controlador só desconta). No PvP a
+## bolsa é cópia: nada volta para o save.
 func _on_item_consumed(stack: ItemStackData) -> void:
-	if stack.quantity <= 0:
+	if network_mode == "local" and stack.quantity <= 0:
 		GameState.player.inventory.healing_items.erase(stack)
 
 ## Pedido de ação do jogador local: vira comando. No cliente vai ao host (que
@@ -1491,12 +1534,18 @@ func _request(type: StringName, extra: Dictionary = {}) -> void:
 	## Em rede, ninguém age na vez do outro, nem com um botão que sobrou.
 	if network_mode != "local" and (_net_over or not _is_local_player_turn()):
 		return
+	if _notice_text != "" and inspect_label.text == _notice_text:
+		inspect_label.text = tr("COMBAT.HUD.INSPECT_HINT")
 	if network_mode == "client":
 		var action := {"type": String(type)}
 		if extra.has("cell"):
 			action["cell"] = [extra.cell.x, extra.cell.y]
 		if extra.has("attack_index"):
 			action["attack_index"] = extra.attack_index
+		if extra.has("item_id"):
+			action["item_id"] = String(extra.item_id)
+		if extra.has("bench_index"):
+			action["bench_index"] = extra.bench_index
 		## Um pedido por vez: o menu volta com a resposta do host.
 		_client_can_act = false
 		_clear_menus()
@@ -1531,6 +1580,7 @@ func _on_net_request(raw: Variant) -> void:
 	var command := NetBridgeScript.sanitize_command(raw, state, NetBridgeScript.CLIENT_SIDE)
 	if command.is_empty():
 		Log.warn("net", "Pedido do cliente recusado")
+		_client_notice = ["PVP.ACTION_REFUSED", {}]
 	else:
 		controller.submit(command)
 	_push_state()
@@ -1540,7 +1590,8 @@ func _push_state(winner: int = -1) -> void:
 	if network_mode != "host" or net_bridge == null or _net_over:
 		return
 	var awaiting := controller.phase() == CombatController.Phase.AWAITING_COMMAND
-	var snapshot := NetBridgeScript.serialize_state(state, _shared_log, awaiting, winner)
+	var snapshot := NetBridgeScript.serialize_state(state, _shared_log, awaiting, winner, NetBridgeScript.CLIENT_SIDE, _client_notice)
+	_client_notice = []
 	net_bridge.send_state(snapshot)
 	net_state_synced.emit(snapshot)
 
@@ -1562,6 +1613,12 @@ func _on_net_state(snapshot: Dictionary) -> void:
 		_apply_camera_offset()
 	var winner: int = snapshot.winner
 	_client_can_act = winner < 0 and snapshot.awaiting and current_unit != null and _is_own(current_unit)
+	## A bolsa aberta não sobrevive à vez.
+	if current_unit == null or not _is_own(current_unit):
+		_close_combat_bag()
+	var notice: Array = snapshot.notice
+	if not notice.is_empty():
+		_show_notice(notice[0], notice[1])
 	_refresh_grid_ui()
 	if winner >= 0:
 		_end_net_match(winner)
@@ -1590,8 +1647,23 @@ func stop_net_input() -> void:
 	_net_over = true
 	_client_can_act = false
 	pending_mode = ""
+	_close_combat_bag()
 	_clear_menus()
 	_refresh_grid_ui()
+
+
+## Motivo de recusa em rede, na linha de inspeção de quem pediu (o log é dos
+## dois lados).
+func _show_notice(key: String, args: Dictionary) -> void:
+	_notice_text = tr(key).format(args)
+	inspect_label.text = _notice_text
+
+
+func _on_action_refused(side: int, key: String, args: Dictionary) -> void:
+	if side == local_side:
+		_show_notice(key, args)
+	else:
+		_client_notice = [key, args]
 
 
 ## Fim de luta (FR12): a regra é o CombatState.battle_outcome (vitória antes
@@ -1947,6 +2019,8 @@ func _refresh_grid_ui() -> void:
 		if _is_own(current_unit):
 			_hud_tracked_unit = current_unit
 
+	if _reserve_label != null:
+		_reserve_label.text = tr("PVP.RIVAL_RESERVES").format({"n": state.side_state(1 - local_side).reserve_count()})
 	_refresh_hp_bar()
 	_refresh_student_panel()
 
@@ -2019,10 +2093,9 @@ func _show_main_action_menu() -> void:
 	main_action_menu.add_child(defend_btn)
 
 	var bag_btn := Button.new()
-	bag_btn.text = tr("COMBAT.HUD.BAG").format({"n": player_bonus_actions_remaining, "max": BalanceConfig.current().bonus_actions_per_combat})
-	## Usar item ainda nao e' sincronizado no PvP (Story 8.4) — ver
-	## limite em BalanceConfig.bonus_actions_per_combat.
-	bag_btn.disabled = network_mode != "local" or player_bonus_actions_remaining <= 0
+	var bonus := state.side_state(local_side).bonus_actions
+	bag_btn.text = tr("COMBAT.HUD.BAG").format({"n": bonus, "max": BalanceConfig.current().bonus_actions_per_combat})
+	bag_btn.disabled = bonus <= 0
 	bag_btn.pressed.connect(_open_combat_bag)
 	main_action_menu.add_child(bag_btn)
 
@@ -2142,7 +2215,8 @@ func _attack_tooltip(attack: AttackData) -> String:
 ## banco pode ser trocada pra dentro (ver bag_ui.gd: item_use_requested/
 ## creature_swap_requested/combat_mode) em vez de so' mostrar detalhes.
 ## Continua sendo uma "acao de jogador" (bonus, nao consome o turno — ver
-## player_bonus_actions_remaining).
+## o bonus_actions do lado). Em rede só na própria vez, com o time e a bolsa
+## que esta luta copiou.
 ##
 ## NOTA (bug corrigido): antes conectava bag.visibility_changed, mas
 ## CanvasLayer nao tem esse sinal (so' CanvasItem/Control tem) — a conexao
@@ -2150,7 +2224,10 @@ func _attack_tooltip(attack: AttackData) -> String:
 ## "Bolsa" nao abria nada. bag_ui.gd:close() agora se libera sozinha quando
 ## combat_mode esta ligado, entao nao precisa mais desse sinal.
 func _open_combat_bag() -> void:
-	if network_mode != "local" or player_bonus_actions_remaining <= 0:
+	if network_mode != "local" and (_net_over or not _is_local_player_turn()):
+		return
+	var side := state.side_state(local_side)
+	if side.bonus_actions <= 0:
 		return
 	var bag: CanvasLayer = bag_ui_scene.instantiate()
 	bag.combat_mode = true
@@ -2159,8 +2236,10 @@ func _open_combat_bag() -> void:
 	## Pra bolsa mostrar movimento/esquivas/reserva EFETIVOS da criatura ativa
 	## (bonus de guardas/negativo vivem no CombatUnit, nao no CreatureData).
 	bag.active_combat_unit = current_unit
-	bag.bench_creatures = player_bench
-	bag.creatures_out = state.creatures_out
+	bag.bench_creatures = side.bench
+	bag.creatures_out = side.creatures_out
+	if network_mode != "local":
+		bag.combat_inventory = _net_inventory(side)
 	## CanvasLayer empilha por VALOR GLOBAL, nao por hierarquia pai/filho — o
 	## proprio combate esta' no layer 20 (ver combat.tscn) e bag_ui.tscn vem
 	## com layer 10 (pensado pro overworld, layer 1). Sem isso a bolsa abria
@@ -2168,6 +2247,7 @@ func _open_combat_bag() -> void:
 	## "nada acontecia" ao clicar, sem erro nenhum.
 	bag.layer = 25
 	add_child(bag)
+	_combat_bag = bag
 	_combat_bag_open = true
 	if _student_menu != null and _student_menu.is_open():
 		_student_menu.close()
@@ -2181,11 +2261,29 @@ func _open_combat_bag() -> void:
 
 func _on_combat_bag_item_selected(stack: ItemStackData, bag: CanvasLayer) -> void:
 	bag.close()
-	_request(&"use_item", {"item": stack})
+	_request(&"use_item", {"item_id": stack.item.id})
 
 func _on_combat_swap_requested(creature: CreatureData, bag: CanvasLayer) -> void:
 	bag.close()
-	_request(&"swap", {"creature": creature})
+	if current_unit != null:
+		_request(&"swap", {"bench_index": state.side_state(current_unit.team).bench.find(creature)})
+
+
+## O time (na ordem original) e a bolsa deste lado, para a bolsa do combate em
+## rede, que não olha o save.
+func _net_inventory(side: CombatState.SideState) -> InventoryData:
+	var inventory := InventoryData.new()
+	var slots := side.roster.keys()
+	slots.sort()
+	for slot: int in slots:
+		inventory.tamed_creatures.append(side.roster[slot])
+	inventory.healing_items.assign(side.bag)
+	return inventory
+
+
+func _close_combat_bag() -> void:
+	if is_instance_valid(_combat_bag) and not _combat_bag.is_queued_for_deletion():
+		_combat_bag.close()
 
 
 ## Abre a bolsa em modo troca obrigatoria e "pausa" o combate: nao ha' await,

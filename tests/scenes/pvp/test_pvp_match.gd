@@ -24,7 +24,7 @@ func after_test() -> void:
 
 func test_other_version_is_refused() -> void:
 	pvp.rpc_join({"version": "0.1.0", "team": GameState.pvp_team})
-	assert_str(pvp.dialog.text()).is_equal("Versões diferentes do jogo (a sua: 0.8.0; a do outro jogador: 0.1.0). Atualizem o jogo e tentem de novo.")
+	assert_str(pvp.dialog.text()).is_equal("Versões diferentes do jogo (a sua: %s; a do outro jogador: 0.1.0). Atualizem o jogo e tentem de novo." % ProjectSettings.get_setting("application/config/version"))
 
 
 func test_request_from_before_this_story_is_a_version_refusal() -> void:

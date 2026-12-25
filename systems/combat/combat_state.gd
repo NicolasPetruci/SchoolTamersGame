@@ -10,6 +10,52 @@ extends RefCounted
 const TEAM_PLAYER := 0
 const TEAM_ENEMY := 1
 
+
+## O que é de cada lado da luta (Story 8.4): o solo usa o lado 0, o PvP os
+## dois. Os handlers trabalham com o lado da unidade que age.
+class SideState:
+	## Criaturas fora de campo: a troca pela bolsa põe a ativa aqui e tira uma
+	## daqui.
+	var bench: Array[CreatureData] = []
+	## Toda criatura do lado que esteve em campo nesta luta (no solo, divide o
+	## XP). Chave = CreatureData, valor true.
+	var creatures_used: Dictionary = {}
+	## O lado fugiu (Fugir): no solo a luta acaba como fuga, sem troca
+	## obrigatória.
+	var fled := false
+	## Saíram pelo Portal do Fim (FR14): ficam fora até o fim da luta, mesmo com
+	## vida. Chave = CreatureData, valor true.
+	var creatures_out: Dictionary = {}
+	## Ações bônus da bolsa nesta luta (BalanceConfig.bonus_actions_per_combat).
+	var bonus_actions: int = BalanceConfig.current().bonus_actions_per_combat
+	## Itens da bolsa nesta luta. No solo é a própria lista do inventário; no
+	## PvP é uma cópia, e nada volta para o save.
+	var bag: Array[ItemStackData] = []
+	## Só no PvP: posição no time -> criatura, para o estado em rede dizer quem
+	## está em campo sem mandar a criatura inteira do banco.
+	var roster: Dictionary = {}
+	## Só no cliente, para o outro lado: o banco dele não vem, só quantas
+	## restam. -1 = contar o banco.
+	var hidden_reserves := -1
+
+	## A primeira pilha do item com quantidade, ou null.
+	func stack_of(item_id: StringName) -> ItemStackData:
+		for stack in bag:
+			if stack != null and stack.item != null and stack.item.id == item_id and stack.quantity > 0:
+				return stack
+		return null
+
+	## Quantas do banco ainda podem entrar.
+	func reserve_count() -> int:
+		if hidden_reserves >= 0:
+			return hidden_reserves
+		return bench.filter(func(c: CreatureData) -> bool: return c.is_alive() and not creatures_out.has(c)).size()
+
+	## Posição da criatura no time (-1 = fora do roster, como no solo).
+	func slot_of(creature: CreatureData) -> int:
+		var slot: Variant = roster.find_key(creature)
+		return -1 if slot == null else int(slot)
+
 var units: Array[CombatUnit] = []
 var turn_order: Array[CombatUnit] = []
 var turn_index: int = -1
@@ -19,20 +65,25 @@ var current_unit: CombatUnit
 var movement_used_this_turn: int = 0
 ## Posição de current_unit no início do turno ("Desfazer Movimentação").
 var turn_start_pos: Vector2i = Vector2i.ZERO
-## Ações bônus da bolsa nesta luta (BalanceConfig.bonus_actions_per_combat).
-var player_bonus_actions_remaining: int = BalanceConfig.current().bonus_actions_per_combat
 
-## Criaturas do jogador fora de campo (só solo): a troca pela bolsa põe a
-## ativa aqui e tira uma daqui.
-var player_bench: Array[CreatureData] = []
-## Toda criatura do jogador que esteve em campo nesta luta (divide o XP).
-## Chave = CreatureData, valor true.
-var player_creatures_used: Dictionary = {}
-## O jogador fugiu (Fugir): a luta acaba como fuga, sem troca obrigatória.
-var player_fled: bool = false
-## Criaturas do jogador que saíram pelo Portal do Fim (FR14): ficam fora até o
-## fim da luta, mesmo com vida. Chave = CreatureData, valor true.
-var creatures_out: Dictionary = {}
+var sides: Array[SideState] = [SideState.new(), SideState.new()]
+
+## Atalhos para o lado do jogador do solo (lado 0); o dado é o do SideState.
+var player_bonus_actions_remaining: int:
+	get: return sides[TEAM_PLAYER].bonus_actions
+	set(value): sides[TEAM_PLAYER].bonus_actions = value
+var player_bench: Array[CreatureData]:
+	get: return sides[TEAM_PLAYER].bench
+	set(value): sides[TEAM_PLAYER].bench = value
+var player_creatures_used: Dictionary:
+	get: return sides[TEAM_PLAYER].creatures_used
+	set(value): sides[TEAM_PLAYER].creatures_used = value
+var player_fled: bool:
+	get: return sides[TEAM_PLAYER].fled
+	set(value): sides[TEAM_PLAYER].fled = value
+var creatures_out: Dictionary:
+	get: return sides[TEAM_PLAYER].creatures_out
+	set(value): sides[TEAM_PLAYER].creatures_out = value
 
 ## Aluno do jogador nesta luta (Story 2.3, FR16); null sem aluno (save antigo,
 ## fumaças, PvP). De propósito NÃO é CombatUnit: fica fora da grade, de
@@ -62,6 +113,15 @@ var wild_fight: bool = false
 ## Itens da bolsa nesta luta. A Provação (Story 7.1) desliga: nada de ajuda de
 ## fora; troca de criatura e skills do aluno seguem valendo.
 var items_allowed: bool = true
+
+
+func side_state(side: int) -> SideState:
+	return sides[side]
+
+
+## Começo de luta: nada do lado fica da anterior.
+func reset_sides() -> void:
+	sides = [SideState.new(), SideState.new()]
 
 
 ## A luta aceita ajudante: selvagem e no solo.
@@ -185,14 +245,14 @@ func battle_outcome() -> StringName:
 
 
 ## Pode entrar em campo: viva e não saiu pelo Portal do Fim (FR14).
-func is_eligible_substitute(creature: CreatureData) -> bool:
-	return creature.is_alive() and not creatures_out.has(creature)
+func is_eligible_substitute(creature: CreatureData, side: int = TEAM_PLAYER) -> bool:
+	return creature.is_alive() and not sides[side].creatures_out.has(creature)
 
 
 ## Primeira criatura do banco que pode entrar, ou null.
-func eligible_bench_creature() -> CreatureData:
-	for creature in player_bench:
-		if is_eligible_substitute(creature):
+func eligible_bench_creature(side: int = TEAM_PLAYER) -> CreatureData:
+	for creature in sides[side].bench:
+		if is_eligible_substitute(creature, side):
 			return creature
 	return null
 
