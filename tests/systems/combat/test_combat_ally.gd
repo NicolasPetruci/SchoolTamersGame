@@ -432,8 +432,9 @@ func test_no_bag_item_nor_swap_on_the_helper_turn() -> void:
 	var own := player.creature
 	_start()
 	var bonus := state.player_bonus_actions_remaining
-	controller.submit(CombatController.command(&"use_item", state.index_of(wolf), {"item": stack}))
-	controller.submit(CombatController.command(&"swap", state.index_of(wolf), {"creature": reserve}))
+	state.side_state(0).bag.assign([stack])
+	controller.submit(CombatController.command(&"use_item", state.index_of(wolf), {"item_id": stack.item.id}))
+	controller.submit(CombatController.command(&"swap", state.index_of(wolf), {"bench_index": 0}))
 	assert_int(stack.quantity).is_equal(1)
 	assert_int(state.player_bonus_actions_remaining).is_equal(bonus)
 	assert_object(player.creature).is_same(own)

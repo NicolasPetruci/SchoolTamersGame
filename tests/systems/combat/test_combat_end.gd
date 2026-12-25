@@ -248,7 +248,7 @@ func test_portal_creature_never_comes_back() -> void:
 	assert_bool(escaped.is_alive()).is_true()
 	assert_object(controller.replace_player_creature(escaped)).is_null()  # troca obrigatória
 	var bonus := state.player_bonus_actions_remaining
-	controller.submit(_cmd(&"swap", {"creature": escaped}))  # troca voluntária
+	controller.submit(_cmd(&"swap", {"bench_index": state.player_bench.find(escaped)}))  # troca voluntária
 	assert_object(player.creature).is_same(reserve)
 	assert_int(state.player_bonus_actions_remaining).is_equal(bonus)
 	assert_bool(lines.any(func(l: String) -> bool: return l.contains("nao volta a esta luta"))).is_true()

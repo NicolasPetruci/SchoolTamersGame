@@ -254,6 +254,7 @@ func test_defend_lasts_until_next_turn() -> void:
 
 func _potion(qty: int) -> ItemStackData:
 	var item := HealingItemData.new()
+	item.id = &"pocao_teste"
 	item.item_name = "Pocao"
 	item.effect.uses_dice = false
 	item.effect.magnitude = 5
@@ -269,7 +270,7 @@ func test_item_uses_bonus_action_and_keeps_turn() -> void:
 	events.item_consumed.connect(func(s: ItemStackData) -> void: consumed.append(s))
 	var stack := _potion(2)
 	player.creature.vida = Stat.new(30, 20)
-	controller.submit(_cmd(&"use_item", {"item": stack}))
+	_use(stack)
 	assert_int(stack.quantity).is_equal(1)
 	assert_int(state.player_bonus_actions_remaining).is_equal(2)
 	assert_array(consumed).is_equal([stack])
@@ -282,17 +283,21 @@ func test_item_refused_without_bonus_actions() -> void:
 	state.player_bonus_actions_remaining = 0
 	var stack := _potion(1)
 	player.creature.vida = Stat.new(30, 20)
-	controller.submit(_cmd(&"use_item", {"item": stack}))
+	_use(stack)
 	assert_int(stack.quantity).is_equal(1)
 	assert_int(player.creature.vida.current_value).is_equal(20)
 
 
-func test_item_refused_in_network_mode() -> void:
+func test_item_in_network_mode_empties_only_the_copy() -> void:
 	state.network_mode = "host"
 	state.player_bonus_actions_remaining = 3
+	player.creature.vida = Stat.new(30, 20)
 	var stack := _potion(1)
-	controller.submit(_cmd(&"use_item", {"item": stack}))
-	assert_int(stack.quantity).is_equal(1)
+	_use(stack)
+	assert_int(stack.quantity).is_equal(0)
+	assert_int(player.creature.vida.current_value).is_equal(25)
+	assert_array(state.side_state(0).bag).is_empty()
+	assert_int(state.player_bonus_actions_remaining).is_equal(2)
 
 
 func test_item_refused_when_the_fight_forbids_items() -> void:
@@ -300,7 +305,7 @@ func test_item_refused_when_the_fight_forbids_items() -> void:
 	state.player_bonus_actions_remaining = 3
 	var stack := _potion(2)
 	player.creature.vida = Stat.new(30, 20)
-	controller.submit(_cmd(&"use_item", {"item": stack}))
+	_use(stack)
 	assert_int(stack.quantity).is_equal(2)
 	assert_int(state.player_bonus_actions_remaining).is_equal(3)
 	assert_int(player.creature.vida.current_value).is_equal(20)
@@ -315,7 +320,7 @@ func test_swap_uses_bonus_action_and_keeps_turn() -> void:
 	bench.vida = Stat.new(10)
 	var old := player.creature
 	state.player_bench.assign([bench])
-	controller.submit(_cmd(&"swap", {"creature": bench}))
+	controller.submit(_cmd(&"swap", {"bench_index": 0}))
 	assert_object(player.creature).is_same(bench)
 	assert_array(state.player_bench).is_equal([old])
 	assert_bool(state.player_creatures_used.has(bench)).is_true()
@@ -329,7 +334,7 @@ func test_swap_refused_without_bonus_actions() -> void:
 	var bench := CreatureData.new()
 	bench.vida = Stat.new(10)
 	state.player_bench.assign([bench])
-	controller.submit(_cmd(&"swap", {"creature": bench}))
+	controller.submit(_cmd(&"swap", {"bench_index": 0}))
 	assert_object(player.creature).is_not_same(bench)
 	assert_array(state.player_bench).is_equal([bench])
 
@@ -339,9 +344,15 @@ func test_swap_refused_for_fallen_creature() -> void:
 	var fallen := CreatureData.new()
 	fallen.vida = Stat.new(10, 0)
 	state.player_bench.assign([fallen])
-	controller.submit(_cmd(&"swap", {"creature": fallen}))
+	controller.submit(_cmd(&"swap", {"bench_index": 0}))
 	assert_int(state.player_bonus_actions_remaining).is_equal(3)
 	assert_object(player.creature).is_not_same(fallen)
+
+
+## O comando leva o id; o controlador acha a pilha na bolsa do lado.
+func _use(stack: ItemStackData) -> void:
+	state.side_state(0).bag.assign([stack])
+	controller.submit(_cmd(&"use_item", {"item_id": stack.item.id}))
 
 
 # --- Movimento ---
@@ -411,7 +422,7 @@ func test_vigor_item_restores_vigor_in_combat() -> void:
 	player.creature.vida = Stat.new(30, 20)
 	player.creature.vigor = Stat.new(10, 2)
 	var stack := _restorer(HealingItemData.Target.VIGOR, 2)
-	controller.submit(_cmd(&"use_item", {"item": stack}))
+	_use(stack)
 	assert_int(player.creature.vigor.current_value).is_equal(7)
 	assert_int(player.creature.vida.current_value).is_equal(20)
 	assert_int(stack.quantity).is_equal(1)
@@ -423,7 +434,7 @@ func test_energy_item_restores_used_pools_in_combat() -> void:
 	state.player_bonus_actions_remaining = 3
 	player.creature.energia.mana = Stat.new(10, 1)
 	var stack := _restorer(HealingItemData.Target.ENERGIA, 1)
-	controller.submit(_cmd(&"use_item", {"item": stack}))
+	_use(stack)
 	assert_int(player.creature.energia.mana.current_value).is_equal(6)
 	assert_int(stack.quantity).is_equal(0)
 	assert_bool(lines.any(func(l: String) -> bool: return l.ends_with("recupera 5 de energia."))).is_true()
@@ -433,7 +444,7 @@ func test_useless_resource_item_spends_nothing() -> void:
 	state.player_bonus_actions_remaining = 3
 	for target in [HealingItemData.Target.VIGOR, HealingItemData.Target.ENERGIA]:
 		var stack := _restorer(target, 1)
-		controller.submit(_cmd(&"use_item", {"item": stack}))
+		_use(stack)
 		assert_int(stack.quantity).is_equal(1)
 	assert_int(state.player_bonus_actions_remaining).is_equal(3)
 	assert_object(state.current_unit).is_same(player)

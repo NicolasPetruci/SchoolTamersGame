@@ -1,7 +1,8 @@
 class_name TeamValidator
 extends RefCounted
-## O time de PvP (Story 8.2): {"student": Dictionary, "creatures": Array}, nos
-## mesmos dicionários do save, e a conferência do que chega pela rede. Critério:
+## O time de PvP (Story 8.2): {"student": Dictionary, "creatures": Array,
+## "items": Array}, nos mesmos dicionários do save (a bolsa é a do
+## CombatNetBridge.pack_items, Story 8.4; sem a chave = bolsa vazia), e a conferência do que chega pela rede. Critério:
 ## um save legítimo sempre passa; o impossível pelas regras não passa. Por isso
 ## os tetos saem do conteúdo e do BalanceConfig, e na dúvida valem os folgados.
 ## Puro: a entrada pode ser hostil, então todo valor tem o tipo conferido antes
@@ -18,8 +19,9 @@ const ERR_EQUIPMENT := "TEAM.ERR_EQUIPMENT"
 const ERR_ATTACKS := "TEAM.ERR_ATTACKS"
 const ERR_STUDENT := "TEAM.ERR_STUDENT"
 const ERR_SKILLS := "TEAM.ERR_SKILLS"
+const ERR_ITEMS := "TEAM.ERR_ITEMS"
 const ERRORS: Array[String] = [ERR_SHAPE, ERR_SPECIES, ERR_LEVEL, ERR_ATTRIBUTES, ERR_RESOURCES,
-		ERR_EQUIPMENT, ERR_ATTACKS, ERR_STUDENT, ERR_SKILLS]
+		ERR_EQUIPMENT, ERR_ATTACKS, ERR_STUDENT, ERR_SKILLS, ERR_ITEMS]
 
 ## Antes da Story 3.5 a espécie tinha o próprio ganho de Vida por nível, e só o
 ## slime passava do atual: um save daquela época guarda essa Vida.
@@ -28,6 +30,8 @@ const LEGACY_VIDA_PER_LEVEL := {&"slime": 3}
 const MAX_KEYS := 32
 const MAX_TEXT := 256
 const MAX_NUMBER := 1000000000
+## Bem acima do número de itens de cura que o catálogo tem.
+const MAX_ITEM_TYPES := 64
 
 
 static func pack(player: PlayerData) -> Dictionary:
@@ -36,6 +40,7 @@ static func pack(player: PlayerData) -> Dictionary:
 	return {
 		"student": {} if player.student == null else SaveSerializer.student_to_dict(player.student),
 		"creatures": CombatNetBridge.pack_team(player.inventory.tamed_creatures),
+		"items": CombatNetBridge.pack_items(player.inventory.healing_items),
 	}
 
 
@@ -58,7 +63,23 @@ static func check(raw: Variant) -> String:
 		var problem := _check_creature(entry)
 		if problem != "":
 			return problem
+	if not _items_fit(raw.get("items", [])):
+		return ERR_ITEMS
 	return "" if student.is_empty() else _check_student(student)
+
+
+static func _items_fit(raw: Variant) -> bool:
+	if not raw is Array or raw.size() > MAX_ITEM_TYPES:
+		return false
+	var seen: Array[StringName] = []
+	for entry: Variant in raw:
+		if not _is_dict(entry) or not _is_text(entry.get("id")) or not _within(entry.get("quantity"), 1, CombatNetBridge.MAX_ITEM_QUANTITY):
+			return false
+		var id := StringName(entry["id"])
+		if seen.has(id) or not ContentDB.has_item(id) or not ContentDB.item(id) is HealingItemData:
+			return false
+		seen.append(id)
+	return true
 
 
 static func _check_creature(d: Variant) -> String:

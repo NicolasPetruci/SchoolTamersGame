@@ -5,8 +5,9 @@ extends Node
 ##
 ## Ordem: cada lado avisa que carregou a cena (NetworkManager.announce_ready);
 ## o cliente manda a versão do jogo e o time; o host confere e responde com a
-## seed da arena e os dois times (ou com o motivo da recusa); o cliente confere,
-## monta o combate e avisa; só então o host monta o dele e a luta
+## seed da arena, o time do cliente e, do próprio, só a criatura que entra e
+## quantas sobram (ou com o motivo da recusa); o cliente confere, monta o
+## combate e avisa; só então o host monta o dele e a luta
 ## começa, para nenhum estado chegar antes da hora.
 
 const CombatScene := preload("res://scenes/combat/combat.tscn")
@@ -31,6 +32,8 @@ var version := SteamServiceScript.game_version()
 ## Os alunos dos dois lados (host, cliente), null em save sem aluno. Guardados
 ## para a Story 8.5; ainda não entram na luta.
 var students: Array = []
+## Só no cliente: o que o host mandou para montar a luta (a fumaça confere).
+var setup_received: Dictionary = {}
 
 var _status: Label
 var _joined := false
@@ -101,7 +104,16 @@ func rpc_join(raw: Variant) -> void:
 	## Fonte própria, sem ligação com o RNG dos dados: conhecer a seed da arena
 	## não diz nada sobre as rolagens.
 	_arena_seed = Crypto.new().generate_random_bytes(4).decode_u32(0)
-	rpc_setup.rpc_id(sender, {"version": version, "arena_seed": _arena_seed, "teams": _teams})
+	rpc_setup.rpc_id(sender, setup_for_client(version, _arena_seed, _teams))
+
+
+## O que o cliente recebe para montar a luta: o time e a bolsa dele; do host, só
+## o aluno, a criatura que entra em campo e quantas sobram. A bolsa e o banco do
+## host não saem daqui (Story 8.4).
+static func setup_for_client(game_version: String, arena_seed: int, teams: Array) -> Dictionary:
+	var creatures: Array = teams[0].creatures
+	return {"version": game_version, "arena_seed": arena_seed, "team": teams[1],
+			"rival": {"student": teams[0].student, "creatures": [creatures[0]]}, "rival_reserves": creatures.size() - 1}
 
 
 ## O cliente também confere o que o host mandou antes de montar a luta.
@@ -115,13 +127,18 @@ func rpc_setup(raw: Variant) -> void:
 		rpc_client_refused.rpc_id(1, {"version": version})
 		_finish_with_message(_version_text(other))
 		return
-	var teams: Variant = data.get("teams")
+	setup_received = data
+	var rival: Variant = data.get("rival")
+	var team: Variant = data.get("team")
+	var reserves: Variant = data.get("rival_reserves")
 	var problem := TeamValidator.ERR_SHAPE
-	if teams is Array and teams.size() == 2 and data.get("arena_seed") is int:
-		problem = TeamValidator.check(teams[0])
+	if data.get("arena_seed") is int and reserves is int and reserves >= 0 and reserves < InventoryData.MAX_TAMED_CREATURES:
+		problem = TeamValidator.check(rival)
+		if problem == "" and rival.creatures.size() != 1:
+			problem = TeamValidator.ERR_SHAPE
 		if problem == "":
-			problem = TeamValidator.check(teams[1])
-	if problem != "" or not _start_combat("client", data.arena_seed, teams):
+			problem = TeamValidator.check(team)
+	if problem != "" or not _start_combat("client", data.arena_seed, [rival, team], reserves):
 		problem = problem if problem != "" else TeamValidator.ERR_SHAPE
 		rpc_client_refused.rpc_id(1, {"reason": problem})
 		_finish_with_message(_refused_text(problem, false))
@@ -180,10 +197,13 @@ func _clean_team(team: Dictionary) -> Dictionary:
 	return {
 		"student": {} if student == null else SaveSerializer.student_to_dict(student),
 		"creatures": NetBridgeScript.pack_team(NetBridgeScript.read_team(team.creatures)),
+		"items": NetBridgeScript.pack_items(NetBridgeScript.read_items(team.get("items", []))),
 	}
 
 
-func _start_combat(mode: String, arena_seed: int, teams: Array) -> bool:
+## `teams` = [host, cliente]. No cliente o do host é só a criatura em campo, e
+## `rival_reserves` diz quantas ele tem fora.
+func _start_combat(mode: String, arena_seed: int, teams: Array, rival_reserves: int = -1) -> bool:
 	var host_team := NetBridgeScript.read_team(teams[0].creatures)
 	var client_team := NetBridgeScript.read_team(teams[1].creatures)
 	if host_team.is_empty() or client_team.is_empty():
@@ -198,6 +218,8 @@ func _start_combat(mode: String, arena_seed: int, teams: Array) -> bool:
 	combat.remote_peer_id = peers[0] if mode == "host" else 1
 	combat.arena_seed = arena_seed
 	combat.grants_creature_xp = false
+	combat.team_items = [NetBridgeScript.read_items(teams[0].get("items", [])), NetBridgeScript.read_items(teams[1].get("items", []))]
+	combat.rival_reserves = rival_reserves
 	if mode == "host":
 		## A seed dos dados fica só aqui.
 		combat.forced_seed = Crypto.new().generate_random_bytes(8).decode_s64(0) & 0x7FFFFFFFFFFFFFFF

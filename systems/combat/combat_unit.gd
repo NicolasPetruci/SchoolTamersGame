@@ -209,6 +209,19 @@ func get_attribute(attr: CombatAttributes.AttributeType) -> int:
 func apply_modifier(attr: CombatAttributes.AttributeType, amount: int, turns: int) -> void:
 	_modifiers[attr] = {"amount": amount, "turns_left": turns}
 
+## Os modificadores temporários como [atributo, valor, turnos], e a volta: é o
+## que o estado em rede leva (Story 8.4).
+func modifier_list() -> Array:
+	var out := []
+	for attr: int in _modifiers:
+		out.append([attr, int(_modifiers[attr].amount), int(_modifiers[attr].turns_left)])
+	return out
+
+func set_modifier_list(list: Array) -> void:
+	_modifiers.clear()
+	for entry: Array in list:
+		apply_modifier(entry[0], entry[1], entry[2])
+
 ## Tira o modificador do atributo se ainda for o mesmo valor (um buff posterior
 ## no mesmo atributo já o substituiu e fica).
 func remove_modifier(attr: CombatAttributes.AttributeType, amount: int) -> void:
