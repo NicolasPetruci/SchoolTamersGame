@@ -329,3 +329,9 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 - Turno e troca obrigatória sem limite de tempo no PvP: sugerido 60 s a Nicolas, sem resposta ainda.
 - O painel do aluno cobre o fim do log do combate: resolver na 9.5.
 - Incluir a camada 35 (aviso do controle) no mapa de camadas da arquitetura.
+
+## Deferred from: Story 8.6 (2026-12-24)
+
+- O leaderboard tem uma entrada por conta Steam e recebe o save que jogou por último: decidir com Nicolas se deve valer o melhor save.
+- Não se sabe se o AppID 480 aceita criar o leaderboard; conferir no teste com o Steam e refazer com o AppID próprio (Epic 10).
+- O host escolhe os dados de pontos; um host adulterado pode escolher valores dentro da faixa.

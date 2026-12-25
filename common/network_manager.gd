@@ -5,6 +5,7 @@ extends Node
 ## a fumaça e o build de debug. Os dois caminhos entregam os mesmos sinais, e a
 ## partida não precisa saber por qual veio.
 const SteamServiceScript := preload("res://systems/net/steam_service.gd")
+const RankedUploaderScript := preload("res://systems/pvp/ranked_uploader.gd")
 const PORT := 8910
 ## MVP e' 1v1: host + 1 cliente, sem mais vagas por enquanto.
 const MAX_PEERS := 1
@@ -23,6 +24,11 @@ var is_host: bool = false
 ## processos desde o começo: um RPC para uma cena ainda não carregada some.
 var remote_ready: bool = false
 var steam: SteamServiceScript
+## A conexão atual usa o peer do Steam. Só essas partidas valem pontos (Story
+## 8.6): o ENet local é de teste.
+var via_steam: bool = false
+## O envio do ranking ao leaderboard.
+var ranked_sync: RankedUploaderScript
 
 func _ready() -> void:
 	use_steam_service(SteamServiceScript.new())
@@ -44,6 +50,7 @@ func use_steam_service(service: SteamServiceScript) -> void:
 	steam.room_left.connect(_close_peer)
 	steam.transport_ready.connect(_on_steam_transport_ready)
 	add_child(steam)
+	ranked_sync = RankedUploaderScript.new(steam, func() -> SaveService: return SaveManager.service)
 
 ## Devolve "" se o Steam está pronto, ou a chave do motivo.
 func start_online() -> String:
@@ -86,6 +93,7 @@ func _close_peer() -> void:
 		multiplayer.multiplayer_peer = null
 	is_host = false
 	remote_ready = false
+	via_steam = false
 
 ## Avisa o outro lado de que a cena da partida já pode receber RPC.
 func announce_ready() -> void:
@@ -126,6 +134,7 @@ func _on_steam_transport_ready(peer: MultiplayerPeer, hosting: bool) -> void:
 	remote_ready = false
 	multiplayer.multiplayer_peer = peer
 	is_host = hosting
+	via_steam = true
 	if hosting:
 		host_ready.emit()
 

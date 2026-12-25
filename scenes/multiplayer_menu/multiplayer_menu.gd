@@ -44,6 +44,7 @@ func _ready() -> void:
 	anchor_right = 1.0
 	anchor_bottom = 1.0
 	GameState.pvp_team = {}
+	GameState.pvp_slot = 0
 	_build_ui()
 	NetworkManager.host_ready.connect(_on_host_ready)
 	NetworkManager.player_connected.connect(_on_player_connected)
@@ -258,6 +259,7 @@ func _select_slot(slot: int) -> void:
 	var data := SaveManager.load_slot(slot)
 	GameState.pvp_team = {} if data == null else TeamValidator.pack(data.player_data)
 	_ranked = null if data == null else data.player_data.ranked
+	GameState.pvp_slot = 0 if GameState.pvp_team.is_empty() else slot
 	_show_ranking()
 	_slot_buttons[slot].button_pressed = not GameState.pvp_team.is_empty()
 	## Trocar de save não apaga o aviso do Steam.
@@ -292,6 +294,8 @@ func _start_online() -> void:
 		return
 	_status_label.text = "" if not GameState.pvp_team.is_empty() else tr("MULTI.NEED_TEAM")
 	_set_mode(Mode.IDLE)
+	## Pontuação que não chegou ao leaderboard da outra vez (Story 8.6).
+	NetworkManager.ranked_sync.retry(GameState.pvp_slot)
 
 
 func _on_search_pressed() -> void:

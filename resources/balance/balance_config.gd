@@ -233,6 +233,14 @@ const SYNERGY_MAX := 3
 @export var matchmaking_widen_after_sec: float = 20.0
 ## Quanto uma sala que não deu para entrar fica de lado.
 @export var matchmaking_retry_room_sec: float = 30.0
+## Pontuação (Story 8.6, FR62): a vitória soma 1d(este) + as vitórias seguidas.
+@export var pvp_win_die: int = 10
+## A derrota tira 1d(este).
+@export var pvp_loss_die: int = 20
+## Para subir de liga são precisos estes pontos (a promoção os gasta)...
+@export var pvp_promotion_points: int = 100
+## ...e esta sequência de vitórias, ao mesmo tempo.
+@export var pvp_promotion_streak: int = 3
 
 @export_group("Debug")
 ## Combate de debug (tecla C): criatura do jogador contra a do inimigo.
