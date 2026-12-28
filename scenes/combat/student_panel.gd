@@ -8,22 +8,17 @@ extends PanelContainer
 
 const StudentLook := preload("res://scenes/common/student_look.gd")
 
+const T := preload("res://resources/ui/ui_tokens.gd")
+const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 ## Cores da DESIGN.md.
-const COLOR_PANEL := Color("#222b47")   ## night-700
-const COLOR_BORDER := Color("#3a4466")  ## night-500
-const COLOR_TEXT := Color("#f2ecdd")    ## text-light
-const COLOR_FOCUS := Color("#f2c14e")   ## star-gold
-const COLOR_HEALTH := Color("#5fbf5a")
-const COLOR_VIGOR := Color("#e8a33d")
-const COLOR_ENERGY := Color("#5b8def")
-const COLOR_ACTION_READY := Color("#7fe3ff")  ## reaction
-const COLOR_ACTION_SPENT := Color("#3a4466")  ## night-500
+const COLOR_ACTION_READY := T.REACTION
+const COLOR_ACTION_SPENT := T.NIGHT_500
 
 ## Retrato de 16×16 (resolução base) mostrado em escala inteira.
 const PORTRAIT_SIZE := 16
-const PORTRAIT_SCALE := 3
-const GEM_SIZE := 14
-const BAR_WIDTH := 150.0
+const PORTRAIT_SCALE := 2
+const GEM_SIZE := 8
+const BAR_WIDTH := 120.0
 
 ## O jogador pediu a ação do aluno (botão ou ação `student_intervene`) com a
 ## ação livre. O combate abre o menu de skills e itens (Story 2.4).
@@ -122,21 +117,13 @@ func _build_ui() -> void:
 	## O painel fica por cima da grade (que ocupa a tela toda): só o botão pega
 	## o mouse; o resto deixa clique, mira, zoom e arrasto passarem às células.
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := StyleBoxFlat.new()
-	style.bg_color = COLOR_PANEL
-	style.border_color = COLOR_BORDER
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(2)
-	style.set_content_margin_all(8)
-	add_theme_stylebox_override("panel", style)
 
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 4)
+	column.add_theme_constant_override("separation", T.SPACE_1)
 	add_child(column)
 
 	## Topo: retrato, nome e a gema com o texto da ação (não só cor).
 	var header := HBoxContainer.new()
-	header.add_theme_constant_override("separation", 8)
 	column.add_child(header)
 
 	_portrait = ColorRect.new()
@@ -148,11 +135,9 @@ func _build_ui() -> void:
 	header.add_child(name_column)
 
 	_name_label = Label.new()
-	_name_label.add_theme_color_override("font_color", COLOR_TEXT)
 	name_column.add_child(_name_label)
 
 	var action_row := HBoxContainer.new()
-	action_row.add_theme_constant_override("separation", 6)
 	name_column.add_child(action_row)
 
 	_gem = Panel.new()
@@ -160,29 +145,22 @@ func _build_ui() -> void:
 	_gem.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_gem_style = StyleBoxFlat.new()
 	_gem_style.bg_color = COLOR_ACTION_SPENT
-	_gem_style.border_color = COLOR_BORDER
+	_gem_style.border_color = T.NIGHT_500
 	_gem_style.set_border_width_all(1)
 	_gem_style.set_corner_radius_all(GEM_SIZE / 2)
 	_gem.add_theme_stylebox_override("panel", _gem_style)
 	action_row.add_child(_gem)
 
 	_action_label = Label.new()
-	_action_label.add_theme_color_override("font_color", COLOR_TEXT)
-	_action_label.add_theme_font_size_override("font_size", 12)
+	_action_label.theme_type_variation = UiTheme.LABEL_HINT
 	action_row.add_child(_action_label)
 
-	_add_bar(column, &"vida", COLOR_HEALTH)
-	_add_bar(column, &"vigor", COLOR_VIGOR)
-	_add_bar(column, &"energia", COLOR_ENERGY)
+	_add_bar(column, &"vida", UiTheme.BAR_HEALTH)
+	_add_bar(column, &"vigor", UiTheme.BAR_VIGOR)
+	_add_bar(column, &"energia", UiTheme.BAR_ENERGY)
 
 	_intervene_btn = Button.new()
 	_intervene_btn.text = tr("COMBAT.INTERVENE")
-	_intervene_btn.custom_minimum_size = Vector2(0, 28)
-	var focus_style := StyleBoxFlat.new()
-	focus_style.draw_center = false
-	focus_style.border_color = COLOR_FOCUS
-	focus_style.set_border_width_all(2)
-	_intervene_btn.add_theme_stylebox_override("focus", focus_style)
 	## Sem foco: no controle o Intervir é o Y (ação student_intervene), e um
 	## botão focado roubaria o Espaço/A (ui_accept) da bolsa e do menu de ação.
 	_intervene_btn.focus_mode = Control.FOCUS_NONE
@@ -199,21 +177,15 @@ func _ignore_mouse_except_button(node: Node) -> void:
 		_ignore_mouse_except_button(child)
 
 
-func _add_bar(parent: Control, key: StringName, color: Color) -> void:
+func _add_bar(parent: Control, key: StringName, variation: StringName) -> void:
 	var label := Label.new()
-	label.add_theme_color_override("font_color", COLOR_TEXT)
-	label.add_theme_font_size_override("font_size", 12)
+	label.theme_type_variation = UiTheme.LABEL_HINT
 	parent.add_child(label)
 
 	var bar := ProgressBar.new()
-	bar.custom_minimum_size = Vector2(BAR_WIDTH, 8)
+	bar.theme_type_variation = variation
+	bar.custom_minimum_size = Vector2(BAR_WIDTH, 5)
 	bar.show_percentage = false
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = color
-	bar.add_theme_stylebox_override("fill", fill)
-	var background := StyleBoxFlat.new()
-	background.bg_color = COLOR_BORDER
-	bar.add_theme_stylebox_override("background", background)
 	parent.add_child(bar)
 	_bars[key] = {"bar": bar, "label": label}
 

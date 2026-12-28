@@ -12,16 +12,18 @@ extends CanvasLayer
 
 enum Step { LIST, CREATURE }
 
+const T := preload("res://resources/ui/ui_tokens.gd")
+const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 ## Resgate das confiscadas com pontos de Provação (Story 7.2), por cima desta tela.
 const TrialShopScript := preload("res://scenes/trials/trial_shop_ui.gd")
 
 ## Camada das telas do mapa (tabela do project-context: Caderno 12).
 const LAYER := 12
-const COLOR_BACKGROUND := Color("#141a2e")
-const COLOR_TEXT := Color("#f2ecdd")
-const COLOR_MUTED := Color("#9aa3bf")
-const COLOR_FOCUS := Color("#f2c14e")
-const WIDTH_FRACTION := 0.6
+const COLOR_BACKGROUND := T.NIGHT_900
+const COLOR_TEXT := T.TEXT_LIGHT
+const COLOR_MUTED := T.MUTED
+const COLOR_FOCUS := T.STAR_GOLD
+const WIDTH_FRACTION := 0.75
 const MOVEMENT_BLOCKER_GROUP := &"blocks_player_movement"
 
 var step: Step = Step.LIST
@@ -250,7 +252,7 @@ func _go(next: Step, focus_index: int = 0) -> void:
 
 func _build_list() -> void:
 	var team := _team()
-	_rows_box.add_child(_label(tr("STABLE.TEAM_HEADER").format({"count": team.size(), "max": InventoryData.MAX_TAMED_CREATURES}), 14))
+	_rows_box.add_child(_label(tr("STABLE.TEAM_HEADER").format({"count": team.size(), "max": InventoryData.MAX_TAMED_CREATURES})))
 	for i in team.size():
 		var creature := team[i]
 		var text := tr("STABLE.TEAM_ROW").format({"pos": i + 1, "text": _creature_text(creature)})
@@ -261,10 +263,10 @@ func _build_list() -> void:
 	if team.is_empty() and not seized.is_empty():
 		_rows_box.add_child(_muted_label(tr("STABLE.SEIZED_TEAM")))
 	var stored := _stored()
-	_rows_box.add_child(_label(tr("STABLE.STORED_HEADER").format({"count": stored.size()}), 14))
+	_rows_box.add_child(_label(tr("STABLE.STORED_HEADER").format({"count": stored.size()})))
 	if stored.is_empty():
-		var empty := _label(tr("STABLE.EMPTY"), 12)
-		empty.add_theme_color_override("font_color", COLOR_MUTED)
+		var empty := _label(tr("STABLE.EMPTY"))
+		empty.theme_type_variation = UiTheme.LABEL_MUTED
 		_rows_box.add_child(empty)
 	for creature in stored:
 		_rows_box.add_child(_button(_creature_text(creature), func() -> void: select_creature(creature)))
@@ -400,7 +402,7 @@ func _viewport_width() -> float:
 func _build_ui() -> void:
 	_built = true
 	var shade := ColorRect.new()
-	shade.color = Color(0, 0, 0, 0.5)
+	shade.color = T.scrim(0.5)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
 
@@ -408,29 +410,22 @@ func _build_ui() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	_panel = PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = COLOR_BACKGROUND
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(16)
-	_panel.add_theme_stylebox_override("panel", style)
+	_panel.theme_type_variation = UiTheme.PANEL_SCREEN
 	center.add_child(_panel)
 
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 8)
 	_panel.add_child(column)
-	_title = _label("", 20)
-	_title.add_theme_color_override("font_color", COLOR_FOCUS)
+	_title = _label("", UiTheme.LABEL_TITLE)
+	_title.theme_type_variation = UiTheme.LABEL_ACCENT
 	column.add_child(_title)
 	_rows_box = VBoxContainer.new()
-	_rows_box.add_theme_constant_override("separation", 4)
 	column.add_child(_rows_box)
 
-	_message = _label("", 12)
-	_message.add_theme_color_override("font_color", COLOR_MUTED)
+	_message = _label("")
+	_message.theme_type_variation = UiTheme.LABEL_MUTED
 	column.add_child(_message)
 
 	var nav := HBoxContainer.new()
-	nav.add_theme_constant_override("separation", 12)
 	column.add_child(nav)
 	_back = _button(tr("STABLE.BACK"), go_back)
 	nav.add_child(_back)
@@ -438,16 +433,15 @@ func _build_ui() -> void:
 
 ## Rótulo de texto apagado (linhas de aviso, sem botão).
 func _muted_label(text: String) -> Label:
-	var label := _label(text, 12)
-	label.add_theme_color_override("font_color", COLOR_MUTED)
+	var label := _label(text)
+	label.theme_type_variation = UiTheme.LABEL_MUTED
 	return label
 
 
-func _label(text: String, size: int) -> Label:
+func _label(text: String, variation: StringName = &"") -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_size_override("font_size", size)
-	label.add_theme_color_override("font_color", COLOR_TEXT)
+	label.theme_type_variation = variation
 	return label
 
 
@@ -455,10 +449,8 @@ func _button(text: String, callback: Callable) -> Button:
 	var btn := Button.new()
 	btn.text = text
 	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	btn.custom_minimum_size = Vector2(120, 30)
+	btn.custom_minimum_size = Vector2(120, 20)
 	btn.focus_mode = Control.FOCUS_ALL
-	btn.add_theme_color_override("font_focus_color", COLOR_FOCUS)
-	btn.add_theme_color_override("font_hover_color", COLOR_FOCUS)
 	btn.mouse_entered.connect(func() -> void:
 		if btn.is_visible_in_tree() and not btn.disabled:
 			btn.grab_focus())

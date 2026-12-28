@@ -9,13 +9,15 @@ signal learned(message: String)
 
 enum Step { CREATURE, ATTACK, FORGET, CONFIRM }
 
+const T := preload("res://resources/ui/ui_tokens.gd")
+const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const CreatureSheet := preload("res://scenes/bag_ui/creature_sheet.gd")
 
 ## Acima do Caderno (12), abaixo do diálogo (15).
 const LAYER := 14
-const COLOR_BACKGROUND := Color("#141a2e")  ## night-900
-const COLOR_TEXT := Color("#f2ecdd")        ## text-light
-const COLOR_MUTED := Color("#9aa3bf")       ## muted
+const COLOR_BACKGROUND := T.NIGHT_900  ## night-900
+const COLOR_TEXT := T.TEXT_LIGHT        ## text-light
+const COLOR_MUTED := T.MUTED       ## muted
 const MAX_WIDTH := 560.0
 ## Respiro do painel até a borda da janela.
 const SCREEN_MARGIN := 12.0
@@ -282,10 +284,10 @@ func _fit() -> void:
 		_scroll.custom_minimum_size.y = height
 
 
-func _make_label(color: Color) -> Label:
+func _make_label(variation: StringName) -> Label:
 	var label := Label.new()
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.add_theme_color_override("font_color", color)
+	label.theme_type_variation = variation
 	label.minimum_size_changed.connect(_fit_later)
 	return label
 
@@ -296,34 +298,25 @@ func _build_content() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = COLOR_BACKGROUND
-	style.border_color = COLOR_FOCUS
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(2)
-	style.set_content_margin_all(12)
-	panel.add_theme_stylebox_override("panel", style)
+	panel.theme_type_variation = UiTheme.PANEL_SCREEN
 	center.add_child(panel)
 	_column = VBoxContainer.new()
-	_column.add_theme_constant_override("separation", 8)
 	panel.add_child(_column)
-	_title = _make_label(COLOR_FOCUS)
+	_title = _make_label(UiTheme.LABEL_ACCENT)
 	_column.add_child(_title)
-	_detail = _make_label(COLOR_MUTED)
+	_detail = _make_label(UiTheme.LABEL_MUTED)
 	_column.add_child(_detail)
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
 	_column.add_child(_scroll)
 	_rows_box = VBoxContainer.new()
-	_rows_box.add_theme_constant_override("separation", 4)
 	_rows_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_rows_box.minimum_size_changed.connect(_fit_later)
 	_scroll.add_child(_rows_box)
-	_message = _make_label(COLOR_TEXT)
+	_message = _make_label(&"")
 	_column.add_child(_message)
 	var nav := HBoxContainer.new()
-	nav.add_theme_constant_override("separation", 8)
 	_column.add_child(nav)
 	_back = _nav_button(nav, back)
 	_confirm = _nav_button(nav, confirm)

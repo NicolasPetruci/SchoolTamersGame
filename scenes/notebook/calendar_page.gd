@@ -16,22 +16,22 @@ extends Control
 ## Story 7.3: a Provação já anunciada e sem maestria ganha uma linha no alto da
 ## direita, com o que dá para fazer (ou esperar).
 
+const T := preload("res://resources/ui/ui_tokens.gd")
+const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const CalendarStripScript := preload("res://scenes/hud/calendar_strip.gd")
 const RegionScheduleScript := preload("res://systems/exploration/region_schedule.gd")
 const TrialServiceScript := preload("res://systems/trials/trial_service.gd")
 const TrialScript := preload("res://resources/trial/trial_data.gd")
 
 ## Cores da DESIGN.md (as mesmas do Caderno). A aula é `#f7d98a`; o serpent-red nunca entra.
-const COLOR_PAPER := Color("#efe4c8")
-const COLOR_PAPER_SHADE := Color("#d9caa3")
-const COLOR_INK := Color("#2b2118")
-const COLOR_INK_SOFT := Color("#5a4a3a")
-const COLOR_TODAY := Color("#f2c14e")
-const COLOR_LESSON := Color("#f7d98a")
+const COLOR_PAPER := T.PAPER
+const COLOR_PAPER_SHADE := T.PAPER_SHADE
+const COLOR_INK := T.INK
+const COLOR_INK_SOFT := T.INK_SOFT
+const COLOR_TODAY := T.STAR_GOLD
+const COLOR_LESSON := T.PAPER_LESSON
 
-const MAX_FONT_SIZE := 14
-const MIN_FONT_SIZE := 8
-const MIN_LIST_FONT_SIZE := 9
+const MAX_FONT_SIZE := T.FONT_BODY
 const TODAY_BORDER := 2
 ## Marcas no texto: o período atual, o evento da semana e o beat que já disparou. O
 ## estado da aula (✓, ✗) e o "!" da obrigatória vêm do ui.csv.
@@ -75,17 +75,17 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_left = _make_holder("Left")
 	_right = _make_holder("Right")
-	_header = _make_label(COLOR_INK, MAX_FONT_SIZE)
+	_header = _make_label(&"")
 	_header.name = "Header"
 	_left.add_child(_header)
 	for weekday in CalendarRules.DAYS_PER_WEEK:
-		var label := _make_label(COLOR_INK_SOFT, MAX_FONT_SIZE)
+		var label := _make_label(UiTheme.LABEL_MUTED)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.text = TranslationServer.translate("CALENDAR.WEEKDAY_%d" % weekday)
 		_left.add_child(label)
 		_day_headers.append(label)
 	for period in CalendarRules.PERIOD_COUNT:
-		var label := _make_label(COLOR_INK_SOFT, MAX_FONT_SIZE)
+		var label := _make_label(UiTheme.LABEL_MUTED)
 		_left.add_child(label)
 		_period_headers.append(label)
 	for weekday in CalendarRules.DAYS_PER_WEEK:
@@ -100,7 +100,7 @@ func _init() -> void:
 			style.border_color = COLOR_PAPER_SHADE
 			style.set_border_width_all(1)
 			panel.add_theme_stylebox_override("panel", style)
-			var label := _make_label(COLOR_INK, MAX_FONT_SIZE)
+			var label := _make_label(&"")
 			label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 			label.offset_left = 2.0
 			label.offset_right = -1.0
@@ -122,15 +122,15 @@ func _init() -> void:
 	_today_style.set_border_width_all(TODAY_BORDER)
 	_today_outline.add_theme_stylebox_override("panel", _today_style)
 	_left.add_child(_today_outline)
-	_quota = _make_label(COLOR_INK, MAX_FONT_SIZE)
+	_quota = _make_label(&"")
 	_quota.name = "Quota"
-	_warnings = _make_label(COLOR_INK, MAX_FONT_SIZE)
+	_warnings = _make_label(&"")
 	_warnings.name = "Warnings"
-	_detention = _make_label(COLOR_INK, MAX_FONT_SIZE)
+	_detention = _make_label(&"")
 	_detention.name = "Detention"
-	_region = _make_label(COLOR_INK, MAX_FONT_SIZE)
+	_region = _make_label(&"")
 	_region.name = "Region"
-	_trial_points = _make_label(COLOR_INK, MAX_FONT_SIZE)
+	_trial_points = _make_label(&"")
 	_trial_points.name = "TrialPoints"
 	for label in [_quota, _warnings, _detention, _region, _trial_points]:
 		_left.add_child(label)
@@ -258,14 +258,28 @@ func _make_holder(holder_name: String) -> Control:
 	return holder
 
 
-func _make_label(color: Color, font_size: int) -> Label:
+func _make_label(variation: StringName) -> Label:
 	var label := Label.new()
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_color_override("font_color", color)
-	label.add_theme_font_size_override("font_size", font_size)
+	label.theme_type_variation = variation
 	label.clip_text = true
-	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	return label
+
+
+## Altura de `text` quebrado em `width`, com o 1 px de folga entre as linhas.
+func _wrapped_height(font: Font, text: String, width: float, font_size: int) -> float:
+	var lines := roundf(font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, width, font_size).y
+			/ font.get_height(font_size))
+	return maxf(lines, 1.0) * (ceilf(font.get_height(font_size)) + 1.0)
+
+
+func _place_wrapped(label: Label, font_size: int, where: Vector2, extent: Vector2) -> void:
+	label.add_theme_font_size_override("font_size", font_size)
+	## `clip_text` segue ligado: sem ele a altura mínima é calculada com a largura
+	## antiga e o rótulo nasce esticado.
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.position = where
+	label.size = extent
 
 
 func _valid_cell(weekday: int, period: int) -> bool:
@@ -304,7 +318,9 @@ func _apply() -> void:
 			var line_one := ""
 			var marks := ""
 			if lesson != null:
-				line_one = short_name(lesson.lesson_id) + _state_mark(lesson)
+				line_one = short_name(lesson.lesson_id)
+				## ✓, ✗ e ! vão na segunda linha: a coluna só dá para o nome curto.
+				marks = _state_mark(lesson)
 			if day == calendar.day and period == calendar.period:
 				marks += MARK_NOW
 			if event_here and event.day == day and event.period == period:
@@ -325,7 +341,7 @@ func _apply() -> void:
 	_quota.text = TranslationServer.translate("CALENDAR_PAGE.QUOTA").format({
 		"done": marks.count(ScheduledLesson.Status.ASSISTIDA), "total": marks.size()})
 	_warnings.text = CalendarStripScript.warnings_text(calendar.warnings)
-	_warnings.add_theme_color_override("font_color", COLOR_INK)
+	_warnings.remove_theme_color_override("font_color")
 	var days_left := WarningService.detention_days_left(calendar)
 	if days_left <= 0:
 		_detention.text = ""
@@ -484,7 +500,7 @@ func _build_right_rows(calendar: CalendarState, first_day: int, week: int, beats
 		row.queue_free()
 	_list_rows.clear()
 	for text in _row_texts:
-		var label := _make_label(COLOR_INK, MAX_FONT_SIZE)
+		var label := _make_label(&"")
 		label.text = text
 		_right.add_child(label)
 		_list_rows.append(label)
@@ -492,7 +508,7 @@ func _build_right_rows(calendar: CalendarState, first_day: int, week: int, beats
 	for i in _list_rows.size():
 		var heading := _row_texts[i] == TranslationServer.translate("CALENDAR_PAGE.LESSONS") \
 				or _row_texts[i] == TranslationServer.translate("CALENDAR_PAGE.HAPPENED")
-		_list_rows[i].add_theme_color_override("font_color", COLOR_INK_SOFT if heading else COLOR_INK)
+		_list_rows[i].theme_type_variation = UiTheme.LABEL_MUTED if heading else &""
 
 
 ## Mede fontes e alturas pelos retângulos e posiciona tudo.
@@ -516,59 +532,40 @@ func _place() -> void:
 	if _trial_points.visible:
 		summary.append(_trial_points)
 
+	## A fonte pixel não encolhe (só é nítida em 11 px): o que não cabe na largura
+	## quebra a linha, e a grade perde altura antes de qualquer texto ser cortado.
 	var fs := MAX_FONT_SIZE
 	var cfs := MAX_FONT_SIZE
+	var lh := ceilf(font.get_height(fs))
 	var row_header_w := 0.0
-	var col_w := 0.0
-	var cell_h := 0.0
+	for label in _period_headers:
+		row_header_w = maxf(row_header_w, font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, cfs).x)
+	row_header_w = ceilf(row_header_w) + 2.0
+	var col_w := floorf((w - row_header_w) / CalendarRules.DAYS_PER_WEEK)
 	var gap := 4.0
-	## Em retângulo muito baixo, depois da fonte mínima, a célula vira uma linha só (as marcas
-	## vão para o fim da primeira linha).
-	var compact := false
-	while true:
-		var lh := ceilf(font.get_height(fs))
-		## A fonte das células: a maior que cabe a pior linha (um nome curto, ✓ e !) na coluna.
-		cfs = fs
-		while true:
-			row_header_w = 0.0
-			for label in _period_headers:
-				row_header_w = maxf(row_header_w, font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, cfs).x)
-			row_header_w = ceilf(row_header_w) + 4.0
-			col_w = floorf((w - row_header_w) / CalendarRules.DAYS_PER_WEEK)
-			var widest := 0.0
-			for text in line_one_texts:
-				widest = maxf(widest, font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, cfs).x)
-			## O "▸+*◆" da segunda linha também tem de caber.
-			widest = maxf(widest, font.get_string_size(MARK_NOW + MARK_EVENT + MARK_BEAT + MARK_QUEST, HORIZONTAL_ALIGNMENT_LEFT, -1, cfs).x)
-			if widest + 4.0 <= col_w or cfs <= MIN_FONT_SIZE:
-				break
-			cfs -= 1
-		var cell_line := ceilf(font.get_height(cfs))
-		cell_h = (1.0 if compact else 2.0) * cell_line + 2.0
-		var summary_h := summary.size() * (lh + 1.0)
-		var widest_summary := 0.0
-		for label in summary:
-			widest_summary = maxf(widest_summary, font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
-		var total := (lh + 2.0) + (lh + 2.0) + 3.0 * cell_h + summary_h + 3.0 * gap
-		if total <= h and widest_summary <= w:
-			break
-		if fs <= MIN_FONT_SIZE:
-			if compact:
-				break
-			compact = true
-			continue
-		fs -= 1
+	var summary_heights: Array[float] = []
+	var summary_total := 0.0
+	for label in summary:
+		summary_heights.append(_wrapped_height(font, label.text, w, fs))
+		summary_total += summary_heights.back()
+	var fixed := (lh + 2.0) + (lh + 2.0) + summary_total + 3.0 * gap
+	var cell_h := 2.0 * lh + 2.0
+	## Em retângulo muito baixo a célula vira uma linha só (as marcas vão para o
+	## fim da primeira linha).
+	var compact := fixed + 3.0 * cell_h > h
+	if compact:
+		cell_h = lh + 2.0
+		fixed -= 3.0 * (gap - 1.0)
+		gap = 1.0
 	_cell_font_size = cfs
 	if compact:
 		for weekday in CalendarRules.DAYS_PER_WEEK:
 			for period in CalendarRules.PERIOD_COUNT:
 				var label := _cell_label(weekday, period)
 				label.text = label.text.replace("\n", "")
-	var lh_final := ceilf(font.get_height(fs))
+	var lh_final := lh
 	## Sobra de altura vira altura de célula, até 1,6 vezes a mínima.
-	var summary_total := summary.size() * (lh_final + 1.0)
-	var fixed := (lh_final + 2.0) + (lh_final + 2.0) + summary_total + 3.0 * gap
-	cell_h = clampf(floorf((h - fixed) / 3.0), cell_h, cell_h * 1.6)
+	cell_h = clampf(floorf((h - fixed) / 3.0), cell_h, floorf(cell_h * 1.6))
 
 	_header.add_theme_font_size_override("font_size", fs)
 	_header.position = Vector2.ZERO
@@ -595,23 +592,21 @@ func _place() -> void:
 	_today_outline.position = Vector2(row_header_w + today * col_w, grid_y)
 	_today_outline.size = Vector2(col_w, (cells_y - grid_y) + 3.0 * cell_h)
 	var summary_y := cells_y + 3.0 * cell_h + 2.0 * gap
+	var line_y := summary_y
 	for i in summary.size():
-		summary[i].add_theme_font_size_override("font_size", fs)
-		summary[i].position = Vector2(0.0, summary_y + i * (lh_final + 1.0))
-		summary[i].size = Vector2(w, lh_final + 1.0)
+		_place_wrapped(summary[i], fs, Vector2(0.0, line_y), Vector2(w, summary_heights[i]))
+		line_y += summary_heights[i]
 	var left_bottom := summary_y + summary_total
 	_left_content = Rect2(_left_rect.position, Vector2(w, left_bottom))
 
-	var list_fs := MAX_FONT_SIZE
-	var list_h := _right_rect.size.y
-	while list_fs > MIN_LIST_FONT_SIZE and _list_rows.size() * (ceilf(font.get_height(list_fs)) + 1.0) > list_h:
-		list_fs -= 1
-	var row_h := ceilf(font.get_height(list_fs)) + 1.0
-	var shown := mini(_list_rows.size(), maxi(int(floorf(list_h / row_h)), 0))
-	for i in _list_rows.size():
-		var label := _list_rows[i]
-		label.add_theme_font_size_override("font_size", list_fs)
-		label.position = Vector2(0.0, i * row_h)
-		label.size = Vector2(_right_rect.size.x, row_h)
-		label.visible = i < shown
-	_right_content = Rect2(_right_rect.position, Vector2(_right_rect.size.x, shown * row_h))
+	var list_w := _right_rect.size.x
+	var row_y := 0.0
+	var fitting := true
+	for label in _list_rows:
+		var row_h := _wrapped_height(font, label.text, list_w, fs)
+		fitting = fitting and row_y + row_h <= _right_rect.size.y
+		label.visible = fitting
+		_place_wrapped(label, fs, Vector2(0.0, row_y), Vector2(list_w, row_h))
+		if fitting:
+			row_y += row_h
+	_right_content = Rect2(_right_rect.position, Vector2(list_w, row_y))

@@ -8,20 +8,23 @@ extends CanvasLayer
 ## rolagem nova substitui a atual, e o log guarda as últimas 20.
 
 const LAYER := 23
-## Cores da DESIGN.md: fundo night-900, texto text-light, crit-success, crit-fail.
-const COLOR_BG := Color("#141a2e")
-const COLOR_TEXT := Color("#f2ecdd")
-const COLOR_NATURAL_20 := Color("#ffe066")
-const COLOR_NATURAL_1 := Color("#8b5cf6")
+const T := preload("res://resources/ui/ui_tokens.gd")
+const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
+## Cores da DESIGN.md: texto text-light, crit-success, crit-fail.
+const COLOR_TEXT := T.TEXT_LIGHT
+const COLOR_NATURAL_20 := T.CRIT_SUCCESS
+const COLOR_NATURAL_1 := T.CRIT_FAIL
 ## Quanto tempo o popup fica na tela antes de sumir.
 const SHOW_SECONDS := 1.5
 const FADE_SECONDS := 0.3
-const DIE_FONT_SIZE := 24
 ## Botão do log no canto de baixo (distância do pé da tela) e o painel logo
 ## acima dele.
-const TOGGLE_TOP := -44
-const LOG_GAP := 8
-const LOG_HEIGHT := 360
+const TOGGLE_TOP := -28
+const LOG_GAP := T.SPACE_2
+const LOG_HEIGHT := 200
+const LOG_WIDTH := 320
+const POPUP_WIDTH := 360
+const POPUP_TOP := 48
 
 var history: Array[String] = []
 
@@ -49,12 +52,12 @@ func _build() -> void:
 	add_child(root)
 
 	_popup = PanelContainer.new()
-	_popup.add_theme_stylebox_override("panel", _panel_style())
+	_popup.theme_type_variation = UiTheme.PANEL_SCREEN
 	_popup.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_popup.offset_left = -260
-	_popup.offset_right = 260
-	_popup.offset_top = 80
-	_popup.custom_minimum_size = Vector2(520, 0)
+	_popup.offset_left = -POPUP_WIDTH / 2.0
+	_popup.offset_right = POPUP_WIDTH / 2.0
+	_popup.offset_top = POPUP_TOP
+	_popup.custom_minimum_size = Vector2(POPUP_WIDTH, 0)
 	_popup.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_popup.visible = false
 	root.add_child(_popup)
@@ -62,7 +65,6 @@ func _build() -> void:
 	var row := HBoxContainer.new()
 	## Nada do popup recebe clique: a grade embaixo continua jogável.
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 16)
 	_popup.add_child(row)
 	_die_attacker = _die_label()
 	row.add_child(_die_attacker)
@@ -70,7 +72,6 @@ func _build() -> void:
 	_math.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_math.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_math.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_math.add_theme_color_override("font_color", COLOR_TEXT)
 	row.add_child(_math)
 	_die_defender = _die_label()
 	row.add_child(_die_defender)
@@ -78,12 +79,12 @@ func _build() -> void:
 	## O painel termina ACIMA do botão: antes ia até o pé da tela, cobria o
 	## botão e o clique para fechar caía no painel (o log não minimizava).
 	_log_panel = PanelContainer.new()
-	_log_panel.add_theme_stylebox_override("panel", _panel_style())
+	_log_panel.theme_type_variation = UiTheme.PANEL_SCREEN
 	_log_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_log_panel.offset_left = 12
+	_log_panel.offset_left = T.SPACE_3
 	_log_panel.offset_top = TOGGLE_TOP - LOG_GAP - LOG_HEIGHT
 	_log_panel.offset_bottom = TOGGLE_TOP - LOG_GAP
-	_log_panel.custom_minimum_size = Vector2(520, LOG_HEIGHT)
+	_log_panel.custom_minimum_size = Vector2(LOG_WIDTH, LOG_HEIGHT)
 	_log_panel.visible = false
 	root.add_child(_log_panel)
 
@@ -91,24 +92,24 @@ func _build() -> void:
 	_toggle = Button.new()
 	_toggle.text = tr("ROLL_LOG.TOGGLE")
 	_toggle.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_toggle.offset_left = 12
+	_toggle.offset_left = T.SPACE_3
 	_toggle.offset_top = TOGGLE_TOP
-	_toggle.offset_bottom = -12
+	_toggle.offset_bottom = -T.SPACE_3
 	_toggle.pressed.connect(toggle_log)
 	root.add_child(_toggle)
 	var box := VBoxContainer.new()
 	_log_panel.add_child(box)
 	var title := Label.new()
 	title.text = tr("ROLL_LOG.TITLE")
-	title.add_theme_color_override("font_color", COLOR_NATURAL_20)
+	title.theme_type_variation = UiTheme.LABEL_ACCENT
 	box.add_child(title)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(scroll)
 	_log_label = Label.new()
 	_log_label.autowrap_mode = TextServer.AUTOWRAP_WORD
-	_log_label.custom_minimum_size = Vector2(480, 0)
-	_log_label.add_theme_color_override("font_color", COLOR_TEXT)
+	_log_label.theme_type_variation = UiTheme.LABEL_NUMERIC
+	_log_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_log_label)
 
 
@@ -185,20 +186,9 @@ func _set_die(label: Label, natural: int) -> void:
 func _die_label() -> Label:
 	var label := Label.new()
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	## Número do d20 em fonte mono (DESIGN.md: "Dado: 24px, mono").
-	var mono := SystemFont.new()
-	mono.font_names = PackedStringArray(["Consolas", "Cascadia Mono", "Courier New", "DejaVu Sans Mono", "monospace"])
-	label.add_theme_font_override("font", mono)
-	label.add_theme_font_size_override("font_size", DIE_FONT_SIZE)
-	label.custom_minimum_size = Vector2(44, 0)
+	## Número do d20 no papel "dado" (DESIGN.md: 24px, mono).
+	label.theme_type_variation = UiTheme.LABEL_DICE
+	label.custom_minimum_size = Vector2(32, 0)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	return label
-
-
-func _panel_style() -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = COLOR_BG
-	style.set_corner_radius_all(4)
-	style.set_content_margin_all(10)
-	return style

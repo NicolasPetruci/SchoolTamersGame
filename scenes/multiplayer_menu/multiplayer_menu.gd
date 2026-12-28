@@ -5,10 +5,12 @@ extends Control
 ## partida 1v1 (scenes/pvp/pvp_match.tscn, Story 8.3). Cabe em 640×360.
 ## Ao abrir, cobra quem saiu no meio de uma partida (Story 8.7).
 
+const T := preload("res://resources/ui/ui_tokens.gd")
+const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const PVP_SCENE := "res://scenes/pvp/pvp_match.tscn"
 const MENU_SCENE := "res://scenes/main_menu/main_menu.tscn"
 const OverworldUiScript := preload("res://scenes/common/overworld_ui.gd")
-const COLOR_FOCUS := Color("#f2c14e")
+const COLOR_FOCUS := T.STAR_GOLD
 const PANEL_WIDTH := 608.0
 
 ## O que a tela está fazendo; decide o que fica ligado.
@@ -125,7 +127,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _build_ui() -> void:
 	var background := ColorRect.new()
-	background.color = Color(0.08, 0.1, 0.14, 1.0)
+	background.color = T.NIGHT_900
 	background.anchor_right = 1.0
 	background.anchor_bottom = 1.0
 	add_child(background)
@@ -140,7 +142,7 @@ func _build_ui() -> void:
 	panel.offset_bottom = -8.0
 	add_child(panel)
 
-	_add_label(panel, tr("MULTI.TITLE"))
+	_add_label(panel, tr("MULTI.TITLE")).theme_type_variation = UiTheme.LABEL_TITLE
 	_add_label(panel, tr("MULTI.TEAM"))
 	var slots := _add_row(panel)
 	var group := ButtonGroup.new()
@@ -149,8 +151,8 @@ func _build_ui() -> void:
 		button.toggle_mode = true
 		button.button_group = group
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.clip_text = true
-		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		## Nome longo quebra a linha em vez de ser cortado.
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_slot_buttons[slot] = button
 		_fill_slot(slot)
 
@@ -205,11 +207,6 @@ func _add_label(parent: Node, text: String) -> Label:
 func _add_button(parent: Node, text: String, callback: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
-	var focus_style := StyleBoxFlat.new()
-	focus_style.draw_center = false
-	focus_style.border_color = COLOR_FOCUS
-	focus_style.set_border_width_all(2)
-	button.add_theme_stylebox_override("focus", focus_style)
 	button.pressed.connect(callback)
 	button.mouse_entered.connect(func() -> void:
 		if not button.disabled:

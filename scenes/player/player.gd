@@ -1,6 +1,10 @@
 extends CharacterBody2D
 
 const LitReceiver := preload("res://common/lit_receiver.gd")
+const T := preload("res://resources/ui/ui_tokens.gd")
+## Zoom dos mapas (escola e litoral), sobre a escala do mundo dos tokens. Fica só
+## aqui: todo mapa usa a câmera do avatar.
+const CAMERA_ZOOM := 1.5
 ## Decisão jogo novo / load / viagem (Story 4.3).
 const TravelArrivalScript := preload("res://systems/exploration/travel_arrival.gd")
 ## Grupo dos menus abertos que usam o direcional (ex.: repertório, Story 2.6):
@@ -42,6 +46,9 @@ var _torch_light: LitPointLight2D
 
 func _ready() -> void:
 	add_to_group("player")
+	var camera := get_node_or_null("Camera2D") as Camera2D
+	if camera != null:
+		camera.zoom = Vector2.ONE * CAMERA_ZOOM * T.WORLD_SCALE
 	material = LitReceiver.shared_material()
 	var entry := TravelArrivalScript.entry_for(SaveManager.pending_load_data != null, GameState.travel_arrival, GameState.player != null)
 	if entry == TravelArrivalScript.Entry.LOAD:

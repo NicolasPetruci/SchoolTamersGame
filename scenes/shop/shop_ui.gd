@@ -5,18 +5,15 @@ extends "res://scenes/common/modal_screen.gd"
 ## apertar, a tela diz o motivo (desabilitada, ela sairia do anel de foco e quem usa
 ## controle não descobriria o porquê). A regra é do `Shop`; aqui só se mostra.
 
+const T := preload("res://resources/ui/ui_tokens.gd")
+const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const RegionShopScript := preload("res://resources/region/region_shop_data.gd")
 
 ## Telas do mapa (tabela do project-context).
 const LAYER := 12
-## Cores da DESIGN.md.
-const COLOR_BACKGROUND := Color("#141a2e")  ## night-900
-const COLOR_TEXT := Color("#f2ecdd")  ## text-light
-const COLOR_MUTED := Color("#9aa3bf")
 const PANEL_WIDTH := 460.0
-const SCREEN_MARGIN := 8.0
-const PADDING := 10
-const SEPARATION := 4
+const SCREEN_MARGIN := float(T.SPACE_3)
+const PADDING := T.SPACE_3
 const MIN_LIST_HEIGHT := 60.0
 
 var _data: PlayerData
@@ -106,19 +103,14 @@ func _build_content() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 	_panel = PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = COLOR_BACKGROUND
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(PADDING)
-	_panel.add_theme_stylebox_override("panel", style)
+	_panel.theme_type_variation = UiTheme.PANEL_SCREEN
 	center.add_child(_panel)
 
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", SEPARATION)
 	_panel.add_child(column)
-	_title = _label("", 18, COLOR_FOCUS)
+	_title = _label("", UiTheme.LABEL_TITLE)
 	column.add_child(_title)
-	_coins = _label("", 14, COLOR_FOCUS)
+	_coins = _label("", UiTheme.LABEL_ACCENT)
 	column.add_child(_coins)
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -126,18 +118,16 @@ func _build_content() -> void:
 	column.add_child(_scroll)
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_list.add_theme_constant_override("separation", 2)
 	_scroll.add_child(_list)
-	_description = _label("", 12, COLOR_TEXT)
+	_description = _label("", &"")
 	_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_description.max_lines_visible = 2
 	column.add_child(_description)
-	_message = _label("", 12, COLOR_MUTED)
+	_message = _label("", UiTheme.LABEL_MUTED)
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_message.max_lines_visible = 2
 	column.add_child(_message)
 	_exit = make_button(tr("SHOP.EXIT"))
-	_exit.add_theme_font_size_override("font_size", 14)
 	_exit.pressed.connect(close)
 	column.add_child(_exit)
 
@@ -176,12 +166,13 @@ func _build_rows() -> void:
 	_rows.clear()
 	_row_ids.clear()
 	for section: Dictionary in Shop.sections(_stock):
-		_list.add_child(_label(tr(section["title_key"]), 13, COLOR_MUTED))
+		_list.add_child(_label(tr(section["title_key"]), UiTheme.LABEL_MUTED))
 		for id: StringName in section["item_ids"]:
 			var row := make_button("")
 			row.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			row.clip_text = true
-			row.add_theme_font_size_override("font_size", 13)
+			row.theme_type_variation = UiTheme.BUTTON_ROW
+			## Nome longo quebra a linha em vez de ser cortado.
+			row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			row.pressed.connect(_on_row_pressed.bind(id))
 			row.focus_entered.connect(_on_row_focus_entered.bind(id, _rows.size()))
 			_list.add_child(row)
@@ -212,10 +203,10 @@ func _egg_name(species_id: StringName) -> String:
 
 ## Largura e altura pela janela de agora (cabe em 640×360): só a lista rola.
 func _fit() -> void:
-	var view := get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1152, 648)
+	var view := get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(T.BASE_SIZE)
 	var width := minf(PANEL_WIDTH, view.x - 2.0 * SCREEN_MARGIN) - 2.0 * PADDING
 	_scroll.custom_minimum_size = Vector2(width, 0)
-	var line := ceilf(_description.get_theme_font("font").get_height(12))
+	var line := ceilf(_description.get_theme_font("font").get_height(T.FONT_BODY))
 	for label: Label in [_description, _message]:
 		label.custom_minimum_size = Vector2(width, 2.0 * line + 3.0)
 	## Tudo menos a lista, medido com ela zerada.
@@ -254,10 +245,9 @@ func _on_game_events_coins_changed(_total: int) -> void:
 		_refresh()
 
 
-func _label(text: String, size: int, color: Color) -> Label:
+func _label(text: String, variation: StringName) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_size_override("font_size", size)
-	label.add_theme_color_override("font_color", color)
+	label.theme_type_variation = variation
 	return label

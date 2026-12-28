@@ -8,12 +8,11 @@ extends PanelContainer
 ## habilitado ao abrir), setas/D-pad navegam, ui_accept escolhe e ui_cancel
 ## volta dos alvos para as opções ou fecha. Entra por preload (sem class_name).
 
-## Cores da DESIGN.md (as mesmas do painel do aluno).
-const COLOR_PANEL := Color("#222b47")   ## night-700
-const COLOR_BORDER := Color("#3a4466")  ## night-500
-const COLOR_TEXT := Color("#f2ecdd")    ## text-light
-const COLOR_FOCUS := Color("#f2c14e")   ## star-gold
-const MIN_WIDTH := 260.0
+const T := preload("res://resources/ui/ui_tokens.gd")
+const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
+const MIN_WIDTH := 200.0
+## Altura máxima da lista: passou disso, rola seguindo o foco.
+const LIST_MAX_HEIGHT := 250.0
 
 ## Escolha feita. `option` é o Dictionary passado em open(); `target` é o
 ## valor do alvo escolhido (índice da unidade) ou -1 sem alvo.
@@ -178,11 +177,7 @@ func _add_button(text: String, disabled: bool) -> Button:
 	button.disabled = disabled
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.focus_mode = Control.FOCUS_ALL
-	var focus_style := StyleBoxFlat.new()
-	focus_style.draw_center = false
-	focus_style.border_color = COLOR_FOCUS
-	focus_style.set_border_width_all(2)
-	button.add_theme_stylebox_override("focus", focus_style)
+	button.theme_type_variation = UiTheme.BUTTON_ROW
 	_list.add_child(button)
 	return button
 
@@ -245,22 +240,21 @@ func _clear_list() -> void:
 func _build_ui() -> void:
 	_built = true
 	custom_minimum_size = Vector2(MIN_WIDTH, 0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = COLOR_PANEL
-	style.border_color = COLOR_BORDER
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(2)
-	style.set_content_margin_all(8)
-	add_theme_stylebox_override("panel", style)
 
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 6)
 	add_child(column)
 
 	_title = Label.new()
-	_title.add_theme_color_override("font_color", COLOR_TEXT)
+	_title.theme_type_variation = UiTheme.LABEL_ACCENT
 	column.add_child(_title)
 
+	var scroll := ScrollContainer.new()
+	scroll.follow_focus = true
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	column.add_child(scroll)
+
 	_list = VBoxContainer.new()
-	_list.add_theme_constant_override("separation", 4)
-	column.add_child(_list)
+	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_list.minimum_size_changed.connect(func() -> void:
+		scroll.custom_minimum_size.y = minf(_list.get_combined_minimum_size().y, LIST_MAX_HEIGHT))
+	scroll.add_child(_list)

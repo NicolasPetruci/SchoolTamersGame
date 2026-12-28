@@ -1,6 +1,8 @@
 class_name SaveSlotsUI
 extends CanvasLayer
 
+const T := preload("res://resources/ui/ui_tokens.gd")
+const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 ## Tela de 3 slots reutilizavel — a mesma UI serve pra CARREGAR (chamada pelo
 ## menu principal, "Continuar") e pra SALVAR (chamada de dentro do jogo pelo
 ## dormitório da escola, "Salvar"). Sempre usada como overlay: quem a instancia
@@ -87,18 +89,19 @@ func back_button() -> Button:
 
 func _build_ui() -> void:
 	var background := ColorRect.new()
-	background.color = Color(0.05, 0.05, 0.08, 0.92)
+	background.color = T.scrim(0.92)
 	background.anchor_right = 1.0
 	background.anchor_bottom = 1.0
 	background.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(background)
 
 	var panel := VBoxContainer.new()
-	panel.position = Vector2(60, 40)
+	panel.position = Vector2(48, 32)
 	panel.custom_minimum_size = Vector2(420, 0)
 	add_child(panel)
 
 	_title_label = Label.new()
+	_title_label.theme_type_variation = UiTheme.LABEL_TITLE
 	panel.add_child(_title_label)
 	panel.add_child(Label.new())
 
@@ -106,7 +109,7 @@ func _build_ui() -> void:
 		var row := HBoxContainer.new()
 		panel.add_child(row)
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(400, 48)
+		btn.custom_minimum_size = Vector2(400, 36)
 		btn.pressed.connect(_on_slot_pressed.bind(slot))
 		row.add_child(btn)
 		_slot_buttons[slot] = btn

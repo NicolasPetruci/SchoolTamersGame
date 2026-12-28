@@ -7,6 +7,8 @@ const StudentPanel := preload("res://scenes/combat/student_panel.gd")
 const StudentActionMenu := preload("res://scenes/combat/student_action_menu.gd")
 const ReactionPrompt := preload("res://scenes/combat/reaction_prompt.gd")
 const NetBridgeScript := preload("res://systems/net/combat_net_bridge.gd")
+const T := preload("res://resources/ui/ui_tokens.gd")
+const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 ## Camada do prompt de reação (project-context: combate 20, prompt 22, dado 23).
 const REACTION_PROMPT_LAYER := 22
 ## HUD escurecida 30% com a janela de reação aberta (a grade não: UX-DR8).
@@ -74,16 +76,19 @@ var valid_cells: Dictionary:
 	set(value): state.valid_cells = value
 
 ## --- Layout do HUD (tabuleiro centralizado, resto flutua ao redor — ver _build_ui) ---
-const PANEL_WIDTH := 220.0
-const INSPECT_HEIGHT := 44.0
-const INSPECT_WIDTH := 340.0
-const LOG_HEIGHT := 160.0
-const LOG_WIDTH := 280.0
-## Altura da barra escura de acao no rodape da tela (ver _build_ui/
-## _show_main_action_menu) e largura maxima do menu centralizado dentro dela
-## (4 botoes no repouso, ate 5 nos submenus de ataque/slots).
-const ACTION_BAR_HEIGHT := 64.0
-const ACTION_MENU_WIDTH := 640.0
+## Medidas na base 640x360 (Story 9.1); o que sobra em telas maiores fica para a grade.
+const PANEL_WIDTH := 180.0
+const LOG_WIDTH := 196.0
+const INSPECT_WIDTH := 220.0
+const HP_BAR_SIZE := Vector2(120, 6)
+## Linhas do log visíveis: as mais antigas saem de vista para o log não alcançar o
+## painel do aluno.
+const LOG_VISIBLE_LINES := 11
+## Altura da barra escura de ação no rodapé com uma fileira de botões; com mais de
+## uma (muitos Pergaminhos, nomes longos) ela cresce junto com o menu.
+const ACTION_BAR_HEIGHT := 36.0
+## Folga lateral do menu de ações: o botão "Rolagens" mora no canto esquerdo.
+const ACTION_MENU_SIDE := 84.0
 ## Quantos slots fixos aparecem no submenu de Tecnica/Magica (vazios ficam
 ## desabilitados — ver _show_attack_slot_menu). Criaturas podem ter ate 6
 ## ataques no total (ver CreatureData.MAX_ATTACKS) misturando os dois tipos.
@@ -107,7 +112,7 @@ static func clamp_zoom(value: float) -> float:
 	return clampf(value, MIN_ZOOM, MAX_ZOOM)
 ## Abaixo disso (em pixels) um clique na grade conta como toque simples, nao
 ## arrasto — evita que a camera treme 1-2px num clique normal de mira/inspecao.
-const DRAG_THRESHOLD := 10.0
+const DRAG_THRESHOLD := 10.0 * T.WORLD_SCALE
 var grid_viewport: Control
 var _iso_grid_width: float = 0.0
 var _iso_grid_height: float = 0.0
@@ -251,7 +256,7 @@ var _awaiting_forced_swap: bool = false
 
 ## Menu principal de acao (Ataque/Defesa/Bolsa/Fugir + submenus — ver
 ## _show_main_action_menu), na barra escura centralizada no rodape do HUD.
-var main_action_menu: HBoxContainer
+var main_action_menu: HFlowContainer
 const bag_ui_scene := preload("res://scenes/bag_ui/bag_ui.tscn")
 
 ## --- PvP em rede (Story 8.3, ver CombatNetBridge) ---
@@ -525,7 +530,7 @@ func _build_ui() -> void:
 	## Preto acinzentado, simples — o xadrez do grid (ver _refresh_grid_ui)
 	## fica bem mais claro em compensacao, pra continuar contrastado.
 	var background := ColorRect.new()
-	background.color = Color(0.08, 0.08, 0.09, 1.0)
+	background.color = T.NIGHT_900
 	background.anchor_right = 1.0
 	background.anchor_bottom = 1.0
 	## Fundo em -2 e tabuleiro em -1: o ícone com crista ou cauda sobe um nível
@@ -562,7 +567,7 @@ func _build_ui() -> void:
 	## dentro da janela grande — ver _axis_offset — em vez de encolher a
 	## janela junto) — todo o resto do HUD (turno/desfazer, log, inspecao,
 	## barra de acao) flutua POR CIMA dela, com fundo escuro translucido pra
-	## continuar legivel (ver _apply_label_backdrop e a barra de acao em si).
+	## continuar legivel (ver as variações Hud do tema e a barra de acao em si).
 	var viewport_w := screen_size.x
 	var viewport_h := screen_size.y
 	_viewport_size = Vector2(viewport_w, viewport_h)
@@ -643,24 +648,24 @@ func _build_ui() -> void:
 	## --- Topo-esquerda: turno, barra de vida da nossa criatura, e
 	## (condicional) desfazer movimentacao ---
 	turn_label = Label.new()
-	turn_label.position = Vector2(20, 16)
-	_apply_label_backdrop(turn_label)
+	turn_label.theme_type_variation = UiTheme.LABEL_HUD
+	turn_label.position = Vector2(T.SAFE_MARGIN, T.SAFE_MARGIN)
 	add_child(turn_label)
 
 	hp_bar_label = Label.new()
-	hp_bar_label.position = Vector2(20, 50)
-	hp_bar_label.add_theme_font_size_override("font_size", 13)
-	_apply_label_backdrop(hp_bar_label, 6.0)
+	hp_bar_label.theme_type_variation = UiTheme.LABEL_HUD_HINT
+	hp_bar_label.position = Vector2(T.SAFE_MARGIN, 36)
 	add_child(hp_bar_label)
 
 	hp_bar = ProgressBar.new()
-	hp_bar.position = Vector2(20, 80)
-	hp_bar.custom_minimum_size = Vector2(200, 14)
+	hp_bar.theme_type_variation = UiTheme.BAR_HEALTH
+	hp_bar.position = Vector2(T.SAFE_MARGIN, 54)
+	hp_bar.custom_minimum_size = HP_BAR_SIZE
 	hp_bar.show_percentage = false
 	add_child(hp_bar)
 
 	action_panel = VBoxContainer.new()
-	action_panel.position = Vector2(20, 102)
+	action_panel.position = Vector2(T.SAFE_MARGIN, 64)
 	action_panel.custom_minimum_size = Vector2(PANEL_WIDTH, 0)
 	add_child(action_panel)
 
@@ -669,36 +674,41 @@ func _build_ui() -> void:
 	if network_mode != "local":
 		_reserve_label = Label.new()
 		_reserve_label.name = "RivalReserves"
-		_reserve_label.position = Vector2(20, 170)
-		_reserve_label.add_theme_font_size_override("font_size", 13)
-		_apply_label_backdrop(_reserve_label, 6.0)
+		_reserve_label.theme_type_variation = UiTheme.LABEL_HUD_HINT
+		_reserve_label.position = Vector2(T.SAFE_MARGIN, 112)
 		add_child(_reserve_label)
 
 	## --- Canto inferior-esquerdo, flutuando por cima do tabuleiro, logo
-	## acima da barra de acao: linha de inspecao ---
+	## acima da barra de acao: linha de inspecao (cresce para cima) ---
 	inspect_label = Label.new()
-	inspect_label.position = Vector2(20, screen_size.y - ACTION_BAR_HEIGHT - INSPECT_HEIGHT - 12)
-	inspect_label.custom_minimum_size = Vector2(INSPECT_WIDTH, INSPECT_HEIGHT)
-	inspect_label.autowrap_mode = TextServer.AUTOWRAP_WORD
-	inspect_label.add_theme_font_size_override("font_size", 13)
+	inspect_label.theme_type_variation = UiTheme.LABEL_HUD_HINT
+	inspect_label.anchor_top = 1.0
+	inspect_label.anchor_bottom = 1.0
+	inspect_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	inspect_label.offset_left = T.SAFE_MARGIN
+	inspect_label.offset_right = T.SAFE_MARGIN + INSPECT_WIDTH
+	inspect_label.offset_top = -(ACTION_BAR_HEIGHT + T.SPACE_2)
+	inspect_label.offset_bottom = -(ACTION_BAR_HEIGHT + T.SPACE_2)
+	inspect_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	inspect_label.text = tr("COMBAT.HUD.INSPECT_HINT")
-	_apply_label_backdrop(inspect_label)
 	add_child(inspect_label)
 
 	## --- Topo-direita: log de combate (minimizavel) ---
 	log_label = Label.new()
-	log_label.position = Vector2(screen_size.x - LOG_WIDTH - 20, 16)
-	log_label.custom_minimum_size = Vector2(LOG_WIDTH, LOG_HEIGHT)
-	log_label.autowrap_mode = TextServer.AUTOWRAP_WORD
-	_apply_label_backdrop(log_label)
+	log_label.theme_type_variation = UiTheme.LABEL_HUD_HINT
+	log_label.position = Vector2(screen_size.x - LOG_WIDTH - T.SAFE_MARGIN, T.SAFE_MARGIN)
+	log_label.custom_minimum_size = Vector2(LOG_WIDTH, 0)
+	log_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(log_label)
 	log_label.visible = not _log_minimized
 
 	## Fica no canto superior direito do proprio log, por cima dele — sempre
-	## visivel (mesmo minimizado), ja que e' o unico jeito de reabrir.
+	## visivel (mesmo minimizado), ja que e' o unico jeito de reabrir. Fica na
+	## margem de cima, fora do texto.
 	log_minimize_btn = Button.new()
-	log_minimize_btn.custom_minimum_size = Vector2(26, 26)
-	log_minimize_btn.position = Vector2(screen_size.x - 20 - 26, 16)
+	log_minimize_btn.theme_type_variation = UiTheme.BUTTON_SMALL
+	log_minimize_btn.custom_minimum_size = Vector2(16, 14)
+	log_minimize_btn.position = Vector2(screen_size.x - T.SAFE_MARGIN - 16, T.SPACE_1)
 	log_minimize_btn.pressed.connect(_toggle_log_minimized)
 	add_child(log_minimize_btn)
 	_update_log_minimize_button()
@@ -708,7 +718,7 @@ func _build_ui() -> void:
 	## centralizado dentro da barra (ver BoxContainer.ALIGNMENT_CENTER),
 	## qualquer que seja o numero de botoes (4 no repouso, ate 5 nos submenus).
 	var action_bar_bg := ColorRect.new()
-	action_bar_bg.color = Color(0.06, 0.06, 0.09, 0.88)
+	action_bar_bg.color = Color(T.NIGHT_900, 0.9)
 	action_bar_bg.anchor_left = 0.0
 	action_bar_bg.anchor_right = 1.0
 	action_bar_bg.anchor_top = 1.0
@@ -718,12 +728,20 @@ func _build_ui() -> void:
 	add_child(action_bar_bg)
 	_action_bar_bg = action_bar_bg
 
-	main_action_menu = HBoxContainer.new()
-	main_action_menu.add_theme_constant_override("separation", 12)
-	main_action_menu.alignment = BoxContainer.ALIGNMENT_CENTER
-	main_action_menu.position = Vector2((screen_size.x - ACTION_MENU_WIDTH) / 2.0, screen_size.y - ACTION_BAR_HEIGHT + 12)
-	main_action_menu.custom_minimum_size = Vector2(ACTION_MENU_WIDTH, ACTION_BAR_HEIGHT - 24)
+	## HFlow e não HBox: com muitos ataques os botões quebram de fileira em vez de
+	## sair da tela ou cortar o nome.
+	main_action_menu = HFlowContainer.new()
+	main_action_menu.alignment = FlowContainer.ALIGNMENT_CENTER
+	main_action_menu.anchor_right = 1.0
+	main_action_menu.anchor_top = 1.0
+	main_action_menu.anchor_bottom = 1.0
+	main_action_menu.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	main_action_menu.offset_left = ACTION_MENU_SIDE
+	main_action_menu.offset_right = -ACTION_MENU_SIDE
+	main_action_menu.offset_top = -(ACTION_BAR_HEIGHT - T.SPACE_3)
+	main_action_menu.offset_bottom = -T.SPACE_3
 	add_child(main_action_menu)
+	main_action_menu.resized.connect(_fit_action_bar)
 
 	## --- Canto inferior-direito, acima da barra de acao: painel do aluno
 	## (Story 2.3, UX-DR7). Ancorado no canto e crescendo para cima/esquerda,
@@ -737,10 +755,10 @@ func _build_ui() -> void:
 		_student_panel.anchor_bottom = 1.0
 		_student_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 		_student_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-		_student_panel.offset_left = -20.0
-		_student_panel.offset_right = -20.0
-		_student_panel.offset_top = -(ACTION_BAR_HEIGHT + 12.0)
-		_student_panel.offset_bottom = -(ACTION_BAR_HEIGHT + 12.0)
+		_student_panel.offset_left = -T.SAFE_MARGIN
+		_student_panel.offset_right = -T.SAFE_MARGIN
+		_student_panel.offset_top = -(ACTION_BAR_HEIGHT + T.SPACE_2)
+		_student_panel.offset_bottom = -(ACTION_BAR_HEIGHT + T.SPACE_2)
 		_student_panel.can_intervene = _intervene_open
 		add_child(_student_panel)
 		_student_panel.bind(_my_student())
@@ -755,8 +773,8 @@ func _build_ui() -> void:
 		_student_menu.anchor_bottom = 1.0
 		_student_menu.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 		_student_menu.grow_vertical = Control.GROW_DIRECTION_BEGIN
-		_student_menu.offset_top = -(ACTION_BAR_HEIGHT + 12.0)
-		_student_menu.offset_bottom = -(ACTION_BAR_HEIGHT + 12.0)
+		_student_menu.offset_top = -(ACTION_BAR_HEIGHT + T.SPACE_2)
+		_student_menu.offset_bottom = -(ACTION_BAR_HEIGHT + T.SPACE_2)
 		add_child(_student_menu)
 		_student_menu.action_chosen.connect(_on_student_action_chosen)
 		_student_menu.closed.connect(_on_student_menu_closed)
@@ -830,7 +848,7 @@ func _open_student_menu() -> void:
 	if _student_menu == null or not _can_open_student_menu():
 		return
 	_cancel_pending_for_student_menu()
-	_student_menu.offset_right = -(20.0 + _student_panel.size.x + 8.0)
+	_student_menu.offset_right = -(T.SAFE_MARGIN + _student_panel.size.x + T.SPACE_2)
 	_student_menu.offset_left = _student_menu.offset_right
 	_student_menu.open(_student_menu_options())
 
@@ -1218,18 +1236,22 @@ func _unhandled_input(event: InputEvent) -> void:
 ## tabuleiro quando ele e' maior que a janela visivel (ate' 20x20, ver
 ## BalanceConfig.arena_max_width/height). Chamada no fim de start_combat(), quando ja'
 ## sabemos onde a unidade do jogador nasceu.
-## Fundo preto meio-transparente atras de um Label (turno/inspecao/log) —
-## agora que o tabuleiro ocupa quase a tela toda, esses textos flutuam por
-## CIMA dele em vez de terem uma faixa propria vazia; sem isso ficariam
-## dificeis de ler dependendo do que estiver atras.
-func _apply_label_backdrop(label: Label, padding: float = 8.0) -> void:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.0, 0.0, 0.0, 0.6)
-	style.content_margin_left = padding
-	style.content_margin_right = padding
-	style.content_margin_top = padding
-	style.content_margin_bottom = padding
-	label.add_theme_stylebox_override("normal", style)
+## Mostra o fim do log: com nomes longos as linhas quebram, e sem pular as mais
+## antigas o bloco cresceria por cima do painel do aluno.
+func _show_log_text() -> void:
+	log_label.lines_skipped = 0
+	log_label.text = "\n".join(log_lines)
+	log_label.lines_skipped = maxi(log_label.get_line_count() - LOG_VISIBLE_LINES, 0)
+
+## A barra acompanha o menu: mais de uma fileira empurra o fundo, a inspeção e o
+## painel do aluno para cima, para um não cobrir o outro.
+func _fit_action_bar() -> void:
+	var height := maxf(ACTION_BAR_HEIGHT, main_action_menu.size.y + 2.0 * T.SPACE_3)
+	_action_bar_bg.offset_top = -height
+	for node: Control in [inspect_label, _student_panel, _student_menu]:
+		if node != null and is_instance_valid(node):
+			node.offset_bottom = -(height + T.SPACE_2)
+			node.offset_top = node.offset_bottom
 
 func _toggle_log_minimized() -> void:
 	_log_minimized = not _log_minimized
@@ -1250,7 +1272,16 @@ func _apply_fit_zoom() -> void:
 	if grid_container == null or _iso_grid_width <= 0.0 or _iso_grid_height <= 0.0:
 		return
 	var fit := minf(_viewport_size.x / _iso_grid_width, _viewport_size.y / _iso_grid_height)
-	var zoom := clamp_zoom(fit * 0.9)
+	_set_board_zoom(fit * 0.9 / T.WORLD_SCALE)
+
+## Zoom em unidades do mundo (os de MIN_ZOOM a MAX_ZOOM): a grade é desenhada com
+## WORLD_SCALE por cima, para mostrar a mesma área de antes da base 640x360.
+func _board_zoom() -> float:
+	return grid_container.scale.x / T.WORLD_SCALE
+
+
+func _set_board_zoom(value: float) -> void:
+	var zoom := clamp_zoom(value) * T.WORLD_SCALE
 	grid_container.scale = Vector2(zoom, zoom)
 
 func _apply_camera_offset() -> void:
@@ -1273,7 +1304,7 @@ func _axis_offset(raw: float, viewport: float, content: float) -> float:
 		return (viewport - content) / 2.0
 	return clampf(raw, viewport - content, 0.0)
 
-const CAMERA_PAN_SPEED := 480.0  ## pixels/segundo, teclas de seta/WASD (ui_left/right/up/down)
+const CAMERA_PAN_SPEED := 480.0 * T.WORLD_SCALE  ## pixels/segundo, teclas de seta/WASD (ui_left/right/up/down)
 
 ## So' importa pra' saber se um ARRASTO NA PROPRIA UNIDADE pode virar
 ## movimento (ver _start_press) — olhar/zoomar/arrastar a camera funciona
@@ -1337,11 +1368,11 @@ func _pan_camera(delta_vec: Vector2) -> void:
 ## em espaco local de grid_viewport (fixo, nao se move com pan/zoom).
 func _zoom_camera(delta: float, anchor: Vector2) -> void:
 	var old_zoom: float = grid_container.scale.x
-	var new_zoom := clamp_zoom(old_zoom + delta)
-	if is_equal_approx(new_zoom, old_zoom):
+	if is_equal_approx(clamp_zoom(_board_zoom() + delta), _board_zoom()):
 		return
 	var point_in_grid := (anchor - grid_container.position) / old_zoom
-	grid_container.scale = Vector2(new_zoom, new_zoom)
+	_set_board_zoom(_board_zoom() + delta)
+	var new_zoom: float = grid_container.scale.x
 	var new_pos := anchor - point_in_grid * new_zoom
 	grid_container.position = Vector2(
 		_axis_offset(new_pos.x, _viewport_size.x, _iso_grid_width * new_zoom),
@@ -1529,7 +1560,7 @@ func _hint(text: String) -> void:
 	log_lines.append(text)
 	if log_lines.size() > MAX_LOG_LINES:
 		log_lines.pop_front()
-	log_label.text = "\n".join(log_lines)
+	_show_log_text()
 
 func _roll_initiative() -> void:
 	for u in units:
@@ -1770,8 +1801,8 @@ func _show_waiting(text: String) -> void:
 	lbl.name = "Waiting"
 	lbl.text = text
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lbl.custom_minimum_size = Vector2(PANEL_WIDTH + 60.0, 0)
-	_apply_label_backdrop(lbl, 6.0)
+	lbl.theme_type_variation = UiTheme.LABEL_HUD_HINT
+	lbl.custom_minimum_size = Vector2(PANEL_WIDTH, 0)
 	action_panel.add_child(lbl)
 
 
@@ -1814,7 +1845,7 @@ func _on_net_state(snapshot: Dictionary) -> void:
 	var previous := current_unit
 	NetBridgeScript.apply_state(state, snapshot)
 	log_lines.assign(snapshot.log)
-	log_label.text = "\n".join(log_lines)
+	_show_log_text()
 	net_state_synced.emit(snapshot)
 	_net_swap = snapshot.swap
 	_net_window = snapshot.window
@@ -2276,6 +2307,8 @@ func _refresh_hp_bar() -> void:
 	hp_bar_label.visible = true
 	hp_bar.max_value = maxi(vida.max_value, 1)
 	hp_bar.value = vida.current_value
+	## Abaixo de 25% a barra muda de cor (o número ao lado diz o mesmo sem a cor).
+	hp_bar.theme_type_variation = UiTheme.BAR_HEALTH_LOW if vida.current_value * 4 < vida.max_value else UiTheme.BAR_HEALTH
 	hp_bar_label.text = tr("COMBAT.HUD.HP").format({"name": _hud_tracked_unit.creature.creature_name,
 		"current": vida.current_value, "max": vida.max_value})
 

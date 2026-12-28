@@ -1,6 +1,7 @@
 extends Node
 ## Partida 1v1 (Story 8.3): aperto de mão, times, arena por seed, a luta e o
 ## resultado. O nó se chama "PvpMatch" nos dois processos (o RPC é roteado pelo
+const T := preload("res://resources/ui/ui_tokens.gd")
 ## caminho), e o combate dentro dele, "Combat".
 ##
 ## Ordem: cada lado avisa que carregou a cena (NetworkManager.announce_ready);
@@ -103,7 +104,7 @@ func _build_ui() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	var background := ColorRect.new()
-	background.color = Color(0.08, 0.1, 0.14, 1.0)
+	background.color = T.NIGHT_900
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(background)
 	_status = Label.new()

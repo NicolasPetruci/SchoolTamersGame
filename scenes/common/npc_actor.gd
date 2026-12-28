@@ -1,6 +1,7 @@
 extends "res://scenes/school/school_place.gd"
 ## O boneco de um NPC no mapa (Story 6.1), no hub ou na região: parado, com o
 ## nome na placa. Abre como os lugares (clique de perto ou `interact`, respeitando
+const T := preload("res://resources/ui/ui_tokens.gd")
 ## o `can_open`); quem o cria decide o que fazer. Desenho e nome vêm do NpcData.
 ## Enquanto a conversa ainda vale pontos, um balãozinho fica acima da placa
 ## (Story 6.2): ele se atualiza pelos sinais, nunca por quadro. Com os pontos
@@ -11,7 +12,7 @@ const QuestMark := preload("res://scenes/common/quest_mark.gd")
 
 ## O balão fica acima da placa (topo em -62), com a ponta quase a tocando.
 const BUBBLE := Rect2(-13, -87, 26, 18)
-const COLOR_MARK := Color("#f2c14e")
+const COLOR_MARK := T.STAR_GOLD
 
 var npc: NpcData
 var _bubble := false

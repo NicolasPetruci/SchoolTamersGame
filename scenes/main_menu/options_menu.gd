@@ -1,6 +1,8 @@
 extends Control
 
 ## Tela de opcoes bem simples de proposito (nao e' o foco do pedido) — so'
+const T := preload("res://resources/ui/ui_tokens.gd")
+const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 ## volume master e tela cheia, sem persistir a escolha entre sessoes ainda.
 var _master_bus_index: int = AudioServer.get_bus_index("Master")
 
@@ -11,18 +13,19 @@ func _ready() -> void:
 
 func _build_ui() -> void:
 	var background := ColorRect.new()
-	background.color = Color(0.08, 0.1, 0.14, 1.0)
+	background.color = T.NIGHT_900
 	background.anchor_right = 1.0
 	background.anchor_bottom = 1.0
 	add_child(background)
 
 	var panel := VBoxContainer.new()
-	panel.position = Vector2(60, 60)
+	panel.position = Vector2(48, 40)
 	panel.custom_minimum_size = Vector2(320, 0)
 	add_child(panel)
 
 	var title := Label.new()
 	title.text = tr("MENU.OPTIONS")
+	title.theme_type_variation = UiTheme.LABEL_TITLE
 	panel.add_child(title)
 	panel.add_child(Label.new())
 

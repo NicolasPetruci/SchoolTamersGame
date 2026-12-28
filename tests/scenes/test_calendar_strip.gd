@@ -352,7 +352,7 @@ func test_seventh_quota_dot_is_drawn_inside_panel_width() -> void:
 	var last := CalendarStrip.QUOTA_DOTS - 1
 	assert_int(CalendarStrip.QUOTA_DOTS).is_equal(7)
 	var center := CalendarStrip.quota_dot_center(last)
-	assert_float(center.x).is_equal(10.0 + last * 22.0)
+	assert_float(center.x).is_equal(6.0 + last * 12.0)
 	var right_edge := strip.quota_dots().position.x + center.x + CalendarStrip.QUOTA_DOT_RADIUS
 	assert_float(right_edge).is_less_equal(CalendarStrip.PANEL_SIZE.x)
 	var bottom_edge := strip.quota_dots().position.y + center.y + CalendarStrip.QUOTA_DOT_RADIUS

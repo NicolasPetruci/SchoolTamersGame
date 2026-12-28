@@ -13,6 +13,8 @@ extends CanvasLayer
 
 enum Step { LIST, INCUBATOR, HATCHING, NAME, ADORNMENT }
 
+const T := preload("res://resources/ui/ui_tokens.gd")
+const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const WarningServiceScript := preload("res://systems/calendar/warning_service.gd")
 
 ## Camada das telas do mapa (tabela do project-context: Caderno 12).
@@ -22,11 +24,11 @@ const BANNER_LAYER := 28
 const BANNER_SECONDS := 1.2
 const CRACK_STEPS := 3
 const CRACK_SECONDS := 0.35
-const COLOR_BACKGROUND := Color("#141a2e")
-const COLOR_TEXT := Color("#f2ecdd")
-const COLOR_MUTED := Color("#9aa3bf")
-const COLOR_FOCUS := Color("#f2c14e")
-const WIDTH_FRACTION := 0.6
+const COLOR_BACKGROUND := T.NIGHT_900
+const COLOR_TEXT := T.TEXT_LIGHT
+const COLOR_MUTED := T.MUTED
+const COLOR_FOCUS := T.STAR_GOLD
+const WIDTH_FRACTION := 0.75
 const MOVEMENT_BLOCKER_GROUP := &"blocks_player_movement"
 
 ## false no teste: o nascimento pula a animação (rachadura e espera do banner).
@@ -79,7 +81,7 @@ class EggArt extends Control:
 		for i in 32:
 			var a := TAU * i / 32.0
 			points.append(c + Vector2(cos(a) * 26.0, sin(a) * 34.0 - (6.0 if sin(a) < 0 else 0.0)))
-		draw_colored_polygon(points, Color("#efe4c8"))
+		draw_colored_polygon(points, T.PAPER)
 		var lines := [
 			[Vector2(-14, -6), Vector2(-4, 2), Vector2(4, -6)],
 			[Vector2(4, -6), Vector2(12, 4), Vector2(20, -2)],
@@ -89,7 +91,7 @@ class EggArt extends Control:
 			var line := PackedVector2Array()
 			for p in lines[i]:
 				line.append(c + p)
-			draw_polyline(line, Color("#2b2233"), 2.0)
+			draw_polyline(line, T.INK, 2.0)
 
 
 func _ready() -> void:
@@ -454,7 +456,7 @@ func _build_list() -> void:
 
 
 func _build_incubators() -> void:
-	_rows_box.add_child(_label(tr("INCUBATOR.CHOOSE").format({"species": _species_name(_egg.species_id)}), 14))
+	_rows_box.add_child(_label(tr("INCUBATOR.CHOOSE").format({"species": _species_name(_egg.species_id)})))
 	for type in CreatureType.Type.values():
 		var row := _button(_incubator_text(type), func() -> void: choose_incubator(type))
 		_rows_box.add_child(row)
@@ -462,7 +464,7 @@ func _build_incubators() -> void:
 
 ## Adornos que servem no ovo (nome, quantidade e efeito curto) e "Sem adorno".
 func _build_adornments() -> void:
-	_rows_box.add_child(_label(tr("INCUBATOR.ADORN_CHOOSE").format({"species": _species_name(_egg.species_id)}), 14))
+	_rows_box.add_child(_label(tr("INCUBATOR.ADORN_CHOOSE").format({"species": _species_name(_egg.species_id)})))
 	for adornment in _usable():
 		var text := tr("INCUBATOR.ADORN_ROW").format({
 			"name": adornment.item_name,
@@ -604,7 +606,7 @@ func _viewport_width() -> float:
 func _build_ui() -> void:
 	_built = true
 	var shade := ColorRect.new()
-	shade.color = Color(0, 0, 0, 0.5)
+	shade.color = T.scrim(0.5)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
 
@@ -612,34 +614,28 @@ func _build_ui() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	_panel = PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = COLOR_BACKGROUND
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(16)
-	_panel.add_theme_stylebox_override("panel", style)
+	_panel.theme_type_variation = UiTheme.PANEL_SCREEN
 	center.add_child(_panel)
 
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 8)
 	_panel.add_child(column)
-	_title = _label("", 20)
-	_title.add_theme_color_override("font_color", COLOR_FOCUS)
+	_title = _label("", UiTheme.LABEL_TITLE)
+	_title.theme_type_variation = UiTheme.LABEL_ACCENT
 	column.add_child(_title)
 	_egg_art = EggArt.new()
-	_egg_art.custom_minimum_size = Vector2(80, 90)
+	_egg_art.custom_minimum_size = Vector2(64, 76)
 	_egg_art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(_egg_art)
 	_rows_box = VBoxContainer.new()
-	_rows_box.add_theme_constant_override("separation", 4)
 	column.add_child(_rows_box)
 
 	_name_box = VBoxContainer.new()
 	column.add_child(_name_box)
-	_name_box.add_child(_label(tr("INCUBATOR.NAME_LABEL"), 14))
+	_name_box.add_child(_label(tr("INCUBATOR.NAME_LABEL")))
 	_name_edit = LineEdit.new()
 	_name_edit.max_length = StarterEggs.MAX_NAME_LENGTH
 	_name_edit.placeholder_text = tr("INCUBATOR.NAME_PLACEHOLDER")
-	_name_edit.custom_minimum_size = Vector2(240, 32)
+	_name_edit.custom_minimum_size = Vector2(240, 20)
 	_name_edit.mouse_entered.connect(_name_edit.grab_focus)
 	_name_edit.text_changed.connect(func(text: String) -> void:
 		creature_name = text
@@ -648,12 +644,11 @@ func _build_ui() -> void:
 	_name_edit.gui_input.connect(_on_name_gui_input)
 	_name_box.add_child(_name_edit)
 
-	_message = _label("", 12)
-	_message.add_theme_color_override("font_color", COLOR_MUTED)
+	_message = _label("")
+	_message.theme_type_variation = UiTheme.LABEL_MUTED
 	column.add_child(_message)
 
 	var nav := HBoxContainer.new()
-	nav.add_theme_constant_override("separation", 12)
 	column.add_child(nav)
 	_remove = _button(tr("INCUBATOR.REMOVE"), remove_from_incubator)
 	nav.add_child(_remove)
@@ -672,16 +667,15 @@ func _build_ui() -> void:
 	banner_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	banner_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_banner.add_child(banner_center)
-	_banner_label = _label(tr("INCUBATOR.BANNER"), 40)
-	_banner_label.add_theme_color_override("font_color", COLOR_FOCUS)
+	_banner_label = _label(tr("INCUBATOR.BANNER"), UiTheme.LABEL_TITLE)
+	_banner_label.theme_type_variation = UiTheme.LABEL_ACCENT
 	banner_center.add_child(_banner_label)
 
 
-func _label(text: String, size: int) -> Label:
+func _label(text: String, variation: StringName = &"") -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_size_override("font_size", size)
-	label.add_theme_color_override("font_color", COLOR_TEXT)
+	label.theme_type_variation = variation
 	return label
 
 
@@ -689,10 +683,8 @@ func _button(text: String, callback: Callable) -> Button:
 	var btn := Button.new()
 	btn.text = text
 	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	btn.custom_minimum_size = Vector2(120, 30)
+	btn.custom_minimum_size = Vector2(120, 20)
 	btn.focus_mode = Control.FOCUS_ALL
-	btn.add_theme_color_override("font_focus_color", COLOR_FOCUS)
-	btn.add_theme_color_override("font_hover_color", COLOR_FOCUS)
 	## Mouse = foco, mas sem tirar o foco do campo do nome (revisão da 3.1).
 	btn.mouse_entered.connect(func() -> void:
 		if not btn.is_visible_in_tree() or btn.focus_mode == Control.FOCUS_NONE:

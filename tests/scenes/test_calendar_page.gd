@@ -319,9 +319,12 @@ func test_the_closing_week_fits_the_notebook_pages_at_both_sizes() -> void:
 			for label_name: String in ["Quota", "Warnings", "Detention", "Region"]:
 				var label: Label = page.find_child(label_name, true, false)
 				assert_bool(label.visible).override_failure_message(where + " " + label_name).is_true()
-				var width := label.get_theme_default_font().get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
-						label.get_theme_font_size("font_size")).x
-				assert_float(width).override_failure_message(where + " " + label_name).is_less_equal(label.size.x)
+				## Com a fonte pixel (9.1) a linha comprida quebra: tem de caber a altura toda.
+				var font_size := label.get_theme_font_size("font_size")
+				var height := label.get_theme_default_font().get_multiline_string_size(label.text,
+						HORIZONTAL_ALIGNMENT_LEFT, label.size.x, font_size).y
+				assert_float(height).override_failure_message(where + " " + label_name).is_less_equal(label.size.y)
+				assert_float(label.position.y + label.size.y).override_failure_message(where + " " + label_name).is_less_equal(rects[0].size.y)
 			var shown := page.find_child("Right", true, false).get_children().filter(
 					func(n: Node) -> bool: return not n.is_queued_for_deletion() and n.visible)
 			assert_int(shown.size()).override_failure_message(where).is_equal(page.right_rows().size())

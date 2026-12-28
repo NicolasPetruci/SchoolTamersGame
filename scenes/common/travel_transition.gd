@@ -20,8 +20,9 @@ const MOVEMENT_BLOCKER_GROUP := &"blocks_player_movement"
 ## Grupo para quem chega na cena nova esperar a transição acabar.
 const GROUP := &"travel_transition"
 ## Cores da DESIGN.md: papel do caderno e tinta.
-const COLOR_PAPER := Color("#f2ecdd")  ## text-light
-const COLOR_INK := Color("#141a2e")    ## night-900
+const T := preload("res://resources/ui/ui_tokens.gd")
+const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
+const PAPER_THEME := preload(UiTheme.PAPER_PATH)
 
 var _root: Control
 var _background: ColorRect
@@ -90,11 +91,12 @@ func _build_ui(content: String) -> void:
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.modulate.a = 0.0
+	_root.theme = PAPER_THEME
 	add_child(_root)
 
 	## Nada clica por baixo durante a troca.
 	_background = ColorRect.new()
-	_background.color = COLOR_PAPER
+	_background.color = T.PAPER
 	_background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_background.mouse_filter = Control.MOUSE_FILTER_STOP
 	_root.add_child(_background)
@@ -109,6 +111,5 @@ func _build_ui(content: String) -> void:
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_label.focus_mode = Control.FOCUS_NONE
-	_label.add_theme_font_size_override("font_size", 28)
-	_label.add_theme_color_override("font_color", COLOR_INK)
+	_label.theme_type_variation = UiTheme.LABEL_TITLE
 	center.add_child(_label)

@@ -11,15 +11,17 @@ extends CanvasLayer
 ## A criatura que volta, já confirmada.
 signal chosen(creature: CreatureData)
 
+const T := preload("res://resources/ui/ui_tokens.gd")
+const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 ## Telas do mapa: acima da bolsa (10), abaixo do diálogo (15).
 const LAYER := 12
 ## O avatar não anda enquanto a tela está aberta (player.gd).
 const MOVEMENT_BLOCKER_GROUP := &"blocks_player_movement"
 ## Cores da DESIGN.md.
-const COLOR_BACKGROUND := Color("#141a2e")  ## night-900
-const COLOR_TEXT := Color("#f2ecdd")        ## text-light
-const COLOR_FOCUS := Color("#f2c14e")       ## star-gold
-const BACKDROP_COLOR := Color(0, 0, 0, 0.6)
+const COLOR_BACKGROUND := T.NIGHT_900  ## night-900
+const COLOR_TEXT := T.TEXT_LIGHT        ## text-light
+const COLOR_FOCUS := T.STAR_GOLD       ## star-gold
+const BACKDROP_COLOR := Color(T.NIGHT_900, 0.6)
 ## Largura do painel (px): o texto longo quebra em vez de alargar. Recalculada a
 ## cada passo, pela mais larga das linhas.
 const MAX_WIDTH := 520.0
@@ -27,7 +29,7 @@ const MIN_WIDTH := 280.0
 ## Folga do botão (borda interna) na conta da largura.
 const BUTTON_PADDING := 40.0
 ## Respiro do painel até a borda da janela, para decidir se precisa rolar.
-const SCREEN_MARGIN := 40.0
+const SCREEN_MARGIN := 24.0
 
 enum Step { LIST, CONFIRM }
 
@@ -310,20 +312,15 @@ func _make_button(text: String) -> Button:
 	button.text = text
 	button.focus_mode = Control.FOCUS_ALL
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var focus_style := StyleBoxFlat.new()
-	focus_style.draw_center = false
-	focus_style.border_color = COLOR_FOCUS
-	focus_style.set_border_width_all(2)
-	button.add_theme_stylebox_override("focus", focus_style)
 	## Mouse sobre o item equivale ao foco (EXPERIENCE.md).
 	button.mouse_entered.connect(button.grab_focus)
 	return button
 
 
-func _make_label(color: Color) -> Label:
+func _make_label(variation: StringName) -> Label:
 	var label := Label.new()
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.add_theme_color_override("font_color", color)
+	label.theme_type_variation = variation
 	return label
 
 
@@ -341,13 +338,7 @@ func _build_ui() -> void:
 	add_child(center)
 
 	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = COLOR_BACKGROUND
-	style.border_color = COLOR_FOCUS
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(2)
-	style.set_content_margin_all(12)
-	panel.add_theme_stylebox_override("panel", style)
+	panel.theme_type_variation = UiTheme.PANEL_SCREEN
 	center.add_child(panel)
 
 	_scroll = ScrollContainer.new()
@@ -356,23 +347,20 @@ func _build_ui() -> void:
 	panel.add_child(_scroll)
 
 	_column = VBoxContainer.new()
-	_column.add_theme_constant_override("separation", 8)
 	_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_column.minimum_size_changed.connect(_on_column_minimum_size_changed)
 	_scroll.add_child(_column)
 
-	_title = _make_label(COLOR_TEXT)
+	_title = _make_label(&"")
 	_column.add_child(_title)
 
 	_list_box = VBoxContainer.new()
-	_list_box.add_theme_constant_override("separation", 4)
 	_column.add_child(_list_box)
 
 	_confirm_box = VBoxContainer.new()
-	_confirm_box.add_theme_constant_override("separation", 8)
 	_confirm_box.visible = false
 	_column.add_child(_confirm_box)
-	_confirm_label = _make_label(COLOR_TEXT)
+	_confirm_label = _make_label(&"")
 	_confirm_box.add_child(_confirm_label)
 	_back = _make_button("")
 	_back.name = "Back"

@@ -117,9 +117,9 @@ development_status:
   8-6-ligas-e-pontuacao: done
   8-7-desconexao: done
   epic-8-retrospective: optional
-  epic-9: backlog
-  9-1-renderer-e-tema-de-ui: backlog
-  9-2-pipeline-de-pixel-art: backlog
+  epic-9: in-progress
+  9-1-renderer-e-tema-de-ui: done
+  9-2-pipeline-de-pixel-art: in-progress
   9-3-tilesets-da-escola-e-do-litoral: backlog
   9-4-criaturas-e-alunos-em-pixel-art: backlog
   9-5-hud-de-combate-final: backlog

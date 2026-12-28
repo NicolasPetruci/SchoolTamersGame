@@ -8,6 +8,7 @@ extends Control
 ## `handle_back()`. A regra é do EquipmentService; aqui só se lê e se chama.
 ## O cursor fica em `GameState.notebook_cursors` (fora do save).
 
+const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const PageStyle := preload("res://scenes/notebook/page_style.gd")
 const CreatureSheet := preload("res://scenes/bag_ui/creature_sheet.gd")
 const EquipmentServiceScript := preload("res://systems/progression/equipment_service.gd")
@@ -18,7 +19,6 @@ var _button_factory := Callable()
 var _data: PlayerData
 var _left_rect := Rect2()
 var _right_rect := Rect2()
-var _font_size := PageStyle.MAX_FONT_SIZE
 ## O aluno (se houver) e depois o time, na ordem das linhas.
 var _holders: Array[Resource] = []
 ## O espaço cuja lista de peças está aberta; &"" = os espaços.
@@ -63,7 +63,6 @@ func refresh(data: PlayerData) -> void:
 func layout(left_rect: Rect2, right_rect: Rect2) -> void:
 	_left_rect = left_rect
 	_right_rect = right_rect
-	_font_size = PageStyle.font_for(right_rect)
 	_rebuild_all()
 
 
@@ -199,7 +198,7 @@ func _style_holders() -> void:
 	for i in _holder_rows.size():
 		var chosen := i == cursor()
 		_holder_rows[i].text = (PageStyle.ACTIVE_MARK if chosen else "") + _holder_name(_holders[i])
-		PageStyle.skin(_holder_rows[i], chosen, _font_size)
+		PageStyle.skin(_holder_rows[i], chosen)
 
 
 func _rebuild_right() -> void:
@@ -230,11 +229,9 @@ func _rebuild_right() -> void:
 
 
 func _build_sheet(current: Resource) -> void:
-	_right.add_child(PageStyle.label(_holder_name(current), PageStyle.COLOR_INK, _font_size))
+	_right.add_child(PageStyle.label(_holder_name(current)))
 	var grid := GridContainer.new()
 	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 0)
 	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_right.add_child(grid)
 	var attributes: CombatAttributes = current.get("attributes")
@@ -244,11 +241,11 @@ func _build_sheet(current: Resource) -> void:
 		var bonus := EquipmentServiceScript.bonus(equipment, attr)
 		var text := tr("CREATURES_PAGE.ATTRIBUTE_BONUS" if bonus > 0 else "CREATURES_PAGE.ATTRIBUTE").format({
 			"attribute": CreatureSheet.attribute_name(attr), "value": attributes.get_value(attr), "bonus": bonus})
-		var label := PageStyle.label(text, PageStyle.COLOR_INK, _font_size)
+		var label := PageStyle.label(text)
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(label)
 		_attribute_labels.append(label)
-	_right.add_child(PageStyle.label(tr("CREATURES_PAGE.SLOTS"), PageStyle.COLOR_INK_SOFT, _font_size))
+	_right.add_child(PageStyle.label(tr("CREATURES_PAGE.SLOTS"), UiTheme.LABEL_MUTED))
 	var slots := EquipmentServiceScript.slots_of(current)
 	for i in slots.size():
 		var slot := slots[i]
@@ -265,7 +262,7 @@ func _build_sheet(current: Resource) -> void:
 
 func _build_choice(current: Resource) -> void:
 	_right.add_child(PageStyle.label(tr("CREATURES_PAGE.CHOOSE").format({
-		"slot": _slot_name(current, _choice_slot), "name": _short_name(current)}), PageStyle.COLOR_INK, _font_size))
+		"slot": _slot_name(current, _choice_slot), "name": _short_name(current)})))
 	var pieces := EquipmentServiceScript.candidates(_data, current, _choice_slot)
 	for piece in pieces:
 		var row := _button(tr("CREATURES_PAGE.PIECE_ROW").format({"item": piece.item_name,
@@ -427,12 +424,12 @@ func _button(text: String, hover_focus: bool) -> Button:
 	var button := PageStyle.make_button(_button_factory, text, hover_focus)
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	PageStyle.skin(button, false, _font_size)
+	PageStyle.skin(button, false)
 	return button
 
 
 func _add_note(text: String) -> void:
-	_note = PageStyle.label(text, PageStyle.COLOR_INK_SOFT, _font_size)
+	_note = PageStyle.label(text, UiTheme.LABEL_MUTED)
 	_right.add_child(_note)
 
 
@@ -448,7 +445,6 @@ func _make_scroll(node_name: String) -> ScrollContainer:
 
 func _make_column(parent: ScrollContainer) -> VBoxContainer:
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 3)
 	column.mouse_filter = Control.MOUSE_FILTER_PASS
 	parent.add_child(column)
 	return column

@@ -30,17 +30,27 @@ StoryDirector="*res://systems/story/story_director.gd"
 SaveManager="*res://common/save_manager.gd"
 NetworkManager="*res://common/network_manager.gd"
 ControllerPause="*res://common/controller_pause.gd"
+WindowSetup="*res://common/window_setup.gd"
 LitManager="*uid://brf2hvdtyyw3q"
 DialogueManager="*res://addons/dialogue_manager/dialogue_manager.gd"
 
 [display]
 
+window/size/viewport_width=640
+window/size/viewport_height=360
+window/size/window_width_override=1280
+window/size/window_height_override=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+window/stretch/scale_mode="integer"
 
 [editor_plugins]
 
 enabled=PackedStringArray("res://addons/lit/plugin.cfg", "res://addons/gdUnit4/plugin.cfg", "res://addons/dialogue_manager/plugin.cfg")
+
+[gui]
+
+theme/custom="res://resources/ui/theme.tres"
 
 [input]
 
@@ -131,6 +141,7 @@ locale/fallback="pt_BR"
 
 [rendering]
 
+textures/canvas_textures/default_texture_filter=0
 rendering_device/driver.windows="d3d12"
 
 [shader_globals]

@@ -21,6 +21,8 @@ extends Control
 
 const RepertoireUI := preload("res://scenes/repertoire/repertoire_ui.gd")
 const CreatureSheet := preload("res://scenes/bag_ui/creature_sheet.gd")
+const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
+const T := preload("res://resources/ui/ui_tokens.gd")
 const PageStyle := preload("res://scenes/notebook/page_style.gd")
 const EquipmentScript := preload("res://resources/equipment/equipment_data.gd")
 const ScrollScript := preload("res://resources/knowledge_scroll/knowledge_scroll_data.gd")
@@ -29,10 +31,7 @@ const ScrollTeachUi := preload("res://scenes/notebook/scroll_teach_ui.gd")
 enum Pocket { CREATURES, HEALING, GENERAL, KEY }
 
 const POCKET_COUNT := 4
-const COLOR_INK := PageStyle.COLOR_INK
-const COLOR_INK_SOFT := PageStyle.COLOR_INK_SOFT
 const ACTIVE_MARK := PageStyle.ACTIVE_MARK
-const MAX_FONT_SIZE := PageStyle.MAX_FONT_SIZE
 const CURSOR_POCKET_KEY := "bag_pocket"
 const CURSOR_ROW_KEY := "bag_cursor_%d"
 
@@ -40,7 +39,6 @@ var _button_factory := Callable()
 var _data: PlayerData
 var _left_rect := Rect2()
 var _right_rect := Rect2()
-var _font_size := MAX_FONT_SIZE
 var _pocket := int(Pocket.CREATURES)
 var _choice_stack: ItemStackData
 var _selected_creature: CreatureData
@@ -80,7 +78,6 @@ func _init() -> void:
 	_left = VBoxContainer.new()
 	_left.name = "Left"
 	_left.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_left.add_theme_constant_override("separation", 4)
 	add_child(_left)
 	_right = Control.new()
 	_right.name = "Right"
@@ -94,13 +91,11 @@ func _init() -> void:
 	_right.add_child(_scroll)
 	_content = VBoxContainer.new()
 	_content.name = "Content"
-	_content.add_theme_constant_override("separation", 3)
 	_scroll.add_child(_content)
 	_result_label = Label.new()
 	_result_label.name = "Result"
 	_result_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_result_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_result_label.add_theme_color_override("font_color", COLOR_INK)
 	_right.add_child(_result_label)
 	_pocket = clampi(int(GameState.notebook_cursors.get(CURSOR_POCKET_KEY, 0)), 0, POCKET_COUNT - 1)
 
@@ -122,7 +117,6 @@ func refresh(data: PlayerData) -> void:
 func layout(left_rect: Rect2, right_rect: Rect2) -> void:
 	_left_rect = left_rect
 	_right_rect = right_rect
-	_font_size = PageStyle.font_for(right_rect)
 	_rebuild_all()
 
 
@@ -297,7 +291,7 @@ func right_content_rect() -> Rect2:
 
 func _row_height() -> float:
 	var font := get_theme_default_font()
-	return ceilf(font.get_height(_font_size)) + 8.0
+	return ceilf(font.get_height(T.FONT_BODY)) + 8.0
 
 
 ## Refaz esquerda e direita, guardando o foco para devolver no mesmo lugar.
@@ -427,7 +421,6 @@ func _rebuild_right() -> void:
 	else:
 		_build_items(_pocket_stacks(_pocket))
 	_result_label.text = _result
-	_result_label.add_theme_font_size_override("font_size", _font_size)
 	_result_label.visible = not _result.is_empty()
 	var result_h := 0.0
 	if _result_label.visible:
@@ -445,10 +438,10 @@ func _rebuild_right() -> void:
 
 func _build_creatures(inventory: InventoryData) -> void:
 	var header := _label(tr("BAG_PAGE.TEAM").format({
-		"n": inventory.tamed_creatures.size(), "max": InventoryData.MAX_TAMED_CREATURES}), COLOR_INK_SOFT)
+		"n": inventory.tamed_creatures.size(), "max": InventoryData.MAX_TAMED_CREATURES}), UiTheme.LABEL_MUTED)
 	_content.add_child(header)
 	if inventory.tamed_creatures.is_empty():
-		_empty_label = _label(tr("BAG_PAGE.NO_TEAM"), COLOR_INK)
+		_empty_label = _label(tr("BAG_PAGE.NO_TEAM"))
 		_content.add_child(_empty_label)
 		return
 	for creature in inventory.tamed_creatures:
@@ -464,27 +457,20 @@ func _build_creatures(inventory: InventoryData) -> void:
 		_right_buttons.append(row)
 	_row_count = _right_buttons.size()
 	if _selected_creature != null and inventory.tamed_creatures.has(_selected_creature):
-		var style := _sheet_style()
 		_sheet_box = VBoxContainer.new()
-		_sheet_box.add_theme_constant_override("separation", 2)
 		_content.add_child(_sheet_box)
-		CreatureSheet.build_detail(_sheet_box, _selected_creature, null, style)
+		CreatureSheet.build_detail(_sheet_box, _selected_creature, null, true)
 		_points_box = VBoxContainer.new()
-		_points_box.add_theme_constant_override("separation", 2)
 		_content.add_child(_points_box)
 		var factory := func(text: String) -> Button: return _row_button(text)
-		_point_buttons = CreatureSheet.build_points(_points_box, _selected_creature, _on_point_chosen, style, factory)
+		_point_buttons = CreatureSheet.build_points(_points_box, _selected_creature, _on_point_chosen, true, factory)
 		for button in _point_buttons:
 			_right_buttons.append(button)
 
 
-func _sheet_style() -> Dictionary:
-	return {"ink": COLOR_INK, "body_size": _font_size, "delta": _font_size - 14}
-
-
 func _build_items(stacks: Array[ItemStackData]) -> void:
 	if stacks.is_empty():
-		_empty_label = _label(tr("BAG_PAGE.EMPTY"), COLOR_INK)
+		_empty_label = _label(tr("BAG_PAGE.EMPTY"))
 		_content.add_child(_empty_label)
 		return
 	for stack in stacks:
@@ -495,7 +481,7 @@ func _build_items(stacks: Array[ItemStackData]) -> void:
 		_right_buttons.append(row)
 	_row_count = _right_buttons.size()
 	if not _info.is_empty():
-		_info_label = _label(_info, COLOR_INK_SOFT)
+		_info_label = _label(_info, UiTheme.LABEL_MUTED)
 		_content.add_child(_info_label)
 
 
@@ -503,9 +489,9 @@ func _build_items(stacks: Array[ItemStackData]) -> void:
 ## motivo no texto; o "Voltar" sempre existe, para o foco nunca ficar sem destino.
 func _build_choice(inventory: InventoryData) -> void:
 	var item := _choice_stack.item
-	_content.add_child(_label(tr("BAG_PAGE.CHOOSE").format({"item": item.item_name}), COLOR_INK))
+	_content.add_child(_label(tr("BAG_PAGE.CHOOSE").format({"item": item.item_name})))
 	if not item.description.is_empty():
-		_content.add_child(_label(item.description, COLOR_INK_SOFT))
+		_content.add_child(_label(item.description, UiTheme.LABEL_MUTED))
 	var target := ItemUse.target_of(item)
 	var row_key: String = ["BAG_PAGE.LIFE_ROW", "BAG_PAGE.VIGOR_ROW", "BAG_PAGE.ENERGY_ROW"][target]
 	var full_key: String = ["BAG_PAGE.FULL", "BAG_PAGE.FULL_VIGOR", "BAG_PAGE.FULL_ENERGY"][target]
@@ -538,12 +524,12 @@ func _build_choice(inventory: InventoryData) -> void:
 ## "Voltar" sempre existe, para o foco nunca ficar sem destino.
 func _build_map() -> void:
 	var item := _map_stack.item
-	_content.add_child(_label(item.item_name, COLOR_INK))
+	_content.add_child(_label(item.item_name))
 	if not item.description.is_empty():
-		_content.add_child(_label(item.description, COLOR_INK_SOFT))
+		_content.add_child(_label(item.description, UiTheme.LABEL_MUTED))
 	var data := _data if _data != null else GameState.player
 	if AreaMap.is_revealed(data, AreaMap.area_of(item)):
-		_content.add_child(_label(tr("BAG_PAGE.MAP_USED"), COLOR_INK))
+		_content.add_child(_label(tr("BAG_PAGE.MAP_USED")))
 	else:
 		_use_map_button = _row_button(tr("BAG_PAGE.USE_MAP"))
 		_use_map_button.pressed.connect(_on_use_map_pressed)
@@ -744,8 +730,8 @@ func _remember_row(index: int) -> void:
 
 func _make_button(text: String, hover_focus: bool) -> Button:
 	var button := PageStyle.make_button(_button_factory, text, hover_focus)
-	button.clip_text = true
-	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	## Nome comprido quebra a linha em vez de ser cortado.
+	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button.custom_minimum_size.y = _row_height()
 	_skin(button, false)
 	return button
@@ -759,11 +745,11 @@ func _row_button(text: String) -> Button:
 
 
 func _skin(button: Button, active: bool) -> void:
-	PageStyle.skin(button, active, _font_size)
+	PageStyle.skin(button, active)
 
 
-func _label(text: String, color: Color) -> Label:
-	return PageStyle.label(text, color, _font_size)
+func _label(text: String, variation: StringName = &"") -> Label:
+	return PageStyle.label(text, variation)
 
 
 func _collect_text(node: Node, parts: Array[String]) -> void:

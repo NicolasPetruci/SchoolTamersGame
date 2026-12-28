@@ -13,6 +13,8 @@ extends Control
 
 enum Step { NAME, RACE, CLASS, ATTRIBUTES, AMBITION, CONFIRM }
 
+const T := preload("res://resources/ui/ui_tokens.gd")
+const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const STEP_TITLES := ["CREATION.STEP_NAME", "CREATION.STEP_RACE", "CREATION.STEP_CLASS", "CREATION.STEP_ATTRIBUTES", "CREATION.STEP_AMBITION", "CREATION.STEP_CONFIRM"]
 const MAX_NAME_LENGTH := 16
 ## Cores dos presets de aparência (compartilhadas com o painel do combate).
@@ -22,9 +24,9 @@ const EggChoiceScene := preload("res://scenes/egg_choice/egg_choice.tscn")
 const AMBITION_KEYS := ["AMBITION.MAIOR_DOMADOR", "AMBITION.MILITAR", "AMBITION.ESTUDANTE_COMUM"]
 const ATTR_KEYS := ["ATTR.COMBATE", "ATTR.MAGIA", "ATTR.CONHECIMENTO", "ATTR.PERICIA", "ATTR.RESISTENCIA", "ATTR.CARISMA", "ATTR.FORTUNA", "ATTR.SENTIDOS"]
 ## Cores da DESIGN.md: night-900 (fundo), text-light (texto), star-gold (foco).
-const COLOR_BG := Color("#141a2e")
-const COLOR_TEXT := Color("#f2ecdd")
-const COLOR_FOCUS := Color("#f2c14e")
+const COLOR_BG := T.NIGHT_900
+const COLOR_TEXT := T.TEXT_LIGHT
+const COLOR_FOCUS := T.STAR_GOLD
 const NONE := -1
 ## Id do item "nenhum" no seletor de atributo. Não pode ser −1: o
 ## OptionButton troca o id −1 pelo índice do item, que colide com Combate (0).
@@ -319,32 +321,29 @@ func _build_ui() -> void:
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 24)
+		margin.add_theme_constant_override("margin_" + side, T.SAFE_MARGIN)
 	add_child(margin)
 
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 10)
 	margin.add_child(column)
 
-	_counter = _label("", 12)
+	_counter = _label("")
 	column.add_child(_counter)
-	_title = _label("", 24)
-	_title.add_theme_color_override("font_color", COLOR_FOCUS)
+	_title = _label("", UiTheme.LABEL_TITLE)
 	column.add_child(_title)
 
 	_scroll = ScrollContainer.new()
+	_scroll.follow_focus = true
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(_scroll)
 	_body = VBoxContainer.new()
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_body.add_theme_constant_override("separation", 6)
 	_scroll.add_child(_body)
 
-	_error = _label("", 12)
+	_error = _label("")
 	column.add_child(_error)
 
 	var nav := HBoxContainer.new()
-	nav.add_theme_constant_override("separation", 12)
 	column.add_child(nav)
 	_back = _button("", go_back, "nav_back")
 	nav.add_child(_back)
@@ -406,7 +405,7 @@ func _rerender_from(key: String) -> void:
 
 
 func _render_name() -> Control:
-	_body.add_child(_label(tr("CREATION.NAME_LABEL"), 14))
+	_body.add_child(_label(tr("CREATION.NAME_LABEL")))
 	var edit := LineEdit.new()
 	edit.max_length = MAX_NAME_LENGTH
 	edit.placeholder_text = tr("CREATION.NAME_PLACEHOLDER")
@@ -418,7 +417,7 @@ func _render_name() -> Control:
 	edit.text_submitted.connect(func(_t: String) -> void: _on_next_pressed())
 	_body.add_child(edit)
 
-	_body.add_child(_label(tr("CREATION.APPEARANCE_LABEL"), 14))
+	_body.add_child(_label(tr("CREATION.APPEARANCE_LABEL")))
 	var row := HBoxContainer.new()
 	_body.add_child(row)
 	for i in StudentData.APPEARANCE_COUNT:
@@ -451,25 +450,25 @@ func _render_race() -> Control:
 
 	var race: RaceData = ContentDB.race(race_id) if race_id != &"" else null
 	if race != null:
-		_body.add_child(_label("%s: %s" % [tr("CREATION.RACE_PLUS"), _fixed_text(race.fixed_bonuses, "+")], 14))
+		_body.add_child(_label("%s: %s" % [tr("CREATION.RACE_PLUS"), _fixed_text(race.fixed_bonuses, "+")]))
 		if not race.fixed_penalties.is_empty():
-			_body.add_child(_label("%s: %s" % [tr("CREATION.RACE_MINUS"), _fixed_text(race.fixed_penalties, "−")], 14))
+			_body.add_child(_label("%s: %s" % [tr("CREATION.RACE_MINUS"), _fixed_text(race.fixed_penalties, "−")]))
 		if race.choice_plus_count > 0:
-			_body.add_child(_label(tr("CREATION.CHOOSE_PLUS").format({"n": race.choice_plus_count}), 12))
+			_body.add_child(_label(tr("CREATION.CHOOSE_PLUS").format({"n": race.choice_plus_count})))
 			for slot in plus_choices.size():
 				var key := "plus_%d" % slot
 				_body.add_child(_attribute_picker(plus_choices[slot], key, func(attr: int) -> void:
 					set_plus_choice(slot, attr)
 					_rerender_from(key)))
 		if race.choice_minus_count > 0:
-			_body.add_child(_label(tr("CREATION.CHOOSE_MINUS").format({"n": race.choice_minus_count}), 12))
+			_body.add_child(_label(tr("CREATION.CHOOSE_MINUS").format({"n": race.choice_minus_count})))
 			for slot in minus_choices.size():
 				var key := "minus_%d" % slot
 				_body.add_child(_attribute_picker(minus_choices[slot], key, func(attr: int) -> void:
 					set_minus_choice(slot, attr)
 					_rerender_from(key)))
 
-	_body.add_child(_label(tr("CREATION.PREVIEW"), 14))
+	_body.add_child(_label(tr("CREATION.PREVIEW")))
 	_body.add_child(_attribute_grid())
 	return default_focus
 
@@ -487,18 +486,27 @@ func _render_class() -> Control:
 		_body.add_child(btn)
 		if default_focus == null or id == class_id:
 			default_focus = btn
-		_body.add_child(_label("  %s: %s (%s, %s)" % [tr("CREATION.SKILL_START"), tr(data.skill_name_key), tr(data.skill_kind_key), _cost_text(data)], 12))
-		var effect := _label("  " + tr(data.skill_effect_key), 12)
+		_body.add_child(_label("  %s: %s (%s, %s)" % [tr("CREATION.SKILL_START"), tr(data.skill_name_key), tr(data.skill_kind_key), _cost_text(data)]))
+		var effect := _label("  " + tr(data.skill_effect_key))
 		effect.autowrap_mode = TextServer.AUTOWRAP_WORD
 		_body.add_child(effect)
-	_body.add_child(_label(tr("CREATION.CLASS_FIXED"), 12))
+		## Só o botão ganha foco: a rolagem também tem de mostrar o que vem abaixo dele.
+		btn.focus_entered.connect(_reveal.bind(btn, effect))
+	_body.add_child(_label(tr("CREATION.CLASS_FIXED")))
 	return default_focus
+
+
+func _reveal(button: Control, below: Control) -> void:
+	await get_tree().process_frame
+	if is_instance_valid(button) and is_instance_valid(below) and button.has_focus():
+		_scroll.ensure_control_visible(below)
+		_scroll.ensure_control_visible(button)
 
 
 func _render_attributes() -> Control:
 	var die := BalanceConfig.current().student_attribute_die
-	_body.add_child(_label(tr("CREATION.ROLL_RESULT").format({"n": rolled_points, "die": die}), 14))
-	_body.add_child(_label(tr("CREATION.POINTS_LEFT").format({"n": points_left()}), 14))
+	_body.add_child(_label(tr("CREATION.ROLL_RESULT").format({"n": rolled_points, "die": die})))
+	_body.add_child(_label(tr("CREATION.POINTS_LEFT").format({"n": points_left()})))
 	var suggestion := _button(tr("CREATION.SUGGESTION"), func() -> void:
 		apply_suggestion()
 		_rerender_from("suggestion"), "suggestion")
@@ -509,8 +517,8 @@ func _render_attributes() -> Control:
 	var base := race_attributes()
 	for attr in CombatAttributes.AttributeType.values():
 		var given: int = distribution.get(attr, 0)
-		grid.add_child(_label("%s %+d" % [tr(ATTR_KEYS[attr]), base.get_value(attr) + given], 14))
-		grid.add_child(_label(tr("CREATION.POINTS_GIVEN").format({"n": given}), 12))
+		grid.add_child(_label("%s %+d" % [tr(ATTR_KEYS[attr]), base.get_value(attr) + given]))
+		grid.add_child(_label(tr("CREATION.POINTS_GIVEN").format({"n": given})))
 		var minus_key := "minus_point_%d" % attr
 		var minus := _button(tr("CREATION.POINT_MINUS"), func() -> void:
 			remove_point(attr)
@@ -544,14 +552,14 @@ func _render_ambition() -> Control:
 
 
 func _render_confirm() -> Control:
-	_body.add_child(_label(tr("CREATION.SUMMARY"), 14))
+	_body.add_child(_label(tr("CREATION.SUMMARY")))
 	var race: RaceData = ContentDB.race(race_id)
 	var data: StudentClassData = ContentDB.student_class(class_id)
-	_body.add_child(_label("%s · %s" % [student_name.strip_edges(), tr("CREATION.APPEARANCE_N").format({"n": appearance_index + 1})], 14))
+	_body.add_child(_label("%s · %s" % [student_name.strip_edges(), tr("CREATION.APPEARANCE_N").format({"n": appearance_index + 1})]))
 	if race != null and data != null and ambition != NONE:
-		_body.add_child(_label("%s · %s · %s" % [tr(race.name_key), tr(data.name_key), tr(AMBITION_KEYS[ambition])], 14))
-		_body.add_child(_label("%s: %s" % [tr("CREATION.SKILL_START"), tr(data.skill_name_key)], 12))
-		_body.add_child(_label("%s: %s %d · %s %d · %s %d" % [tr("CREATION.RESOURCES"), tr("RESOURCE.VIDA"), data.base_vida, tr("RESOURCE.VIGOR"), data.base_vigor, tr(data.energy_resource_key), data.base_energy], 12))
+		_body.add_child(_label("%s · %s · %s" % [tr(race.name_key), tr(data.name_key), tr(AMBITION_KEYS[ambition])]))
+		_body.add_child(_label("%s: %s" % [tr("CREATION.SKILL_START"), tr(data.skill_name_key)]))
+		_body.add_child(_label("%s: %s %d · %s %d · %s %d" % [tr("CREATION.RESOURCES"), tr("RESOURCE.VIDA"), data.base_vida, tr("RESOURCE.VIGOR"), data.base_vigor, tr(data.energy_resource_key), data.base_energy]))
 	_body.add_child(_attribute_grid())
 	return _next
 
@@ -561,7 +569,7 @@ func _attribute_grid() -> GridContainer:
 	grid.columns = 4
 	var values := preview_attributes()
 	for attr in CombatAttributes.AttributeType.values():
-		grid.add_child(_label("%s %+d" % [tr(ATTR_KEYS[attr]), values[attr]], 12))
+		grid.add_child(_label("%s %+d" % [tr(ATTR_KEYS[attr]), values[attr]]))
 	return grid
 
 
@@ -607,11 +615,10 @@ func _restore_scroll(value: int) -> void:
 	restore.call_deferred()
 
 
-func _label(text: String, size: int) -> Label:
+func _label(text: String, variation: StringName = &"") -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_size_override("font_size", size)
-	label.add_theme_color_override("font_color", COLOR_TEXT)
+	label.theme_type_variation = variation
 	return label
 
 
@@ -620,8 +627,6 @@ func _button(text: String, callback: Callable, key: String = "") -> Button:
 	btn.text = text
 	btn.custom_minimum_size = Vector2(120, 32)
 	btn.focus_mode = Control.FOCUS_ALL
-	btn.add_theme_color_override("font_focus_color", COLOR_FOCUS)
-	btn.add_theme_color_override("font_hover_color", COLOR_FOCUS)
 	if key != "":
 		btn.set_meta("focus_key", key)
 	## Mouse sobre o item = foco (EXPERIENCE.md).

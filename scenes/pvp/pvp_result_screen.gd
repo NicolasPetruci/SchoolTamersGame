@@ -7,16 +7,18 @@ extends "res://scenes/common/modal_screen.gd"
 ## O jogador pediu para voltar ao menu.
 signal leave_requested
 
+const T := preload("res://resources/ui/ui_tokens.gd")
+const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const BannerScript := preload("res://scenes/common/diagonal_banner.gd")
 ## Acima do combate (20) e do dado (23); abaixo dos banners (28).
 const LAYER := 26
 const ROLL_SECONDS := 0.9
 ## Faces por segundo enquanto o dado roda.
 const FACES_PER_SECOND := 18.0
-const COLOR_PANEL := Color("#141a2e")
-const COLOR_TEXT := Color("#f2ecdd")
-const COLOR_DIM := Color("#9aa0b4")
-const COLOR_LOSS := Color("#c9b8ff")
+const COLOR_PANEL := T.NIGHT_900
+const COLOR_TEXT := T.TEXT_LIGHT
+const COLOR_DIM := T.MUTED
+const COLOR_LOSS := T.CRIT_FAIL
 
 var animating := false
 ## O banner da promoção, depois que o dado para (some sozinho).
@@ -150,45 +152,29 @@ func _build_content() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = COLOR_PANEL
-	style.border_color = COLOR_FOCUS
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(4)
-	style.set_content_margin_all(10)
-	panel.add_theme_stylebox_override("panel", style)
+	panel.theme_type_variation = UiTheme.PANEL_SCREEN
 	center.add_child(panel)
 	var column := VBoxContainer.new()
-	column.custom_minimum_size = Vector2(520, 0)
-	column.add_theme_constant_override("separation", 3)
+	column.custom_minimum_size = Vector2(400, 0)
 	panel.add_child(column)
-	_title = _add_label(column, COLOR_FOCUS, 28)
-	_subtitle = _add_label(column, COLOR_TEXT)
+	_title = _add_label(column, UiTheme.LABEL_TITLE)
+	_subtitle = _add_label(column)
 	var die_row := HBoxContainer.new()
 	die_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	die_row.add_theme_constant_override("separation", 10)
 	column.add_child(die_row)
-	_die_name = _add_label(die_row, COLOR_DIM)
+	_die_name = _add_label(die_row, UiTheme.LABEL_MUTED)
 	_die_name.autowrap_mode = TextServer.AUTOWRAP_OFF
 	var box := PanelContainer.new()
-	var die_style := StyleBoxFlat.new()
-	die_style.bg_color = Color("#232c4a")
-	die_style.border_color = COLOR_TEXT
-	die_style.set_border_width_all(2)
-	die_style.set_corner_radius_all(8)
-	box.add_theme_stylebox_override("panel", die_style)
-	box.custom_minimum_size = Vector2(64, 48)
+	box.theme_type_variation = UiTheme.PANEL_SCREEN
+	box.custom_minimum_size = Vector2(48, 32)
 	die_row.add_child(box)
-	_die = _add_label(box, COLOR_TEXT, 28)
-	var mono := SystemFont.new()
-	mono.font_names = PackedStringArray(["Consolas", "Cascadia Mono", "Courier New", "DejaVu Sans Mono", "monospace"])
-	_die.add_theme_font_override("font", mono)
-	_math = _add_label(column, COLOR_TEXT)
-	_points = _add_label(column, COLOR_TEXT, 20)
-	_league = _add_label(column, COLOR_TEXT)
-	_next = _add_label(column, COLOR_TEXT)
-	_rival = _add_label(column, COLOR_DIM, 12)
-	_notice = _add_label(column, COLOR_FOCUS)
+	_die = _add_label(box, UiTheme.LABEL_DICE)
+	_math = _add_label(column)
+	_points = _add_label(column, UiTheme.LABEL_ACCENT)
+	_league = _add_label(column)
+	_next = _add_label(column)
+	_rival = _add_label(column, UiTheme.LABEL_HINT)
+	_notice = _add_label(column, UiTheme.LABEL_ACCENT)
 	_back_button = make_button(tr("PVP.BACK"))
 	_back_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_back_button.pressed.connect(_on_cancel)
@@ -196,14 +182,12 @@ func _build_content() -> void:
 	link_focus([_back_button] as Array[Control])
 
 
-func _add_label(parent: Node, color: Color, size: int = 0) -> Label:
+func _add_label(parent: Node, variation: StringName = &"") -> Label:
 	var label := Label.new()
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD
-	label.add_theme_color_override("font_color", color)
-	if size > 0:
-		label.add_theme_font_size_override("font_size", size)
+	label.theme_type_variation = variation
 	parent.add_child(label)
 	return label
 

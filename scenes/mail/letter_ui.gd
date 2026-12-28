@@ -4,25 +4,17 @@ extends "res://scenes/common/modal_screen.gd"
 ## A carta que espera resposta não fecha pelo cancelar (ele só volta um passo); a
 ## outra fecha guardando. `closed` só sai com a carta lida. Entra por preload.
 
+const T := preload("res://resources/ui/ui_tokens.gd")
+const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const LetterText := preload("res://scenes/mail/letter_text.gd")
 
 ## Telas do mapa: acima da bolsa (10), abaixo do diálogo (15).
 const LAYER := 12
-## Cores da DESIGN.md (as mesmas do Caderno).
-const COLOR_PAPER := Color("#efe4c8")
-const COLOR_PAPER_SHADE := Color("#d9caa3")
-const COLOR_INK := Color("#2b2118")
-const COLOR_INK_SOFT := Color("#5a4a3a")
-const MAX_WIDTH := 600.0
+const PAPER_THEME := preload(UiTheme.PAPER_PATH)
+const MAX_WIDTH := 480.0
 ## Respiro até a borda da janela e a borda interna do papel.
-const SCREEN_MARGIN := 8.0
-const PAPER_PADDING := 10.0
-const FONT_SIZE := 14
-const TITLE_FONT_SIZE := 18
-## Janela baixa (640x360): letra menor para a carta e o pedido caberem sem rolar.
-const SMALL_HEIGHT := 500.0
-const SMALL_FONT_SIZE := 12
-const SMALL_TITLE_FONT_SIZE := 15
+const SCREEN_MARGIN := float(T.SPACE_3)
+const PAPER_PADDING := float(T.SPACE_3)
 ## Quanto o direcional rola quando a tela só tem o "Guardar".
 const SCROLL_STEP := 40
 
@@ -33,7 +25,6 @@ var _step := Step.KEEP
 ## O pedido em andamento: índice em ParentsMail.options() (-1 = "nada") e o tipo.
 var _option := -1
 var _type := -1
-var _font_size := FONT_SIZE
 var _scroll: ScrollContainer
 var _column: VBoxContainer
 var _title: Label
@@ -102,12 +93,8 @@ func _build_content() -> void:
 	add_child(center)
 
 	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = COLOR_PAPER
-	style.border_color = COLOR_PAPER_SHADE
-	style.set_border_width_all(2)
-	style.set_content_margin_all(PAPER_PADDING)
-	panel.add_theme_stylebox_override("panel", style)
+	panel.theme = PAPER_THEME
+	panel.theme_type_variation = UiTheme.PANEL_PAPER
 	## O clique direito no papel cancela, como no fundo.
 	panel.gui_input.connect(_on_backdrop_gui_input)
 	center.add_child(panel)
@@ -119,18 +106,15 @@ func _build_content() -> void:
 	panel.add_child(_scroll)
 
 	_column = VBoxContainer.new()
-	_column.add_theme_constant_override("separation", 6)
 	_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_column.minimum_size_changed.connect(_fit_later)
 	_scroll.add_child(_column)
 
-	_title = _make_label(COLOR_INK, TITLE_FONT_SIZE)
-	_body = _make_label(COLOR_INK, FONT_SIZE)
-	_received = _make_label(COLOR_INK_SOFT, FONT_SIZE)
-	_prompt = _make_label(COLOR_INK, FONT_SIZE)
+	_title = _make_label(UiTheme.LABEL_TITLE)
+	_body = _make_label(&"")
+	_received = _make_label(UiTheme.LABEL_MUTED)
+	_prompt = _make_label(&"")
 	_grid = GridContainer.new()
-	_grid.add_theme_constant_override("h_separation", 6)
-	_grid.add_theme_constant_override("v_separation", 4)
 	_column.add_child(_grid)
 
 
@@ -143,11 +127,6 @@ func _on_opened() -> void:
 		width = minf(MAX_WIDTH, get_viewport().get_visible_rect().size.x - 2.0 * (SCREEN_MARGIN + PAPER_PADDING + 2.0))
 	_column.custom_minimum_size.x = width
 	_scroll.custom_minimum_size.x = width
-	var small := is_inside_tree() and get_viewport().get_visible_rect().size.y < SMALL_HEIGHT
-	_font_size = SMALL_FONT_SIZE if small else FONT_SIZE
-	_title.add_theme_font_size_override("font_size", SMALL_TITLE_FONT_SIZE if small else TITLE_FONT_SIZE)
-	for label in [_body, _received, _prompt]:
-		label.add_theme_font_size_override("font_size", _font_size)
 	_scroll.scroll_vertical = 0
 	if ParentsMail.awaits_answer(_letter):
 		_show_options(0)
@@ -298,7 +277,7 @@ func _clear_buttons(columns: int) -> void:
 func _add_button(text: String, on_pressed: Callable) -> void:
 	var button := make_button(text)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.add_theme_font_size_override("font_size", _font_size)
+	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button.pressed.connect(on_pressed)
 	_grid.add_child(button)
 	_buttons.append(button)
@@ -329,11 +308,10 @@ func _fit_height() -> void:
 		_scroll.custom_minimum_size.y = height
 
 
-func _make_label(color: Color, font_size: int) -> Label:
+func _make_label(variation: StringName) -> Label:
 	var label := Label.new()
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_color_override("font_color", color)
-	label.add_theme_font_size_override("font_size", font_size)
+	label.theme_type_variation = variation
 	_column.add_child(label)
 	return label
