@@ -258,6 +258,8 @@ var _awaiting_forced_swap: bool = false
 ## _show_main_action_menu), na barra escura centralizada no rodape do HUD.
 var main_action_menu: HFlowContainer
 const bag_ui_scene := preload("res://scenes/bag_ui/bag_ui.tscn")
+const ArtLibrary := preload("res://common/art_library.gd")
+const ArtSprite := preload("res://scenes/common/art_sprite.gd")
 
 ## --- PvP em rede (Story 8.3, ver CombatNetBridge) ---
 ## "local" (padrão) | "host" (autoritativo: rola e resolve, manda o resultado) |
@@ -1487,6 +1489,7 @@ func _diamond_points(hw: float, hh: float) -> PackedVector2Array:
 const MARKER_SIZE := 11.0
 ## A criatura alfa (Story 7.1) é desenhada maior, ainda numa célula só.
 const ALPHA_MARKER_SCALE := 1.45
+const ALPHA_ART_SCALE := 1.5
 ## Cores da ajudante (Story 5.4): dourado, longe do azul e do vermelho.
 const ALLY_CELL_COLOR := Color(1.0, 0.85, 0.35)
 const ALLY_MARKER_COLOR := Color(0.95, 0.68, 0.0)
@@ -2275,6 +2278,7 @@ func _refresh_grid_ui() -> void:
 				marker.color = marker.color.darkened(1.0 - vision_factor)
 				## A base escurece só pela metade: no escuro ela ainda muda a silhueta.
 				ally_base.color = ally_base.color.darkened((1.0 - vision_factor) * 0.5)
+		_refresh_unit_art(marker, occupant, vision_factor)
 
 	if current_unit != null:
 		turn_label.text = tr("COMBAT.HUD.TURN").format({"name": current_unit.creature.creature_name, "side": _side_name(current_unit)})
@@ -2289,6 +2293,32 @@ func _refresh_grid_ui() -> void:
 			_reserve_label.text += "\n" + tr(key).format({"name": state.side_state(1 - local_side).student.student_name})
 	_refresh_hp_bar()
 	_refresh_student_panel()
+
+## Troca o quadrado pelo sprite quando a espécie tem arte (Story 9.2). O
+## marcador continua com a forma e a cor de sempre, só sem se desenhar: o anel do
+## sprite usa a cor dele (time, ajudante, escuridão), e sem arte nada muda.
+func _refresh_unit_art(marker: Polygon2D, occupant: CombatUnit, vision_factor: float) -> void:
+	var art := marker.get_node_or_null("Art") as ArtSprite
+	var texture := ArtLibrary.of_creature(occupant.creature) if occupant != null and marker.visible else null
+	marker.self_modulate.a = 1.0 if texture == null else 0.0
+	if texture == null:
+		if art != null:
+			art.visible = false
+		return
+	if art == null:
+		art = ArtSprite.new()
+		art.name = "Art"
+		marker.add_child(art)
+	## O sprite passa do losango: por cima das células vizinhas.
+	marker.z_index = 1
+	## A alfa é maior, com escala inteira da arte (3x) para não torcer os pixels.
+	art.scale = Vector2.ONE
+	if occupant.creature.is_alpha:
+		art.scale = Vector2.ONE * (ALPHA_ART_SCALE / ALPHA_MARKER_SCALE)
+	## Os desenhos olham para a direita; o outro time olha para a esquerda.
+	art.show_art(texture, ArtLibrary.row_for_sex(occupant.creature.sex), occupant.team != local_side,
+			marker.color, clampf(vision_factor, 0.0, 1.0))
+
 
 ## Barra de vida (com numero exato ao lado — a barra sozinha so' daria a
 ## fracao) de _hud_tracked_unit, logo abaixo do turno. So' fica escondida se

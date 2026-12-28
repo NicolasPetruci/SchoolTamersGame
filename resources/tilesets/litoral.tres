@@ -1,0 +1,16 @@
+[gd_resource type="TileSet" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/art/tiles/litoral_areia.png" id="1_qei2c"]
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_gi1nn"]
+texture = ExtResource("1_qei2c")
+texture_region_size = Vector2i(32, 16)
+0:0/0 = 0
+1:0/0 = 0
+2:0/0 = 0
+
+[resource]
+tile_shape = 1
+tile_layout = 5
+tile_size = Vector2i(32, 16)
+sources/0 = SubResource("TileSetAtlasSource_gi1nn")

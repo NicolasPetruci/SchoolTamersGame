@@ -8,6 +8,9 @@ extends RefCounted
 
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
+const ArtLibrary := preload("res://common/art_library.gd")
+## Ampliação do retrato na ficha (16 px da arte).
+const PORTRAIT_SCALE := 3
 
 
 ## Texto traduzido dentro de função static (não há tr() sem nó).
@@ -45,6 +48,11 @@ static func _wrap(label: Label, wrap: bool) -> void:
 ## A ficha: nome, tipo, XP, estado (vida, vigor e energias), movimento, atributos, ataques,
 ## habilidade e passiva. `unit` só vem preenchida em combate, para os valores efetivos.
 static func build_detail(parent: VBoxContainer, creature: CreatureData, unit: CombatUnit, wrap: bool = false) -> void:
+	var portrait := ArtLibrary.portrait(ArtLibrary.creature_icon(creature, PORTRAIT_SCALE))
+	if portrait != null:
+		portrait.name = "Portrait"
+		parent.add_child(portrait)
+
 	var header := Label.new()
 	header.text = _t("SHEET.HEADER").format({"name": creature.creature_name, "species": creature.species,
 		"level": creature.level, "max": CreatureData.MAX_LEVEL})

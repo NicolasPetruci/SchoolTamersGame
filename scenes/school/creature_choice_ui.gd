@@ -13,6 +13,7 @@ signal chosen(creature: CreatureData)
 
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
+const ArtLibrary := preload("res://common/art_library.gd")
 ## Telas do mapa: acima da bolsa (10), abaixo do diálogo (15).
 const LAYER := 12
 ## O avatar não anda enquanto a tela está aberta (player.gd).
@@ -208,6 +209,7 @@ func _build_list() -> void:
 	for i in _creatures.size():
 		var button := _make_button(_creature_text(_creatures[i]))
 		button.name = "Creature%d" % i
+		button.icon = ArtLibrary.creature_icon(_creatures[i], 2)
 		button.pressed.connect(pick.bind(i))
 		_list_box.add_child(button)
 		_creature_buttons.append(button)

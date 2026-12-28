@@ -13,6 +13,7 @@ enum Step { CARDS, NAME }
 
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
+const ArtLibrary := preload("res://common/art_library.gd")
 const TravelArrivalScript := preload("res://systems/exploration/travel_arrival.gd")
 
 const CLASS_IDS: Array[StringName] = [&"mago", &"espadachim", &"curandeiro", &"defensor"]
@@ -251,6 +252,8 @@ func _build_card(species_id: StringName) -> Control:
 
 	var btn := _button(tr("EGG.SPECIES_" + String(species_id).to_upper()), func() -> void: select_egg(species_id))
 	btn.toggle_mode = true
+	## A criatura que vai nascer, quando a espécie já tem arte (Story 9.2).
+	btn.icon = ArtLibrary.icon(ArtLibrary.creature(species_id))
 	btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	btn.custom_minimum_size = Vector2(CARD_WIDTH - T.SPACE_5, 32)
 	box.add_child(btn)

@@ -2,6 +2,7 @@ extends CharacterBody2D
 
 const LitReceiver := preload("res://common/lit_receiver.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
+const ArtLibrary := preload("res://common/art_library.gd")
 ## Zoom dos mapas (escola e litoral), sobre a escala do mundo dos tokens. Fica só
 ## aqui: todo mapa usa a câmera do avatar.
 const CAMERA_ZOOM := 1.5
@@ -36,6 +37,8 @@ const TORCH_ITEM := &"tocha"
 
 var facing: Vector2 = Vector2(0, 1)
 var walk_time: float = 0.0
+## Relógio da animação do sprite (Story 9.2).
+var _art_time: float = 0.0
 
 ## Referencia direta pra' poder desligar a luz enquanto dura um combate (ver
 ## set_torch_enabled) — sem isso ela continuava acesa em cima do avatar
@@ -141,9 +144,14 @@ func _physics_process(delta: float) -> void:
 	position = IsoGrid.clamp_to_bounds(position)
 
 	z_index = int(position.y)
+	_art_time += delta
 	queue_redraw()
 
 func _draw() -> void:
+	var texture := ArtLibrary.student(data.student, ArtLibrary.WALK if velocity.length() > 0.0 else ArtLibrary.IDLE)
+	if texture != null:
+		_draw_art(texture)
+		return
 	var bob := sin(walk_time) * 2.0 if velocity.length() > 0.0 else 0.0
 
 	_draw_ellipse(Vector2(0, 4), Vector2(14, 6), Color(0, 0, 0, 0.35))
@@ -155,6 +163,16 @@ func _draw() -> void:
 
 	var nose_pos := body_center + facing * 10.0
 	draw_circle(nose_pos, 3.0, Color(1.0, 0.3, 0.3))
+
+## Sprite do aluno: de costas quando sobe a tela, espelhado quando vai para a
+## esquerda (Story 9.2).
+func _draw_art(texture: Texture2D) -> void:
+	var state := ArtLibrary.WALK if velocity.length() > 0.0 else ArtLibrary.IDLE
+	var offset := ArtLibrary.snap_offset(global_position)
+	_draw_ellipse(offset + Vector2(0, 4), Vector2(14, 6), Color(0, 0, 0, 0.35))
+	var row := ArtLibrary.ROW_BACK if facing.y < 0.0 else ArtLibrary.ROW_FRONT
+	ArtLibrary.draw(self, texture, ArtLibrary.frame_at(texture, _art_time, state), row, facing.x < 0.0, offset + Vector2(0, 6))
+
 
 func _draw_ellipse(center: Vector2, radii: Vector2, color: Color) -> void:
 	var points := PackedVector2Array()
