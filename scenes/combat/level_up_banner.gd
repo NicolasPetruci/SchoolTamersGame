@@ -11,9 +11,11 @@ extends CanvasLayer
 signal closed
 
 const LAYER := 28
-const COLOR_TITLE := Color(1.0, 0.85, 0.3)
-const COLOR_TEXT := Color(0.95, 0.95, 0.95)
-const COLOR_MUTED := Color(0.7, 0.7, 0.75)
+const LINES_WIDTH := 420
+const LINE_HEIGHT := 17
+const LINES_MAX_HEIGHT := 221
+const T := preload("res://resources/ui/ui_tokens.gd")
+const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 
 var _label: Label
 var _backdrop: ColorRect
@@ -41,7 +43,7 @@ func _init() -> void:
 func setup(events: Array) -> void:
 	var dim := ColorRect.new()
 	_backdrop = dim
-	dim.color = Color(0, 0, 0, 0.6)
+	dim.color = T.scrim(0.6)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	dim.gui_input.connect(_on_dim_gui_input)
@@ -50,13 +52,27 @@ func setup(events: Array) -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
+	## Painel próprio: o texto não se mistura ao HUD do combate atrás do véu.
+	var panel := PanelContainer.new()
+	panel.theme_type_variation = UiTheme.PANEL_SCREEN
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center.add_child(panel)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 10)
-	center.add_child(column)
-	column.add_child(_make_label(tr("COMBAT.LEVEL_UP_TITLE"), 36, COLOR_TITLE))
-	_label = _make_label("\n".join(lines(events)), 22, COLOR_TEXT)
-	column.add_child(_label)
-	column.add_child(_make_label(tr("COMBAT.BANNER_CONTINUE"), 16, COLOR_MUTED))
+	column.add_theme_constant_override("separation", T.SPACE_3)
+	panel.add_child(column)
+	column.add_child(_make_label(tr("COMBAT.LEVEL_UP_TITLE"), UiTheme.LABEL_TITLE))
+	_label = _make_label("\n".join(lines(events)), &"")
+	## Muitas subidas de uma vez rolam em vez de passar da tela.
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	var line_count := lines(events).size()
+	scroll.custom_minimum_size = Vector2(LINES_WIDTH, mini(line_count * LINE_HEIGHT, LINES_MAX_HEIGHT))
+	_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	scroll.add_child(_label)
+	column.add_child(scroll)
+	column.add_child(_make_label(tr("COMBAT.BANNER_CONTINUE"), UiTheme.LABEL_MUTED))
 	## Nenhum botão do combate fica com foco por baixo do banner.
 	if is_inside_tree():
 		get_viewport().gui_release_focus()
@@ -99,10 +115,9 @@ func _on_dim_gui_input(event: InputEvent) -> void:
 		close()
 
 
-func _make_label(content: String, size: int, color: Color) -> Label:
+func _make_label(content: String, variation: StringName) -> Label:
 	var label := Label.new()
 	label.text = content
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", size)
-	label.add_theme_color_override("font_color", color)
+	label.theme_type_variation = variation
 	return label

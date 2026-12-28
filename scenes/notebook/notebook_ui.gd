@@ -16,6 +16,8 @@ extends "res://scenes/common/modal_screen.gd"
 ## Story 6.3: a aba 4 hospeda as Amizades.
 ## Story 6.4: a aba 5 hospeda as Missões.
 
+const T := preload("res://resources/ui/ui_tokens.gd")
+const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 ## Telas do mapa: acima da bolsa (10), abaixo do diálogo (15).
 const LAYER := 12
 const TAB_COUNT := 8
@@ -33,12 +35,9 @@ const TAB_FRIENDS := 4
 const TAB_QUESTS := 5
 const TAB_LIBRARY := 6
 ## Cores da DESIGN.md.
-const COLOR_PAPER := Color("#efe4c8")        ## paper
-const COLOR_PAPER_SHADE := Color("#d9caa3")  ## paper-shade
-const COLOR_INK := Color("#2b2118")          ## ink
-const COLOR_INK_SOFT := Color("#5a4a3a")     ## ink-soft
-const COLOR_ACTIVE := Color("#f2c14e")       ## star-gold
-const COLOR_HINT := Color("#f2ecdd")         ## text-light
+const PAPER_THEME := preload(UiTheme.PAPER_PATH)
+const NIGHT_THEME := preload(UiTheme.NIGHT_PATH)
+const COLOR_PAPER_SHADE := T.PAPER_SHADE  ## paper-shade
 ## Marca da aba ativa: o texto também diz qual é, não só a cor.
 const ACTIVE_MARK := "▸ "
 ## Respiro da página até a borda da janela (DESIGN.md: safe-margin 16, menos no mínimo).
@@ -51,19 +50,13 @@ const PAGE_PADDING := 20.0
 const ACTIVE_EXTRA := 12.0
 const TAB_OVERLAP := 2.0
 const TAB_GAP := 4.0
-const TAB_H_PADDING := 8.0
-const TAB_FONT_SIZE := 14
-## Pisos para janelas pequenas: a aba encolhe (e a fonte junto) em vez de passar do livro.
+const TAB_H_PADDING := float(T.SPACE_3)
+## Piso para janelas pequenas: a aba encolhe em vez de passar do livro.
 const MIN_TAB_HEIGHT := 18.0
-const MAX_TAB_HEIGHT := 36.0
-const MIN_TAB_FONT_SIZE := 10
+const MAX_TAB_HEIGHT := 28.0
 ## Sombra dura da página de 1 px (DESIGN.md: "sombra de 1px dura", profundidade em pixel, nunca
 ## desfocada; os docs têm precedência sobre o mockup): um retângulo sólido deslocado atrás do livro.
 const SHADOW_OFFSET := 1.0
-const COLOR_SHADOW := Color(0, 0, 0, 0.5)
-const TITLE_FONT_SIZE := 20
-const BODY_FONT_SIZE := 16
-const SMALL_FONT_SIZE := 14
 
 var _tab_buttons: Array[Button] = []
 var _root: Control
@@ -75,13 +68,10 @@ var _empty: Label
 var _footer_left: Label
 var _footer_right: Label
 var _hint: Label
-var _style_active: StyleBoxFlat
-var _style_inactive: StyleBoxFlat
 var _viewport_size := Vector2.ZERO
 var _tab_width := 0.0
 var _tab_height := 0.0
 var _tab_top := 12.0
-var _tab_font_size := TAB_FONT_SIZE
 ## A janela que avisa mudança de tamanho enquanto o Caderno está aberto.
 var _watched_viewport: Viewport
 var _selecting := false
@@ -237,23 +227,13 @@ func apply_layout(viewport_size: Vector2) -> void:
 	var by_height := floorf((book_h - 24.0 - TAB_GAP * (TAB_COUNT - 1)) / TAB_COUNT)
 	_tab_height = clampf(by_height, MIN_TAB_HEIGHT, MAX_TAB_HEIGHT)
 	var font := _tab_buttons[0].get_theme_font("font")
-	_tab_font_size = TAB_FONT_SIZE
-	## A fonte tem de caber na altura da aba (senão o botão cresce além do que reservamos).
-	while _tab_font_size > MIN_TAB_FONT_SIZE and font.get_height(_tab_font_size) > _tab_height:
-		_tab_font_size -= 1
-	var margin_v := clampf(floorf((_tab_height - font.get_height(_tab_font_size)) * 0.5), 0.0, 4.0)
-	for style in [_style_active, _style_inactive]:
-		style.content_margin_top = margin_v
-		style.content_margin_bottom = margin_v
-	for button in _tab_buttons:
-		button.add_theme_font_size_override("font_size", _tab_font_size)
 
 	var widest := 0.0
 	var widest_plain := 0.0
 	for i in TAB_COUNT:
 		var name := tr("NOTEBOOK.TAB_%d" % i)
-		widest = maxf(widest, font.get_string_size(ACTIVE_MARK + name, HORIZONTAL_ALIGNMENT_LEFT, -1, _tab_font_size).x)
-		widest_plain = maxf(widest_plain, font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, _tab_font_size).x)
+		widest = maxf(widest, font.get_string_size(ACTIVE_MARK + name, HORIZONTAL_ALIGNMENT_LEFT, -1, T.FONT_BODY).x)
+		widest_plain = maxf(widest_plain, font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, T.FONT_BODY).x)
 	var active_width := ceilf(widest) + 2.0 * TAB_H_PADDING + 2.0
 	_tab_width = maxf(ceilf(widest_plain) + 2.0 * TAB_H_PADDING + 2.0, active_width - ACTIVE_EXTRA)
 	## A coluna reservada é a da aba mais larga de verdade: a ativa, com o extra.
@@ -312,48 +292,45 @@ func _build_content() -> void:
 	_root.name = "Root"
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.theme = PAPER_THEME
 	add_child(_root)
 
 	## Tudo da página deixa o mouse passar: o clique direito chega ao fundo e fecha.
 	_shadow = ColorRect.new()
 	_shadow.name = "Shadow"
-	_shadow.color = COLOR_SHADOW
+	_shadow.color = T.scrim(0.5)
 	_shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_shadow)
 
 	_book = Panel.new()
 	_book.name = "Book"
 	_book.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var page_style := StyleBoxFlat.new()
-	page_style.bg_color = COLOR_PAPER
-	page_style.border_color = COLOR_PAPER_SHADE
-	page_style.set_border_width_all(2)
-	_book.add_theme_stylebox_override("panel", page_style)
+	_book.theme_type_variation = UiTheme.PANEL_BOOK
 	_root.add_child(_book)
 
 	_spine = ColorRect.new()
 	_spine.name = "Spine"
-	_spine.color = COLOR_PAPER_SHADE
+	_spine.color = T.PAPER_SHADE
 	_spine.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_spine)
 
-	_title = _make_label(COLOR_INK, TITLE_FONT_SIZE)
+	_title = _make_label(UiTheme.LABEL_TITLE)
 	_title.name = "Title"
-	_empty = _make_label(COLOR_INK_SOFT, BODY_FONT_SIZE)
+	_empty = _make_label(UiTheme.LABEL_MUTED)
 	_empty.name = "Empty"
 	_empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_footer_left = _make_label(COLOR_INK_SOFT, SMALL_FONT_SIZE)
+	_footer_left = _make_label(UiTheme.LABEL_MUTED)
 	_footer_left.name = "FooterLeft"
 	_footer_left.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_footer_right = _make_label(COLOR_INK_SOFT, SMALL_FONT_SIZE)
+	_footer_right = _make_label(UiTheme.LABEL_MUTED)
 	_footer_right.name = "FooterRight"
 	_footer_right.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint = _make_label(COLOR_HINT, SMALL_FONT_SIZE)
+	## A dica fica fora do livro, sobre o fundo escurecido.
+	_hint = _make_label(UiTheme.LABEL_HUD_HINT)
+	_hint.theme = NIGHT_THEME
 	_hint.name = "Hint"
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
-	_style_active = _tab_style(COLOR_ACTIVE)
-	_style_inactive = _tab_style(COLOR_PAPER_SHADE)
 	var ring: Array[Control] = []
 	for i in TAB_COUNT:
 		## Sem foco pelo mouse: focar a aba troca a página, e passar o mouse não pode trocar.
@@ -361,15 +338,6 @@ func _build_content() -> void:
 		button.name = "Tab%d" % i
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.clip_text = false
-		button.add_theme_font_size_override("font_size", TAB_FONT_SIZE)
-		for color_name in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
-			button.add_theme_color_override(color_name, COLOR_INK)
-		## Anel de foco em ink: o dourado sumiria sobre a aba ativa.
-		var focus_style := StyleBoxFlat.new()
-		focus_style.draw_center = false
-		focus_style.border_color = COLOR_INK
-		focus_style.set_border_width_all(FOCUS_RING_WIDTH)
-		button.add_theme_stylebox_override("focus", focus_style)
 		button.pressed.connect(_on_tab_pressed.bind(i))
 		button.focus_entered.connect(_on_tab_focus_entered.bind(i))
 		_root.add_child(button)
@@ -401,7 +369,7 @@ func _build_content() -> void:
 func _on_opened() -> void:
 	## Mede a janela a cada abertura (ela pode ter mudado de tamanho) e acompanha as
 	## mudanças enquanto aberto.
-	var size := Vector2(1152, 648)
+	var size := Vector2(T.BASE_SIZE)
 	if is_inside_tree():
 		size = get_viewport().get_visible_rect().size
 		_watch_viewport(get_viewport())
@@ -604,25 +572,11 @@ func _on_tab_focus_entered(index: int) -> void:
 	_selecting = false
 
 
-func _make_label(color: Color, font_size: int) -> Label:
+func _make_label(variation: StringName) -> Label:
 	var label := Label.new()
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_color_override("font_color", color)
-	label.add_theme_font_size_override("font_size", font_size)
+	label.theme_type_variation = variation
 	return label
-
-
-func _tab_style(color: Color) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = color
-	style.border_color = COLOR_INK_SOFT
-	style.set_border_width_all(1)
-	style.set_content_margin_all(0)
-	style.content_margin_left = TAB_H_PADDING
-	style.content_margin_right = TAB_H_PADDING
-	style.content_margin_top = 4.0
-	style.content_margin_bottom = 4.0
-	return style
 
 
 ## Texto, estilo e conteúdo da aba atual.
@@ -631,10 +585,8 @@ func _refresh() -> void:
 	for i in TAB_COUNT:
 		var button := _tab_buttons[i]
 		var name := tr("NOTEBOOK.TAB_%d" % i)
-		var style := _style_active if i == active else _style_inactive
 		button.text = (ACTIVE_MARK + name) if i == active else name
-		for state in ["normal", "hover", "pressed", "hover_pressed"]:
-			button.add_theme_stylebox_override(state, style)
+		button.theme_type_variation = UiTheme.BUTTON_TAB_ACTIVE if i == active else UiTheme.BUTTON_TAB
 	_title.text = tr("NOTEBOOK.TAB_%d" % active)
 	_empty.text = tr("NOTEBOOK.EMPTY")
 	_footer_left.text = tr("NOTEBOOK.PAGE").format({"n": 2 * active + 1})

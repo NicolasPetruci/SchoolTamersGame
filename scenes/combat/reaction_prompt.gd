@@ -11,16 +11,13 @@ extends PanelContainer
 ## anel mostra o tempo que o host mandou, sem decidir nada: quem recusa no
 ## estouro é o host. Entra por preload (sem class_name).
 
+const T := preload("res://resources/ui/ui_tokens.gd")
+const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 ## Cores da DESIGN.md.
-const COLOR_BACKGROUND := Color("#141a2e")  ## night-900
-const COLOR_GLOW := Color("#7fe3ff")        ## reaction
-const COLOR_CARD := Color("#222b47")        ## night-700
-const COLOR_TEXT := Color("#f2ecdd")        ## text-light
-const COLOR_MUTED := Color("#9aa3bf")       ## muted
-const COLOR_FOCUS := Color("#f2c14e")       ## star-gold
-const CARD_WIDTH := 220.0
-const RING_SIZE := 30.0
-const RING_WIDTH := 4.0
+const COLOR_GLOW := T.REACTION
+const CARD_WIDTH := 180.0
+const RING_SIZE := 24.0
+const RING_WIDTH := 3.0
 
 ## O jogador aceitou a reação `skill_id`.
 signal accepted(skill_id: StringName)
@@ -96,14 +93,14 @@ func _process(delta: float) -> void:
 func _draw_ring() -> void:
 	var center := _ring.size / 2.0
 	var radius := RING_SIZE / 2.0 - RING_WIDTH / 2.0
-	_ring.draw_arc(center, radius, 0.0, TAU, 40, COLOR_CARD, RING_WIDTH)
+	_ring.draw_arc(center, radius, 0.0, TAU, 40, T.NIGHT_700, RING_WIDTH)
 	var part := clampf(_seconds_left / _seconds_total, 0.0, 1.0) if _seconds_total > 0.0 else 0.0
 	if part > 0.0:
-		_ring.draw_arc(center, radius, -PI / 2.0, -PI / 2.0 + TAU * part, 40, COLOR_GLOW, RING_WIDTH)
+		_ring.draw_arc(center, radius, -PI / 2.0, -PI / 2.0 + TAU * part, 40, T.STAR_GOLD, RING_WIDTH)
 	var font := _ring.get_theme_default_font()
 	var text := str(ceili(_seconds_left))
-	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
-	_ring.draw_string(font, center + Vector2(-text_size.x / 2.0, 4.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COLOR_TEXT)
+	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, T.FONT_LABEL)
+	_ring.draw_string(font, center + Vector2(-text_size.x / 2.0, 3.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, T.FONT_LABEL, T.TEXT_LIGHT)
 
 
 # --- API de teste do anel ---
@@ -192,20 +189,12 @@ func _show_options() -> void:
 func _make_card(option: Dictionary) -> Control:
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(CARD_WIDTH, 0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = COLOR_CARD
-	style.border_color = COLOR_GLOW
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(2)
-	style.set_content_margin_all(6)
-	card.add_theme_stylebox_override("panel", style)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 4)
 	card.add_child(column)
 
-	column.add_child(_make_label(tr("COMBAT.REACTION.OPTION").format({"name": option.get("name", ""), "cost": option.get("cost", "")}), COLOR_GLOW))
-	column.add_child(_make_label(String(option.get("effect", "")), COLOR_TEXT))
-	column.add_child(_make_label(String(option.get("reason", "")), COLOR_MUTED))
+	column.add_child(_make_label(tr("COMBAT.REACTION.OPTION").format({"name": option.get("name", ""), "cost": option.get("cost", "")}), UiTheme.LABEL_ACCENT))
+	column.add_child(_make_label(String(option.get("effect", "")), &""))
+	column.add_child(_make_label(String(option.get("reason", "")), UiTheme.LABEL_HINT))
 	## Um botão aceita (UX-DR8): o verbo fica no botão, a skill no cartão.
 	var accept := _make_button(tr("COMBAT.REACTION.ACCEPT"))
 	accept.name = "Accept"
@@ -218,20 +207,15 @@ func _make_button(text: String) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.focus_mode = Control.FOCUS_ALL
-	var focus_style := StyleBoxFlat.new()
-	focus_style.draw_center = false
-	focus_style.border_color = COLOR_FOCUS
-	focus_style.set_border_width_all(2)
-	button.add_theme_stylebox_override("focus", focus_style)
 	return button
 
 
-func _make_label(text: String, color: Color) -> Label:
+func _make_label(text: String, variation: StringName) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.custom_minimum_size = Vector2(CARD_WIDTH - 12.0, 0)
-	label.add_theme_color_override("font_color", color)
+	label.custom_minimum_size = Vector2(CARD_WIDTH - 2.0 * T.SPACE_3, 0)
+	label.theme_type_variation = variation
 	return label
 
 
@@ -273,26 +257,18 @@ func _clear_cards() -> void:
 
 func _build_ui() -> void:
 	_built = true
-	var style := StyleBoxFlat.new()
-	style.bg_color = COLOR_BACKGROUND
-	style.border_color = COLOR_GLOW
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(2)
-	style.set_content_margin_all(10)
-	add_theme_stylebox_override("panel", style)
+	theme_type_variation = UiTheme.PANEL_REACTION
 
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 8)
 	add_child(column)
 
 	var header := HBoxContainer.new()
 	header.alignment = BoxContainer.ALIGNMENT_CENTER
-	header.add_theme_constant_override("separation", 10)
 	column.add_child(header)
 
 	_title = Label.new()
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.add_theme_color_override("font_color", COLOR_GLOW)
+	_title.theme_type_variation = UiTheme.LABEL_ACCENT
 	header.add_child(_title)
 
 	_ring = Control.new()
@@ -302,7 +278,6 @@ func _build_ui() -> void:
 	header.add_child(_ring)
 
 	_cards = HBoxContainer.new()
-	_cards.add_theme_constant_override("separation", 8)
 	_cards.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_child(_cards)
 

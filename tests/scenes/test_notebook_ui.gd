@@ -104,17 +104,16 @@ func _focused() -> Control:
 	return ui.get_viewport().gui_get_focus_owner()
 
 
+## As cores que valem na tela (do tema ou postas no nó), não só as sobrescritas.
 func _colors_in(node: Node, found: Array[Color]) -> void:
 	if node is ColorRect:
 		found.append((node as ColorRect).color)
 	if node is Label:
-		var label := node as Label
-		if label.has_theme_color_override("font_color"):
-			found.append(label.get_theme_color("font_color"))
-	if node is Control:
+		found.append((node as Label).get_theme_color("font_color"))
+	if node is Panel or node is PanelContainer or node is Button:
 		var control := node as Control
 		for style_name in ["panel", "normal", "hover", "pressed", "focus"]:
-			if control.has_theme_stylebox_override(style_name):
+			if control.has_theme_stylebox(style_name):
 				var style := control.get_theme_stylebox(style_name) as StyleBoxFlat
 				if style != null:
 					found.append(style.bg_color)

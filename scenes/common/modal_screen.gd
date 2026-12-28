@@ -17,9 +17,7 @@ signal closed
 ## O avatar não anda enquanto a tela está aberta (player.gd).
 const MOVEMENT_BLOCKER_GROUP := &"blocks_player_movement"
 ## Cor do anel de foco (DESIGN.md: star-gold).
-const COLOR_FOCUS := Color("#f2c14e")
-## Espessura do anel de foco, em px.
-const FOCUS_RING_WIDTH := 2
+const COLOR_FOCUS := preload("res://resources/ui/ui_tokens.gd").STAR_GOLD
 
 ## Opacidade do escurecimento do mundo. Lida a cada abertura; a subclasse a ajusta no
 ## `_init()`.
@@ -97,11 +95,6 @@ func make_button(text: String, hover_focus: bool = true) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.focus_mode = Control.FOCUS_ALL
-	var focus_style := StyleBoxFlat.new()
-	focus_style.draw_center = false
-	focus_style.border_color = COLOR_FOCUS
-	focus_style.set_border_width_all(FOCUS_RING_WIDTH)
-	button.add_theme_stylebox_override("focus", focus_style)
 	if hover_focus:
 		button.mouse_entered.connect(button.grab_focus)
 	button.gui_input.connect(_on_button_gui_input.bind(button))

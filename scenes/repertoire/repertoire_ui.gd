@@ -9,15 +9,17 @@ extends CanvasLayer
 ## ou desmarca, a primeira linha recebe o foco. A marca de ativa é texto
 ## ("[x]"), não só cor; o foco usa star-gold.
 
+const T := preload("res://resources/ui/ui_tokens.gd")
+const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 ## Acima da bolsa (10) e abaixo dos slots de save (30).
 const LAYER := 20
 ## Cores da DESIGN.md.
-const COLOR_BACKGROUND := Color("#141a2e")  ## night-900
-const COLOR_TEXT := Color("#f2ecdd")        ## text-light
-const COLOR_MUTED := Color("#9aa3bf")       ## muted
-const COLOR_FOCUS := Color("#f2c14e")       ## star-gold
+const COLOR_BACKGROUND := T.NIGHT_900  ## night-900
+const COLOR_TEXT := T.TEXT_LIGHT        ## text-light
+const COLOR_MUTED := T.MUTED       ## muted
+const COLOR_FOCUS := T.STAR_GOLD       ## star-gold
 ## Largura do cartão em fração da viewport (layout pela viewport, sem pixel fixo).
-const WIDTH_FRACTION := 0.6
+const WIDTH_FRACTION := 0.75
 ## Aberto, o avatar do mapa não anda (o direcional navega as linhas): mesmo
 ## nome do player.gd:MOVEMENT_BLOCKER_GROUP (decisão da revisão da 2.6).
 const MOVEMENT_BLOCKER_GROUP := &"blocks_player_movement"
@@ -193,7 +195,7 @@ func _refresh() -> void:
 			focused_index = i
 	_clear_rows()
 	if known.is_empty():
-		_rows_box.add_child(_make_label(tr("REPERTOIRE.EMPTY"), COLOR_MUTED))
+		_rows_box.add_child(_make_label(tr("REPERTOIRE.EMPTY"), UiTheme.LABEL_MUTED))
 	for i in known.size():
 		_add_row(i, known[i])
 	## Sem nenhuma ativa não dá para confirmar (pelo menos 1, AC 3).
@@ -218,7 +220,7 @@ func _add_row(index: int, id: StringName) -> void:
 	var skill: StudentSkillData = ContentDB.student_skill(id)
 	var kind := tr("SKILL.KIND.REACAO") if skill.kind == StudentSkillData.Kind.REACAO else tr("SKILL.KIND.ATIVA")
 	row.text = tr("REPERTOIRE.ROW").format({"mark": mark, "name": tr(skill.name_key), "kind": kind, "cost": _cost_text(skill)})
-	_rows_box.add_child(_make_label(tr(skill.effect_key), COLOR_MUTED))
+	_rows_box.add_child(_make_label(tr(skill.effect_key), UiTheme.LABEL_MUTED))
 
 
 ## Custo como no menu do Intervir (combat.gd:_student_cost_text), com a
@@ -285,28 +287,23 @@ func _make_button(text: String) -> Button:
 	button.text = text
 	button.focus_mode = Control.FOCUS_ALL
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	var focus_style := StyleBoxFlat.new()
-	focus_style.draw_center = false
-	focus_style.border_color = COLOR_FOCUS
-	focus_style.set_border_width_all(2)
-	button.add_theme_stylebox_override("focus", focus_style)
 	## Mouse sobre o item equivale ao foco (EXPERIENCE.md, item de menu).
 	button.mouse_entered.connect(button.grab_focus)
 	return button
 
 
-func _make_label(text: String, color: Color) -> Label:
+func _make_label(text: String, variation: StringName) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.add_theme_color_override("font_color", color)
+	label.theme_type_variation = variation
 	return label
 
 
 func _build_ui() -> void:
 	_built = true
 	var background := ColorRect.new()
-	background.color = Color(0, 0, 0, 0.6)
+	background.color = T.scrim(0.6)
 	background.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(background)
 
@@ -315,31 +312,23 @@ func _build_ui() -> void:
 	add_child(center)
 
 	_panel = PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = COLOR_BACKGROUND
-	style.border_color = COLOR_FOCUS
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(2)
-	style.set_content_margin_all(12)
-	_panel.add_theme_stylebox_override("panel", style)
+	_panel.theme_type_variation = UiTheme.PANEL_SCREEN
 	center.add_child(_panel)
 	_panel.custom_minimum_size = Vector2(_viewport_width() * WIDTH_FRACTION, 0)
 
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 8)
 	_panel.add_child(column)
 
-	_title = _make_label("", COLOR_FOCUS)
+	_title = _make_label("", UiTheme.LABEL_ACCENT)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_title)
-	_counter = _make_label("", COLOR_TEXT)
+	_counter = _make_label("", &"")
 	column.add_child(_counter)
 
 	_rows_box = VBoxContainer.new()
-	_rows_box.add_theme_constant_override("separation", 4)
 	column.add_child(_rows_box)
 
-	_message = _make_label("", COLOR_TEXT)
+	_message = _make_label("", &"")
 	column.add_child(_message)
 
 	_debug = _make_button("")
@@ -349,7 +338,6 @@ func _build_ui() -> void:
 	column.add_child(_debug)
 
 	var buttons := HBoxContainer.new()
-	buttons.add_theme_constant_override("separation", 8)
 	column.add_child(buttons)
 	_confirm = _make_button("")
 	_confirm.alignment = HORIZONTAL_ALIGNMENT_CENTER

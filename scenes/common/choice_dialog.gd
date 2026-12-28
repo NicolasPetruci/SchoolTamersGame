@@ -16,11 +16,9 @@ const LAYER := 15
 ## um diálogo aberto (OVERWORLD_DIALOG_GROUP).
 const MOVEMENT_BLOCKER_GROUP := &"blocks_player_movement"
 const OVERWORLD_DIALOG_GROUP := &"overworld_dialog"
-## Cores da DESIGN.md.
-const COLOR_BACKGROUND := Color("#141a2e")  ## night-900
-const COLOR_TEXT := Color("#f2ecdd")        ## text-light
-const COLOR_FOCUS := Color("#f2c14e")       ## star-gold
-const BACKDROP_COLOR := Color(0, 0, 0, 0.4)
+const T := preload("res://resources/ui/ui_tokens.gd")
+const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
+const BACKDROP_COLOR := Color(T.NIGHT_900, 0.4)
 ## Largura máxima do texto (px): acima disso a linha quebra em vez de alargar o
 ## painel (ex.: TRAVEL.FAINTED). Recalculada a cada abertura.
 const MAX_TEXT_WIDTH := 360.0
@@ -167,11 +165,6 @@ func _make_button(text: String) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.focus_mode = Control.FOCUS_ALL
-	var focus_style := StyleBoxFlat.new()
-	focus_style.draw_center = false
-	focus_style.border_color = COLOR_FOCUS
-	focus_style.set_border_width_all(2)
-	button.add_theme_stylebox_override("focus", focus_style)
 	## Mouse sobre o item equivale ao foco (EXPERIENCE.md, item de menu).
 	button.mouse_entered.connect(button.grab_focus)
 	return button
@@ -191,25 +184,16 @@ func _build_ui() -> void:
 	add_child(center)
 
 	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = COLOR_BACKGROUND
-	style.border_color = COLOR_FOCUS
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(2)
-	style.set_content_margin_all(12)
-	panel.add_theme_stylebox_override("panel", style)
+	panel.theme_type_variation = UiTheme.PANEL_SCREEN
 	center.add_child(panel)
 
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 8)
 	panel.add_child(column)
 
 	_label = Label.new()
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_label.add_theme_color_override("font_color", COLOR_TEXT)
 	column.add_child(_label)
 
 	_buttons_box = VBoxContainer.new()
-	_buttons_box.add_theme_constant_override("separation", 4)
 	column.add_child(_buttons_box)

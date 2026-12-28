@@ -11,6 +11,8 @@ extends CanvasLayer
 ## Saiu depois do Confirmar (uma vez só).
 signal closed
 
+const T := preload("res://resources/ui/ui_tokens.gd")
+const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 ## Mesma camada do quiz: abaixo do repertório (20).
 const LAYER := 12
 ## O avatar não anda enquanto a tela está aberta (player.gd).
@@ -18,16 +20,16 @@ const MOVEMENT_BLOCKER_GROUP := &"blocks_player_movement"
 ## Chaves de tradução dos atributos, na ordem de CombatAttributes.AttributeType.
 const ATTR_KEYS := ["ATTR.COMBATE", "ATTR.MAGIA", "ATTR.CONHECIMENTO", "ATTR.PERICIA", "ATTR.RESISTENCIA", "ATTR.CARISMA", "ATTR.FORTUNA", "ATTR.SENTIDOS"]
 ## Cores da DESIGN.md.
-const COLOR_BACKGROUND := Color("#141a2e")  ## night-900
-const COLOR_TEXT := Color("#f2ecdd")        ## text-light
-const COLOR_FOCUS := Color("#f2c14e")       ## star-gold
-const COLOR_MUTED := Color("#9aa3bf")       ## texto secundário
-const BACKDROP_COLOR := Color(0, 0, 0, 0.6)
+const COLOR_BACKGROUND := T.NIGHT_900  ## night-900
+const COLOR_TEXT := T.TEXT_LIGHT        ## text-light
+const COLOR_FOCUS := T.STAR_GOLD       ## star-gold
+const COLOR_MUTED := T.MUTED       ## texto secundário
+const BACKDROP_COLOR := Color(T.NIGHT_900, 0.6)
 ## Largura máxima do painel (px). Recalculada a cada abertura.
 const MAX_WIDTH := 520.0
 const MIN_WIDTH := 240.0
 ## Respiro do painel até a borda da janela, para decidir se precisa rolar.
-const SCREEN_MARGIN := 40.0
+const SCREEN_MARGIN := 24.0
 
 var _open := false
 var _built := false
@@ -312,11 +314,6 @@ func _make_button(text: String) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.focus_mode = Control.FOCUS_ALL
-	var focus_style := StyleBoxFlat.new()
-	focus_style.draw_center = false
-	focus_style.border_color = COLOR_FOCUS
-	focus_style.set_border_width_all(2)
-	button.add_theme_stylebox_override("focus", focus_style)
 	## Mouse sobre o item equivale ao foco (EXPERIENCE.md); travado não toma foco.
 	button.mouse_entered.connect(func() -> void:
 		if not button.disabled:
@@ -324,9 +321,9 @@ func _make_button(text: String) -> Button:
 	return button
 
 
-func _make_label(color: Color) -> Label:
+func _make_label(variation: StringName) -> Label:
 	var label := Label.new()
-	label.add_theme_color_override("font_color", color)
+	label.theme_type_variation = variation
 	return label
 
 
@@ -344,13 +341,7 @@ func _build_ui() -> void:
 	add_child(center)
 
 	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = COLOR_BACKGROUND
-	style.border_color = COLOR_FOCUS
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(2)
-	style.set_content_margin_all(12)
-	panel.add_theme_stylebox_override("panel", style)
+	panel.theme_type_variation = UiTheme.PANEL_SCREEN
 	center.add_child(panel)
 
 	_scroll = ScrollContainer.new()
@@ -359,14 +350,13 @@ func _build_ui() -> void:
 	panel.add_child(_scroll)
 
 	_column = VBoxContainer.new()
-	_column.add_theme_constant_override("separation", 6)
 	_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_column)
 
-	_title = _make_label(COLOR_FOCUS)
+	_title = _make_label(UiTheme.LABEL_ACCENT)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_column.add_child(_title)
-	_points_label = _make_label(COLOR_TEXT)
+	_points_label = _make_label(&"")
 	_points_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_column.add_child(_points_label)
 
@@ -377,25 +367,24 @@ func _build_ui() -> void:
 
 	_grid = GridContainer.new()
 	_grid.columns = 4
-	_grid.add_theme_constant_override("h_separation", 8)
 	_column.add_child(_grid)
 	for attr in CombatAttributes.AttributeType.values():
-		var value_label := _make_label(COLOR_TEXT)
+		var value_label := _make_label(&"")
 		value_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_grid.add_child(value_label)
 		_value_labels[attr] = value_label
-		var given_label := _make_label(COLOR_MUTED)
+		var given_label := _make_label(UiTheme.LABEL_MUTED)
 		_grid.add_child(given_label)
 		_given_labels[attr] = given_label
 		var minus := _make_button(tr("CREATION.POINT_MINUS"))
 		minus.name = "Minus%d" % attr
-		minus.custom_minimum_size = Vector2(40, 28)
+		minus.custom_minimum_size = Vector2(24, 20)
 		minus.pressed.connect(remove_point.bind(attr))
 		_grid.add_child(minus)
 		_minus_buttons[attr] = minus
 		var plus := _make_button(tr("CREATION.POINT_PLUS"))
 		plus.name = "Plus%d" % attr
-		plus.custom_minimum_size = Vector2(40, 28)
+		plus.custom_minimum_size = Vector2(24, 20)
 		plus.pressed.connect(add_point.bind(attr))
 		_grid.add_child(plus)
 		_plus_buttons[attr] = plus

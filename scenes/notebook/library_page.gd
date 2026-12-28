@@ -10,14 +10,14 @@ extends Control
 ## A direita entra no texto, onde cima e baixo rolam (teclado e controle); a esquerda e
 ## o B voltam à lista. O cursor fica em `GameState.notebook_cursors` (fora do save).
 
+const PageStyle := preload("res://scenes/notebook/page_style.gd")
+const T := preload("res://resources/ui/ui_tokens.gd")
+const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const LetterText := preload("res://scenes/mail/letter_text.gd")
 
-const COLOR_INK := Color("#2b2118")
-const COLOR_INK_SOFT := Color("#5a4a3a")
-const COLOR_GOLD := Color("#f2c14e")
-const COLOR_PAPER_SHADE := Color("#d9caa3")
-const MAX_FONT_SIZE := 14
-const MIN_FONT_SIZE := 11
+const COLOR_INK := T.INK
+const COLOR_INK_SOFT := T.INK_SOFT
+const COLOR_PAPER_SHADE := T.PAPER_SHADE
 ## Quanto cima e baixo rolam o texto.
 const SCROLL_STEP := 32
 const CURSOR_KEY := "library_cursor"
@@ -34,7 +34,6 @@ var _text_column: VBoxContainer
 var _text_title: Label
 var _text: Label
 var _empty: Label
-var _font_size := MAX_FONT_SIZE
 
 
 func _init() -> void:
@@ -45,18 +44,14 @@ func _init() -> void:
 	_list = _make_column(_list_scroll, 4)
 	_text_scroll = _make_scroll("Text")
 	_text_scroll.focus_mode = Control.FOCUS_ALL
-	var ring := StyleBoxFlat.new()
-	ring.draw_center = false
-	ring.border_color = COLOR_INK
-	ring.set_border_width_all(2)
-	_text_scroll.add_theme_stylebox_override("focus", ring)
+	_text_scroll.draw_focus_border = true
 	_text_scroll.gui_input.connect(_on_text_gui_input)
 	_text_column = _make_column(_text_scroll, 8)
-	_text_title = _make_label(COLOR_INK_SOFT)
+	_text_title = _make_label(UiTheme.LABEL_MUTED)
 	_text_column.add_child(_text_title)
-	_text = _make_label(COLOR_INK)
+	_text = _make_label(&"")
 	_text_column.add_child(_text)
-	_empty = _make_label(COLOR_INK_SOFT)
+	_empty = _make_label(UiTheme.LABEL_MUTED)
 	_empty.name = "Empty"
 	add_child(_empty)
 
@@ -90,7 +85,6 @@ func refresh(data: PlayerData) -> void:
 
 ## Encaixa a página esquerda e a direita (coordenadas do pai).
 func layout(left_rect: Rect2, right_rect: Rect2) -> void:
-	_font_size = MIN_FONT_SIZE if left_rect.size.y < 280.0 else MAX_FONT_SIZE
 	_list_scroll.position = left_rect.position
 	_list_scroll.size = left_rect.size
 	_list.custom_minimum_size.x = left_rect.size.x
@@ -100,10 +94,6 @@ func layout(left_rect: Rect2, right_rect: Rect2) -> void:
 	_text_column.custom_minimum_size.x = maxf(right_rect.size.x - 12.0, 0.0)
 	_empty.position = right_rect.position
 	_empty.size = right_rect.size
-	for label in [_text_title, _text, _empty]:
-		label.add_theme_font_size_override("font_size", _font_size)
-	for row in _rows:
-		row.add_theme_font_size_override("font_size", _font_size)
 
 
 func first_focus() -> Control:
@@ -162,10 +152,8 @@ func _build_rows() -> void:
 		var row: Button = _button_factory.call(title) if _button_factory.is_valid() else Button.new()
 		row.focus_mode = Control.FOCUS_ALL
 		row.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		row.clip_text = true
-		row.add_theme_font_size_override("font_size", _font_size)
-		for color_name in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
-			row.add_theme_color_override(color_name, COLOR_INK)
+		## Título longo quebra a linha em vez de ser cortado.
+		row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row.focus_entered.connect(_select.bind(i))
 		row.pressed.connect(_select.bind(i))
 		_list.add_child(row)
@@ -205,11 +193,7 @@ func _select(index: int) -> void:
 	if changed:
 		_text_scroll.scroll_vertical = 0
 	for i in _rows.size():
-		var style := StyleBoxFlat.new()
-		style.bg_color = COLOR_GOLD if i == index else COLOR_PAPER_SHADE
-		style.set_content_margin_all(3)
-		for state in ["normal", "hover", "pressed", "hover_pressed"]:
-			_rows[i].add_theme_stylebox_override(state, style)
+		PageStyle.skin(_rows[i], i == index)
 
 
 func _leave_text() -> bool:
@@ -248,9 +232,9 @@ func _make_column(parent: ScrollContainer, separation: int) -> VBoxContainer:
 	return column
 
 
-func _make_label(color: Color) -> Label:
+func _make_label(variation: StringName) -> Label:
 	var label := Label.new()
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_color_override("font_color", color)
+	label.theme_type_variation = variation
 	return label

@@ -19,27 +19,32 @@ extends CanvasLayer
 ## e `detention_ended`.
 ## Story 4.9: o saldo vem do `Economy` e segue o `coins_changed`.
 
+const T := preload("res://resources/ui/ui_tokens.gd")
+const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
+
 const LAYER := 5
-const MARGIN := 16.0
-const PANEL_SIZE := Vector2(260, 104)
-const CUT := 24.0
+const MARGIN := float(T.SAFE_MARGIN)
+const PANEL_SIZE := Vector2(156, 58)
+const CUT := 14.0
 const QUOTA_DOTS := CalendarRules.DAYS_PER_WEEK
 ## Bolinhas da cota: raio e passo entre os centros (o desenho e o teste leem daqui).
-const QUOTA_DOT_RADIUS := 7.0
-const QUOTA_DOT_STEP := 22.0
-const COLOR_PANEL := Color("#141a2e")
-const COLOR_ACCENT := Color("#f2c14e")
-const COLOR_TEXT := Color("#f2ecdd")
-const COLOR_MUTED := Color("#9aa3bf")
+const QUOTA_DOT_RADIUS := 4.0
+const QUOTA_DOT_STEP := 12.0
+const COLOR_PANEL := T.NIGHT_900
+const COLOR_ACCENT := T.STAR_GOLD
+const COLOR_TEXT := T.TEXT_LIGHT
+const COLOR_MUTED := T.MUTED
 ## Contador de advertências: vigor (alerta) e health-low (perigo) da DESIGN.md. O
 ## vermelho do vilão (serpent-red) não entra aqui.
-const COLOR_WARNING_MID := Color("#e8a33d")
-const COLOR_WARNING_HIGH := Color("#e0574f")
-const COINS_SIZE := Vector2(150, 30)
-const WARNINGS_SIZE := Vector2(200, 30)
-const PENDING_SIZE := Vector2(240, 30)
+const COLOR_WARNING_MID := T.VIGOR
+const COLOR_WARNING_HIGH := T.HEALTH_LOW
+const COINS_SIZE := Vector2(96, 18)
+const WARNINGS_SIZE := Vector2(132, 18)
+const PENDING_SIZE := Vector2(172, 18)
 ## Folga entre o aviso de beat pendente e o fundo das moedas.
-const PENDING_GAP := 8.0
+const PENDING_GAP := float(T.SPACE_2)
+## Os ícones foram desenhados em 44x44 (período) e 26x20 (carta): encolhem juntos.
+const ICON_SCALE := 0.55
 
 var _root: Control
 var _date_label: Label
@@ -98,7 +103,7 @@ static func warnings_color(count: int) -> Color:
 
 ## Centro da bolinha `index` dentro do Control das bolinhas: é onde ela é desenhada.
 static func quota_dot_center(index: int) -> Vector2:
-	return Vector2(10.0 + index * QUOTA_DOT_STEP, 12.0)
+	return Vector2(QUOTA_DOT_RADIUS + 2.0 + index * QUOTA_DOT_STEP, 8.0)
 
 
 ## Situação de cada bolinha pela grade: uma por aula que existe, na ordem de (dia,
@@ -343,21 +348,26 @@ func _build_ui() -> void:
 	shape.draw.connect(_on_panel_draw.bind(shape))
 	panel.add_child(shape)
 
-	_date_label = _make_label("", 28, COLOR_TEXT, Vector2(CUT + 12, 4))
+	_date_label = _make_label("", UiTheme.LABEL_TITLE, Vector2(CUT + 6, 1))
+	## A data é texto claro, não o dourado dos títulos de tela.
+	_date_label.add_theme_color_override("font_color", COLOR_TEXT)
 	panel.add_child(_date_label)
-	_subtitle_label = _make_label("", 15, COLOR_MUTED, Vector2(CUT + 12, 42))
+	_subtitle_label = _make_label("", UiTheme.LABEL_HINT, Vector2(CUT + 6, 24))
 	panel.add_child(_subtitle_label)
 
 	_icon = _ignore(Control.new())
-	_icon.position = Vector2(PANEL_SIZE.x - 56, 8)
+	_icon.position = Vector2(PANEL_SIZE.x - 30, 4)
+	_icon.scale = Vector2(ICON_SCALE, ICON_SCALE)
 	_icon.size = Vector2(44, 44)
 	_icon.draw.connect(_on_icon_draw)
 	panel.add_child(_icon)
 
-	panel.add_child(_make_label(tr("CALENDAR.QUOTA"), 15, COLOR_TEXT, Vector2(CUT + 12, 72)))
+	var quota := _make_label(tr("CALENDAR.QUOTA"), UiTheme.LABEL_HINT, Vector2(CUT + 6, 40))
+	quota.add_theme_color_override("font_color", COLOR_TEXT)
+	panel.add_child(quota)
 	_quota_dots = _ignore(Control.new())
-	_quota_dots.position = Vector2(CUT + 72, 72)
-	_quota_dots.size = Vector2(QUOTA_DOTS * QUOTA_DOT_STEP, 24)
+	_quota_dots.position = Vector2(CUT + 38, 39)
+	_quota_dots.size = Vector2(QUOTA_DOTS * QUOTA_DOT_STEP + 4.0, 16)
 	_quota_dots.draw.connect(_on_quota_draw)
 	panel.add_child(_quota_dots)
 
@@ -369,7 +379,7 @@ func _build_ui() -> void:
 	_coins_background.position = Vector2(PANEL_SIZE.x - COINS_SIZE.x, PANEL_SIZE.y)
 	_coins_background.size = COINS_SIZE
 	panel.add_child(_coins_background)
-	_coins_label = _make_label("", 16, COLOR_ACCENT, Vector2(12, 3))
+	_coins_label = _make_label("", UiTheme.LABEL_ACCENT, Vector2(8, 1))
 	_coins_background.add_child(_coins_label)
 
 	## Beat pendente: no mesmo nível das moedas, à esquerda delas e sem sobrepor.
@@ -382,11 +392,12 @@ func _build_ui() -> void:
 	_pending_background.visible = false
 	panel.add_child(_pending_background)
 	var letter := _ignore(Control.new())
-	letter.position = Vector2(8, 5)
-	letter.size = Vector2(26, 20)
+	letter.position = Vector2(6, 4)
+	letter.size = Vector2(14, 10)
 	letter.draw.connect(_on_letter_draw.bind(letter))
 	_pending_background.add_child(letter)
-	_pending_label = _make_label(tr("STORY.PENDING"), 15, COLOR_TEXT, Vector2(42, 3))
+	_pending_label = _make_label(tr("STORY.PENDING"), UiTheme.LABEL_HINT, Vector2(26, 2))
+	_pending_label.add_theme_color_override("font_color", COLOR_TEXT)
 	_pending_background.add_child(_pending_label)
 
 	## Advertências: logo abaixo das moedas, alinhado à direita e com o mesmo fundo.
@@ -397,7 +408,7 @@ func _build_ui() -> void:
 	_warnings_background.position = Vector2(PANEL_SIZE.x - WARNINGS_SIZE.x, PANEL_SIZE.y + COINS_SIZE.y)
 	_warnings_background.visible = false
 	panel.add_child(_warnings_background)
-	_warnings_label = _make_label("", 16, COLOR_TEXT, Vector2(12, 3))
+	_warnings_label = _make_label("", &"", Vector2(8, 1))
 	_warnings_background.add_child(_warnings_label)
 	refresh(GameState.player)
 
@@ -406,7 +417,7 @@ func _on_panel_draw(shape: Control) -> void:
 	var s := shape.size
 	var points := PackedVector2Array([Vector2(CUT, 0), Vector2(s.x, 0), Vector2(s.x, s.y), Vector2(0, s.y)])
 	shape.draw_colored_polygon(points, COLOR_PANEL)
-	shape.draw_polyline(PackedVector2Array([points[3], points[0], points[1]]), COLOR_ACCENT, 2.0)
+	shape.draw_polyline(PackedVector2Array([points[3], points[0], points[1]]), COLOR_ACCENT, 1.0)
 
 
 ## Carta: retângulo com o "V" do envelope, sem asset.
@@ -424,11 +435,11 @@ func _on_quota_draw() -> void:
 			ScheduledLesson.Status.ASSISTIDA:
 				_quota_dots.draw_circle(center, QUOTA_DOT_RADIUS, COLOR_ACCENT)
 			ScheduledLesson.Status.PERDIDA:
-				_quota_dots.draw_arc(center, QUOTA_DOT_RADIUS, 0.0, TAU, 20, COLOR_MUTED, 2.0)
-				_quota_dots.draw_line(center + Vector2(-4, -4), center + Vector2(4, 4), COLOR_MUTED, 2.0)
-				_quota_dots.draw_line(center + Vector2(-4, 4), center + Vector2(4, -4), COLOR_MUTED, 2.0)
+				_quota_dots.draw_arc(center, QUOTA_DOT_RADIUS, 0.0, TAU, 20, COLOR_MUTED, 1.0)
+				_quota_dots.draw_line(center + Vector2(-2, -2), center + Vector2(2, 2), COLOR_MUTED, 1.0)
+				_quota_dots.draw_line(center + Vector2(-2, 2), center + Vector2(2, -2), COLOR_MUTED, 1.0)
 			_:
-				_quota_dots.draw_arc(center, QUOTA_DOT_RADIUS, 0.0, TAU, 20, COLOR_ACCENT, 2.0)
+				_quota_dots.draw_arc(center, QUOTA_DOT_RADIUS, 0.0, TAU, 20, COLOR_ACCENT, 1.0)
 
 
 func _on_icon_draw() -> void:
@@ -459,14 +470,13 @@ func _draw_rays(center: Vector2, from_r: float, to_r: float, a0: float, a1: floa
 		_icon.draw_line(center + dir * from_r, center + dir * to_r, COLOR_ACCENT, 2.0)
 
 
-func _make_label(content: String, size: int, color: Color, pos: Vector2) -> Label:
+func _make_label(content: String, variation: StringName, pos: Vector2) -> Label:
 	var label := Label.new()
 	label.text = content
 	label.position = pos
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.focus_mode = Control.FOCUS_NONE
-	label.add_theme_font_size_override("font_size", size)
-	label.add_theme_color_override("font_color", color)
+	label.theme_type_variation = variation
 	return label
 
 

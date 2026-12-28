@@ -6,6 +6,8 @@ extends Control
 ## `refresh(data)`, `layout(left, right)`, `first_focus()`, `handle_left()`,
 ## `handle_back()`; a direita entra no texto, onde cima e baixo rolam.
 
+const T := preload("res://resources/ui/ui_tokens.gd")
+const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const PageStyle := preload("res://scenes/notebook/page_style.gd")
 const QuestText := preload("res://scenes/common/quest_text.gd")
 
@@ -37,7 +39,6 @@ var _progress: Label
 var _reward: Label
 var _deadline: Label
 var _empty: Label
-var _font_size := PageStyle.MAX_FONT_SIZE
 
 
 func _init() -> void:
@@ -48,22 +49,18 @@ func _init() -> void:
 	_list = _make_column(_list_scroll, 4)
 	_detail_scroll = _make_scroll("Detail")
 	_detail_scroll.focus_mode = Control.FOCUS_ALL
-	var ring := StyleBoxFlat.new()
-	ring.draw_center = false
-	ring.border_color = PageStyle.COLOR_INK
-	ring.set_border_width_all(2)
-	_detail_scroll.add_theme_stylebox_override("focus", ring)
+	_detail_scroll.draw_focus_border = true
 	_detail_scroll.gui_input.connect(_on_detail_gui_input)
 	_detail = _make_column(_detail_scroll, 6)
-	_title = _make_label(PageStyle.COLOR_INK)
-	_giver = _make_label(PageStyle.COLOR_INK_SOFT)
-	_objective = _make_label(PageStyle.COLOR_INK)
-	_progress = _make_label(PageStyle.COLOR_INK)
-	_reward = _make_label(PageStyle.COLOR_INK)
-	_deadline = _make_label(PageStyle.COLOR_INK_SOFT)
+	_title = _make_label(&"")
+	_giver = _make_label(UiTheme.LABEL_MUTED)
+	_objective = _make_label(&"")
+	_progress = _make_label(&"")
+	_reward = _make_label(&"")
+	_deadline = _make_label(UiTheme.LABEL_MUTED)
 	for label in [_title, _giver, _objective, _progress, _reward, _deadline]:
 		_detail.add_child(label)
-	_empty = _make_label(PageStyle.COLOR_INK_SOFT)
+	_empty = _make_label(UiTheme.LABEL_MUTED)
 	_empty.name = "Empty"
 	add_child(_empty)
 
@@ -93,7 +90,6 @@ func refresh(data: PlayerData) -> void:
 
 
 func layout(left_rect: Rect2, right_rect: Rect2) -> void:
-	_font_size = PageStyle.font_for(right_rect)
 	_list_scroll.position = left_rect.position
 	_list_scroll.size = left_rect.size
 	_list.custom_minimum_size.x = maxf(left_rect.size.x - 12.0, 0.0)
@@ -101,11 +97,8 @@ func layout(left_rect: Rect2, right_rect: Rect2) -> void:
 	_detail_scroll.size = right_rect.size
 	## Folga para a barra de rolagem não cobrir o texto.
 	_detail.custom_minimum_size.x = maxf(right_rect.size.x - 12.0, 0.0)
-	_detail.add_theme_constant_override("separation", 2 if right_rect.size.y < 280.0 else 6)
 	_empty.position = right_rect.position
 	_empty.size = right_rect.size
-	for label: Label in [_title, _giver, _objective, _progress, _reward, _deadline, _empty]:
-		label.add_theme_font_size_override("font_size", _font_size)
 	if _data != null:
 		refresh(_data)
 
@@ -177,7 +170,7 @@ func _build_rows() -> void:
 				found.append(quest)
 		if found.is_empty():
 			continue
-		var header := PageStyle.label(tr(section[1]), PageStyle.COLOR_INK_SOFT, _font_size)
+		var header := PageStyle.label(tr(section[1]), UiTheme.LABEL_MUTED)
 		_list.add_child(header)
 		_headers.append(header)
 		for quest in found:
@@ -218,7 +211,7 @@ func _select(index: int) -> void:
 	GameState.notebook_cursors[CURSOR_KEY] = index
 	_show(_quests[index])
 	for i in _rows.size():
-		PageStyle.skin(_rows[i], i == index, _font_size)
+		PageStyle.skin(_rows[i], i == index)
 
 
 func _show(quest: QuestData) -> void:
@@ -285,16 +278,15 @@ func _make_scroll(node_name: String) -> ScrollContainer:
 
 func _make_column(parent: ScrollContainer, separation: int) -> VBoxContainer:
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", separation)
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.mouse_filter = Control.MOUSE_FILTER_PASS
 	parent.add_child(column)
 	return column
 
 
-func _make_label(color: Color) -> Label:
+func _make_label(variation: StringName) -> Label:
 	var label := Label.new()
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_color_override("font_color", color)
+	label.theme_type_variation = variation
 	return label

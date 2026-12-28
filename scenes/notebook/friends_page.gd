@@ -7,6 +7,8 @@ extends Control
 ## `layout(left_rect, right_rect)`, `first_focus()`, `handle_left()`,
 ## `handle_back()`. A direita entra no texto, onde cima e baixo rolam.
 
+const T := preload("res://resources/ui/ui_tokens.gd")
+const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const PageStyle := preload("res://scenes/notebook/page_style.gd")
 const NpcPortrait := preload("res://scenes/dialogue/npc_portrait.gd")
 const MissionScript := preload("res://resources/npc/grade_mission_data.gd")
@@ -34,7 +36,6 @@ var _mission: Label
 var _unlocked_title: Label
 var _unlocked: Label
 var _empty: Label
-var _font_size := PageStyle.MAX_FONT_SIZE
 var _row_height := 48.0
 
 
@@ -77,16 +78,11 @@ func _init() -> void:
 	_list = _make_column(_list_scroll, 4)
 	_detail_scroll = _make_scroll("Detail")
 	_detail_scroll.focus_mode = Control.FOCUS_ALL
-	var ring := StyleBoxFlat.new()
-	ring.draw_center = false
-	ring.border_color = PageStyle.COLOR_INK
-	ring.set_border_width_all(2)
-	_detail_scroll.add_theme_stylebox_override("focus", ring)
+	_detail_scroll.draw_focus_border = true
 	_detail_scroll.gui_input.connect(_on_detail_gui_input)
 	_detail = _make_column(_detail_scroll, 4)
 	var header := HBoxContainer.new()
 	header.mouse_filter = Control.MOUSE_FILTER_PASS
-	header.add_theme_constant_override("separation", 8)
 	_detail.add_child(header)
 	_portrait = NpcPortrait.new()
 	header.add_child(_portrait)
@@ -94,25 +90,25 @@ func _init() -> void:
 	titles.mouse_filter = Control.MOUSE_FILTER_PASS
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(titles)
-	_name = _make_label(PageStyle.COLOR_INK)
+	_name = _make_label(&"")
 	titles.add_child(_name)
-	_level = _make_label(PageStyle.COLOR_INK_SOFT)
+	_level = _make_label(UiTheme.LABEL_MUTED)
 	titles.add_child(_level)
 	_marks = Marks.new()
 	titles.add_child(_marks)
-	_progress_label = _make_label(PageStyle.COLOR_INK_SOFT)
+	_progress_label = _make_label(UiTheme.LABEL_MUTED)
 	_detail.add_child(_progress_label)
 	_progress = Bar.new()
 	_detail.add_child(_progress)
-	_mission_title = _make_label(PageStyle.COLOR_INK_SOFT)
+	_mission_title = _make_label(UiTheme.LABEL_MUTED)
 	_detail.add_child(_mission_title)
-	_mission = _make_label(PageStyle.COLOR_INK)
+	_mission = _make_label(&"")
 	_detail.add_child(_mission)
-	_unlocked_title = _make_label(PageStyle.COLOR_INK_SOFT)
+	_unlocked_title = _make_label(UiTheme.LABEL_MUTED)
 	_detail.add_child(_unlocked_title)
-	_unlocked = _make_label(PageStyle.COLOR_INK)
+	_unlocked = _make_label(&"")
 	_detail.add_child(_unlocked)
-	_empty = _make_label(PageStyle.COLOR_INK_SOFT)
+	_empty = _make_label(UiTheme.LABEL_MUTED)
 	_empty.name = "Empty"
 	add_child(_empty)
 
@@ -148,7 +144,6 @@ func refresh(data: PlayerData) -> void:
 
 
 func layout(left_rect: Rect2, right_rect: Rect2) -> void:
-	_font_size = PageStyle.font_for(right_rect)
 	var small := right_rect.size.y < 280.0
 	_row_height = 36.0 if small else 56.0
 	_list_scroll.position = left_rect.position
@@ -158,12 +153,9 @@ func layout(left_rect: Rect2, right_rect: Rect2) -> void:
 	_detail_scroll.size = right_rect.size
 	## Folga para a barra de rolagem não cobrir o texto.
 	_detail.custom_minimum_size.x = maxf(right_rect.size.x - 12.0, 0.0)
-	_detail.add_theme_constant_override("separation", 2 if small else 6)
 	_portrait.custom_minimum_size = Vector2(48, 60) if small else Vector2(80, 100)
 	_empty.position = right_rect.position
 	_empty.size = right_rect.size
-	for label: Label in [_name, _level, _progress_label, _mission_title, _mission, _unlocked_title, _unlocked, _empty]:
-		label.add_theme_font_size_override("font_size", _font_size)
 	if _data != null:
 		refresh(_data)
 
@@ -228,7 +220,7 @@ func _build_rows() -> void:
 		var npc := _npcs[i]
 		var text := "%s\n%s" % [tr(npc.name_key), tr("FRIENDS.LEVEL").format({"n": Friendship.level_of(npc.id, _data)})]
 		var row := PageStyle.make_button(_button_factory, text, true)
-		row.clip_text = true
+		row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row.custom_minimum_size.y = _row_height
 		var face := NpcPortrait.new()
 		face.setup(npc)
@@ -268,10 +260,13 @@ func _select(index: int) -> void:
 	GameState.notebook_cursors[CURSOR_KEY] = index
 	_show(_npcs[index])
 	for i in _rows.size():
-		PageStyle.skin(_rows[i], i == index, _font_size)
+		PageStyle.skin(_rows[i], i == index)
 		## O texto começa depois do retrato.
 		for state in ["normal", "hover", "pressed", "hover_pressed"]:
-			var box := _rows[i].get_theme_stylebox(state) as StyleBoxFlat
+			## Cópia: o StyleBox do tema é de todas as linhas.
+			_rows[i].remove_theme_stylebox_override(state)
+			var box := _rows[i].get_theme_stylebox(state).duplicate() as StyleBoxFlat
+			_rows[i].add_theme_stylebox_override(state, box)
 			box.content_margin_left = _row_height * 0.8 + 8.0
 
 
@@ -367,16 +362,15 @@ func _make_scroll(node_name: String) -> ScrollContainer:
 
 func _make_column(parent: ScrollContainer, separation: int) -> VBoxContainer:
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", separation)
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.mouse_filter = Control.MOUSE_FILTER_PASS
 	parent.add_child(column)
 	return column
 
 
-func _make_label(color: Color) -> Label:
+func _make_label(variation: StringName) -> Label:
 	var label := Label.new()
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_color_override("font_color", color)
+	label.theme_type_variation = variation
 	return label

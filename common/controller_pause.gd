@@ -7,6 +7,9 @@ extends CanvasLayer
 ## `keeps_running`) só a entrada daqui é bloqueada: a rede, o host e o relógio
 ## da reação continuam.
 
+const T := preload("res://resources/ui/ui_tokens.gd")
+const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
+
 ## Acima dos saves (30) e abaixo do debug (40).
 const LAYER := 35
 ## Alavanca parada com folga não conta como uso do controle.
@@ -39,21 +42,21 @@ func message() -> String:
 
 func _build_ui() -> void:
 	_root = ColorRect.new()
-	(_root as ColorRect).color = Color(0.0, 0.0, 0.0, 0.9)
+	(_root as ColorRect).color = T.scrim(0.9)
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_root)
 	var column := VBoxContainer.new()
 	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
-	column.add_theme_constant_override("separation", 10)
+	column.add_theme_constant_override("separation", T.SPACE_3)
 	_root.add_child(column)
-	for entry: Array in [["Message", 24], ["Hint", 14]]:
+	for entry: Array in [["Message", UiTheme.LABEL_TITLE], ["Hint", &""]]:
 		var label := Label.new()
 		label.name = entry[0]
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.add_theme_font_size_override("font_size", entry[1])
+		label.theme_type_variation = entry[1]
 		column.add_child(label)
 
 

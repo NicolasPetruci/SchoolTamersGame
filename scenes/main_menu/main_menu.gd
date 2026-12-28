@@ -1,5 +1,7 @@
 extends Control
 
+const T := preload("res://resources/ui/ui_tokens.gd")
+const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 var save_slots_scene: PackedScene = preload("res://scenes/save_slots/save_slots.tscn")
 
 func _ready() -> void:
@@ -9,20 +11,20 @@ func _ready() -> void:
 
 func _build_ui() -> void:
 	var background := ColorRect.new()
-	background.color = Color(0.08, 0.1, 0.14, 1.0)
+	background.color = T.NIGHT_900
 	background.anchor_right = 1.0
 	background.anchor_bottom = 1.0
 	add_child(background)
 
 	var title := Label.new()
 	title.text = "School Tamers"
-	title.position = Vector2(60, 60)
-	title.add_theme_font_size_override("font_size", 32)
+	title.position = Vector2(48, 40)
+	title.theme_type_variation = UiTheme.LABEL_TITLE
 	add_child(title)
 
 	var buttons := VBoxContainer.new()
-	buttons.position = Vector2(60, 140)
-	buttons.custom_minimum_size = Vector2(260, 0)
+	buttons.position = Vector2(48, 88)
+	buttons.custom_minimum_size = Vector2(220, 0)
 	add_child(buttons)
 
 	_add_menu_button(buttons, tr("MENU.NEW_GAME"), _on_new_game_pressed)
@@ -34,7 +36,7 @@ func _build_ui() -> void:
 func _add_menu_button(parent: VBoxContainer, label: String, callback: Callable) -> void:
 	var btn := Button.new()
 	btn.text = label
-	btn.custom_minimum_size = Vector2(240, 44)
+	btn.custom_minimum_size = Vector2(220, 28)
 	btn.pressed.connect(callback)
 	parent.add_child(btn)
 

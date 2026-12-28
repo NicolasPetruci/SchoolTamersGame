@@ -1,14 +1,15 @@
 extends Control
 ## Retrato provisório de um NPC (Story 6.1), desenhado por código a partir do
 ## NpcData, até a arte do Epic 9. Serve à caixa de diálogo e ao Caderno (6.3): o
+const T := preload("res://resources/ui/ui_tokens.gd")
 ## desenho acompanha o tamanho do controle. Depois de uma resposta, `set_mood`
 ## mostra no canto uma seta para cima ou para baixo (forma, e não só cor).
 
 const NpcFigure := preload("res://scenes/common/npc_figure.gd")
-const COLOR_FRAME := Color("#d9caa3")
-const COLOR_BACKGROUND := Color("#222b47")
-const COLOR_INK := Color("#2b2118")
-const COLOR_PAPER := Color("#efe4c8")
+const COLOR_FRAME := T.PAPER_SHADE
+const COLOR_BACKGROUND := T.NIGHT_700
+const COLOR_INK := T.INK
+const COLOR_PAPER := T.PAPER
 const COLOR_UP := Color("#2f7d3a")
 ## Azul, não o vermelho-serpente (que é só do vilão).
 const COLOR_DOWN := Color("#2f5aa8")
@@ -16,7 +17,7 @@ const COLOR_WING := Color(0.82, 0.93, 1.0, 0.85)
 const COLOR_LAUREL := Color("#6f9a3f")
 const COLOR_BLUSH := Color("#c4452e")
 const COLOR_SCAR := Color("#8c4a3c")
-const COLOR_GOLD := Color("#f2c14e")
+const COLOR_GOLD := T.STAR_GOLD
 ## Os dois lados do rosto.
 const SIDES: Array[float] = [-1.0, 1.0]
 ## Área do desenho; o controle a escala por inteiro.

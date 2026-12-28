@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
 ## O Caderno hospedando as páginas (Story 4.8, T4): aba 0 = Calendário, aba 1 = Bolsa, as
-## outras seguem vazias; as páginas cabem nos retângulos reais de 640x360, 480x270 e
+## outras seguem vazias; as páginas cabem nos retângulos reais de 640x360, 683x384 e
 ## 1152x648; a direita entra na página, a esquerda e o B voltam um nível e o B nas abas
 ## fecha; o Espaço fecha; a página aberta se refaz nos sinais do GameEvents (e só aberta);
 ## o repertório por cima não deixa o Caderno reagir às teclas; `open_on`.
@@ -162,8 +162,10 @@ func test_pages_fit_the_real_rects_at_640x360() -> void:
 	await _assert_pages_fit(Vector2i(640, 360))
 
 
-func test_pages_fit_the_real_rects_at_480x270() -> void:
-	await _assert_pages_fit(Vector2i(480, 270))
+## 683x384 é a área lógica de uma tela 1366x768. Menor que 640x360 não existe mais
+## (janela mínima e escala inteira, 9.1).
+func test_pages_fit_the_real_rects_at_683x384() -> void:
+	await _assert_pages_fit(Vector2i(683, 384))
 
 
 func test_pages_fit_the_real_rects_at_1152x648() -> void:

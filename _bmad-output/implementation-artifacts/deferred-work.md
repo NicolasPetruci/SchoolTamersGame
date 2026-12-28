@@ -341,3 +341,11 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 - Fechar o jogo enquanto o cliente espera o resultado (até 10 s) ainda cobra os 20 pontos, mesmo com a luta encerrada.
 - Conferir com o Steam real se `loggedOn()` já é falso quando a rede de quem caiu some; se não for, essa pessoa escapa da punição.
 - Copiar ou restaurar arquivos de save à mão pode duplicar ou apagar a marca de partida aberta.
+
+## Deferred from: Story 9.1 (2026-12-28)
+
+- Primeira abertura leva cerca de 38 s sem cache de shaders (pré-compilação do Lit): avaliar uma tela de carregamento.
+- Medir o Forward+ numa GTX 660 ou parecida (Epic 10).
+- Placas com nomes no mundo ainda usam a fonte antiga: resolver na 9.3.
+- Combate apertado em 640x360 (popup do dado e menu do aluno cobrem a HUD): resolver na 9.5.
+- A lista do banner de subida de nível não rola pelo teclado se for muito longa.

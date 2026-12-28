@@ -8,8 +8,10 @@ signal finished
 
 const LAYER := 28
 const DURATION := 1.2
-const COLOR_PANEL := Color("#141a2e")
-const COLOR_ACCENT := Color("#f2c14e")
+const T := preload("res://resources/ui/ui_tokens.gd")
+const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
+const COLOR_PANEL := T.NIGHT_900
+const COLOR_ACCENT := T.STAR_GOLD
 
 var _title: Label
 var _subtitle: Label
@@ -56,11 +58,10 @@ func _build_ui(title: String, subtitle: String) -> void:
 	_band.add_child(center)
 	_column = VBoxContainer.new()
 	_ignore(_column)
-	_column.add_theme_constant_override("separation", 4)
 	center.add_child(_column)
-	_title = _make_label(title, 56)
+	_title = _make_label(title, UiTheme.LABEL_DICE)
 	_column.add_child(_title)
-	_subtitle = _make_label(subtitle, 28)
+	_subtitle = _make_label(subtitle, UiTheme.LABEL_TITLE)
 	_column.add_child(_subtitle)
 
 
@@ -75,20 +76,20 @@ func _on_band_draw() -> void:
 	var half := maxf(s.y * 0.12, _column.get_combined_minimum_size().y / 2.0 + 6.0)
 	var top := s.y / 2.0 - half
 	var bottom := s.y / 2.0 + half
-	var slant := 60.0
+	var slant := 34.0
 	var points := PackedVector2Array([
 		Vector2(slant, top), Vector2(s.x, top), Vector2(s.x - slant, bottom), Vector2(0, bottom)])
 	_band.draw_colored_polygon(points, COLOR_PANEL)
-	_band.draw_polyline(PackedVector2Array([points[0], points[1], points[2], points[3], points[0]]), COLOR_ACCENT, 3.0)
+	_band.draw_polyline(PackedVector2Array([points[0], points[1], points[2], points[3], points[0]]), COLOR_ACCENT, 2.0)
 
 
-func _make_label(content: String, size: int) -> Label:
+func _make_label(content: String, variation: StringName) -> Label:
 	var label := Label.new()
 	label.text = content
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.focus_mode = Control.FOCUS_NONE
-	label.add_theme_font_size_override("font_size", size)
+	label.theme_type_variation = variation
 	label.add_theme_color_override("font_color", COLOR_ACCENT)
 	return label
 

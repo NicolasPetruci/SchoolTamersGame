@@ -14,6 +14,5 @@ position = Vector2(0, -8)
 shape = SubResource("1")
 
 [node name="Camera2D" type="Camera2D" parent="."]
-zoom = Vector2(1.5, 1.5)
 position_smoothing_enabled = true
 current = true

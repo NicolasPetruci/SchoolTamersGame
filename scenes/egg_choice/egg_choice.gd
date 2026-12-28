@@ -11,15 +11,16 @@ extends Control
 
 enum Step { CARDS, NAME }
 
+const T := preload("res://resources/ui/ui_tokens.gd")
+const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const TravelArrivalScript := preload("res://systems/exploration/travel_arrival.gd")
 
 const CLASS_IDS: Array[StringName] = [&"mago", &"espadachim", &"curandeiro", &"defensor"]
 ## Cores da DESIGN.md (as mesmas da criação do aluno).
-const COLOR_BG := Color("#141a2e")
-const COLOR_CARD := Color("#1f2742")
-const COLOR_TEXT := Color("#f2ecdd")
-const COLOR_FOCUS := Color("#f2c14e")
-const CARD_WIDTH := 220.0
+const COLOR_BG := T.NIGHT_900
+const COLOR_TEXT := T.TEXT_LIGHT
+const COLOR_FOCUS := T.STAR_GOLD
+const CARD_WIDTH := 148.0
 
 var step: Step = Step.CARDS
 ## Classe do aluno (padrão: a do GameState.pending_student, lida no _ready).
@@ -39,7 +40,7 @@ var _confirmed := false
 var _previous_focus: Control
 var _title: Label
 var _cards_box: HBoxContainer
-var _name_box: VBoxContainer
+var _name_box: HFlowContainer
 var _chosen_label: Label
 var _name_edit: LineEdit
 var _error: Label
@@ -188,36 +189,36 @@ func _build_ui() -> void:
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 24)
+		margin.add_theme_constant_override("margin_" + side, T.SAFE_MARGIN)
 	add_child(margin)
 
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 12)
 	margin.add_child(column)
 
-	_title = _label(tr("EGG.TITLE"), 24)
-	_title.add_theme_color_override("font_color", COLOR_FOCUS)
+	_title = _label(tr("EGG.TITLE"), UiTheme.LABEL_TITLE)
 	column.add_child(_title)
 
 	var scroll := ScrollContainer.new()
+	scroll.follow_focus = true
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(scroll)
 	_cards_box = HBoxContainer.new()
-	_cards_box.add_theme_constant_override("separation", 12)
 	scroll.add_child(_cards_box)
 	for id in StarterEggs.EGG_SPECIES:
 		_cards_box.add_child(_build_card(id))
 
-	_name_box = VBoxContainer.new()
-	_name_box.add_theme_constant_override("separation", 6)
+	## Numa linha (quebra se faltar largura): os cartões continuam inteiros em 640x360.
+	_name_box = HFlowContainer.new()
+	## Os dois rótulos da linha não podem se ler como uma frase só.
+	_name_box.add_theme_constant_override("h_separation", T.SPACE_5)
 	column.add_child(_name_box)
-	_chosen_label = _label("", 14)
+	_chosen_label = _label("")
 	_name_box.add_child(_chosen_label)
-	_name_box.add_child(_label(tr("EGG.NAME_LABEL"), 14))
+	_name_box.add_child(_label(tr("EGG.NAME_LABEL")))
 	_name_edit = LineEdit.new()
 	_name_edit.max_length = StarterEggs.MAX_NAME_LENGTH
 	_name_edit.placeholder_text = tr("EGG.NAME_PLACEHOLDER")
-	_name_edit.custom_minimum_size = Vector2(240, 32)
+	_name_edit.custom_minimum_size = Vector2(240, 20)
 	_name_edit.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_name_edit.mouse_entered.connect(_name_edit.grab_focus)
 	_name_edit.text_changed.connect(set_creature_name)
@@ -227,11 +228,10 @@ func _build_ui() -> void:
 	_name_edit.gui_input.connect(_on_name_gui_input)
 	_name_box.add_child(_name_edit)
 
-	_error = _label("", 12)
+	_error = _label("")
 	column.add_child(_error)
 
 	var nav := HBoxContainer.new()
-	nav.add_theme_constant_override("separation", 12)
 	column.add_child(nav)
 	_back = _button(tr("EGG.BACK"), go_back)
 	nav.add_child(_back)
@@ -243,21 +243,16 @@ func _build_ui() -> void:
 ## chocagem e as 4 linhas de sinergia (a da classe do aluno destacada).
 func _build_card(species_id: StringName) -> Control:
 	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = COLOR_CARD
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(10)
-	panel.add_theme_stylebox_override("panel", style)
+	panel.theme_type_variation = UiTheme.PANEL_SCREEN
 	panel.custom_minimum_size = Vector2(CARD_WIDTH, 0)
 
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 4)
 	panel.add_child(box)
 
 	var btn := _button(tr("EGG.SPECIES_" + String(species_id).to_upper()), func() -> void: select_egg(species_id))
 	btn.toggle_mode = true
 	btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	btn.custom_minimum_size = Vector2(CARD_WIDTH - 20, 48)
+	btn.custom_minimum_size = Vector2(CARD_WIDTH - T.SPACE_5, 32)
 	box.add_child(btn)
 	_cards.append(btn)
 
@@ -267,17 +262,26 @@ func _build_card(species_id: StringName) -> Control:
 	var template: CreatureData = ContentDB.species(species_id)
 	lines.append(hatch_text(template.hatch_days if template != null else 0))
 	for text in lines:
-		box.add_child(_label(text, 12))
+		box.add_child(_wrapped(text))
 	for class_id in CLASS_IDS:
 		var mine := class_id == student_class
 		var text := "%s%s %s" % ["▶ " if mine else "", _class_name(class_id), StarterEggs.star_text(StarterEggs.stars(species_id, class_id))]
-		var label := _label(text, 14)
+		var label := _wrapped(text)
+		## As estrelas da Departure Mono se emendam e a vazia se confunde com a cheia.
+		label.add_theme_font_override("font", UiTheme.font("stars"))
 		if mine:
-			label.add_theme_color_override("font_color", COLOR_FOCUS)
+			label.theme_type_variation = UiTheme.LABEL_ACCENT
 		box.add_child(label)
 		lines.append(text)
 	_card_lines[species_id] = lines
 	return panel
+
+
+## Texto do cartão: quebra em vez de alargar o cartão.
+func _wrapped(text: String) -> Label:
+	var label := _label(text)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return label
 
 
 ## Mostra o passo atual, liga o anel e dá o foco: nos cartões, ao do ovo
@@ -311,6 +315,8 @@ func _refresh_validation() -> void:
 		return
 	var problem := StarterEggs.hatch_error(_selected, creature_name)
 	_error.text = tr(problem) if problem != "" else ""
+	## Vazio não ocupa linha: a altura é dos cartões.
+	_error.visible = _error.text != ""
 	_confirm.disabled = problem != ""
 
 
@@ -348,12 +354,10 @@ func _class_name(class_id: StringName) -> String:
 	return tr(data.name_key) if data != null else String(class_id)
 
 
-func _label(text: String, size: int) -> Label:
+func _label(text: String, variation: StringName = &"") -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_size_override("font_size", size)
-	label.add_theme_color_override("font_color", COLOR_TEXT)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.theme_type_variation = variation
 	return label
 
 
@@ -362,8 +366,6 @@ func _button(text: String, callback: Callable) -> Button:
 	btn.text = text
 	btn.custom_minimum_size = Vector2(120, 32)
 	btn.focus_mode = Control.FOCUS_ALL
-	btn.add_theme_color_override("font_focus_color", COLOR_FOCUS)
-	btn.add_theme_color_override("font_hover_color", COLOR_FOCUS)
 	## Mouse sobre o item = foco (EXPERIENCE.md); cartão fora do passo, não; e
 	## não tira o foco do campo do nome (o Espaço digitado apertaria o botão).
 	btn.mouse_entered.connect(func() -> void:

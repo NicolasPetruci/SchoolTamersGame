@@ -27,6 +27,8 @@ var combat_inventory: InventoryData = null
 var items_allowed: bool = true
 var _content: VBoxContainer
 var _scroll: ScrollContainer
+## Quanto cima/baixo rolam a ficha com a rolagem focada.
+const SCROLL_STEP := 32
 ## So' preenchido em combat_mode — quem esta lutando agora (nao mostra botao
 ## de troca pra ela mesma) e quem esta no banco (ganha botao de troca).
 var active_combat_creature: CreatureData = null
@@ -51,8 +53,8 @@ const TAB_LABEL_KEYS := {
 	Tab.KEY: "BAG_PAGE.POCKET_3",
 }
 
-const ACTIVE_TAB_COLOR := Color(1.0, 0.85, 0.4)
-const INACTIVE_TAB_COLOR := Color(0.75, 0.75, 0.75)
+const T := preload("res://resources/ui/ui_tokens.gd")
+const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 ## Icones de reserva quando a criatura/item nao tem um proprio definido —
 ## dois diferentes so' pra dar uma dica visual do "tipo" mesmo sem arte real.
 const FALLBACK_ITEM_ICON_PATH := "res://tiles/pouch_LVL_01.png"
@@ -124,11 +126,11 @@ func _fit_to_screen() -> void:
 	var half := minf(280.0, height / 2.0 - 8.0)
 	_content.offset_top = -half
 	_content.offset_bottom = half
-	_scroll.custom_minimum_size.y = minf(380.0, height - 150.0)
+	_scroll.custom_minimum_size.y = minf(380.0, height - 110.0)
 
 func _build_ui() -> void:
 	var background := ColorRect.new()
-	background.color = Color(0, 0, 0, 0.6)
+	background.color = T.scrim(0.93)
 	background.anchor_right = 1.0
 	background.anchor_bottom = 1.0
 	add_child(background)
@@ -139,38 +141,37 @@ func _build_ui() -> void:
 	content.anchor_top = 0.5
 	content.anchor_right = 0.5
 	content.anchor_bottom = 0.5
-	content.offset_left = -290.0
+	content.offset_left = -280.0
 	content.offset_top = -280.0
-	content.offset_right = 290.0
+	content.offset_right = 280.0
 	content.offset_bottom = 280.0
-	content.add_theme_constant_override("separation", 10)
 	add_child(content)
 
 	_title_label = Label.new()
 	_title_label.text = tr("BAG.TITLE")
-	_title_label.add_theme_font_size_override("font_size", 28)
+	_title_label.theme_type_variation = UiTheme.LABEL_TITLE
 	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(_title_label)
 
 	_tab_bar = HBoxContainer.new()
-	_tab_bar.add_theme_constant_override("separation", 4)
 	content.add_child(_tab_bar)
 	for tab in [Tab.CREATURES, Tab.HEALING, Tab.GENERAL, Tab.KEY]:
 		_add_tab_button(_tab_bar, tab)
 
 	var scroll := ScrollContainer.new()
 	_scroll = scroll
-	scroll.custom_minimum_size = Vector2(580, 380)
+	scroll.custom_minimum_size = Vector2(560, 0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	scroll.draw_focus_border = true
+	scroll.gui_input.connect(_on_scroll_gui_input)
 	content.add_child(scroll)
 
 	_content_container = VBoxContainer.new()
 	_content_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_content_container.add_theme_constant_override("separation", 6)
 	scroll.add_child(_content_container)
 
 	_bottom_row = HBoxContainer.new()
-	_bottom_row.add_theme_constant_override("separation", 8)
 	content.add_child(_bottom_row)
 
 	## Story 2.6: o repertório só se escolhe fora de combate (a regra "só na
@@ -227,6 +228,8 @@ func repertoire_ui() -> CanvasLayer:
 	return _repertoire_ui
 
 func _refresh() -> void:
+	## Listas têm botões próprios: só a ficha pede foco na rolagem.
+	_scroll.focus_mode = Control.FOCUS_NONE
 	var inventory := combat_inventory
 	if inventory == null:
 		if GameState.player == null:
@@ -235,7 +238,7 @@ func _refresh() -> void:
 
 	for tab in _tab_buttons.keys():
 		var btn: Button = _tab_buttons[tab]
-		btn.add_theme_color_override("font_color", ACTIVE_TAB_COLOR if tab == _active_tab else INACTIVE_TAB_COLOR)
+		btn.theme_type_variation = UiTheme.BUTTON_TAB_ACTIVE if tab == _active_tab else UiTheme.BUTTON_TAB
 		btn.disabled = tab == _active_tab
 
 	for child in _content_container.get_children():
@@ -255,8 +258,10 @@ func _make_row_button(icon: Texture2D, label: String) -> Button:
 	var btn := Button.new()
 	btn.icon = icon
 	btn.text = label
-	btn.custom_minimum_size = Vector2(0, 44)
-	btn.add_theme_constant_override("icon_max_width", 32)
+	btn.custom_minimum_size = Vector2(0, 28)
+	btn.add_theme_constant_override("icon_max_width", 24)
+	## Nome longo quebra a linha em vez de alargar a lista.
+	btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	return btn
 
@@ -301,11 +306,9 @@ func _build_creatures_tab(inventory: InventoryData) -> void:
 			_content_container.add_child(swap_btn)
 
 	_creature_detail_container = VBoxContainer.new()
-	_creature_detail_container.add_theme_constant_override("separation", 4)
 	_content_container.add_child(_creature_detail_container)
 
 	_attribute_points_container = VBoxContainer.new()
-	_attribute_points_container.add_theme_constant_override("separation", 4)
 	_content_container.add_child(_attribute_points_container)
 
 	if _selected_creature != null and inventory.tamed_creatures.has(_selected_creature):
@@ -318,7 +321,7 @@ func _build_item_tab(stacks: Array[ItemStackData]) -> void:
 		rule.text = tr("BAG.NO_ITEMS")
 		rule.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		rule.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		rule.add_theme_color_override("font_color", ACTIVE_TAB_COLOR)
+		rule.theme_type_variation = UiTheme.LABEL_ACCENT
 		_content_container.add_child(rule)
 	if stacks.is_empty():
 		var empty_label := Label.new()
@@ -346,7 +349,7 @@ func _strike_through(btn: Button) -> void:
 	var icon_width := btn.get_theme_constant("icon_max_width") + btn.get_theme_constant("h_separation")
 	var left := btn.get_theme_stylebox("normal").get_margin(SIDE_LEFT)
 	var y := btn.size.y / 2.0
-	btn.draw_line(Vector2(left, y), Vector2(minf(left + icon_width + width + 4.0, btn.size.x - left), y), INACTIVE_TAB_COLOR, 2.0)
+	btn.draw_line(Vector2(left, y), Vector2(minf(left + icon_width + width + 4.0, btn.size.x - left), y), T.MUTED, 2.0)
 
 func _on_item_row_pressed(stack: ItemStackData) -> void:
 	item_use_requested.emit(stack)
@@ -367,12 +370,38 @@ func _show_creature_detail(creature: CreatureData) -> void:
 	## A ficha e os botoes de pontos moram em creature_sheet.gd (a pagina Bolsa do
 	## Caderno usa os mesmos).
 	CreatureSheet.build_detail(_creature_detail_container, creature, unit)
+	_link_detail_scroll()
 
 	for child in _attribute_points_container.get_children():
 		child.queue_free()
 	if combat_inventory != null:
 		return
 	CreatureSheet.build_points(_attribute_points_container, creature, _on_attribute_point_chosen)
+
+## A ficha é comprida e quase toda só texto: a própria rolagem ganha foco (sobe
+## a partir dos botões de baixo) e cima/baixo rolam até a ponta.
+func _link_detail_scroll() -> void:
+	_scroll.focus_mode = Control.FOCUS_ALL
+	for button: Control in _bottom_row.get_children():
+		button.focus_neighbor_top = button.get_path_to(_scroll)
+		_scroll.focus_neighbor_bottom = _scroll.get_path_to(button)
+	_scroll.focus_neighbor_top = _scroll.get_path_to(_tab_buttons[_active_tab])
+
+func _on_scroll_gui_input(event: InputEvent) -> void:
+	if not _scroll.has_focus():
+		return
+	var step := 0
+	if event.is_action_pressed(&"ui_down", true):
+		step = SCROLL_STEP
+	elif event.is_action_pressed(&"ui_up", true):
+		step = -SCROLL_STEP
+	if step == 0:
+		return
+	var before := _scroll.scroll_vertical
+	_scroll.scroll_vertical += step
+	## Na ponta, a tecla segue para o vizinho.
+	if _scroll.scroll_vertical != before:
+		_scroll.accept_event()
 
 func _on_attribute_point_chosen(creature: CreatureData, attr: CombatAttributes.AttributeType) -> void:
 	creature.apply_attribute_point(attr)
