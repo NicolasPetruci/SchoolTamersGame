@@ -349,3 +349,9 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 - Placas com nomes no mundo ainda usam a fonte antiga: resolver na 9.3.
 - Combate apertado em 640x360 (popup do dado e menu do aluno cobrem a HUD): resolver na 9.5.
 - A lista do banner de subida de nível não rola pelo teclado se for muito longa.
+
+## Deferred from: Story 9.2 (2026-12-28)
+
+- O zoom do mapa dá 3,33 px de tela por pixel de arte: acertar para inteiro na 9.3.
+- NPCs e o acompanhante de escolta seguem desenhados por código.
+- A cor de aparência escolhida na criação não muda o sprite do aluno: decidir na 9.4.

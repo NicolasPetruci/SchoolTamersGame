@@ -21,6 +21,7 @@ extends Control
 
 const RepertoireUI := preload("res://scenes/repertoire/repertoire_ui.gd")
 const CreatureSheet := preload("res://scenes/bag_ui/creature_sheet.gd")
+const ArtLibrary := preload("res://common/art_library.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
 const PageStyle := preload("res://scenes/notebook/page_style.gd")
@@ -452,6 +453,7 @@ func _build_creatures(inventory: InventoryData) -> void:
 			"name": creature.creature_name, "level": creature.level,
 			"max": CreatureData.MAX_LEVEL, "points": points})
 		var row := _row_button(text)
+		row.icon = ArtLibrary.creature_icon(creature)
 		row.pressed.connect(_on_creature_pressed.bind(creature))
 		_content.add_child(row)
 		_right_buttons.append(row)

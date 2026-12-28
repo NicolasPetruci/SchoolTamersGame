@@ -19,6 +19,7 @@ const STEP_TITLES := ["CREATION.STEP_NAME", "CREATION.STEP_RACE", "CREATION.STEP
 const MAX_NAME_LENGTH := 16
 ## Cores dos presets de aparência (compartilhadas com o painel do combate).
 const StudentLook := preload("res://scenes/common/student_look.gd")
+const ArtLibrary := preload("res://common/art_library.gd")
 ## Escolha do ovo inicial (Story 3.1), aberta por cima ao confirmar o aluno.
 const EggChoiceScene := preload("res://scenes/egg_choice/egg_choice.tscn")
 const AMBITION_KEYS := ["AMBITION.MAIOR_DOMADOR", "AMBITION.MILITAR", "AMBITION.ESTUDANTE_COMUM"]
@@ -555,6 +556,13 @@ func _render_confirm() -> Control:
 	_body.add_child(_label(tr("CREATION.SUMMARY")))
 	var race: RaceData = ContentDB.race(race_id)
 	var data: StudentClassData = ContentDB.student_class(class_id)
+	## O aluno como vai aparecer no jogo, se a raça e a classe já têm arte (9.2).
+	var sample := StudentData.new()
+	sample.race_id = race_id
+	sample.student_class_id = class_id
+	var portrait := ArtLibrary.portrait(ArtLibrary.student_icon(sample, 3))
+	if portrait != null:
+		_body.add_child(portrait)
 	_body.add_child(_label("%s · %s" % [student_name.strip_edges(), tr("CREATION.APPEARANCE_N").format({"n": appearance_index + 1})]))
 	if race != null and data != null and ambition != NONE:
 		_body.add_child(_label("%s · %s · %s" % [tr(race.name_key), tr(data.name_key), tr(AMBITION_KEYS[ambition])]))

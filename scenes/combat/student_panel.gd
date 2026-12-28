@@ -14,6 +14,8 @@ const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const COLOR_ACTION_READY := T.REACTION
 const COLOR_ACTION_SPENT := T.NIGHT_500
 
+const ArtLibrary := preload("res://common/art_library.gd")
+
 ## Retrato de 16×16 (resolução base) mostrado em escala inteira.
 const PORTRAIT_SIZE := 16
 const PORTRAIT_SCALE := 2
@@ -33,6 +35,7 @@ var _action_available := false
 var _built := false
 
 var _portrait: ColorRect
+var _art: TextureRect
 var _name_label: Label
 ## &"vida" | &"vigor" | &"energia" -> {bar: ProgressBar, label: Label}
 var _bars: Dictionary = {}
@@ -57,6 +60,8 @@ func refresh(action_available: bool) -> void:
 		return
 	_name_label.text = _student.student_name
 	_portrait.color = StudentLook.appearance_color(_student.appearance_index)
+	## Com arte, o sprite vai por cima; a cor do preset fica de fundo (Story 9.2).
+	_art.texture = ArtLibrary.student_icon(_student, PORTRAIT_SCALE)
 	_set_bar(&"vida", tr("RESOURCE.VIDA"), _student.vida)
 	_set_bar(&"vigor", tr("RESOURCE.VIGOR"), _student.vigor)
 	_set_bar(&"energia", tr(_student.energy_resource_key) if _student.energy_resource_key != "" else tr("RESOURCE.ENERGY"), _student.energia)
@@ -129,6 +134,12 @@ func _build_ui() -> void:
 	_portrait = ColorRect.new()
 	_portrait.custom_minimum_size = Vector2.ONE * PORTRAIT_SIZE * PORTRAIT_SCALE
 	header.add_child(_portrait)
+
+	_art = TextureRect.new()
+	_art.name = "Art"
+	_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_art.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	_portrait.add_child(_art)
 
 	var name_column := VBoxContainer.new()
 	name_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL

@@ -14,6 +14,7 @@ enum Step { LIST, CREATURE }
 
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
+const ArtLibrary := preload("res://common/art_library.gd")
 ## Resgate das confiscadas com pontos de Provação (Story 7.2), por cima desta tela.
 const TrialShopScript := preload("res://scenes/trials/trial_shop_ui.gd")
 
@@ -256,7 +257,9 @@ func _build_list() -> void:
 	for i in team.size():
 		var creature := team[i]
 		var text := tr("STABLE.TEAM_ROW").format({"pos": i + 1, "text": _creature_text(creature)})
-		_rows_box.add_child(_button(text, func() -> void: select_creature(creature)))
+		var row := _button(text, func() -> void: select_creature(creature))
+		row.icon = ArtLibrary.creature_icon(creature)
+		_rows_box.add_child(row)
 	## Time vazio com criaturas confiscadas (Story 4.6): diz onde elas estão, em vez de
 	## deixar a seção vazia sem explicação.
 	var seized := _seized()
@@ -269,7 +272,9 @@ func _build_list() -> void:
 		empty.theme_type_variation = UiTheme.LABEL_MUTED
 		_rows_box.add_child(empty)
 	for creature in stored:
-		_rows_box.add_child(_button(_creature_text(creature), func() -> void: select_creature(creature)))
+		var row := _button(_creature_text(creature), func() -> void: select_creature(creature))
+		row.icon = ArtLibrary.creature_icon(creature)
+		_rows_box.add_child(row)
 	## Confiscadas (Story 4.6): resgate por pontos de Provação (7.2). Durante a
 	## punição das advertências fica só o rótulo.
 	if not seized.is_empty():

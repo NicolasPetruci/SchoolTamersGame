@@ -1,6 +1,7 @@
 extends CharacterBody2D
 
 const LitReceiver := preload("res://common/lit_receiver.gd")
+const ArtLibrary := preload("res://common/art_library.gd")
 
 signal player_bumped
 
@@ -25,6 +26,8 @@ var _cooldown_left: float = 0.0
 ## exemplo) entrava numa luta nova sozinho assim que os 5 s acabavam.
 var _wait_player_leave: bool = false
 const COOLDOWN_ALPHA := 0.4
+## Relógio da animação do sprite (Story 9.2).
+var _art_time := 0.0
 
 func _ready() -> void:
 	material = LitReceiver.shared_material()
@@ -57,6 +60,7 @@ func _physics_process(delta: float) -> void:
 		_pick_new_direction()
 
 	z_index = int(position.y)
+	_art_time += delta
 	queue_redraw()
 
 	if _cooldown_left <= 0.0:
@@ -97,6 +101,14 @@ func _check_player_bump() -> void:
 			return
 
 func _draw() -> void:
+	var state := ArtLibrary.WALK if velocity.length() > 0.0 else ArtLibrary.IDLE
+	var texture := ArtLibrary.of_creature(creature, state)
+	if texture != null:
+		var offset := ArtLibrary.snap_offset(global_position)
+		_draw_ellipse(offset + Vector2(0, 4), Vector2(14, 6), Color(0, 0, 0, 0.35))
+		ArtLibrary.draw(self, texture, ArtLibrary.frame_at(texture, _art_time, state),
+				ArtLibrary.row_for_sex(creature.sex), _direction.x < 0.0, offset + Vector2(0, 6))
+		return
 	_draw_ellipse(Vector2(0, 4), Vector2(14, 6), Color(0, 0, 0, 0.35))
 	_draw_ellipse(Vector2(0, -14), Vector2(10, 14), Color(0.85, 0.15, 0.15))
 	_draw_ellipse(Vector2(0, -30), Vector2(7, 7), Color(0.6, 0.05, 0.05))

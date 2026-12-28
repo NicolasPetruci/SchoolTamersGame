@@ -29,6 +29,8 @@ var _content: VBoxContainer
 var _scroll: ScrollContainer
 ## Quanto cima/baixo rolam a ficha com a rolagem focada.
 const SCROLL_STEP := 32
+const ArtLibrary := preload("res://common/art_library.gd")
+const CREATURE_ICON_SCALE := 2
 ## So' preenchido em combat_mode — quem esta lutando agora (nao mostra botao
 ## de troca pra ela mesma) e quem esta no banco (ganha botao de troca).
 var active_combat_creature: CreatureData = null
@@ -271,6 +273,9 @@ func _item_icon(item: ItemData) -> Texture2D:
 	return _fallback_item_icon
 
 func _creature_icon(creature: CreatureData) -> Texture2D:
+	var art := ArtLibrary.creature_icon(creature, CREATURE_ICON_SCALE)
+	if art != null:
+		return art
 	if creature.portrait != null:
 		return creature.portrait
 	return _fallback_creature_icon
@@ -293,6 +298,9 @@ func _build_creatures_tab(inventory: InventoryData) -> void:
 		elif combat_mode and creature == active_combat_creature:
 			label += tr("BAG.TAG_ACTIVE")
 		var btn := _make_row_button(_creature_icon(creature), label)
+		if ArtLibrary.of_creature(creature) != null:
+			## Ícone da arte no tamanho exato: encolher torceria os pixels.
+			btn.add_theme_constant_override("icon_max_width", ArtLibrary.FRAME * CREATURE_ICON_SCALE)
 		btn.pressed.connect(_show_creature_detail.bind(creature))
 		_content_container.add_child(btn)
 

@@ -9,6 +9,7 @@ extends Control
 ## O cursor fica em `GameState.notebook_cursors` (fora do save).
 
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
+const ArtLibrary := preload("res://common/art_library.gd")
 const PageStyle := preload("res://scenes/notebook/page_style.gd")
 const CreatureSheet := preload("res://scenes/bag_ui/creature_sheet.gd")
 const EquipmentServiceScript := preload("res://systems/progression/equipment_service.gd")
@@ -186,6 +187,10 @@ func _rebuild_left() -> void:
 	for i in _holders.size():
 		## Passar o mouse não troca de ficha (a mesma lição das abas): só foco e clique.
 		var row := _button(_holder_name(_holders[i]), false)
+		if _holders[i] is StudentData:
+			row.icon = ArtLibrary.student_icon(_holders[i])
+		else:
+			row.icon = ArtLibrary.creature_icon(_holders[i])
 		row.focus_entered.connect(_on_holder_focused.bind(i))
 		row.pressed.connect(_on_holder_pressed.bind(i))
 		_left.add_child(row)
