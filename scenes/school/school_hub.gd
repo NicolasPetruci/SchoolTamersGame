@@ -17,7 +17,7 @@ extends Node2D
 ## Story 6.1: os NPCs do mapa (NpcData) ficam no hub e conversam; com a caixa
 ## aberta a fila, os lugares e o Caderno esperam, como em qualquer diálogo.
 
-const IsoMapScript := preload("res://scenes/common/iso_map.gd")
+const SchoolGroundScript := preload("res://scenes/school/school_ground.gd")
 const IncubatorStationScript := preload("res://scenes/main/incubator_station.gd")
 const StableStationScript := preload("res://scenes/main/stable_station.gd")
 const SchoolPlaceScript := preload("res://scenes/school/school_place.gd")
@@ -52,9 +52,6 @@ const PLACES := SchoolLayout.PLACES
 ## Onde o aluno aparece em relação à porta do lugar: uma célula à frente.
 const SPAWN_OFFSET := Vector2i(0, 1)
 
-## Chão de pedra/pátio: duas tonalidades em xadrez (sem sorteio).
-const GROUND_COLOR_A := Color(0.62, 0.60, 0.55)
-const GROUND_COLOR_B := Color(0.56, 0.54, 0.50)
 const AMBIENT_COLOR := Color(0.55, 0.55, 0.62)
 
 var bag_ui: CanvasLayer
@@ -938,11 +935,7 @@ func _setup_lighting() -> void:
 
 
 func _build_ground() -> void:
-	IsoMapScript.build_ground(self, GRID_SIZE, Vector2(IsoGrid.TILE_WIDTH, IsoGrid.TILE_HEIGHT), _ground_color)
-
-
-func _ground_color(col: int, row: int) -> Color:
-	return GROUND_COLOR_A if (col + row) % 2 == 0 else GROUND_COLOR_B
+	SchoolGroundScript.build(self)
 
 
 # --- Luta de treino ---

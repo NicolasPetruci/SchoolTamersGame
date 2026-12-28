@@ -8,19 +8,11 @@ const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const DESIGN_PATH := "res://_bmad-output/planning-artifacts/ux-designs/ux-school-tamers-2026-11-29/DESIGN.md"
 ## Arte do mundo desenhada por código: as cores são da figura, não da interface.
 const WORLD_ART := [
-	"res://scenes/common/mission_object.gd",
 	"res://scenes/common/npc_figure.gd",
 	"res://scenes/common/quest_mark.gd",
 	"res://scenes/common/student_look.gd",
 	"res://scenes/dialogue/npc_portrait.gd",
-	"res://scenes/main/incubator_station.gd",
-	"res://scenes/main/stable_station.gd",
-	"res://scenes/region/escort_companion.gd",
-	"res://scenes/region/region_house.gd",
-	"res://scenes/region/region_nest.gd",
 	"res://scenes/region/region_npc.gd",
-	"res://scenes/region/region_tileset.gd",
-	"res://scenes/school/school_place.gd",
 ]
 
 

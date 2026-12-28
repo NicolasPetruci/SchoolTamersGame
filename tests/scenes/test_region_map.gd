@@ -160,13 +160,13 @@ func test_ground_cells_sit_exactly_on_the_iso_grid() -> void:
 	for row in map.size():
 		for col in map.size():
 			var cell := Vector2i(col, row)
-			var at := ground.position + ground.map_to_local(cell)
+			var at := ground.transform * ground.map_to_local(cell)
 			assert_vector(at).is_equal(IsoGrid.to_world(col, row))
-			assert_vector(Vector2(ground.local_to_map(IsoGrid.to_world(col, row) - ground.position))).is_equal(Vector2(cell))
+			assert_vector(Vector2(ground.local_to_map(ground.transform.affine_inverse() * IsoGrid.to_world(col, row)))).is_equal(Vector2(cell))
 	## Os cantos do losango do mapa.
-	assert_vector(ground.position + ground.map_to_local(Vector2i(31, 0))).is_equal(Vector2(992, 496))
-	assert_vector(ground.position + ground.map_to_local(Vector2i(0, 31))).is_equal(Vector2(-992, 496))
-	assert_vector(ground.position + ground.map_to_local(Vector2i(31, 31))).is_equal(Vector2(0, 992))
+	assert_vector(ground.transform * ground.map_to_local(Vector2i(31, 0))).is_equal(Vector2(992, 496))
+	assert_vector(ground.transform * ground.map_to_local(Vector2i(0, 31))).is_equal(Vector2(-992, 496))
+	assert_vector(ground.transform * ground.map_to_local(Vector2i(31, 31))).is_equal(Vector2(0, 992))
 
 
 func test_sea_canyon_bridge_and_houses_are_solid_and_the_path_is_not() -> void:

@@ -30,6 +30,9 @@ static func start(parent: Node, enemies: Array[CreatureData], enter: Callable, e
 	combat.name = "Combat"
 	combat.grants_creature_xp = false
 	combat.student = data.student
+	## O chão da arena (Story 9.3): o treino é na escola; a Provação troca no
+	## `configure`.
+	combat.arena_place = &"escola"
 	if configure.is_valid():
 		configure.call(combat)
 	parent.add_child(combat)

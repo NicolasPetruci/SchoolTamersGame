@@ -355,3 +355,9 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 - O zoom do mapa dá 3,33 px de tela por pixel de arte: acertar para inteiro na 9.3.
 - NPCs e o acompanhante de escolta seguem desenhados por código.
 - A cor de aparência escolhida na criação não muda o sprite do aluno: decidir na 9.4.
+
+## Deferred from: Story 9.3 (2026-12-28)
+
+- De manhã, à tarde e à noite o mapa tem a mesma luz escura; só o ícone do período muda. Sugerir a Nicolas uma luz por período.
+- Unidades longe continuam escuras no combate, pela névoa de visão: rever a leitura na 9.5.
+- Arenas grandes abrem em 0,5×, com sprites pequenos.

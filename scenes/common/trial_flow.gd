@@ -120,6 +120,7 @@ func _start() -> void:
 func _configure_fight(combat: CanvasLayer) -> void:
 	combat.items_allowed = false
 	combat.grants_creature_xp = true
+	combat.arena_place = &"provacao"
 
 
 ## Maestria e Pergaminho entram no estado antes das animações: fechar o jogo no

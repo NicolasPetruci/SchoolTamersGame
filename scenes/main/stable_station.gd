@@ -5,10 +5,5 @@ extends "res://scenes/main/incubator_station.gd"
 ## bloqueiam o movimento); só o desenho muda.
 
 
-func _draw() -> void:
-	## Cercado de madeira com palha no chão (sem arte ainda).
-	draw_rect(Rect2(-18, -4, 36, 8), Color("#d9c27a"))
-	for x in [-18, -6, 6, 16]:
-		draw_rect(Rect2(x, -22, 3, 22), Color("#7a5a3c"))
-	draw_rect(Rect2(-18, -18, 37, 3), Color("#8b6a48"))
-	draw_rect(Rect2(-18, -10, 37, 3), Color("#8b6a48"))
+func art_name() -> StringName:
+	return &"escola_estabulo"

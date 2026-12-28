@@ -1,6 +1,6 @@
 extends "res://scenes/main/main.gd"
 ## O litoral e a Vila Allegria (Story 5.1), só no solo. Herda do main.gd a luta,
-## o desmaio, a volta à escola, o Caderno e a faixa; troca o chão (TileMapLayer),
+## o desmaio, a volta à escola, o Caderno e a faixa; troca o chão (tiles e transições),
 ## o cenário (mapa fixo de data/regions/) e soma os moradores, a ponte e a névoa.
 ## Não há monstro à vista: andar no mato sorteia um encontro escondido, com as
 ## espécies do período (Story 5.2). As fumaças seguem no
@@ -11,7 +11,6 @@ const TilesetScript := preload("res://scenes/region/region_tileset.gd")
 const NpcScript := preload("res://scenes/region/region_npc.gd")
 const HouseScript := preload("res://scenes/region/region_house.gd")
 const AreaMapScript := preload("res://systems/exploration/area_map.gd")
-const LitReceiverScript := preload("res://common/lit_receiver.gd")
 const EncounterTableScript := preload("res://systems/exploration/encounter_table.gd")
 const NestScript := preload("res://scenes/region/region_nest.gd")
 const NestSpawnerScript := preload("res://systems/exploration/nest_spawner.gd")
@@ -265,17 +264,43 @@ func _prepare_enemy_team(enemy_team: Array[CreatureData]) -> void:
 
 
 func _build_ground() -> void:
-	ground = TileMapLayer.new()
-	ground.name = "Ground"
-	ground.z_index = -100
-	ground.material = LitReceiverScript.shared_material()
-	ground.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	ground.tile_set = TilesetScript.build()
-	ground.position = -ground.map_to_local(Vector2i.ZERO)
-	for cell in _drawn_cells():
-		var row := TilesetScript.ground_row(_ground_kind(cell))
-		ground.set_cell(cell, TilesetScript.SOURCE_ID, Vector2i(TilesetScript.variant_for(cell), row))
-	add_child(ground)
+	var cells := _drawn_cells()
+	ground = IsoMap.new_layer(self, "Ground", -100, TilesetScript.build())
+	for cell in cells:
+		var kind := _ground_kind(cell)
+		ground.set_cell(cell, TilesetScript.ground_row(kind), Vector2i(IsoMap.variant_for(cell), 0))
+	_build_transitions(cells)
+
+
+## Bordas entre os chãos: espuma na beira do mar, a borda do cânion, o meio-fio
+## da praça e a grama avançando sobre areia, caminho e praça. Só desenho.
+func _build_transitions(cells: Array[Vector2i]) -> void:
+	var grass := [MapData.GRASS, MapData.BUSH]
+	IsoMap.build_fringe(self, "Foam", -99, "litoral_espuma", cells,
+			func(cell: Vector2i) -> bool: return _floor_kind(cell) == MapData.SEA,
+			func(cell: Vector2i) -> bool: return not [MapData.SEA, MapData.PIER].has(_floor_kind(cell)))
+	IsoMap.build_fringe(self, "CanyonRim", -99, "litoral_borda_canion", cells,
+			func(cell: Vector2i) -> bool: return _floor_kind(cell) == MapData.CANYON,
+			func(cell: Vector2i) -> bool: return not [MapData.CANYON, MapData.BRIDGE].has(_floor_kind(cell)))
+	IsoMap.build_fringe(self, "Curb", -98, "vila_borda", cells,
+			func(cell: Vector2i) -> bool: return [MapData.SAND, MapData.PATH].has(_floor_kind(cell)),
+			func(cell: Vector2i) -> bool: return _floor_kind(cell) == MapData.PLAZA)
+	IsoMap.build_fringe(self, "GrassEdge", -97, "litoral_borda_grama", cells,
+			func(cell: Vector2i) -> bool: return [MapData.SAND, MapData.PATH, MapData.PLAZA].has(_floor_kind(cell)),
+			func(cell: Vector2i) -> bool: return grass.has(_floor_kind(cell)))
+	## Mato alto (onde há encontro): touceiras abaixo do avatar.
+	var tuft_set := IsoMap.new_tile_set()
+	IsoMap.add_source(tuft_set, 0, "litoral_mato_alto", Vector2i(32, 32), Vector2i(0, 8))
+	var tufts := IsoMap.new_layer(self, "Tufts", -96, tuft_set)
+	for cell in cells:
+		if _floor_kind(cell) == MapData.BUSH:
+			tufts.set_cell(cell, 0, Vector2i(IsoMap.variant_for(cell), 0))
+
+
+## O chão que de fato aparece em `cell` (o que há sob casa, pedra e árvore).
+func _floor_kind(cell: Vector2i) -> String:
+	var kind := _ground_kind(cell)
+	return TilesetScript.GROUND_UNDER.get(kind, kind)
 
 
 ## O chão desenhado em `cell`. Fora do mapa só se repetem mar, areia, cânion e
@@ -289,6 +314,16 @@ func _ground_kind(cell: Vector2i) -> String:
 			and (map.tile_at(inside + Vector2i.LEFT) == MapData.SAND or map.tile_at(inside + Vector2i.RIGHT) == MapData.SAND):
 		return MapData.SAND
 	return kind
+
+
+## A arena repete o chão em que o aluno está (Story 9.3).
+func _arena_place() -> StringName:
+	match map.tile_at(_player_cell()):
+		MapData.SAND, MapData.PIER:
+			return &"praia"
+		MapData.PLAZA:
+			return &"vila"
+	return &"campo"
 
 
 ## Casas, pedras e árvores do mapa: nada de sorteio.
@@ -492,14 +527,10 @@ func is_fogged(cell: Vector2i) -> bool:
 
 
 func _build_fog() -> void:
-	fog = TileMapLayer.new()
-	fog.name = "Fog"
-	fog.z_index = FOG_Z
+	fog = IsoMap.new_layer(self, "Fog", FOG_Z, TilesetScript.build_fog())
+	## A névoa não é do mundo: nem colide nem recebe a luz.
 	fog.collision_enabled = false
-	fog.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	fog.tile_set = TilesetScript.build_fog()
-	fog.position = ground.position
-	add_child(fog)
+	fog.material = null
 	if AreaMapScript.is_revealed(GameState.player, map.reveal_area):
 		return
 	for cell in _drawn_cells():

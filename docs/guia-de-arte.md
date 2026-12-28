@@ -10,6 +10,7 @@ em código: o jogo procura os arquivos pelo **nome**.
 | Criaturas | `assets/art/creatures/` | `<especie>_idle.png` e, se quiser, `<especie>_walk.png` |
 | Alunos | `assets/art/students/` | `<raca>_<classe>_idle.png` e `<raca>_<classe>_walk.png` |
 | Chão | `assets/art/tiles/` | `<lugar>_<nome>.png` (exemplo: `litoral_areia.png`) |
+| Objetos do cenário | `assets/art/props/` | `<lugar>_<nome>.png` (exemplo: `vila_casa_1.png`) |
 
 `idle` é parado; `walk` é andando. Sem o `walk`, o jogo usa o `idle` também para
 andar. Quem não tem arquivo continua com o desenho simples de antes.
@@ -53,6 +54,48 @@ tem 2 pixels no meio, a segunda 6, a terceira 10... até 30 na oitava, e depois
 diminui do mesmo jeito. Fora do losango é transparente. Não desenhe contorno na
 borda, senão aparece uma grade.
 
+## Chão (tiles)
+
+| Arquivo | O que é | Formato |
+|---|---|---|
+| `escola_pedra`, `escola_madeira`, `escola_gramado` | chão da escola | 3 variações (96 x 16) |
+| `litoral_grama`, `litoral_areia`, `litoral_caminho`, `litoral_cais`, `litoral_ponte`, `litoral_mato`, `litoral_canion`, `vila_calcamento` | chão do litoral e da vila | 3 variações (96 x 16) |
+| `litoral_mar` | mar | 3 variações por linha, 3 linhas = 3 quadros da animação (96 x 48) |
+| `arena_terra`, `arena_provacao` | chão da arena comum e da Provação | 3 variações (96 x 16) |
+| `arena_grade`, `arena_abismo` | grade do tabuleiro e buraco | 1 losango (32 x 16) |
+| `*_borda*`, `escola_beira`, `litoral_espuma` | beiradas e transições | 16 colunas (512 x 16) |
+| `litoral_mato_alto`, `escola_penhasco` | tufos e a rocha sob a ilha | peças de 32 x 32 (96 x 32) |
+| `litoral_nevoa` | névoa do litoral | 2 losangos (64 x 16) |
+| `escola_ceu` | céu em volta da escola | 3 variações (96 x 16) |
+
+As folhas de beirada têm 16 colunas porque cada lado do losango vale um número:
+cima-direita 1, baixo-direita 2, baixo-esquerda 4, cima-esquerda 8. A coluna é a
+soma dos lados que precisam de beirada.
+
+## Objetos do cenário (props)
+
+Cada objeto é um PNG só, sem quadros, com o **pé na última linha e no meio**. O
+nome começa pelo lugar: `escola_`, `litoral_`, `vila_`, `arena_` ou `comum_`.
+Largura e altura são números pares. O jogo mostra cada pixel em dobro.
+
+- Fachadas: `escola_salas`, `escola_loja`, `escola_cantina`,
+  `escola_dormitorio`, `escola_observatorio`, `escola_biblioteca`,
+  `escola_patio`, `escola_arenas`, `escola_direcao`, `escola_cais`,
+  `escola_incubadora`, `escola_estabulo`, `escola_nuvem`.
+- Litoral e vila: `litoral_arvore`, `litoral_pedra`, `litoral_barco`,
+  `litoral_ninho_cheio`, `litoral_ninho_vazio`, `vila_casa_1`, `vila_casa_2`,
+  `vila_casa_3`, `vila_barraca`, `vila_barreira`.
+- Arena: `arena_pedra` (bloco que dá altura), `arena_arvore_caida`,
+  `arena_tronco`. A árvore em pé é a `litoral_arvore`.
+- Missões: `comum_embrulho`.
+
+No que muda a regra do combate, mude o desenho à vontade, mas mantenha a
+**forma** diferente: bloco, árvore em pé, tronco deitado e buraco não podem se
+distinguir só pela cor.
+
+A paleta do cenário fica em `tools/art/art_canvas.gd`: poucas cores, luz de cima
+à esquerda e contorno escuro.
+
 ## Como trocar um desenho
 
 1. Abra o PNG em um editor de pixel art (Aseprite, LibreSprite, Piskel...).
@@ -94,8 +137,14 @@ deles à mão, não rode esse script de novo:** ele grava por cima.
 | A criatura "anda de costas" | o desenho está olhando para a esquerda |
 | Imagem borrada | foi salva ampliada; salve no tamanho real (16 px por quadro) |
 | Fundo quadrado em volta | o fundo não está transparente |
+| O objeto flutua ou afunda | o pé do desenho não está na última linha do PNG |
 | Frestas ou grade no chão | o losango não segue o encaixe acima |
 | Mudou a quantidade de variações do chão | rode `godot --headless --path . -s tools/art/build_tileset.gd` |
 
 Os testes automáticos conferem nome, tamanho e importação de tudo que estiver em
 `assets/art/`.
+
+O chão, os objetos e a arena foram desenhados por `tools/art/build_scenery.gd`
+(um arquivo por lugar: `scenery_school.gd`, `scenery_coast.gd` e
+`scenery_arena.gd`). O mesmo aviso do `build_art.gd` vale: rodar o script grava
+por cima do que foi editado à mão. A areia continua no `build_art.gd`.
