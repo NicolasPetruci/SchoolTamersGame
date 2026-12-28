@@ -17,6 +17,8 @@ const ROOT := "res://assets/art/"
 const CREATURES_DIR := ROOT + "creatures/"
 const STUDENTS_DIR := ROOT + "students/"
 const TILES_DIR := ROOT + "tiles/"
+## Objetos do cenário (Story 9.3): `<lugar>_<nome>.png`, um desenho só.
+const PROPS_DIR := ROOT + "props/"
 
 const IDLE := &"idle"
 const WALK := &"walk"
@@ -40,6 +42,30 @@ const ROW_BACK := 1
 ## `_draw` só deixa o RID no comando, e uma textura sem dono é liberada e vira um
 ## quadrado branco. Guarda também o "não existe", para não procurar a cada quadro.
 static var _cache: Dictionary = {}
+
+
+## PNG do chão pelo nome; null sem arte.
+static func tile(tile_name: String) -> Texture2D:
+	return _load_path(TILES_DIR + tile_name + ".png")
+
+
+## Objeto do cenário pelo nome; null sem arte.
+static func prop(prop_name: StringName) -> Texture2D:
+	return _load_path(PROPS_DIR + String(prop_name) + ".png")
+
+
+static func _load_path(path: String) -> Texture2D:
+	if not _cache.has(path):
+		_cache[path] = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	return _cache[path]
+
+
+## O objeto com o meio da base em `base`, para a ordem de desenho valer pela base.
+static func draw_prop(canvas: CanvasItem, texture: Texture2D, base: Vector2) -> void:
+	if texture == null:
+		return
+	var size := texture.get_size() * SCALE
+	canvas.draw_texture_rect(texture, Rect2(base - Vector2(size.x / 2.0, size.y), size), false)
 
 
 ## Folha da criatura; null se a espécie não tem arte. Sem o `walk`, o `idle`

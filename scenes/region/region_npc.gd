@@ -1,7 +1,8 @@
 extends "res://scenes/school/school_place.gd"
 ## Morador, barraca ou ponte da vila (Story 5.1): parado, com o nome na placa.
 ## Abre como os lugares da escola (clique de perto ou `interact`, respeitando o
-## `can_open`); quem decide o que falar é a região. Desenho provisório.
+## `can_open`); quem decide o que falar é a região. A barraca e a ponte são
+## objetos em pixel art; as pessoas ganham sprite na 9.4.
 
 const NpcFigure := preload("res://scenes/common/npc_figure.gd")
 const QuestMark := preload("res://scenes/common/quest_mark.gd")
@@ -26,6 +27,8 @@ const SKINS := {
 	&"boy": Color("#b97a52"),
 }
 const WOOD := Color("#7a5433")
+## A barraca e a ponte não são gente: o desenho vem do PNG.
+const OBJECT_ART := {&"stall": &"vila_barraca", &"bridge": &"vila_barreira"}
 
 ## Marca de missão (Story 6.4): Quests.Interaction, atualizada pelos sinais.
 var _mark := 0
@@ -75,23 +78,24 @@ func _name_key() -> String:
 	return NAME_KEYS.get(place_id, "")
 
 
+func art_name() -> StringName:
+	return OBJECT_ART.get(place_id, &"")
+
+
 func _draw() -> void:
 	var top := -58.0 if place_id != &"boy" else -50.0
-	match place_id:
-		&"stall":
-			_draw_stall()
-			top = -70.0
-		&"bridge":
-			_draw_barrier()
-			top = -52.0
-		_:
-			_draw_person()
+	if OBJECT_ART.has(place_id):
+		var texture := ArtLibrary.prop(art_name())
+		ArtLibrary.draw_prop(self, texture, FOOT)
+		top = -86.0 if place_id == &"stall" else -52.0
+	else:
+		_draw_person()
 	_draw_plaque(top)
 	QuestMark.draw(self, Vector2(0, top - 17.0), _mark)
 
 
 func _draw_person() -> void:
-	var cloth: Color = CLOTHES.get(place_id, DEFAULT_COLOR)
+	var cloth: Color = CLOTHES.get(place_id, COLOR_INK)
 	var skin: Color = SKINS.get(place_id, COLOR_PLAQUE)
 	## O menino é menor que os adultos.
 	var tall := 0.78 if place_id == &"boy" else 1.0
@@ -109,33 +113,6 @@ func _draw_person() -> void:
 		&"boy":
 			_ellipse(Vector2(0, -28), Vector2(6, 3), Color("#2b1a12"))
 			draw_circle(Vector2(11, -4), 4.0, Color("#d8484f"))
-
-
-func _draw_stall() -> void:
-	_ellipse(Vector2(0, 4), Vector2(30, 10), Color(0, 0, 0, 0.3))
-	draw_line(Vector2(-26, 2), Vector2(-26, -48), WOOD, 3.0)
-	draw_line(Vector2(26, 2), Vector2(26, -48), WOOD, 3.0)
-	## Balcão aberto, com a mercadoria em cima: peixe, conchas e um ovo.
-	draw_rect(Rect2(-24, -16, 48, 18), Color("#9a7045"))
-	draw_rect(Rect2(-27, -20, 54, 5), WOOD)
-	_ellipse(Vector2(-15, -23), Vector2(8, 3), Color("#8fb6c9"))
-	draw_circle(Vector2(-1, -23), 3.0, Color("#f2d6c8"))
-	draw_circle(Vector2(5, -23), 3.0, Color("#e89a8a"))
-	_ellipse(Vector2(16, -25), Vector2(4, 5), COLOR_PLAQUE)
-	for i in 6:
-		var stripe := Color("#c2483a") if i % 2 == 0 else COLOR_PLAQUE
-		draw_rect(Rect2(-30 + i * 10, -54, 10, 10), stripe)
-		draw_circle(Vector2(-25 + i * 10, -44), 5.0, stripe)
-
-
-func _draw_barrier() -> void:
-	_ellipse(Vector2(0, 4), Vector2(28, 8), Color(0, 0, 0, 0.3))
-	draw_line(Vector2(-22, 4), Vector2(-22, -22), WOOD, 4.0)
-	draw_line(Vector2(22, 4), Vector2(22, -22), WOOD, 4.0)
-	for y: float in [-22.0, -10.0]:
-		for i in 8:
-			var stripe := Color("#f2c14e") if i % 2 == 0 else COLOR_INK
-			draw_rect(Rect2(-28 + i * 7, y, 7, 7), stripe)
 
 
 func _ellipse(center: Vector2, radii: Vector2, color: Color) -> void:

@@ -2,6 +2,7 @@ class_name IncubatorStation
 extends StaticBody2D
 
 const LitReceiver := preload("res://common/lit_receiver.gd")
+const ArtLibrary := preload("res://common/art_library.gd")
 
 ## Estação da incubadora (Story 3.2): parada, posição fixa, só no solo (sem
 ## RPC). Desde a Story 4.3 mora no hub da escola, onde se alugam incubadoras e
@@ -12,6 +13,8 @@ signal open_requested
 
 const INTERACT_DISTANCE := 80.0
 const MOVEMENT_BLOCKER_GROUP := &"blocks_player_movement"
+## Onde fica a base do desenho em relação ao meio da célula.
+const FOOT := Vector2(0, 6)
 
 ## Quem monta a estação (o hub ou a região) diz se pode abrir agora: sem combate,
 ## sem a bolsa, um diálogo ou outra tela na frente (revisão da 3.2). Vazio = pode.
@@ -60,8 +63,10 @@ func _player_near() -> bool:
 	return player_node != null and global_position.distance_to(player_node.global_position) <= INTERACT_DISTANCE
 
 
+## O PNG de assets/art/props/ que representa a estação.
+func art_name() -> StringName:
+	return &"escola_incubadora"
+
+
 func _draw() -> void:
-	## Base, cúpula de vidro e o ovo dentro (sem arte ainda).
-	draw_rect(Rect2(-16, -6, 32, 10), Color("#6b4f3a"))
-	draw_circle(Vector2(0, -18), 14.0, Color(0.75, 0.9, 1.0, 0.55))
-	draw_circle(Vector2(0, -16), 6.0, Color("#efe4c8"))
+	ArtLibrary.draw_prop(self, ArtLibrary.prop(art_name()), FOOT)

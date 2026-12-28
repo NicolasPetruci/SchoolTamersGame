@@ -6,6 +6,7 @@ const ArtLibrary := preload("res://common/art_library.gd")
 const BuildArt := preload("res://tools/art/build_art.gd")
 const TILE_SET := "res://resources/tilesets/litoral.tres"
 const DRAGON := &"dragao_do_fim_filhote"
+const PROP_PLACES: Array[String] = ["escola", "litoral", "vila", "arena", "comum"]
 
 
 func _student(race: StringName, class_id: StringName) -> StudentData:
@@ -32,6 +33,12 @@ func _problem(path: String, size: Vector2i) -> String:
 	if folder == ArtLibrary.TILES_DIR:
 		if size.x % ArtLibrary.TILE.x != 0 or size.y % ArtLibrary.TILE.y != 0:
 			return "tile fora de 32x16"
+		return "" if file.to_snake_case() == file else "nome fora do snake_case"
+	if folder == ArtLibrary.PROPS_DIR:
+		if not PROP_PLACES.has(file.get_slice("_", 0)):
+			return "objeto sem o lugar no começo do nome"
+		if size.x % 2 != 0 or size.y % 2 != 0:
+			return "objeto com largura ou altura ímpar"
 		return "" if file.to_snake_case() == file else "nome fora do snake_case"
 	if folder != ArtLibrary.CREATURES_DIR and folder != ArtLibrary.STUDENTS_DIR:
 		return "pasta sem padrão definido"
@@ -69,6 +76,9 @@ func test_the_pattern_check_refuses_bad_files() -> void:
 	assert_str(_problem(ArtLibrary.CREATURES_DIR + "slime_idle.png", Vector2i(30, 32))).is_not_empty()
 	assert_str(_problem(ArtLibrary.CREATURES_DIR + "slime_idle.png", Vector2i(32, 16))).is_not_empty()
 	assert_str(_problem(ArtLibrary.TILES_DIR + "litoral_areia.png", Vector2i(64, 20))).is_not_empty()
+	assert_str(_problem(ArtLibrary.PROPS_DIR + "vila_casa_1.png", Vector2i(64, 56))).is_empty()
+	assert_str(_problem(ArtLibrary.PROPS_DIR + "casa_1.png", Vector2i(64, 56))).is_not_empty()
+	assert_str(_problem(ArtLibrary.PROPS_DIR + "vila_casa.png", Vector2i(31, 56))).is_not_empty()
 
 
 func test_import_is_lossless_without_mipmaps_and_drawn_nearest() -> void:

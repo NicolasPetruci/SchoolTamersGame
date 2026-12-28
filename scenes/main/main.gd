@@ -300,6 +300,7 @@ func _start_debug_combat() -> void:
 	var player_team: Array[CreatureData] = [player_creature]
 	var enemy_team: Array[CreatureData] = [enemy_creature]
 	combat.student = _current_student()
+	combat.arena_place = _arena_place()
 	combat.start_combat(player_team, enemy_team)
 
 ## Aluno do jogador para o combate (Story 2.3); null sem jogador ou sem
@@ -377,10 +378,16 @@ func _start_solo_combat(species_id: StringName, extras_pool: Array[StringName], 
 		enemy_team.append(wild_monster.creature.duplicate(true))
 	_prepare_enemy_team(enemy_team)
 	combat.student = _current_student()
+	combat.arena_place = _arena_place()
 	## Story 5.4: só o encontro com selvagens aceita ajudante.
 	combat.wild_fight = true
 	combat.start_combat(player_team, enemy_team)
 	return combat
+
+## Que chão a arena usa (só apresentação, Story 9.3): o lugar onde a luta
+## começou. Aqui é o campo; a região olha a célula do aluno.
+func _arena_place() -> StringName:
+	return &"campo"
 
 ## Gancho para ajustar o grupo inimigo depois de montado e antes da luta: só a
 ## região usa (o sexo das criaturas, Story 5.3). Aqui não gasta rolagem.
@@ -565,13 +572,6 @@ func _setup_lighting() -> void:
 	lit_ambient.ambient_energy = 1.0
 	add_child(lit_ambient)
 
-## Verde de grama: extremos do gradiente de ruido abaixo (nao alternancia
-## tipo xadrez — ver _build_ground). Nao ha tileset de terreno no projeto (so'
-## icones de item, ver tiles/*.png/tilemap/RPG_Fantasy_Starter_Pack.png), esse
-## e' o jeito escolhido de dar uma variacao mais organica sem arte nova.
-const GROUND_COLOR_LOW := Color(0.27, 0.48, 0.26)
-const GROUND_COLOR_HIGH := Color(0.44, 0.70, 0.40)
-
 func _build_ground() -> void:
 	## Ruido suave (Perlin/simplex via FastNoiseLite) em vez de alternancia
 	## tipo xadrez — manchas organicas de grama mais clara/escura, parecido
@@ -581,13 +581,14 @@ func _build_ground() -> void:
 	var noise := FastNoiseLite.new()
 	noise.seed = Dice.world.randi()
 	noise.frequency = 0.18
-	IsoMapScript.build_ground(self, grid_size, Vector2(tile_width, tile_height), _ground_color.bind(noise))
+	IsoMapScript.build_ground(self, grid_size, func(_col: int, _row: int) -> String: return "litoral_grama",
+			_ground_variant.bind(noise))
 
 
-## Cor da célula pelo ruído: entre o verde escuro e o claro.
-func _ground_color(col: int, row: int, noise: FastNoiseLite) -> Color:
+## Variação da grama pelo ruído: manchas orgânicas em vez de padrão repetido.
+func _ground_variant(col: int, row: int, noise: FastNoiseLite) -> int:
 	var shade := (noise.get_noise_2d(col, row) + 1.0) / 2.0
-	return GROUND_COLOR_LOW.lerp(GROUND_COLOR_HIGH, shade)
+	return clampi(int(shade * IsoMapScript.VARIANTS), 0, IsoMapScript.VARIANTS - 1)
 
 
 func _grid_to_iso(col: int, row: int) -> Vector2:

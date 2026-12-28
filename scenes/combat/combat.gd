@@ -8,6 +8,7 @@ const StudentActionMenu := preload("res://scenes/combat/student_action_menu.gd")
 const ReactionPrompt := preload("res://scenes/combat/reaction_prompt.gd")
 const NetBridgeScript := preload("res://systems/net/combat_net_bridge.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
+const ArenaScenery := preload("res://scenes/combat/arena_scenery.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 ## Camada do prompt de reação (project-context: combate 20, prompt 22, dado 23).
 const REACTION_PROMPT_LAYER := 22
@@ -103,17 +104,42 @@ const ATTACK_SLOT_COUNT := 4
 ## jogador pode arrastar/zoomar livremente por conta propria a qualquer
 ## momento (ver _on_cell_raw_input/_process) — o foco automatico so' reancora
 ## quando um novo turno comeca.
-const MIN_ZOOM := 0.6
-const MAX_ZOOM := 3.0
-const ZOOM_STEP := 0.12
+## Níveis de zoom do tabuleiro na base 640x360 (Story 9.3): a arte é 2x dentro
+## da célula, então cada nível dá um número inteiro de pixels da base por pixel
+## da arte (1, 2, 3 e 4) e o desenho não treme.
+const ZOOM_LEVELS: Array[float] = [0.5, 1.0, 1.5, 2.0]
+const MIN_ZOOM := 0.5
+const MAX_ZOOM := 2.0
 
-## Zoom da câmera sempre entre MIN_ZOOM e MAX_ZOOM (0,6× a 3×).
+## O nível de zoom mais perto de `value`, sempre dentro de MIN_ZOOM a MAX_ZOOM.
 static func clamp_zoom(value: float) -> float:
-	return clampf(value, MIN_ZOOM, MAX_ZOOM)
+	var best := MIN_ZOOM
+	for level in ZOOM_LEVELS:
+		if absf(level - value) < absf(best - value):
+			best = level
+	return best
+## Luz ambiente da arena: clara o bastante para os sprites (a escuridão que
+## conta na tela é a da visão, por célula).
+const ARENA_AMBIENT := Color(0.92, 0.90, 0.98)
+## Folga em volta das unidades para elas contarem como visíveis (base 640x360).
+const FIGHT_MARGIN := Vector2(128, 112)
+## A luta fica um pouco abaixo do meio: em cima estão o turno e a vida.
+const FIGHT_HUD_SHIFT := Vector2(0, 20)
+## Quanto a câmera passa da beirada do tabuleiro na vertical, para a unidade da
+## ponta não ficar atrás do HUD.
+const CAMERA_SLACK_Y := 64.0
+## Opacidade da cor do time na célula ocupada.
+const TEAM_CELL_ALPHA := 0.42
 ## Abaixo disso (em pixels) um clique na grade conta como toque simples, nao
 ## arrasto — evita que a camera treme 1-2px num clique normal de mira/inspecao.
-const DRAG_THRESHOLD := 10.0 * T.WORLD_SCALE
+const DRAG_THRESHOLD := 6.0
 var grid_viewport: Control
+## Que chão a arena usa (ArenaScenery.THEMES): só apresentação, definido por
+## quem abre a luta antes do start_combat().
+var arena_place: StringName = ArenaScenery.DEFAULT_THEME
+var scenery: ArenaScenery
+## Posição da câmera antes de arredondar para pixel inteiro (arrasto e setas).
+var _pan_exact := Vector2.ZERO
 var _iso_grid_width: float = 0.0
 var _iso_grid_height: float = 0.0
 var _viewport_size: Vector2 = Vector2.ZERO
@@ -205,14 +231,14 @@ var trees: Dictionary:
 ## Container "livre" (sem layout automatico) — cada celula e' posicionada a
 ## mao em coordenadas isometricas, nao numa grade de linhas/colunas.
 var grid_container: Control
-## pos -> nos da celula: Polygon2D (fundo em losango, so' a cor indica o que
-## tem ali) e Button (invisivel — clique/hover). Sem texto fixo na celula:
+## pos -> nos da celula: Polygon2D (losango translúcido por cima do chão: time,
+## alcance e escuridão) e Button (invisivel — clique/hover). Sem texto fixo na celula:
 ## nome/vida/descricao so' aparecem no tooltip (hover) e em inspect_label
 ## (clique), ver _cell_description().
 var cell_polygons: Dictionary = {}
 var cell_buttons: Dictionary = {}
 ## pos -> Polygon2D de icone (quadrado azul/vermelho pra unidade do jogador/
-## inimiga, triangulo verde pra arvore em pe, circulo marrom pra pedra) —
+## inimiga); pedra e arvore sao desenho do cenario (ArenaScenery) —
 ## reforca o que a cor do losango ja diz com uma FORMA tambem, ver
 ## _refresh_grid_ui/_marker_shape_points. Escondido (visible=false) em
 ## celulas vazias/sem nada disso.
@@ -463,6 +489,10 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 				_hud_tracked_unit = u
 		_setup_net()
 
+	## De novo, agora com as unidades em campo: o quadro inicial mostra a luta.
+	_apply_fit_zoom()
+	_apply_camera_offset()
+
 	if network_mode == "client":
 		## O cliente nunca decide nada (sem dado, sem iniciativa): monta a arena
 		## e as unidades e espera o primeiro estado do host.
@@ -547,7 +577,7 @@ func _build_ui() -> void:
 	## reaplica a escuridao do overworld nesse momento (o Lit nao restaura
 	## sozinho o global shader param de quem ja nao esta' mais na arvore).
 	var lit_ambient := LitCanvasModulate.new()
-	lit_ambient.color = Color(0.42, 0.40, 0.50)
+	lit_ambient.color = ARENA_AMBIENT
 	lit_ambient.ambient_energy = 1.0
 	add_child(lit_ambient)
 
@@ -595,8 +625,16 @@ func _build_ui() -> void:
 	## coordenadas isometricas), "pular" uma celula cortada de canto ja' basta
 	## pra ela aparecer como um buraco na forma, sem precisar de nenhum
 	## placeholder invisivel.
+	scenery = ArenaScenery.new()
+	scenery.build(grid_container, arena_place, valid_cells, grid_size, _grid_origin)
+
 	var empty_style := StyleBoxEmpty.new()
-	for pos in valid_cells.keys():
+	## De trás para a frente: o que é alto numa célula não é pintado por cima
+	## pelo destaque das células atrás.
+	var ordered := valid_cells.keys()
+	ordered.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return a.x + a.y < b.x + b.y or (a.x + a.y == b.x + b.y and a.x < b.x))
+	for pos in ordered:
 		var center := _iso_cell_center(pos)
 
 		var polygon := Polygon2D.new()
@@ -606,7 +644,7 @@ func _build_ui() -> void:
 		grid_container.add_child(polygon)
 		cell_polygons[pos] = polygon
 
-		## Icone da celula (quadrado/triangulo/circulo — ver _marker_shape_points),
+		## Icone da unidade sem arte (ver _marker_shape_points),
 		## por cima do losango. Comeca escondido; _refresh_grid_ui decide forma/
 		## cor/visibilidade a cada atualizacao, conforme o que estiver na celula.
 		var marker := Polygon2D.new()
@@ -1273,40 +1311,77 @@ func _update_log_minimize_button() -> void:
 func _apply_fit_zoom() -> void:
 	if grid_container == null or _iso_grid_width <= 0.0 or _iso_grid_height <= 0.0:
 		return
+	## O maior nível em que a arena inteira cabe. Arena um pouco maior que a tela
+	## entra em 1x se as unidades couberem, para os sprites não ficarem miúdos.
 	var fit := minf(_viewport_size.x / _iso_grid_width, _viewport_size.y / _iso_grid_height)
-	_set_board_zoom(fit * 0.9 / T.WORLD_SCALE)
+	var chosen := MIN_ZOOM
+	for level in ZOOM_LEVELS:
+		if level <= fit:
+			chosen = level
+	if chosen < 1.0 and _fight_fits(1.0):
+		chosen = 1.0
+	_set_board_zoom(chosen)
 
-## Zoom em unidades do mundo (os de MIN_ZOOM a MAX_ZOOM): a grade é desenhada com
-## WORLD_SCALE por cima, para mostrar a mesma área de antes da base 640x360.
+
+## Retângulo dos centros das unidades vivas, em pixels do tabuleiro sem zoom.
+func _fight_rect() -> Rect2:
+	var rect := Rect2()
+	var first := true
+	for unit in units:
+		if not unit.is_alive():
+			continue
+		var center := _iso_cell_center(unit.grid_pos)
+		rect = Rect2(center, Vector2.ZERO) if first else rect.expand(center)
+		first = false
+	return rect
+
+
+func _fight_fits(zoom: float) -> bool:
+	var size := _fight_rect().size * zoom + FIGHT_MARGIN
+	return not units.is_empty() and size.x <= _viewport_size.x and size.y <= _viewport_size.y
+
+
 func _board_zoom() -> float:
-	return grid_container.scale.x / T.WORLD_SCALE
+	return grid_container.scale.x
 
 
 func _set_board_zoom(value: float) -> void:
-	var zoom := clamp_zoom(value) * T.WORLD_SCALE
-	grid_container.scale = Vector2(zoom, zoom)
+	grid_container.scale = Vector2.ONE * clamp_zoom(value)
+
 
 func _apply_camera_offset() -> void:
 	if grid_container == null:
 		return
 	var zoom: float = grid_container.scale.x
+	## Cabendo todo mundo, o quadro é a luta; senão, a unidade em foco.
 	var focus_center := _iso_cell_center(_camera_focus_pos) * zoom
+	if _fight_fits(zoom):
+		focus_center = _fight_rect().get_center() * zoom
 	var raw := _viewport_size / 2.0 - focus_center
-	grid_container.position = Vector2(
+	if _fight_fits(zoom):
+		raw += FIGHT_HUD_SHIFT
+	_place_board(Vector2(
 		_axis_offset(raw.x, _viewport_size.x, _iso_grid_width * zoom),
-		_axis_offset(raw.y, _viewport_size.y, _iso_grid_height * zoom),
-	)
+		_axis_offset(raw.y, _viewport_size.y, _iso_grid_height * zoom, CAMERA_SLACK_Y),
+	))
+
+
+## A câmera só anda em pixel inteiro; a posição exata fica guardada para o
+## arrasto lento não se perder no arredondamento.
+func _place_board(exact: Vector2) -> void:
+	_pan_exact = exact
+	grid_container.position = exact.round()
 
 ## Se o conteudo cabe inteiro na janela, so' centraliza (independe do foco —
 ## e' o mesmo resultado visual de antes da camera existir). Senao, usa o
 ## deslocamento pedido (raw) mas travado pra' janela nunca mostrar area vazia
 ## alem da borda do tabuleiro.
-func _axis_offset(raw: float, viewport: float, content: float) -> float:
+func _axis_offset(raw: float, viewport: float, content: float, slack := 0.0) -> float:
 	if content <= viewport:
 		return (viewport - content) / 2.0
-	return clampf(raw, viewport - content, 0.0)
+	return clampf(raw, viewport - content - slack, slack)
 
-const CAMERA_PAN_SPEED := 480.0 * T.WORLD_SCALE  ## pixels/segundo, teclas de seta/WASD (ui_left/right/up/down)
+const CAMERA_PAN_SPEED := 270.0  ## pixels/segundo, teclas de seta/WASD (ui_left/right/up/down)
 
 ## So' importa pra' saber se um ARRASTO NA PROPRIA UNIDADE pode virar
 ## movimento (ver _start_press) — olhar/zoomar/arrastar a camera funciona
@@ -1353,33 +1428,36 @@ func _pan_camera(delta_vec: Vector2) -> void:
 	var zoom: float = grid_container.scale.x
 	var scaled_w := _iso_grid_width * zoom
 	var scaled_h := _iso_grid_height * zoom
-	var new_pos := grid_container.position + delta_vec
+	if _pan_exact.round() != grid_container.position:
+		_pan_exact = grid_container.position
+	var new_pos := _pan_exact + delta_vec
 	if scaled_w > _viewport_size.x:
 		new_pos.x = clampf(new_pos.x, _viewport_size.x - scaled_w, 0.0)
 	else:
 		new_pos.x = grid_container.position.x
 	if scaled_h > _viewport_size.y:
-		new_pos.y = clampf(new_pos.y, _viewport_size.y - scaled_h, 0.0)
+		new_pos.y = clampf(new_pos.y, _viewport_size.y - scaled_h - CAMERA_SLACK_Y, CAMERA_SLACK_Y)
 	else:
 		new_pos.y = grid_container.position.y
-	grid_container.position = new_pos
+	_place_board(new_pos)
 
-## Zoom (rodinha do mouse — ver _on_cell_raw_input) mantendo o ponto embaixo
-## do cursor fixo na tela, pra' sensacao de "aproximar daqui" em vez de
-## sempre zoomar a partir do canto do tabuleiro. anchor e' a posicao do mouse
-## em espaco local de grid_viewport (fixo, nao se move com pan/zoom).
-func _zoom_camera(delta: float, anchor: Vector2) -> void:
+## Zoom (rodinha do mouse — ver _on_cell_raw_input), um nível por vez, mantendo
+## o ponto embaixo do cursor fixo na tela, pra' sensacao de "aproximar daqui" em
+## vez de sempre zoomar a partir do canto do tabuleiro. anchor e' a posicao do
+## mouse em espaco local de grid_viewport (fixo, nao se move com pan/zoom).
+func _zoom_camera(steps: int, anchor: Vector2) -> void:
 	var old_zoom: float = grid_container.scale.x
-	if is_equal_approx(clamp_zoom(_board_zoom() + delta), _board_zoom()):
+	var index := ZOOM_LEVELS.find(clamp_zoom(old_zoom))
+	var next: float = ZOOM_LEVELS[clampi(index + steps, 0, ZOOM_LEVELS.size() - 1)]
+	if is_equal_approx(next, old_zoom):
 		return
 	var point_in_grid := (anchor - grid_container.position) / old_zoom
-	_set_board_zoom(_board_zoom() + delta)
-	var new_zoom: float = grid_container.scale.x
-	var new_pos := anchor - point_in_grid * new_zoom
-	grid_container.position = Vector2(
-		_axis_offset(new_pos.x, _viewport_size.x, _iso_grid_width * new_zoom),
-		_axis_offset(new_pos.y, _viewport_size.y, _iso_grid_height * new_zoom),
-	)
+	_set_board_zoom(next)
+	var new_pos := anchor - point_in_grid * next
+	_place_board(Vector2(
+		_axis_offset(new_pos.x, _viewport_size.x, _iso_grid_width * next),
+		_axis_offset(new_pos.y, _viewport_size.y, _iso_grid_height * next, CAMERA_SLACK_Y),
+	))
 
 ## --- Clique/arrasto na grade: toque simples (mira/inspecionar — igual
 ## sempre foi), arrastar a PROPRIA unidade (move — substitui o antigo botao
@@ -1400,9 +1478,9 @@ func _on_cell_raw_input(event: InputEvent, pos: Vector2i) -> void:
 			else:
 				_finish_press()
 		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			_zoom_camera(ZOOM_STEP, grid_viewport.get_local_mouse_position())
+			_zoom_camera(1, grid_viewport.get_local_mouse_position())
 		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			_zoom_camera(-ZOOM_STEP, grid_viewport.get_local_mouse_position())
+			_zoom_camera(-1, grid_viewport.get_local_mouse_position())
 	elif event is InputEventMouseMotion and _press_pos != INVALID_CELL:
 		_update_drag()
 
@@ -1514,8 +1592,8 @@ func _unit_shape(unit: CombatUnit) -> String:
 	return "square"
 
 
-## Forma do icone de cada celula (ver cell_markers/_refresh_grid_ui) — reforca
-## a cor com uma silhueta tambem, pra dar pra distinguir sem depender so' de
+## Forma do icone da unidade sem arte (ver cell_markers/_refresh_grid_ui) —
+## reforca a cor com uma silhueta tambem, pra dar pra distinguir sem depender so' de
 ## cor (util tambem pra daltonismo, ja que jogador/inimigo so' diferiam antes
 ## por azul vs vermelho).
 func _marker_shape_points(shape: String) -> PackedVector2Array:
@@ -1540,15 +1618,6 @@ func _marker_shape_points(shape: String) -> PackedVector2Array:
 			return PackedVector2Array([Vector2(-s, s), Vector2(-s, -s * 0.6), Vector2(-s * 0.55, -s),
 					Vector2(-s * 0.2, -s), Vector2(s * 0.55, -s * 2.5), Vector2(s * 0.65, -s),
 					Vector2(s, -s * 0.6), Vector2(s, s)])
-		"triangle":
-			return PackedVector2Array([Vector2(0, -s * 1.15), Vector2(s, s * 0.75), Vector2(-s, s * 0.75)])
-		"circle":
-			var points := PackedVector2Array()
-			var segments := 14
-			for i in segments:
-				var angle := (TAU / segments) * i
-				points.append(Vector2(cos(angle) * s, sin(angle) * s))
-			return points
 	return PackedVector2Array()
 
 ## Linha que os dois lados leem (eventos da luta).
@@ -2105,19 +2174,35 @@ func _show_level_up_banner() -> void:
 	level_up_banner.setup(_level_up_events)
 	level_up_banner.closed.connect(func() -> void: finished.emit(true), CONNECT_ONE_SHOT)
 
-## Mistura a cor "de base" de uma celula com a cor do destaque atual (se
-## houver) — assim uma pedra/arvore/unidade dentro do alcance continua
-## reconhecivel, so' fica tingida, em vez de perder a informacao por baixo.
+## Mistura a cor do time de uma celula com a do destaque atual (se houver),
+## para a unidade dentro do alcance continuar reconhecivel. As duas são
+## translúcidas: o chão e o terreno aparecem por baixo.
 func _apply_highlight_tint(base: Color, highlight: int) -> Color:
+	var tint: Color
+	var weight := 0.0
 	match highlight:
 		CellHighlight.MOVE_RANGE:
-			return base.lerp(Color(0.25, 0.55, 1.0), 0.55)
+			tint = Color(0.25, 0.55, 1.0, 0.55)
+			weight = 0.6
 		CellHighlight.ATTACK_RANGE:
-			return base.lerp(Color(1.0, 0.3, 0.25), 0.5)
+			tint = Color(1.0, 0.3, 0.25, 0.45)
+			weight = 0.5
 		CellHighlight.ATTACK_TARGET:
-			return base.lerp(Color(0.9, 0.05, 0.05), 0.8)
+			tint = Color(0.9, 0.05, 0.05, 0.72)
+			weight = 0.8
 		_:
 			return base
+	return tint if base.a == 0.0 else base.lerp(tint, weight)
+
+
+## A escuridão por cima de um losango: o preto que falta de visão somado à cor.
+static func _shaded(color: Color, vision_factor: float) -> Color:
+	var dark := clampf(1.0 - vision_factor, 0.0, 1.0)
+	var alpha := dark + color.a * (1.0 - dark)
+	if alpha <= 0.0:
+		return Color(0, 0, 0, 0)
+	var keep := color.a * (1.0 - dark) / alpha
+	return Color(color.r * keep, color.g * keep, color.b * keep, alpha)
 
 ## Recalcula quais celulas devem ficar destacadas AGORA, a partir do
 ## pending_mode atual — espelha exatamente a validacao que _on_cell_pressed
@@ -2203,27 +2288,25 @@ func _refresh_grid_ui() -> void:
 		marker.position = center
 		button.position = center - Vector2(ISO_TILE_W / 2.0, ISO_TILE_H / 2.0)
 
-		## So a cor do losango indica o que tem na celula — nome/vida/descricao
-		## completos ficam no tooltip (hover) e em inspect_label (clique via
-		## _on_cell_pressed), nunca escritos direto na celula.
+		## Nome/vida/descricao completos ficam no tooltip (hover) e em
+		## inspect_label (clique), nunca escritos na celula.
 		button.tooltip_text = _cell_description(pos)
 
-		## Icone da celula (por cima do losango): quadrado azul/vermelho pra
-		## unidade do jogador/inimiga, triangulo verde pra arvore em pe,
-		## circulo marrom pra pedra — reforca a cor com uma forma tambem (ver
-		## _marker_shape_points). Fica escondido em celulas vazias, arvore
-		## caida ou tronco extra.
-		marker.visible = true
+		## O losango é translúcido: só a cor do time e o destaque, por cima do
+		## chão. O ícone só existe para unidade; pedra e árvore são desenho do
+		## cenário (ArenaScenery).
+		marker.visible = occupant != null
 		marker.z_index = 0
 		marker.scale = Vector2.ONE
 		var ally_base := marker.get_node("AllyBase") as Polygon2D
 		ally_base.visible = occupant != null and occupant.is_helper
+		var overlay := Color(0, 0, 0, 0)
 		if occupant != null:
 			var base_color := Color(0.45, 0.7, 1.0) if occupant.team == local_side else Color(1.0, 0.45, 0.45)
 			## A ajudante tem cor própria, nem a do jogador nem a dos inimigos.
 			if occupant.is_helper:
 				base_color = ALLY_CELL_COLOR
-			polygon.color = _apply_highlight_tint(base_color, highlight)
+			overlay = Color(base_color, TEAM_CELL_ALPHA)
 			marker.polygon = _marker_shape_points(_unit_shape(occupant))
 			## A crista e a cauda passam do losango: por cima das células vizinhas.
 			if occupant.creature.sex != CreatureData.Sex.NONE:
@@ -2235,50 +2318,24 @@ func _refresh_grid_ui() -> void:
 			if occupant.is_helper:
 				marker.color = ALLY_MARKER_COLOR
 				ally_base.color = ALLY_BASE_COLOR
-		else:
-			match terrain_obstacles.get(pos, ""):
-				## Pedra fica com uma cor bem distinta (marrom-acinzentado) de
-				## proposito — o chao agora e' preto e branco (ver "_" abaixo),
-				## entao um cinza puro quase sumia no meio do xadrez. Pedra e'
-				## a unica altura a mais (+1) fora do grid, precisa saltar aos
-				## olhos.
-				"pedra":
-					polygon.color = _apply_highlight_tint(Color(0.55, 0.46, 0.38), highlight)
-					marker.polygon = _marker_shape_points("circle")
-					marker.color = Color(0.40, 0.28, 0.16)
-				"arvore":
-					if trees.has(pos) and trees[pos].fallen:
-						polygon.color = _apply_highlight_tint(Color(0.5, 0.38, 0.22), highlight)
-						marker.visible = false
-					else:
-						polygon.color = _apply_highlight_tint(Color(0.3, 0.55, 0.3), highlight)
-						marker.polygon = _marker_shape_points("triangle")
-						marker.color = Color(0.18, 0.7, 0.28)
-				"arvore_caida":
-					polygon.color = _apply_highlight_tint(Color(0.5, 0.38, 0.22), highlight)
-					marker.visible = false
-				_:
-					## Cinza neutro (nem preto puro nem branco puro) — preto
-					## demais some no fundo escuro da arena, branco demais
-					## chama mais atencao que o azul/vermelho das unidades.
-					## Sem saturacao de proposito, pra nao competir com eles.
-					var is_even: bool = (pos.x + pos.y) % 2 == 0
-					var neutral := Color(0.48, 0.48, 0.52) if is_even else Color(0.28, 0.28, 0.31)
-					polygon.color = _apply_highlight_tint(neutral, highlight)
-					marker.visible = false
 
 		## Visao/tocha (CombatArena.vision_factor; so' visual — a IA e o alcance
 		## nao respeitam a escuridao ate a Story 1.9): escurece em faixas quanto mais longe de toda unidade
 		## viva do jogador (ver CombatArena.VISION_* e vision_factor). So'
 		## visual — nao esconde nada da logica do jogo.
 		var vision_factor := CombatArena.vision_factor(state, pos, local_side)
-		if vision_factor < 1.0:
-			polygon.color = polygon.color.darkened(1.0 - vision_factor)
-			if marker.visible:
-				marker.color = marker.color.darkened(1.0 - vision_factor)
-				## A base escurece só pela metade: no escuro ela ainda muda a silhueta.
-				ally_base.color = ally_base.color.darkened((1.0 - vision_factor) * 0.5)
+		polygon.color = _shaded(_apply_highlight_tint(overlay, highlight), vision_factor)
+		if vision_factor < 1.0 and marker.visible:
+			marker.color = marker.color.darkened(1.0 - vision_factor)
+			## A base escurece só pela metade: no escuro ela ainda muda a silhueta.
+			ally_base.color = ally_base.color.darkened((1.0 - vision_factor) * 0.5)
+		scenery.set_obstacle(pos, terrain_obstacles.get(pos, ""), trees.has(pos) and trees[pos].fallen,
+				polygon, center, vision_factor)
 		_refresh_unit_art(marker, occupant, vision_factor)
+
+	for hole: Vector2i in scenery.hole_shades:
+		(scenery.hole_shades[hole] as Polygon2D).color = _shaded(Color(0, 0, 0, 0),
+				CombatArena.vision_factor(state, hole, local_side))
 
 	if current_unit != null:
 		turn_label.text = tr("COMBAT.HUD.TURN").format({"name": current_unit.creature.creature_name, "side": _side_name(current_unit)})

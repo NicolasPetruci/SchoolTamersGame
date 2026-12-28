@@ -1,11 +1,11 @@
 extends CharacterBody2D
 
 const LitReceiver := preload("res://common/lit_receiver.gd")
-const T := preload("res://resources/ui/ui_tokens.gd")
 const ArtLibrary := preload("res://common/art_library.gd")
-## Zoom dos mapas (escola e litoral), sobre a escala do mundo dos tokens. Fica só
-## aqui: todo mapa usa a câmera do avatar.
-const CAMERA_ZOOM := 1.5
+## Zoom dos mapas (escola e litoral), na base 640x360. Fica só aqui: todo mapa
+## usa a câmera do avatar. Story 9.3: 1.0 dá 2 px da base por pixel da arte
+## (tile de 64x32), inteiro em qualquer janela; antes era 0,83.
+const CAMERA_ZOOM := 1.0
 ## Decisão jogo novo / load / viagem (Story 4.3).
 const TravelArrivalScript := preload("res://systems/exploration/travel_arrival.gd")
 ## Grupo dos menus abertos que usam o direcional (ex.: repertório, Story 2.6):
@@ -39,6 +39,7 @@ var facing: Vector2 = Vector2(0, 1)
 var walk_time: float = 0.0
 ## Relógio da animação do sprite (Story 9.2).
 var _art_time: float = 0.0
+var _camera: Camera2D
 
 ## Referencia direta pra' poder desligar a luz enquanto dura um combate (ver
 ## set_torch_enabled) — sem isso ela continuava acesa em cima do avatar
@@ -49,9 +50,9 @@ var _torch_light: LitPointLight2D
 
 func _ready() -> void:
 	add_to_group("player")
-	var camera := get_node_or_null("Camera2D") as Camera2D
-	if camera != null:
-		camera.zoom = Vector2.ONE * CAMERA_ZOOM * T.WORLD_SCALE
+	_camera = get_node_or_null("Camera2D") as Camera2D
+	if _camera != null:
+		_camera.zoom = Vector2.ONE * CAMERA_ZOOM
 	material = LitReceiver.shared_material()
 	var entry := TravelArrivalScript.entry_for(SaveManager.pending_load_data != null, GameState.travel_arrival, GameState.player != null)
 	if entry == TravelArrivalScript.Entry.LOAD:
@@ -94,6 +95,18 @@ func _ready() -> void:
 
 	if _has_torch():
 		_add_torch_glow()
+	_follow_camera()
+
+## Onde a câmera fica para o mundo cair em pixel inteiro: no passo do pixel da
+## arte (o mesmo do sprite, então os dois andam juntos) e, com a janela de lado
+## ímpar, o meio pixel do centro da tela descontado.
+static func camera_position(target: Vector2, view: Vector2) -> Vector2:
+	var half := view / 2.0
+	return target.snapped(Vector2.ONE * ArtLibrary.SCALE) + half - half.floor()
+
+func _follow_camera() -> void:
+	if _camera != null:
+		_camera.global_position = camera_position(global_position, get_viewport_rect().size)
 
 ## Compara pelo id do item (Story 4.1), que sobrevive ao save/load.
 func _has_torch() -> bool:
@@ -144,6 +157,7 @@ func _physics_process(delta: float) -> void:
 	position = IsoGrid.clamp_to_bounds(position)
 
 	z_index = int(position.y)
+	_follow_camera()
 	_art_time += delta
 	queue_redraw()
 
