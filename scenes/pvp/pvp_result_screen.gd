@@ -156,7 +156,9 @@ func _build_content() -> void:
 	panel.theme_type_variation = UiTheme.PANEL_SCREEN
 	center.add_child(panel)
 	var column := VBoxContainer.new()
-	column.custom_minimum_size = Vector2(400, 0)
+	## Larga para o texto mais longo de outro idioma não passar da altura (10.7).
+	column.custom_minimum_size = Vector2(520, 0)
+	column.add_theme_constant_override("separation", 1)
 	panel.add_child(column)
 	_title = _add_label(column, UiTheme.LABEL_TITLE)
 	_subtitle = _add_label(column)

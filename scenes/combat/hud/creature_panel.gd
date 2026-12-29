@@ -3,6 +3,7 @@ extends PanelContainer
 ## esquivas, Vida, Vigor e as energias que a criatura tem, e os efeitos ativos
 ## com a duração. Só lê a unidade: nada aqui muda regra.
 
+const Loc := preload("res://common/loc.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const HudBar := preload("res://scenes/combat/hud/hud_bar.gd")
@@ -37,6 +38,8 @@ var _name: Label
 var _level: Label
 var _sex_icon: Control
 var _dodges: Label
+## A linha do nível, de onde as esquivas descem quando não cabem.
+var _level_line: HBoxContainer
 var _health: HudBar
 var _vigor: HudBar
 var _energy_box: VBoxContainer
@@ -75,6 +78,7 @@ func _init() -> void:
 	titles.add_child(_name)
 	var line := HBoxContainer.new()
 	titles.add_child(line)
+	_level_line = line
 	_level = _label(UiTheme.LABEL_HINT)
 	line.add_child(_level)
 	_sex_icon = Control.new()
@@ -134,12 +138,13 @@ func show_unit(unit: CombatUnit) -> void:
 	_creature = creature
 	if snap:
 		_portrait.texture = ArtLibrary.creature_icon(creature, PORTRAIT_SCALE)
-		_name.text = creature.creature_name
+		_name.text = Loc.t(creature.creature_name)
 	_level.text = tr("COMBAT.HUD.LEVEL").format({"n": creature.level})
 	_sex = creature.sex
 	_sex_icon.visible = _sex != CreatureData.Sex.NONE
 	_sex_icon.queue_redraw()
 	_dodges.text = tr("COMBAT.HUD.DODGES").format({"n": unit.dodges_remaining, "max": unit.effective_max_dodges()})
+	_place_dodges()
 	_health.set_value(tr("RESOURCE.VIDA"), creature.vida.current_value, creature.vida.max_value, snap)
 	_vigor.set_value(tr("RESOURCE.VIGOR"), creature.vigor.current_value, creature.vigor.max_value, snap)
 	_show_energies(creature, snap)
@@ -241,3 +246,16 @@ func energy_bars() -> Array:
 
 func effects_text() -> String:
 	return _effects.text
+
+
+## Num idioma mais longo as esquivas vão para a linha de baixo, senão o painel
+## passa da zona dele. Não é um contêiner de fluxo: sem largura definida ele se
+## mede empilhado e o painel fica alto demais.
+func _place_dodges() -> void:
+	var room := TEXT_WIDTH - (_frame.custom_minimum_size.x + T.SPACE_1 if _frame.visible else 0.0)
+	var need := _level.get_minimum_size().x + _dodges.get_minimum_size().x + T.SPACE_2
+	if _sex_icon.visible:
+		need += _sex_icon.custom_minimum_size.x + T.SPACE_1
+	var target: Control = _level_line.get_parent() if need > room else _level_line
+	if _dodges.get_parent() != target:
+		_dodges.reparent(target, false)

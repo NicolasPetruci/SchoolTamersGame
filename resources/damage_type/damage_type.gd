@@ -20,6 +20,7 @@ enum Type {
 	ROCHOSO, VEGETAL, HIDRICO, SOLAR, GELIDO,
 }
 
+const Loc := preload("res://common/loc.gd")
 const CATEGORY_BY_TYPE := {
 	Type.DILACERANTE: Category.FISICO,
 	Type.CORTANTE: Category.FISICO,
@@ -75,13 +76,13 @@ static func category_of(type: Type) -> Category:
 	return CATEGORY_BY_TYPE.get(type, Category.FISICO)
 
 static func type_name(type: Type) -> String:
-	return NAMES.get(type, "?")
+	return Loc.t(NAMES.get(type, "?"))
 
 static func category_name(category: Category) -> String:
 	match category:
-		Category.FISICO: return "Fisico"
-		Category.MAGICO: return "Magico"
-		Category.ARCANO: return "Arcano"
+		Category.FISICO: return Loc.t("Fisico")
+		Category.MAGICO: return Loc.t("Magico")
+		Category.ARCANO: return Loc.t("Arcano")
 		_: return "?"
 
 ## Listas literais tiradas da pagina "Danos & Efeitos", da perspectiva de
@@ -206,8 +207,8 @@ static func get_arcane_relation(defender_type: Type, attacker_type: Type) -> Arc
 
 static func relation_name(relation: ArcaneRelation) -> String:
 	match relation:
-		ArcaneRelation.IGUALDADE: return "Igualdade"
-		ArcaneRelation.RESISTE: return "Resiste"
-		ArcaneRelation.FRAQUEZA: return "Fraqueza"
-		ArcaneRelation.ANULA: return "Anula"
+		ArcaneRelation.IGUALDADE: return Loc.t("Igualdade")
+		ArcaneRelation.RESISTE: return Loc.t("Resiste")
+		ArcaneRelation.FRAQUEZA: return Loc.t("Fraqueza")
+		ArcaneRelation.ANULA: return Loc.t("Anula")
 		_: return "?"

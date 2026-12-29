@@ -38,6 +38,7 @@ enum Kind {
 	DESLEIXO, FRAQUEZA_ARCANA, FRAQUEZA_MAGICA, FRAQUEZA_FISICA, FLUTUAR,
 }
 
+const Loc := preload("res://common/loc.gd")
 ## name, group, nature, duration (texto livre, ex: "1d4 rodadas"), cd (texto
 ## livre, ex: "10+Nivel" ou "Nao Possui"), test (teste de resistencia, texto
 ## livre — guardas nao tem cd/teste porque sao auto-aplicadas, nao resistidas).
@@ -120,21 +121,21 @@ static func is_positive(kind: Kind) -> bool:
 	return group_of(kind) == Group.GUARDA
 
 static func name_of(kind: Kind) -> String:
-	return DATA[kind]["name"]
+	return Loc.t(DATA[kind]["name"])
 
 static func group_name(group: Group) -> String:
 	match group:
-		Group.GUARDA: return "Guarda"
-		Group.CONTROLE_DE_GRUPO: return "Controle de Grupo"
-		Group.EFEITO_ESPECIAL: return "Efeito Especial"
+		Group.GUARDA: return Loc.t("Guarda")
+		Group.CONTROLE_DE_GRUPO: return Loc.t("Controle de Grupo")
+		Group.EFEITO_ESPECIAL: return Loc.t("Efeito Especial")
 		_: return "?"
 
 static func nature_name(nature: Nature) -> String:
 	match nature:
-		Nature.FISICO: return "Fisico"
-		Nature.MENTAL: return "Mental"
-		Nature.MENTAL_FISICO: return "Mental & Fisico"
-		Nature.INDEFINIDO: return "(sem tipo definido na fonte)"
+		Nature.FISICO: return Loc.t("Fisico")
+		Nature.MENTAL: return Loc.t("Mental")
+		Nature.MENTAL_FISICO: return Loc.t("Mental & Fisico")
+		Nature.INDEFINIDO: return Loc.t("(sem tipo definido na fonte)")
 		_: return "?"
 
 ## Texto de referencia completo pra quem esta criando conteudo (mostrado no
@@ -142,15 +143,15 @@ static func nature_name(nature: Nature) -> String:
 static func describe(kind: Kind) -> String:
 	var d: Dictionary = DATA[kind]
 	var lines := PackedStringArray()
-	lines.append("%s (%s)" % [d["name"], group_name(d["group"])])
-	lines.append("Tipo: %s" % nature_name(d["nature"]))
-	lines.append("Duracao: %s" % d["duration"])
+	lines.append("%s (%s)" % [Loc.t(d["name"]), group_name(d["group"])])
+	lines.append(Loc.t("Tipo: %s") % nature_name(d["nature"]))
+	lines.append(Loc.t("Duracao: %s") % Loc.t(d["duration"]))
 	if d["cd"] != "":
-		lines.append("CD: %s" % d["cd"])
+		lines.append(Loc.t("CD: %s") % Loc.t(d["cd"]))
 	if d["test"] != "":
-		lines.append("Teste de Resistencia: %s" % d["test"])
+		lines.append(Loc.t("Teste de Resistencia: %s") % Loc.t(d["test"]))
 	if is_positive(kind):
-		lines.append("Guarda (positiva): pode ser aplicada varias vezes no mesmo alvo.")
+		lines.append(Loc.t("Guarda (positiva): pode ser aplicada varias vezes no mesmo alvo."))
 	else:
-		lines.append("Negativo: no maximo 1 aplicado por alvo ao mesmo tempo (regra geral do sistema).")
+		lines.append(Loc.t("Negativo: no maximo 1 aplicado por alvo ao mesmo tempo (regra geral do sistema)."))
 	return "\n".join(lines)

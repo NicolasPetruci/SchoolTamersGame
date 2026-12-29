@@ -1,5 +1,6 @@
 extends CanvasLayer
 
+const Loc := preload("res://common/loc.gd")
 ## Nomes com acento de custo e atributo, os mesmos da ficha.
 const CreatureSheet := preload("res://scenes/bag_ui/creature_sheet.gd")
 const LitReceiver := preload("res://common/lit_receiver.gd")
@@ -1173,7 +1174,7 @@ func _student_menu_options() -> Array:
 	for stack: ItemStackData in own.bag:
 		if stack == null or stack.item == null or stack.quantity <= 0:
 			continue
-		var item_label := tr("COMBAT.STUDENT.OPTION").format({"name": stack.item.item_name, "detail": tr("COMBAT.STUDENT.ITEM_DETAIL").format({"qty": stack.quantity})})
+		var item_label := tr("COMBAT.STUDENT.OPTION").format({"name": Loc.t(stack.item.item_name), "detail": tr("COMBAT.STUDENT.ITEM_DETAIL").format({"qty": stack.quantity})})
 		var reason := ""
 		if not state.items_allowed:
 			reason = "COMBAT.STUDENT.REASON_NO_ITEMS"
@@ -1200,7 +1201,7 @@ func _student_enemy_targets() -> Array:
 	var targets: Array = []
 	for u in state.units:
 		if u.team != local_side and u.is_alive():
-			targets.append({"name": u.creature.creature_name, "value": state.index_of(u)})
+			targets.append({"name": Loc.t(u.creature.creature_name), "value": state.index_of(u)})
 	return targets
 
 
@@ -2356,10 +2357,10 @@ func _roll_initiative() -> void:
 		events.roll_made.emit({"kind": &"initiative", "actor": u, "target": null, "natural": natural, "terms": [{"label": &"SENTIDOS", "value": sentidos}], "total": u.initiative, "against": {}, "outcome": &"initiative"})
 	turn_order.assign(CombatRules.sort_by_initiative(units, func(unit): return unit.initiative))
 
-	var order_text := "Ordem de turno: "
+	var order_text := Loc.t("Ordem de turno: ")
 	var parts: Array[String] = []
 	for u in turn_order:
-		parts.append("%s(%d)" % [u.creature.creature_name, u.initiative])
+		parts.append("%s(%d)" % [Loc.t(u.creature.creature_name), u.initiative])
 	_log(order_text + ", ".join(parts))
 
 
@@ -2413,7 +2414,7 @@ func _cell_description(pos: Vector2i) -> String:
 func _describe_cell(pos: Vector2i, occupant: CombatUnit) -> String:
 	if occupant != null:
 		var lines: Array[String] = []
-		lines.append("%s (%s)" % [occupant.creature.creature_name, _side_name(occupant)])
+		lines.append("%s (%s)" % [Loc.t(occupant.creature.creature_name), _side_name(occupant)])
 		lines.append(tr("COMBAT.CELL.HP").format({"current": occupant.creature.vida.current_value, "max": occupant.creature.vida.max_value}))
 		var effects := CreaturePanel.effect_texts(occupant)
 		if not effects.is_empty():
@@ -2620,7 +2621,7 @@ func _clear_menus() -> void:
 
 ## Na vez do outro jogador: sem menu, só o aviso.
 func _show_waiting_message() -> void:
-	_show_waiting(tr("COMBAT.HUD.WAITING").format({"name": current_unit.creature.creature_name}))
+	_show_waiting(tr("COMBAT.HUD.WAITING").format({"name": Loc.t(current_unit.creature.creature_name)}))
 
 
 func _show_waiting(text: String) -> void:
@@ -2793,11 +2794,11 @@ func _check_victory() -> bool:
 		## como vitoria com XP, como sempre foi.
 		outcome = Outcome.VITORIA
 		resolved.emit(outcome)
-		_log("Vitoria!")
+		_log(Loc.t("Vitoria!"))
 		## Story 5.4: a ajudante vai embora; nada dela fica com o jogador.
 		for unit in state.units:
 			if unit.is_helper and unit.is_alive():
-				_log(tr("COMBAT.ALLY.LOG_LEAVES").format({"name": unit.creature.creature_name}))
+				_log(tr("COMBAT.ALLY.LOG_LEAVES").format({"name": Loc.t(unit.creature.creature_name)}))
 		_apply_victory_xp()
 		for child in action_panel.get_children():
 			child.queue_free()
@@ -2810,7 +2811,7 @@ func _check_victory() -> bool:
 		var fled := result == &"fled"
 		outcome = Outcome.FUGA if fled else Outcome.DERROTA
 		resolved.emit(outcome)
-		_log("Voce saiu da luta." if fled else "Voce perdeu a luta...")
+		_log(Loc.t("Voce saiu da luta.") if fled else Loc.t("Voce perdeu a luta..."))
 		for child in action_panel.get_children():
 			child.queue_free()
 		_victory_resolved = true
@@ -2830,7 +2831,7 @@ func _check_net_victory() -> bool:
 	_flush_hp()
 	for u in units:
 		if u.team == winner:
-			_log(tr("PVP.LOG_WIN").format({"name": u.creature.creature_name}))
+			_log(tr("PVP.LOG_WIN").format({"name": Loc.t(u.creature.creature_name)}))
 	_refresh_grid_ui()
 	_push_state(winner)
 	_end_net_match(winner)
@@ -2923,18 +2924,18 @@ func _apply_victory_xp() -> void:
 func _award_xp(creature: CreatureData, amount: int) -> void:
 	var levels_gained := creature.add_xp(amount)
 	if levels_gained > 0:
-		var msg := "%s ganha %d XP e sobe para o nivel %d!" % [creature.creature_name, amount, creature.level]
+		var msg := Loc.t("%s ganha %d XP e sobe para o nivel %d!") % [Loc.t(creature.creature_name), amount, creature.level]
 		if creature.pending_attribute_points > 0:
-			msg += " Tem ponto(s) de atributo pra distribuir!"
+			msg += Loc.t(" Tem ponto(s) de atributo pra distribuir!")
 		_log(msg)
 		var evolutions := _evolutions_of(creature)
 		for evo in evolutions:
-			_log("%s evolui para %s (%s)!" % [creature.creature_name, evo["species"], evo["stage"]])
+			_log(Loc.t("%s evolui para %s (%s)!") % [Loc.t(creature.creature_name), evo["species"], evo["stage"]])
 		if creature.last_revived:
-			_log("%s se levanta com 1 de Vida!" % creature.creature_name)
-		_level_up_events.append({"name": creature.creature_name, "level": creature.level, "evolutions": evolutions})
+			_log(Loc.t("%s se levanta com 1 de Vida!") % Loc.t(creature.creature_name))
+		_level_up_events.append({"name": Loc.t(creature.creature_name), "level": creature.level, "evolutions": evolutions})
 	else:
-		_log("%s ganha %d XP." % [creature.creature_name, amount])
+		_log(Loc.t("%s ganha %d XP.") % [Loc.t(creature.creature_name), amount])
 
 
 ## Estágios aplicados no último add_xp, com o nome de espécie de CADA estágio
@@ -2946,10 +2947,10 @@ func _evolutions_of(creature: CreatureData) -> Array:
 	var line := creature.evolution_line
 	for i in count:
 		var stage_index := creature.evolution_stage_index - count + 1 + i
-		var species_name := creature.species
+		var species_name := Loc.t(creature.species)
 		if line != null and stage_index >= 0 and stage_index < line.stages.size():
-			species_name = line.stages[stage_index].species_name
-		out.append({"species": species_name, "stage": creature.last_evolutions[i]})
+			species_name = Loc.t(line.stages[stage_index].species_name)
+		out.append({"species": species_name, "stage": Loc.t(creature.last_evolutions[i])})
 	return out
 
 
@@ -3239,7 +3240,7 @@ func _refresh_grid_ui() -> void:
 				CombatArena.vision_factor(state, hole, local_side))
 
 	if current_unit != null:
-		turn_label.text = tr("COMBAT.HUD.TURN").format({"name": current_unit.creature.creature_name, "side": _side_name(current_unit)})
+		turn_label.text = tr("COMBAT.HUD.TURN").format({"name": Loc.t(current_unit.creature.creature_name), "side": _side_name(current_unit)})
 		turn_label.visible = not _reaction_prompt_open()
 		if _is_own(current_unit):
 			_hud_tracked_unit = current_unit
@@ -3391,7 +3392,7 @@ func _show_attack_type_menu() -> void:
 	if current_unit.creature.special_ability != null:
 		var ability := current_unit.creature.special_ability
 		var ab_btn := Button.new()
-		ab_btn.text = tr("COMBAT.HUD.SPECIAL").format({"name": ability.ability_name})
+		ab_btn.text = tr("COMBAT.HUD.SPECIAL").format({"name": Loc.t(ability.ability_name)})
 		ab_btn.disabled = silenced
 		ab_btn.pressed.connect(_enter_ability_target_mode)
 		main_action_menu.add_child(ab_btn)
@@ -3427,7 +3428,7 @@ func _show_attack_slot_menu(kind: AttackData.AttackKind) -> void:
 		var slot_btn := Button.new()
 		if i < matching.size():
 			var attack := matching[i]
-			slot_btn.text = tr("COMBAT.HUD.SLOT").format({"name": attack.attack_name,
+			slot_btn.text = tr("COMBAT.HUD.SLOT").format({"name": Loc.t(attack.attack_name),
 				"cost": CreatureSheet.cost_name(attack.cost_type), "amount": attack.cost_amount})
 			slot_btn.tooltip_text = _attack_tooltip(attack)
 			var poor := not CombatController.has_enough_resource(current_unit, attack.cost_type, attack.cost_amount)
@@ -3478,7 +3479,7 @@ func _attack_tooltip(attack: AttackData) -> String:
 		lines.append(tr("COMBAT.TIP.EFFECT").format({"effect": EffectCatalog.describe(attack.bonus_effect)}))
 	if attack.description != "":
 		lines.append("")
-		lines.append(attack.description)
+		lines.append(Loc.t(attack.description))
 	return "\n".join(lines)
 
 ## Abre a MESMA bolsa do overworld (bag_ui.gd) como dialog dentro do combate —
@@ -3569,7 +3570,7 @@ func _open_forced_swap_bag() -> void:
 	for child in main_action_menu.get_children():
 		child.queue_free()
 	var player_unit := state.player_unit()
-	_log("%s nao pode continuar. Escolha a proxima criatura." % player_unit.creature.creature_name)
+	_log(Loc.t("%s nao pode continuar. Escolha a proxima criatura.") % player_unit.creature.creature_name)
 	_refresh_grid_ui()
 
 	var bag: CanvasLayer = bag_ui_scene.instantiate()
@@ -3594,28 +3595,28 @@ func _on_forced_swap_chosen(creature: CreatureData, bag: CanvasLayer) -> void:
 		return
 	bag.close()
 	_awaiting_forced_swap = false
-	_log("%s entra em campo!" % creature.creature_name)
+	_log(Loc.t("%s entra em campo!") % creature.creature_name)
 	_refresh_grid_ui()
 	controller.start_next_turn()
 
 func _enter_move_mode() -> void:
 	pending_mode = "move"
 	var remaining := current_unit.effective_movement() - movement_used_this_turn
-	_hint("Selecione uma celula (ate %d quadrados restantes)." % remaining)
+	_hint(Loc.t("Selecione uma celula (ate %d quadrados restantes).") % remaining)
 	_refresh_grid_ui()
 
 
 func _enter_target_mode(attack: AttackData) -> void:
 	pending_mode = "target_attack"
 	pending_attack = attack
-	_hint("Selecione um alvo.")
+	_hint(Loc.t("Selecione um alvo."))
 	_refresh_grid_ui()
 	_show_target_menu(attack.range_squares if attack != null else 1)
 
 func _enter_ability_target_mode() -> void:
 	pending_mode = "target_ability"
 	pending_ability = current_unit.creature.special_ability
-	_hint("Selecione um alvo para %s." % pending_ability.ability_name)
+	_hint(Loc.t("Selecione um alvo para %s.") % pending_ability.ability_name)
 	_refresh_grid_ui()
 	_show_target_menu(pending_ability.range_squares)
 
@@ -3639,7 +3640,7 @@ func _show_target_menu(reach: int) -> void:
 	found.sort_custom(func(a: CombatUnit, b: CombatUnit) -> bool: return order.call(a) < order.call(b))
 	for unit in found:
 		var distance := _grid_distance(current_unit.grid_pos, unit.grid_pos)
-		var button := _target_button(tr("COMBAT.HUD.TARGET").format({"name": unit.creature.creature_name, "n": distance}),
+		var button := _target_button(tr("COMBAT.HUD.TARGET").format({"name": Loc.t(unit.creature.creature_name), "n": distance}),
 				distance <= reach, unit.grid_pos)
 		button.focus_entered.connect(_focus_unit.bind(unit))
 		button.focus_exited.connect(_unfocus_unit)
@@ -3693,7 +3694,7 @@ func _on_cell_pressed(pos: Vector2i) -> void:
 				return
 			var dist := _grid_distance(current_unit.grid_pos, pos)
 			if dist > remaining:
-				_hint("Muito longe.")
+				_hint(Loc.t("Muito longe."))
 				return
 			pending_mode = ""
 			_request(&"move", {"cell": pos})
@@ -3703,11 +3704,11 @@ func _on_cell_pressed(pos: Vector2i) -> void:
 			if target != null and target.is_alive() and target != current_unit:
 				if CombatController.is_helper_friendly_fire(current_unit, target):
 					## A mira continua aberta: é só escolher outra criatura.
-					_hint(tr("COMBAT.ALLY.NO_ATTACK").format({"name": target.creature.creature_name}))
+					_hint(tr("COMBAT.ALLY.NO_ATTACK").format({"name": Loc.t(target.creature.creature_name)}))
 					return
 				var max_range := pending_attack.range_squares if pending_attack != null else 1
 				if _grid_distance(current_unit.grid_pos, pos) > max_range:
-					_hint("Alvo fora de alcance.")
+					_hint(Loc.t("Alvo fora de alcance."))
 					return
 				pending_mode = ""
 				if pending_attack == null:
@@ -3719,7 +3720,7 @@ func _on_cell_pressed(pos: Vector2i) -> void:
 			## So o ataque basico pode ser direcionado a uma arvore em pe.
 			if pending_attack == null and _is_standing_tree(pos):
 				if _grid_distance(current_unit.grid_pos, pos) > 1:
-					_hint("Alvo fora de alcance.")
+					_hint(Loc.t("Alvo fora de alcance."))
 					return
 				pending_mode = ""
 				_request(&"attack_tree", {"cell": pos})
@@ -3729,7 +3730,7 @@ func _on_cell_pressed(pos: Vector2i) -> void:
 			if target == null:
 				return
 			if _grid_distance(current_unit.grid_pos, pos) > pending_ability.range_squares:
-				_hint("Alvo fora de alcance.")
+				_hint(Loc.t("Alvo fora de alcance."))
 				return
 			pending_mode = ""
 			_request(&"ability", {"cell": pos})
@@ -3779,12 +3780,12 @@ func _show_area_attack_confirmation(attack: AttackData) -> void:
 	summary.autowrap_mode = TextServer.AUTOWRAP_WORD
 	summary.custom_minimum_size = Vector2(220, 0)
 	if targets.is_empty():
-		summary.text = tr("COMBAT.AREA.NONE").format({"name": attack.attack_name, "range": attack.range_squares})
+		summary.text = tr("COMBAT.AREA.NONE").format({"name": Loc.t(attack.attack_name), "range": attack.range_squares})
 	else:
 		var names: Array[String] = []
 		for t in targets:
-			names.append(t.creature.creature_name)
-		summary.text = tr("COMBAT.AREA.HIT").format({"name": attack.attack_name, "range": attack.range_squares, "targets": ", ".join(names)})
+			names.append(Loc.t(t.creature.creature_name))
+		summary.text = tr("COMBAT.AREA.HIT").format({"name": Loc.t(attack.attack_name), "range": attack.range_squares, "targets": ", ".join(names)})
 	action_panel.add_child(summary)
 
 	var confirm_btn := Button.new()

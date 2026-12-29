@@ -38,6 +38,7 @@ var _detail_stack: ItemStackData
 var _list_buttons: Array[Button] = []
 var _columns := 1
 var _previous_focus: Control
+const Loc := preload("res://common/loc.gd")
 ## Quanto cima/baixo rolam a ficha com a rolagem focada.
 const SCROLL_STEP := 32
 const ArtLibrary := preload("res://common/art_library.gd")
@@ -204,7 +205,7 @@ func _build_ui() -> void:
 	_panel.add_child(content)
 
 	_title_label = Label.new()
-	_title_label.text = tr("BAG.TITLE")
+	Loc.bind(_title_label, "BAG.TITLE")
 	_title_label.theme_type_variation = UiTheme.LABEL_ACCENT
 	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	## A fivela fica no alto: o título desce um pouco.
@@ -256,7 +257,7 @@ func _build_ui() -> void:
 	sheet.add_child(_attribute_points_container)
 	_action_button = Button.new()
 	_action_button.name = "Action"
-	_action_button.text = tr("BACKPACK.USE")
+	Loc.bind(_action_button, "BACKPACK.USE")
 	_action_button.visible = false
 	_action_button.mouse_entered.connect(_action_button.grab_focus)
 	_action_button.pressed.connect(_on_action_pressed)
@@ -269,7 +270,7 @@ func _build_ui() -> void:
 	## escola" é do Epic 4). Visibilidade atualizada em open().
 	_repertoire_button = Button.new()
 	_repertoire_button.name = "RepertoireButton"
-	_repertoire_button.text = tr("REPERTOIRE.OPEN")
+	Loc.bind(_repertoire_button, "REPERTOIRE.OPEN")
 	_repertoire_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_repertoire_button.visible = false
 	_repertoire_button.pressed.connect(open_repertoire)
@@ -277,7 +278,7 @@ func _build_ui() -> void:
 
 	var close_btn := Button.new()
 	close_btn.name = "Close"
-	close_btn.text = tr("COMMON.CLOSE")
+	Loc.bind(close_btn, "COMMON.CLOSE")
 	close_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	close_btn.pressed.connect(close)
 	_bottom_row.add_child(close_btn)
@@ -394,7 +395,7 @@ func _build_creatures_tab(inventory: InventoryData) -> void:
 		var points := ""
 		if creature.pending_attribute_points > 0 and combat_inventory == null:
 			points = tr("BAG_PAGE.POINTS").format({"n": creature.pending_attribute_points})
-		var label := tr("BAG_PAGE.CREATURE_ROW").format({"name": creature.creature_name,
+		var label := tr("BAG_PAGE.CREATURE_ROW").format({"name": Loc.t(creature.creature_name),
 			"level": creature.level, "max": CreatureData.MAX_LEVEL, "points": points})
 		if combat_mode and not creature.is_alive():
 			label += tr("BAG.TAG_FAINTED")
@@ -413,7 +414,7 @@ func _build_creatures_tab(inventory: InventoryData) -> void:
 		## combate tambem rejeita, ver CombatController.replace_player_creature).
 		if combat_mode and bench_creatures.has(creature) and creature.is_alive() and not creatures_out.has(creature):
 			var swap_btn := Button.new()
-			swap_btn.text = tr("STABLE.SWAP").format({"name": creature.creature_name})
+			swap_btn.text = tr("STABLE.SWAP").format({"name": Loc.t(creature.creature_name)})
 			swap_btn.mouse_entered.connect(swap_btn.grab_focus)
 			swap_btn.pressed.connect(_on_creature_swap_pressed.bind(creature))
 			box.add_child(swap_btn)

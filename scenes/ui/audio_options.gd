@@ -5,6 +5,7 @@ extends VBoxContainer
 
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const Catalog := preload("res://common/sound_catalog.gd")
+const Loc := preload("res://common/loc.gd")
 const STEP := 5
 ## Marca do controle com o foco: o realce do próprio Slider mal aparece.
 const FOCUS_MARK := "▸ "
@@ -49,7 +50,7 @@ func _init() -> void:
 		var hint := Label.new()
 		hint.theme_type_variation = UiTheme.LABEL_MUTED
 		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		hint.text = tr("OPTIONS.AUDIO.%s_HINT" % String(key).to_upper())
+		Loc.bind(hint, "OPTIONS.AUDIO.%s_HINT" % String(key).to_upper())
 		add_child(hint)
 	refresh()
 
@@ -60,6 +61,8 @@ func refresh() -> void:
 		var value := Settings.volume(Settings.AUDIO_KEYS[i])
 		sliders[i].set_value_no_signal(value)
 		_show_value(i, value)
+		## O nome guarda a marca do foco, e a troca de idioma o refaz.
+		_mark(i, _names[i].text.begins_with(FOCUS_MARK))
 
 
 func value_text(index: int) -> String:

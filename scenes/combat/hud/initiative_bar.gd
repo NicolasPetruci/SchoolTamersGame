@@ -4,6 +4,7 @@ extends PanelContainer
 ## (o meu: cantos retos; o outro: cantos cortados; ajudante: moldura dupla) e os
 ## caídos fora. Foco ou mouse num retrato destaca a unidade na arena.
 
+const Loc := preload("res://common/loc.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const HudLayout := preload("res://scenes/combat/hud/hud_layout.gd")
@@ -58,7 +59,7 @@ func show_units(order: Array[CombatUnit], current: CombatUnit, local_side: int) 
 			continue
 		var is_current := _units[i] == _current
 		slot.custom_minimum_size = Vector2.ONE * (CURRENT_SLOT if is_current else side)
-		slot.tooltip_text = _units[i].creature.creature_name
+		slot.tooltip_text = Loc.t(_units[i].creature.creature_name)
 		(slot.get_child(0) as TextureRect).texture = ArtLibrary.creature_icon(_units[i].creature, 1)
 		slot.queue_redraw()
 	_link_focus()

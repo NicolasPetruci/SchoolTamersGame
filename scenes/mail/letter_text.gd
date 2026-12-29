@@ -2,6 +2,7 @@ extends RefCounted
 ## Os textos de uma carta dos pais (Story 4.10), montados num lugar só para a tela da
 ## carta e a Biblioteca do Caderno lerem igual. Só static; entra por preload.
 
+const Loc := preload("res://common/loc.gd")
 ## Quantas cartas mensais diferentes se revezam (MAIL.MONTH_0..N-1).
 const MONTHLY_VARIATIONS := 3
 
@@ -51,7 +52,7 @@ static func full(letter: LetterState) -> String:
 
 
 static func item_name(id: StringName) -> String:
-	return ContentDB.item(id).item_name if ContentDB.has_item(id) else String(id)
+	return Loc.t(ContentDB.item(id).item_name) if ContentDB.has_item(id) else String(id)
 
 
 static func _t(key: String) -> String:

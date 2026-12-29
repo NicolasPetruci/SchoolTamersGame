@@ -8,6 +8,7 @@ extends RefCounted
 ## listas, da incubadora e da contagem de dias) e fica inteiro em `hatchery.stolen`,
 ## com o adorno. A incubadora alugada continua alugada e fica livre.
 
+const Loc := preload("res://common/loc.gd")
 ## O beat que arromba a incubadora: o StoryDirector aplica o roubo ao enfileirá-lo,
 ## para não haver um instante em que o ovo ainda possa ser chocado.
 const BEAT := &"arrombamento"
@@ -73,7 +74,7 @@ static func species_name(data: PlayerData) -> String:
 	if not ContentDB.has_species(id):
 		return String(id)
 	var template: CreatureData = ContentDB.species(id)
-	return template.species if template.species != "" else String(id)
+	return Loc.t(template.species) if template.species != "" else String(id)
 
 
 ## A chave da explicação no Caderno e na incubadora ("" sem ovo faltando).

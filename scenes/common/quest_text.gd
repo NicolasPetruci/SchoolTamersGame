@@ -2,6 +2,7 @@ extends RefCounted
 ## Os textos das missões (Story 6.4), comuns ao mapa, ao hub e ao Caderno: nomes,
 ## recompensa, progresso e os avisos. Só static; entra por preload.
 
+const Loc := preload("res://common/loc.gd")
 const VillagerScript := preload("res://scenes/region/region_npc.gd")
 
 
@@ -16,7 +17,7 @@ static func item_list(items: Dictionary) -> String:
 	var parts: Array[String] = []
 	for key in items:
 		var id := StringName(key)
-		parts.append(_t("FRIEND.ITEM").format({"amount": items[key], "item": ContentDB.item(id).item_name}))
+		parts.append(_t("FRIEND.ITEM").format({"amount": items[key], "item": Loc.t(ContentDB.item(id).item_name)}))
 	return ", ".join(parts)
 
 
@@ -27,7 +28,7 @@ static func reward(quest: QuestData) -> String:
 	if not quest.reward_items.is_empty():
 		parts.append(item_list(quest.reward_items))
 	if quest.reward_egg != &"":
-		parts.append(_t("QUEST.EGG").format({"species": ContentDB.species(quest.reward_egg).species}))
+		parts.append(_t("QUEST.EGG").format({"species": Loc.t(ContentDB.species(quest.reward_egg).species)}))
 	return ", ".join(parts)
 
 

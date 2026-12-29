@@ -3,6 +3,7 @@ extends "res://scenes/common/modal_screen.gd"
 ## o botão de confirmar do controle sobre um campo de texto (`attach`); o B
 ## cancela, o X apaga e o Start confirma. Entra por preload.
 
+const Loc := preload("res://common/loc.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const InputGlyph := preload("res://scenes/ui/input_glyph.gd")
@@ -77,7 +78,8 @@ func _build_content() -> void:
 	column.add_child(row)
 	for entry: Array in [["KEYBOARD.SHIFT", toggle_case], ["KEYBOARD.SPACE", type.bind(" ")],
 			["KEYBOARD.DELETE", erase], ["COMMON.CANCEL", close], ["COMMON.OK", accept]]:
-		var button := make_button(tr(entry[0]))
+		var button := make_button("")
+		Loc.bind(button, entry[0])
 		button.pressed.connect(entry[1])
 		row.add_child(button)
 		_actions_row.append(button)

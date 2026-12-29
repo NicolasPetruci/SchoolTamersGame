@@ -5,10 +5,15 @@ extends GdUnitTestSuite
 ## no passo Raça só apareciam 5 das 8 raças e os seletores saíam da tela.
 
 const A := CombatAttributes.AttributeType
+const Pseudo := preload("res://tests/fixtures/pseudo_locale.gd")
 const Creation := preload("res://scenes/character_creation/character_creation.tscn")
 const EggChoice := preload("res://scenes/egg_choice/egg_choice.tscn")
 const MainMenu := preload("res://scenes/main_menu/main_menu.tscn")
 const OptionsMenu := preload("res://scenes/main_menu/options_menu.tscn")
+
+const EndingCard := preload("res://scenes/common/ending_card.gd")
+const SaveSlots := preload("res://scenes/save_slots/save_slots.tscn")
+const SAVE_DIR := "user://test_saves_layout/"
 
 const SIZES: Array[Vector2i] = [Vector2i(640, 360), Vector2i(680, 384), Vector2i(683, 384)]
 
@@ -56,7 +61,7 @@ func _describe(control: Control) -> String:
 
 
 ## Fora da tela, um sobre o outro, ou dentro de uma rolagem que precisa rolar.
-func _problems(screen: Control, size: Vector2i, where: String) -> Array[String]:
+func _problems(screen: Node, size: Vector2i, where: String) -> Array[String]:
 	var found: Array[String] = []
 	var area := Rect2(Vector2.ZERO, size)
 	var leaves := _leaves(screen)
@@ -81,7 +86,7 @@ func _problems(screen: Control, size: Vector2i, where: String) -> Array[String]:
 	return found
 
 
-func _check(screen: Control, size: Vector2i, where: String, problems: Array[String]) -> void:
+func _check(screen: Node, size: Vector2i, where: String, problems: Array[String]) -> void:
 	await _settle()
 	problems.append_array(_problems(screen, size, where))
 
@@ -325,3 +330,52 @@ func test_start_screens_work_at_every_text_size() -> void:
 	DirAccess.remove_absolute(Settings.path)
 	Settings.path = previous_path
 	Settings.load_file()
+
+
+## Story 10.5/10.7: o cartão de fim e a lista de saves com um save concluído.
+func test_ending_card_and_save_list_fit() -> void:
+	var problems: Array[String] = []
+	var previous_service := SaveManager.service
+	var previous_player := GameState.player
+	var previous_slot := SaveManager.current_slot
+	SaveManager.service = SaveService.new(SAVE_DIR)
+	var data := PlayerData.new()
+	data.student = StudentData.new()
+	data.student.student_name = "Abcdefghijklmnop"
+	data.inventory.tamed_creatures.append(CreatureFactory.from_species(&"serpente_basilisco", 30))
+	data.calendar.fired_beats = [Confrontation.ENDING]
+	GameState.player = data
+	for slot in range(1, SaveManager.SLOT_COUNT + 1):
+		assert_bool(SaveManager.save_game(slot, Vector2.ZERO)).is_true()
+	for size in SIZES:
+		var card := EndingCard.new()
+		_viewport(size).add_child(card)
+		card.open()
+		card._show_status("ENDING.NO_SLOT")
+		await _check(card, size, "cartão do fim", problems)
+		var slots: SaveSlotsUI = SaveSlots.instantiate()
+		_viewport(size).add_child(slots)
+		slots.open_for_load()
+		await _check(slots, size, "lista de saves", problems)
+		slots.open_for_save(func() -> Vector2: return Vector2.ZERO)
+		await _check(slots, size, "lista de saves ao gravar", problems)
+	SaveManager.service = previous_service
+	SaveManager.current_slot = previous_slot
+	GameState.player = previous_player
+	for file in DirAccess.get_files_at(SAVE_DIR):
+		DirAccess.remove_absolute(SAVE_DIR.path_join(file))
+	assert_array(problems).is_empty()
+
+
+## Story 10.7: as mesmas telas com 30% a mais de texto.
+func test_start_screens_fit_with_longer_text() -> void:
+	var previous := TranslationServer.get_locale()
+	var pseudo := Pseudo.install()
+	await test_name_and_race_steps_fit()
+	await test_class_attributes_ambition_and_confirm_fit()
+	await test_main_menu_fits()
+	await test_options_menu_scrolls_to_every_item_and_keeps_back_in_sight()
+	await test_egg_choice_fits()
+	await test_ending_card_and_save_list_fit()
+	TranslationServer.remove_translation(pseudo)
+	TranslationServer.set_locale(previous)

@@ -58,21 +58,19 @@ func test_addon_finds_the_translation_by_id() -> void:
 	var translation: Translation = load("res://data/localization/dialogue.pt_BR.translation")
 	assert_str(translation.get_message(&"TEO_MALAQUIAS_N1_1_B")).is_equal("Sou o Teo. Trabalho na loja pra pagar a bolsa.")
 	assert_bool("res://data/localization/dialogue.pt_BR.translation" in ProjectSettings.get_setting("internationalization/locale/translations")).is_true()
-	## Uma tradução de mentira prova que o texto vem do catálogo, pelo id.
-	var fake := Translation.new()
-	fake.locale = "it"
-	fake.add_message(&"TEO_MALAQUIAS_N1_1_B", &"Sono Teo.", &"dialogue")
-	TranslationServer.add_translation(fake)
+	## O italiano do CSV prova que o texto vem do catálogo, pelo id.
 	TranslationServer.set_locale("it")
+	var italian: Translation = load("res://data/localization/dialogue.it.translation")
+	var expected := String(italian.get_message(&"TEO_MALAQUIAS_N1_1_B"))
+	assert_str(expected).is_not_empty().is_not_equal("Sou o Teo. Trabalho na loja pra pagar a bolsa.")
 	var dialogue := ContentDB.npc(&"teo_malaquias").dialogue
 	var key := "n1_1"
 	var line: DialogueLine
 	for i in 2:
 		line = await dialogue.get_next_dialogue_line(key, [DialogueContext.from_player(null)])
 		key = line.next_id
-	TranslationServer.remove_translation(fake)
-	assert_str(line.text).is_equal("Sono Teo.")
-	## Sem coluna preenchida, outro idioma cai no pt_BR.
-	TranslationServer.set_locale("en")
+	assert_str(line.text).is_equal(expected)
+	## Idioma que o jogo não tem cai no pt_BR.
+	TranslationServer.set_locale("fr")
 	line = await dialogue.get_next_dialogue_line("n1_2", [DialogueContext.from_player(null)])
 	assert_str(line.text).is_equal("Voltou! Cliente fiel é o melhor amigo de um bolsista.")

@@ -16,6 +16,7 @@ extends RefCounted
 ##      alcance que cause dano (em vez de passar); de novo nesta etapa =
 ##      comando recusado → passa.
 
+const Loc := preload("res://common/loc.gd")
 ## Quantos passos a mais (sobre a distancia direta) a IA aceita andar a mais
 ## pra contornar um obstaculo antes de preferir atacar uma arvore no caminho.
 const AI_DETOUR_ALLOWANCE := 2
@@ -56,7 +57,7 @@ func next_command(unit: CombatUnit) -> Dictionary:
 			## todos os visiveis forem imunes, defende em vez de bater a toa.
 			target = closest_enemy_of(unit, true)
 			if target == null and closest_enemy_of(unit) != null:
-				_say("%s nao consegue ferir nenhum inimigo e se defende." % unit.creature.creature_name)
+				_say(Loc.t("%s nao consegue ferir nenhum inimigo e se defende.") % Loc.t(unit.creature.creature_name))
 				return CombatController.command(&"defend", actor)
 		if target == null:
 			return CombatController.command(&"pass", actor)
@@ -77,7 +78,7 @@ func next_command(unit: CombatUnit) -> Dictionary:
 			if not detour_is_short:
 				var blocking_tree := find_attackable_tree_towards(unit, target)
 				if blocking_tree != INVALID_CELL:
-					_say("%s desiste de rodear e ataca a arvore no caminho." % unit.creature.creature_name)
+					_say(Loc.t("%s desiste de rodear e ataca a arvore no caminho.") % Loc.t(unit.creature.creature_name))
 					return CombatController.command(&"attack_tree", actor, {"cell": blocking_tree})
 
 			if path.is_empty():

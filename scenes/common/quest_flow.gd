@@ -6,6 +6,7 @@ extends Node
 ## A conversa de missão acabou.
 signal finished
 
+const Loc := preload("res://common/loc.gd")
 const OverworldUiScript := preload("res://scenes/common/overworld_ui.gd")
 const ItemIcon := preload("res://common/item_icon.gd")
 const QuestText := preload("res://scenes/common/quest_text.gd")
@@ -111,7 +112,7 @@ func _ready_to_end(quest: QuestData) -> void:
 	match quest.kind:
 		QuestData.Kind.DELIVER:
 			var text := tr("QUEST.CONFIRM.DELIVER").format({"name": name, "amount": quest.needed(),
-					"item": ContentDB.item(quest.item_id).item_name})
+					"item": Loc.t(ContentDB.item(quest.item_id).item_name)})
 			_open(text, [tr("QUEST.BUTTON.DELIVER"), tr("QUEST.BUTTON.NOT_NOW")], _on_deliver_chosen.bind(quest)) \
 					.show_icons([ItemIcon.of_id(quest.item_id)])
 		QuestData.Kind.QUIZ:

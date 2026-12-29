@@ -4,6 +4,7 @@ extends "res://scenes/common/modal_screen.gd"
 ## Biblioteca. Cima e baixo rolam (teclado e controle), como o analógico direito e
 ## a roda do mouse. Entra por preload.
 
+const Loc := preload("res://common/loc.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const StickScroll := preload("res://scenes/ui/stick_scroll.gd")
@@ -120,7 +121,8 @@ func _build_content() -> void:
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_body.mouse_filter = Control.MOUSE_FILTER_PASS
 	_column.add_child(_body)
-	_close = make_button(tr("DOCS.CLOSE"))
+	_close = make_button("")
+	Loc.bind(_close, "DOCS.CLOSE")
 	_close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_close.pressed.connect(close)
 	_page.add_child(_close)

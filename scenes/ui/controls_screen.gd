@@ -5,6 +5,7 @@ extends "res://scenes/common/modal_screen.gd"
 ## espera por um botão novo acaba sozinha, com Esc ou segurando o botão do
 ## controle. Entra por preload.
 
+const Loc := preload("res://common/loc.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const InputGlyph := preload("res://scenes/ui/input_glyph.gd")
@@ -60,11 +61,13 @@ func _build_content() -> void:
 
 	var header := HBoxContainer.new()
 	column.add_child(header)
-	_title = _label(tr("CONTROLS.TITLE"), UiTheme.LABEL_ACCENT)
+	_title = _label("", UiTheme.LABEL_ACCENT)
+	Loc.bind(_title, "CONTROLS.TITLE")
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(_title)
 	for which: StringName in [Controls.KEYBOARD, Controls.PAD]:
-		var tab := make_button(tr("CONTROLS.TAB_" + String(which).to_upper()), false)
+		var tab := make_button("", false)
+		Loc.bind(tab, "CONTROLS.TAB_" + String(which).to_upper())
 		tab.toggle_mode = true
 		tab.pressed.connect(show_scheme.bind(which))
 		header.add_child(tab)
@@ -90,20 +93,24 @@ func _build_content() -> void:
 	_conflict_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	_conflict_box.visible = false
 	column.add_child(_conflict_box)
-	_swap = make_button(tr("CONTROLS.SWAP"))
+	_swap = make_button("")
+	Loc.bind(_swap, "CONTROLS.SWAP")
 	_swap.pressed.connect(confirm_swap)
 	_conflict_box.add_child(_swap)
-	_keep = make_button(tr("COMMON.CANCEL"))
+	_keep = make_button("")
+	Loc.bind(_keep, "COMMON.CANCEL")
 	_keep.pressed.connect(cancel_conflict)
 	_conflict_box.add_child(_keep)
 
 	var footer := HBoxContainer.new()
 	footer.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_child(footer)
-	_restore = make_button(tr("CONTROLS.RESTORE"))
+	_restore = make_button("")
+	Loc.bind(_restore, "CONTROLS.RESTORE")
 	_restore.pressed.connect(restore)
 	footer.add_child(_restore)
-	_back = make_button(tr("COMMON.BACK"))
+	_back = make_button("")
+	Loc.bind(_back, "COMMON.BACK")
 	_back.pressed.connect(close)
 	footer.add_child(_back)
 

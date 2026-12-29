@@ -8,6 +8,7 @@ extends Control
 ## `handle_back()`. A regra é do EquipmentService; aqui só se lê e se chama.
 ## O cursor fica em `GameState.notebook_cursors` (fora do save).
 
+const Loc := preload("res://common/loc.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const ArtLibrary := preload("res://common/art_library.gd")
 const ItemIcon := preload("res://common/item_icon.gd")
@@ -259,7 +260,7 @@ func _build_sheet(current: Resource) -> void:
 		var slot := slots[i]
 		var piece := EquipmentServiceScript.equipped(current, slot)
 		var row := _button(tr("CREATURES_PAGE.SLOT_ROW").format({"slot": _slot_name(current, slot),
-			"item": piece.item_name if piece != null else tr("CREATURES_PAGE.EMPTY_SLOT")}), true)
+			"item": Loc.t(piece.item_name) if piece != null else tr("CREATURES_PAGE.EMPTY_SLOT")}), true)
 		if piece != null:
 			ItemIcon.apply(row, ItemIcon.of(piece))
 		row.pressed.connect(_on_slot_pressed.bind(slot))
@@ -275,7 +276,7 @@ func _build_choice(current: Resource) -> void:
 		"slot": _slot_name(current, _choice_slot), "name": _short_name(current)})))
 	var pieces := EquipmentServiceScript.candidates(_data, current, _choice_slot)
 	for piece in pieces:
-		var row := _button(tr("CREATURES_PAGE.PIECE_ROW").format({"item": piece.item_name,
+		var row := _button(tr("CREATURES_PAGE.PIECE_ROW").format({"item": Loc.t(piece.item_name),
 			"n": _data.inventory.count_of(piece), "bonus": piece.bonus_text()}), true)
 		ItemIcon.apply(row, ItemIcon.of(piece))
 		row.pressed.connect(_on_piece_pressed.bind(piece.id))
@@ -285,7 +286,7 @@ func _build_choice(current: Resource) -> void:
 		_add_note(tr("CREATURES_PAGE.NOTHING"))
 	var worn := EquipmentServiceScript.equipped(current, _choice_slot)
 	if worn != null:
-		_remove_button = _button(tr("CREATURES_PAGE.REMOVE").format({"item": worn.item_name}), true)
+		_remove_button = _button(tr("CREATURES_PAGE.REMOVE").format({"item": Loc.t(worn.item_name)}), true)
 		ItemIcon.apply(_remove_button, ItemIcon.of(worn))
 		_remove_button.pressed.connect(_on_remove_pressed)
 		_right.add_child(_remove_button)
@@ -420,7 +421,7 @@ func _holder_name(current: Resource) -> String:
 func _short_name(current: Resource) -> String:
 	if current is StudentData:
 		return (current as StudentData).student_name
-	return (current as CreatureData).creature_name
+	return Loc.t((current as CreatureData).creature_name)
 
 
 ## "Arma principal"; o aluno tem dois acessórios, e eles saem numerados.
