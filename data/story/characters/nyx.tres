@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="NpcData" format=3]
+
+[ext_resource type="Script" path="res://resources/npc/npc_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"nyx"
+name_key = "NPC.NYX"
+race_id = &"humano"
+map_id = &""
+cloth_color = Color(0.227, 0.141, 0.282, 1)
+skin_color = Color(0.902, 0.835, 0.824, 1)
+hair_color = Color(0.141, 0.102, 0.188, 1)
+eye_color = Color(0.541, 0.122, 0.180, 1)
+marks = Array[StringName]([&"long_hair"])
+expression = &"dreamy"

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="NpcData" format=3]
+
+[ext_resource type="Script" path="res://resources/npc/npc_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"liriel"
+name_key = "NPC.LIRIEL"
+race_id = &"elfo"
+map_id = &""
+cloth_color = Color(0.247, 0.310, 0.420, 1)
+skin_color = Color(0.804, 0.780, 0.812, 1)
+hair_color = Color(0.847, 0.859, 0.894, 1)
+eye_color = Color(0.169, 0.129, 0.094, 1)
+marks = Array[StringName]([&"pointed_ears", &"long_hair", &"brooch"])
+expression = &"smile"

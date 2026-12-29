@@ -74,8 +74,8 @@ func _beat(id: StringName = &"a_primeiro") -> StoryBeatData:
 	b.id = id
 	b.day = 2
 	b.period = CalendarState.Period.TARDE
-	b.title_key = "STORY.DEMO_PRIMEIRO_AVISO_TITLE"
-	b.text_key = "STORY.DEMO_PRIMEIRO_AVISO_TEXT"
+	b.title_key = "STORY.PROVOCACAO_TITLE"
+	b.text_key = "STORY.PROVOCACAO_TEXT"
 	return b
 
 
@@ -324,7 +324,7 @@ func test_queue_order_detention_then_choice_then_ended_then_beat_then_event() ->
 	## 4. Beat da história.
 	dialogs = _open_dialogs()
 	assert_int(dialogs.size()).is_equal(1)
-	assert_str(dialogs[0].text()).contains("Um bilhete na porta do dormitório")
+	assert_str(dialogs[0].text()).contains("Os três herdeiros")
 	dialogs[0].buttons()[0].pressed.emit()
 	await _frames(3)
 
@@ -498,12 +498,12 @@ func test_skip_warning_does_not_stack_over_a_beat_dialog() -> void:
 	_player.calendar.lessons = [_lesson(1, CalendarState.Period.MANHA, &"alquimia")]
 	var hub := _hub()
 	assert_int(_open_dialogs().size()).is_equal(1)
-	assert_str(_open_dialogs()[0].text()).contains("Um bilhete na porta do dormitório")
+	assert_str(_open_dialogs()[0].text()).contains("Os três herdeiros")
 	var at_risk := LessonService.lessons_at_risk(_player.calendar, 1)
 	hub._request_skip_warning(_player.calendar, at_risk, hub._on_rest_skip_confirmed)
 	await _frames(3)
 	assert_int(_open_dialogs().size()).is_equal(1)
-	assert_str(_open_dialogs()[0].text()).contains("Um bilhete na porta do dormitório")
+	assert_str(_open_dialogs()[0].text()).contains("Os três herdeiros")
 	_open_dialogs()[0].buttons()[0].pressed.emit()
 	await _frames(3)
 	assert_int(_open_dialogs().size()).is_equal(1)

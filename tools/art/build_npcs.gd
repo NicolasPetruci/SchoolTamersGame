@@ -10,6 +10,9 @@ const Tools := preload("res://tools/art/sheet_tools.gd")
 const ArtCanvas := preload("res://tools/art/art_canvas.gd")
 
 const DIR := "res://assets/art/npcs/"
+## Quem anda numa cena ganha também a folha de andar (Story 10.1).
+const WALKERS: Array[String] = ["liriel", "nyx", "mae", "aurelio_montclair", "tessalia_ceres",
+		"cassio_valmont", "guto_pedreira", "dabih"]
 const COMPANION_QUEST := "res://data/quests/moradora_passeio.tres"
 
 
@@ -27,9 +30,15 @@ func _run() -> void:
 			var v: Array = art.VILLAGERS[id]
 			colors = _colors(Color(v[0]), Color(v[1]), Color(v[2]), ArtCanvas.color("o"))
 		else:
-			var npc: NpcData = load("res://data/npcs/%s.tres" % id)
+			var path := "res://data/npcs/%s.tres" % id
+			if not ResourceLoader.exists(path):
+				path = "res://data/story/characters/%s.tres" % id
+			var npc: NpcData = load(path)
 			colors = _colors(npc.cloth_color, npc.skin_color, npc.hair_color, npc.eye_color)
 		var base := Tools.place(art.ART[id], 15 - (art.ART[id] as Array).size(), colors)
+		if WALKERS.has(id):
+			var low := Tools.breathe(base, 12)
+			_save(id, [[Tools.step(low, true), base.duplicate(), Tools.step(low, false), base.duplicate()]], "walk")
 		_save(id, [[base, Tools.breathe(base, 11)]], "idle")
 	var quest: QuestData = load(COMPANION_QUEST)
 	var colors := _colors(quest.companion_cloth, quest.companion_skin, quest.companion_hair, ArtCanvas.color("o"))

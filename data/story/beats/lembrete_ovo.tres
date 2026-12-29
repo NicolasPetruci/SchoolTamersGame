@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="StoryBeatData" format=3]
+
+[ext_resource type="Script" path="res://resources/story/story_beat_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"lembrete_ovo"
+day = 6
+period = 0
+cutscene_id = &"lembrete_ovo"
+title_key = "STORY.LEMBRETE_OVO_TITLE"
+text_key = "STORY.LEMBRETE_OVO_TEXT"
+condition = &"ovo_fora_da_incubadora"

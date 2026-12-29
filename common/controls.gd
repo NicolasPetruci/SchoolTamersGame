@@ -23,12 +23,13 @@ const MOUSE_THRESHOLD := 6.0
 const WORLD := &"world"
 const MENU := &"menu"
 const COMBAT := &"combat"
+const CUTSCENE := &"cutscene"
 
 ## Ações remapeáveis, na ordem da tela, e onde cada uma vale: duas ações só
 ## brigam por um botão se valem no mesmo lugar.
 const ACTIONS := {
 	&"ui_accept": [MENU, COMBAT],
-	&"ui_cancel": [MENU, COMBAT],
+	&"ui_cancel": [MENU, COMBAT, CUTSCENE],
 	&"move_up": [WORLD, COMBAT],
 	&"move_down": [WORLD, COMBAT],
 	&"move_left": [WORLD, COMBAT],
@@ -40,6 +41,7 @@ const ACTIONS := {
 	&"notebook_tab_next": [MENU],
 	&"student_intervene": [COMBAT],
 	&"combat_log": [COMBAT],
+	&"cutscene_fast": [CUTSCENE],
 	&"combat_cursor": [COMBAT],
 	&"combat_details": [COMBAT],
 	&"camera_up": [COMBAT],

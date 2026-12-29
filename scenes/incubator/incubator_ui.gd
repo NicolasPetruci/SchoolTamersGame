@@ -73,6 +73,11 @@ var _banner_label: Label
 ## senão o banner aparecia por cima do combate (revisão da 3.2).
 var _hatch_tween: Tween
 var _banner_tween: Tween
+## Ganchos de quem tem a tela (a cena do primeiro nascimento, Story 10.1).
+## func(egg, resume: Callable) -> bool: true se vai chamar `resume` depois.
+var before_hatching := Callable()
+## func(egg, creature): o nascimento acabou, já com nome.
+var after_hatching := Callable()
 
 
 ## A casca desenhada (sem arte ainda): um ovo com 0 a 3 rachaduras.
@@ -341,6 +346,8 @@ func confirm_name() -> CreatureData:
 	_message.text = tr(hatched_key).format({"name": creature.creature_name})
 	GameEvents.egg_hatched.emit(egg, creature)
 	_go(Step.LIST)
+	if after_hatching.is_valid():
+		after_hatching.call(egg, creature)
 	return creature
 
 
@@ -374,6 +381,18 @@ func _is_punished() -> bool:
 func _start_hatching() -> void:
 	creature_name = StarterEggs.default_name(_egg.species_id)
 	_stop_hatching()
+	if before_hatching.is_valid():
+		## A rachadura espera: sem Voltar enquanto a cena dura.
+		_go(Step.HATCHING)
+		_egg_art.cracks = 0
+		if before_hatching.call(_egg, _crack):
+			return
+	_crack()
+
+
+func _crack() -> void:
+	if not _open or _egg == null:
+		return
 	if not animate:
 		_egg_art.cracks = CRACK_STEPS
 		_show_banner()

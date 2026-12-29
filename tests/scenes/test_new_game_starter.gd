@@ -10,6 +10,15 @@ const CreationScene := preload("res://scenes/character_creation/character_creati
 func after_test() -> void:
 	GameState.pending_student = null
 	GameState.pending_starter = null
+	GameState.pending_intro = false
+
+
+## Confirma o aluno e pula a história até a escolha do ovo (Story 10.1).
+func _confirm_to_egg(screen: Node) -> StudentData:
+	var student: StudentData = screen.confirm()
+	while screen.egg_choice() == null:
+		screen.cutscene().skip()
+	return student
 
 
 func _player() -> Node:
@@ -54,7 +63,7 @@ func _creation_at_confirm() -> Node:
 
 func test_confirming_the_student_opens_the_egg_choice() -> void:
 	var screen := _creation_at_confirm()
-	var student: StudentData = screen.confirm()
+	var student := _confirm_to_egg(screen)
 	assert_object(student).is_not_null()
 	assert_object(GameState.pending_student).is_same(student)
 	var egg: Control = screen.egg_choice()
@@ -65,7 +74,7 @@ func test_confirming_the_student_opens_the_egg_choice() -> void:
 
 func test_egg_confirm_hatches_into_pending_starter() -> void:
 	var screen := _creation_at_confirm()
-	screen.confirm()
+	_confirm_to_egg(screen)
 	var egg: Control = screen.egg_choice()
 	var picked: Array = []
 	egg.on_finished = func(c: CreatureData) -> void:
@@ -83,7 +92,7 @@ func test_egg_confirm_hatches_into_pending_starter() -> void:
 
 func test_back_from_cards_returns_to_confirm_step() -> void:
 	var screen := _creation_at_confirm()
-	screen.confirm()
+	_confirm_to_egg(screen)
 	var egg: Control = screen.egg_choice()
 	egg.go_back()
 	assert_object(screen.egg_choice()).is_null()
@@ -94,12 +103,14 @@ func test_back_from_cards_returns_to_confirm_step() -> void:
 	assert_object(get_viewport().gui_get_focus_owner()).is_same(screen._next)
 	## O aluno pode ser confirmado de novo.
 	assert_object(screen.confirm()).is_not_null()
+	## O embarque não repete: a próxima cena já é a do ovo.
+	screen.cutscene().skip()
 	assert_object(screen.egg_choice()).is_not_null()
 
 
 func test_open_egg_choice_twice_returns_the_same_screen() -> void:
 	var screen := _creation_at_confirm()
-	screen.confirm()
+	_confirm_to_egg(screen)
 	var first: Control = screen.egg_choice()
 	var student := GameState.pending_student
 	assert_object(screen.open_egg_choice(student)).is_same(first)

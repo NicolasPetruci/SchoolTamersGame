@@ -101,6 +101,9 @@ func _problem(path: String, size: Vector2i) -> String:
 		if size.y <= 0 or size.x % size.y != 0:
 			return "folha de interface precisa de quadros quadrados"
 		return "" if file == file.to_lower() and not file.contains(" ") and not file.contains("-") else "nome fora do snake_case"
+	## Ilustrações das cenas (Story 10.1): 320×180, que o jogo amplia 2×.
+	if folder == "res://assets/art/illustrations/":
+		return "" if size == Vector2i(320, 180) and file == file.to_lower() else "ilustração fora de 320x180"
 	var sheets := [ArtLibrary.CREATURES_DIR, ArtLibrary.STUDENTS_DIR, ArtLibrary.LAYERS_DIR, ArtLibrary.NPCS_DIR]
 	if not sheets.has(folder):
 		return "pasta sem padrão definido"
@@ -118,7 +121,7 @@ func _problem(path: String, size: Vector2i) -> String:
 		return "" if _is_layer_name(entity) else "camada de raça, classe ou peça que não existe"
 	if folder == ArtLibrary.NPCS_DIR:
 		var id := StringName(entity)
-		return "" if ContentDB.has_npc(id) or _villagers().has(id) or _escorts().has(id) else "NPC não existe"
+		return "" if ContentDB.has_npc(id) or ContentDB.cutscene_character_ids().has(id) or _villagers().has(id) or _escorts().has(id) else "NPC não existe"
 	for race in ContentDB.race_ids():
 		for class_id in ContentDB.student_class_ids():
 			if entity == "%s_%s" % [race, class_id]:
@@ -158,6 +161,8 @@ func test_the_pattern_check_refuses_bad_files() -> void:
 	assert_str(_problem(ArtLibrary.NPCS_DIR + "ninguem_idle.png", sheet)).is_not_empty()
 	assert_str(_problem(ArtLibrary.UI_DIR + "dado_d20.png", Vector2i(192, 32))).is_empty()
 	assert_str(_problem(ArtLibrary.UI_DIR + "dado_d20.png", Vector2i(100, 32))).is_not_empty()
+	assert_str(_problem("res://assets/art/illustrations/embarque.png", Vector2i(320, 180))).is_empty()
+	assert_str(_problem("res://assets/art/illustrations/embarque.png", Vector2i(640, 360))).is_not_empty()
 
 
 ## Espécie, estágio, raça, classe, peça ou NPC novo nos dados sem desenho
@@ -175,7 +180,7 @@ func test_everything_in_the_data_has_a_drawing() -> void:
 			wanted.append(ArtLibrary.LAYERS_DIR + "roupa_%s_%s" % [id, state])
 		for id: StringName in _student_items():
 			wanted.append(ArtLibrary.LAYERS_DIR + "equip_%s_%s" % [id, state])
-	for id in ContentDB.npc_ids() + _villagers() + _escorts():
+	for id in ContentDB.npc_ids() + ContentDB.cutscene_character_ids() + _villagers() + _escorts():
 		wanted.append(ArtLibrary.NPCS_DIR + "%s_idle" % id)
 	assert_int(wanted.size()).is_greater(60)
 	for path in wanted:

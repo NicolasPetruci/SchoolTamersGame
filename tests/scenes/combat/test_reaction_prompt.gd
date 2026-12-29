@@ -154,3 +154,11 @@ func test_first_instants_ignore_confirm_and_cancel() -> void:
 	assert_bool(prompt.is_armed()).is_true()
 	get_viewport().push_input(event)
 	assert_int(declines).is_equal(1)
+
+
+## Com 10 s ninguém rola texto: cada skill de reação tem uma frase curta.
+func test_every_reaction_skill_has_a_short_effect() -> void:
+	for id: StringName in [&"ataque_rapido", &"defesa_rapida", &"atrapalhar"]:
+		var key: String = ContentDB.student_skill(id).effect_key + "_SHORT"
+		assert_str(tr(key)).override_failure_message("sem frase curta: %s" % id).is_not_equal(key)
+		assert_int(tr(key).length()).is_less_equal(45)

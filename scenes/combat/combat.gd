@@ -1369,10 +1369,18 @@ func _reaction_prompt_options(ids: Array, triggers: Array) -> Array:
 			"skill_id": skill_id,
 			"name": tr(skill.name_key),
 			"cost": _student_cost_text(skill),
-			"effect": tr(skill.effect_key),
+			"effect": _short_effect(skill),
 			"reason": _reaction_reason_text(trigger),
 		})
 	return options
+
+
+## Com tempo correndo não se lê a descrição inteira: vale a frase curta da skill
+## (chave do efeito + "_SHORT"), ou o efeito completo se ela não existir.
+func _short_effect(skill: StudentSkillData) -> String:
+	var key := skill.effect_key + "_SHORT"
+	var text := tr(key)
+	return text if text != key else tr(skill.effect_key)
 
 
 func _reaction_reason_text(trigger: Dictionary) -> String:

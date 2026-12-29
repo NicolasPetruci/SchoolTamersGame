@@ -296,18 +296,19 @@ func test_validator_flags_item_id_used_by_an_adornment() -> void:
 const BEATS_BAD := "res://tests/fixtures/content/beats_bad/"
 
 
-func test_demo_beat_is_registered_by_id() -> void:
-	assert_bool(ContentDB.has_story_beat(&"demo_primeiro_aviso")).is_true()
-	var beat: StoryBeatData = ContentDB.story_beat(&"demo_primeiro_aviso")
+func test_story_beat_is_registered_by_id() -> void:
+	assert_bool(ContentDB.has_story_beat(&"provocacao")).is_true()
+	var beat: StoryBeatData = ContentDB.story_beat(&"provocacao")
 	assert_object(beat).is_not_null()
 	assert_int(beat.day).is_equal(2)
 	assert_int(beat.period).is_equal(CalendarState.Period.TARDE)
-	assert_str(beat.title_key).is_equal("STORY.DEMO_PRIMEIRO_AVISO_TITLE")
-	assert_str(beat.text_key).is_equal("STORY.DEMO_PRIMEIRO_AVISO_TEXT")
-	assert_bool(beat.cutscene_id.is_empty()).is_true()
+	assert_str(beat.title_key).is_equal("STORY.PROVOCACAO_TITLE")
+	assert_str(beat.text_key).is_equal("STORY.PROVOCACAO_TEXT")
+	assert_str(String(beat.cutscene_id)).is_equal("provocacao")
 	assert_bool(beat.requires_beats.is_empty()).is_true()
-	assert_bool(beat.blocks_period).is_false()
+	assert_bool(beat.blocks_period).is_true()
 	assert_bool(beat.retry_next_day).is_false()
+	assert_bool(ContentDB.has_story_beat(&"demo_primeiro_aviso")).is_false()
 	assert_object(ContentDB.story_beat(&"nao_existe")).is_null()
 
 
@@ -315,7 +316,7 @@ func test_story_beats_are_listed_sorted() -> void:
 	var ids: Array[StringName] = []
 	for beat in ContentDB.story_beats():
 		ids.append(beat.id)
-	assert_array(ids).contains([&"demo_primeiro_aviso"])
+	assert_array(ids).contains([&"provocacao", &"primeira_aula", &"lembrete_ovo", &"provacao"])
 	assert_array(ContentDB.story_beat_ids()).is_equal(ids)
 	var sorted := ids.duplicate()
 	sorted.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
