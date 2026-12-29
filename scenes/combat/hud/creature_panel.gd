@@ -10,6 +10,7 @@ const HudLayout := preload("res://scenes/combat/hud/hud_layout.gd")
 const ArtLibrary := preload("res://common/art_library.gd")
 const CreatureSheet := preload("res://scenes/bag_ui/creature_sheet.gd")
 
+const AccessState := preload("res://common/access_state.gd")
 const PORTRAIT_SCALE := 2
 ## Quantos efeitos cabem no painel; o resto vira "+N" (a lista inteira sai na
 ## inspeção da célula e na dica do painel).
@@ -31,6 +32,7 @@ const ENERGIES := {
 var footer: Label
 var _column: VBoxContainer
 var _portrait: TextureRect
+var _frame: Panel
 var _name: Label
 var _level: Label
 var _sex_icon: Control
@@ -58,6 +60,7 @@ func _init() -> void:
 	frame.custom_minimum_size = Vector2.ONE * (ArtLibrary.FRAME * PORTRAIT_SCALE)
 	frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	header.add_child(frame)
+	_frame = frame
 	_portrait = TextureRect.new()
 	_portrait.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_portrait.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
@@ -121,6 +124,11 @@ func show_unit(unit: CombatUnit) -> void:
 		_creature = null
 		return
 	var creature := unit.creature
+	## Em rede, com o pé do painel e o texto maior, o retrato cede a altura.
+	var crowded := footer.visible and AccessState.text_size != AccessState.TextSize.NORMAL
+	_frame.visible = not crowded
+	_column.add_theme_constant_override("separation", 0 if crowded else T.SPACE_1 / 2)
+	_name.custom_minimum_size.x = NAME_WIDTH if _frame.visible else TEXT_WIDTH
 	## Outra criatura no mesmo painel: as barras trocam sem animar.
 	var snap := creature != _creature
 	_creature = creature
@@ -136,9 +144,14 @@ func show_unit(unit: CombatUnit) -> void:
 	_vigor.set_value(tr("RESOURCE.VIGOR"), creature.vigor.current_value, creature.vigor.max_value, snap)
 	_show_energies(creature, snap)
 	var effects := effect_texts(unit)
-	var shown := effects.slice(0, MAX_EFFECTS)
-	if effects.size() > MAX_EFFECTS:
-		shown.append(tr("COMBAT.HUD.FX_MORE").format({"n": effects.size() - MAX_EFFECTS}))
+	## Com o texto maior cabe um efeito à vista; os outros saem na dica.
+	var limit := MAX_EFFECTS if AccessState.text_size == AccessState.TextSize.NORMAL else 1
+	var shown := effects.slice(0, limit)
+	if effects.size() > limit:
+		shown.append(tr("COMBAT.HUD.FX_MORE").format({"n": effects.size() - limit}))
+	## Aí cabe só a contagem; a lista está na dica e na inspeção da célula.
+	if crowded and not effects.is_empty():
+		shown = [tr("COMBAT.HUD.FX_MORE").format({"n": effects.size()})]
 	_effects.text = ", ".join(shown)
 	_effects.visible = not shown.is_empty()
 	tooltip_text = "\n".join(effects)

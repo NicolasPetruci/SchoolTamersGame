@@ -9,6 +9,7 @@ extends "res://scenes/common/modal_screen.gd"
 enum Mode { BUY, SELL }
 enum Step { LIST, CONFIRM }
 
+const AccessState := preload("res://common/access_state.gd")
 const ItemIcon := preload("res://common/item_icon.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
@@ -234,7 +235,8 @@ func _build_content() -> void:
 	_build_confirm(column)
 	_description = _label("", &"")
 	_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_description.max_lines_visible = 2
+	## Com o texto maior a descrição pode pedir três linhas: nada é cortado.
+	_description.max_lines_visible = 2 if AccessState.text_size == AccessState.TextSize.NORMAL else -1
 	column.add_child(_description)
 	_message = _label("", UiTheme.LABEL_MUTED)
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

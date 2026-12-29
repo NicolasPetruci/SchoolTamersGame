@@ -30,6 +30,7 @@ var _enemies: Array[CreatureData] = []
 ## a fala do xamã.
 const ROLL_SECONDS := 3.0
 const ROLL_TOP := 8
+const AccessState := preload("res://common/access_state.gd")
 
 
 func setup(host: Node) -> void:
@@ -171,7 +172,8 @@ func _show_rolls(rolls: Array[Dictionary]) -> void:
 		return
 	var queue := popup.create_tween()
 	for i in range(1, rolls.size()):
-		queue.tween_interval(ROLL_SECONDS)
+		## Mesma velocidade do popup: a fila não passa na frente nem atrás dele.
+		queue.tween_interval(ROLL_SECONDS * AccessState.dice_factor())
 		queue.tween_callback(popup.show_roll.bind(rolls[i], ROLL_SECONDS))
 
 

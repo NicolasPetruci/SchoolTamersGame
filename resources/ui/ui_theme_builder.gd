@@ -201,7 +201,48 @@ static func build_night() -> Theme:
 	line.thickness = 1
 	theme.set_stylebox("separator", &"HSeparator", line)
 	_leather(theme)
+	_toggles_and_sliders(theme, T.TEXT_LIGHT, T.NIGHT_900, T.STAR_GOLD, T.NIGHT_500)
 	return theme
+
+
+## Caixa e controle deslizante (Story 9.9), em pixel art: os mesmos desenhos nos
+## dois fundos, com as cores de cada um. O foco da caixa é o anel do botão; o do
+## controle acende o trilho preenchido e o pegador.
+static func _toggles_and_sliders(theme: Theme, border: Color, back: Color, mark: Color, track: Color) -> void:
+	for state: String in ["checked", "checked_disabled", "unchecked", "unchecked_disabled"]:
+		var alpha := 0.5 if state.ends_with("disabled") else 1.0
+		theme.set_icon(state, &"CheckBox", _box_icon(Color(border, alpha), Color(back, alpha),
+				Color(mark, alpha), state.begins_with("checked")))
+	theme.set_constant("h_separation", &"CheckBox", T.SPACE_2)
+	var rail := box(track, track, 0, 0, 0)
+	rail.content_margin_top = T.SPACE_1
+	rail.content_margin_bottom = T.SPACE_1
+	theme.set_stylebox("slider", &"HSlider", rail)
+	var filled := rail.duplicate() as StyleBoxFlat
+	filled.bg_color = border
+	theme.set_stylebox("grabber_area", &"HSlider", filled)
+	var lit := rail.duplicate() as StyleBoxFlat
+	lit.bg_color = mark
+	theme.set_stylebox("grabber_area_highlight", &"HSlider", lit)
+	theme.set_icon("grabber", &"HSlider", _grabber_icon(border, back))
+	theme.set_icon("grabber_highlight", &"HSlider", _grabber_icon(mark, back))
+	theme.set_icon("grabber_disabled", &"HSlider", _grabber_icon(Color(border, 0.5), back))
+
+
+static func _box_icon(border: Color, back: Color, mark: Color, checked: bool) -> ImageTexture:
+	var image := Image.create(12, 12, false, Image.FORMAT_RGBA8)
+	image.fill(border)
+	image.fill_rect(Rect2i(2, 2, 8, 8), back)
+	if checked:
+		image.fill_rect(Rect2i(3, 3, 6, 6), mark)
+	return ImageTexture.create_from_image(image)
+
+
+static func _grabber_icon(color: Color, edge: Color) -> ImageTexture:
+	var image := Image.create(7, 13, false, Image.FORMAT_RGBA8)
+	image.fill(edge)
+	image.fill_rect(Rect2i(1, 1, 5, 11), color)
+	return ImageTexture.create_from_image(image)
 
 
 ## O couro é o mesmo de noite e sobre o papel: cor e anel de foco próprios, para
@@ -263,6 +304,8 @@ static func build_paper() -> Theme:
 	theme.set_stylebox("separator", &"HSeparator", line)
 	_leather(theme)
 	_responses(theme)
+	## Sobre o papel o dourado some: marca e pegador em foco em tinta, trilho na sombra.
+	_toggles_and_sliders(theme, T.INK_SOFT, T.PAPER, T.INK, T.PAPER_SHADE)
 	return theme
 
 

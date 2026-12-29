@@ -229,15 +229,43 @@ func test_picker_works_with_keyboard_and_gamepad() -> void:
 		assert_int(screen.plus_choices[0]).override_failure_message("não escolheu (controle: %s)" % joypad).is_not_equal(-1)
 
 
-func test_main_menu_and_options_fit() -> void:
+func test_main_menu_fits() -> void:
 	var problems: Array[String] = []
 	for size in SIZES:
-		for scene: PackedScene in [MainMenu, OptionsMenu]:
-			var screen: Control = scene.instantiate()
-			_viewport(size).add_child(screen)
-			await _check(screen, size, scene.resource_path.get_file(), problems)
+		var screen: Control = MainMenu.instantiate()
+		_viewport(size).add_child(screen)
+		await _check(screen, size, "main_menu.tscn", problems)
 	assert_array(problems).is_empty()
 
+
+## Com a Acessibilidade (Story 9.9) as Opções não cabem sem rolar. A rolagem é só
+## vertical, o Voltar fica sempre à vista e o foco leva cada item inteiro para a
+## tela, nos três tamanhos de texto.
+func test_options_menu_scrolls_to_every_item_and_keeps_back_in_sight() -> void:
+	var previous_path := Settings.path
+	Settings.path = "user://test_settings_menu.cfg"
+	Settings.load_file()
+	for level in 3:
+		Access.set_value(&"text_size", level)
+		for size in SIZES:
+			var screen: Control = OptionsMenu.instantiate()
+			_viewport(size).add_child(screen)
+			await _settle()
+			var area := Rect2(Vector2.ZERO, size).grow(0.5)
+			var scroll: ScrollContainer = screen.panel.scrolls()[0]
+			var where := "%s texto %d" % [size, level]
+			assert_bool(area.encloses(screen._back.get_global_rect())).override_failure_message(where + " Voltar").is_true()
+			assert_bool(scroll.get_global_rect().intersects(screen._back.get_global_rect())).is_false()
+			assert_bool((scroll.get_child(0) as Control).get_combined_minimum_size().x <= scroll.size.x + 0.5) \
+					.override_failure_message(where + " largura").is_true()
+			for item: Control in screen.panel.ring():
+				item.grab_focus()
+				await _settle()
+				assert_bool(scroll.get_global_rect().grow(0.5).encloses(item.get_global_rect())) \
+						.override_failure_message("%s %s %s fora da rolagem %s" % [where, item.name, item.get_global_rect(), scroll.get_global_rect()]).is_true()
+	DirAccess.remove_absolute(Settings.path)
+	Settings.path = previous_path
+	Settings.load_file()
 
 func test_egg_choice_fits() -> void:
 	var problems: Array[String] = []
@@ -255,3 +283,45 @@ func test_egg_choice_fits() -> void:
 				await _check(screen, size, "nome vazio %s %s" % [species, class_id], problems)
 				screen.go_back()
 	assert_array(problems).is_empty()
+
+
+## Story 9.9: com o texto maior os passos podem rolar na vertical, nunca na
+## horizontal, e o foco leva cada controle inteiro para a tela.
+func _assert_reachable(screen: Control, size: Vector2i, where: String) -> void:
+	await _settle()
+	var area := Rect2(Vector2.ZERO, size).grow(0.5)
+	for node in screen.find_children("*", "Control", true, false):
+		var control := node as Control
+		if not control.is_visible_in_tree() or not (control is Label or control is BaseButton or control is LineEdit):
+			continue
+		var rect := control.get_global_rect()
+		assert_bool(rect.position.x >= -0.5 and rect.end.x <= size.x + 0.5) \
+				.override_failure_message("%s: sai pelo lado %s" % [where, _describe(control)]).is_true()
+		if control.focus_mode == Control.FOCUS_ALL and not (control is BaseButton and (control as BaseButton).disabled):
+			control.grab_focus()
+			await _settle()
+			assert_bool(area.encloses(control.get_global_rect())) \
+					.override_failure_message("%s: fora da tela %s" % [where, _describe(control)]).is_true()
+
+
+func test_start_screens_work_at_every_text_size() -> void:
+	var previous_path := Settings.path
+	Settings.path = "user://test_settings_start.cfg"
+	Settings.load_file()
+	for level in [1, 2]:
+		Access.set_value(&"text_size", level)
+		for size in SIZES:
+			var screen := _creation(_viewport(size))
+			screen.select_race(&"humano")
+			_human_choices(screen)
+			screen.select_class(ContentDB.student_class_ids()[0])
+			screen.select_ambition(StudentData.Ambition.MAIOR_DOMADOR)
+			for step: int in screen.Step.values():
+				_go(screen, step)
+				await _assert_reachable(screen, size, "passo %d %s texto %d" % [step, size, level])
+			var eggs: Control = EggChoice.instantiate()
+			_viewport(size).add_child(eggs)
+			await _assert_reachable(eggs, size, "ovos %s texto %d" % [size, level])
+	DirAccess.remove_absolute(Settings.path)
+	Settings.path = previous_path
+	Settings.load_file()

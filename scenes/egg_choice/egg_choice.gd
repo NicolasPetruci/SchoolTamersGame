@@ -11,6 +11,7 @@ extends Control
 
 enum Step { CARDS, NAME }
 
+const AccessState := preload("res://common/access_state.gd")
 const ScreenKeyboard := preload("res://scenes/ui/screen_keyboard.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
@@ -206,6 +207,9 @@ func _build_ui() -> void:
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(scroll)
 	_cards_box = HBoxContainer.new()
+	## Quatro cartões lado a lado não têm como alargar: no texto grande a letra
+	## deles cresce só na altura (Story 9.9).
+	_cards_box.theme = AccessState.narrow_theme
 	scroll.add_child(_cards_box)
 	for id in StarterEggs.EGG_SPECIES:
 		_cards_box.add_child(_build_card(id))
@@ -261,6 +265,8 @@ func _build_card(species_id: StringName) -> Control:
 	btn.custom_minimum_size = Vector2(CARD_WIDTH - T.SPACE_5, 32)
 	box.add_child(btn)
 	_cards.append(btn)
+	## O foco mostra o cartão inteiro, não só o botão.
+	btn.focus_entered.connect(func() -> void: (_cards_box.get_parent() as ScrollContainer).ensure_control_visible(panel), CONNECT_DEFERRED)
 
 	var lines := PackedStringArray()
 	var focus_class := StarterEggs.focus_class(species_id)

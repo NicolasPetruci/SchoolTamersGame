@@ -13,7 +13,9 @@ const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const DiceFace := preload("res://scenes/combat/hud/dice_face.gd")
 const Timing := preload("res://scenes/combat/hud/hud_timing.gd")
 const HudLayout := preload("res://scenes/combat/hud/hud_layout.gd")
-## Cores da DESIGN.md: texto text-light, crit-success, crit-fail.
+const State := preload("res://common/access_state.gd")
+## Cores da DESIGN.md: texto text-light, crit-success, crit-fail. As dos naturais
+## são as de quem não usa modo de daltonismo (ver natural_color).
 const COLOR_TEXT := T.TEXT_LIGHT
 const COLOR_NATURAL_20 := T.CRIT_SUCCESS
 const COLOR_NATURAL_1 := T.CRIT_FAIL
@@ -22,6 +24,12 @@ const SHOW_SECONDS := 1.5
 const FADE_SECONDS := 0.3
 ## Cabe entre os painéis das laterais na base 640x360.
 const POPUP_WIDTH := 232
+## Largura menor, quando a normal não acha lugar livre.
+const POPUP_NARROW := 176
+## Largura do aviso do natural com o popup deitado.
+const STRIP_TAG_WIDTH := 60.0
+## Passo da procura por um lugar livre.
+const PLACE_STEP := 6.0
 
 signal history_changed
 ## O dado pediu um som (Story 9.7). Sinal, e não a chamada direta, porque uma
@@ -41,12 +49,22 @@ var _effect_tween: Tween
 var _top := HudLayout.POPUP_TOP
 ## Com a janela de reação aberta: só a conta, no alto do miolo.
 var _compact := false
-var _dice_row: HBoxContainer
+var _dice_row: BoxContainer
+var _column: BoxContainer
+## Deitado (dados à esquerda, conta à direita): quando em pé não há lugar livre.
+var _strip := false
 var _last_flash_msec := -Timing.FLASH_MIN_INTERVAL_MSEC
 ## A luta acabou (release): some de vez quando o popup terminar de mostrar.
 var _released := false
 ## A rolagem na tela, para o som do resultado sair quando o dado assenta.
 var _roll: Dictionary = {}
+## `func(roll) -> {"focus": Array[Rect2], "hud": Array[Rect2]}`: o que o popup
+## não deve cobrir (quem age, o alvo, o cursor) e as peças da HUD. Vazio fora do
+## combate: o popup fica no alto, ao centro.
+var avoid := Callable()
+var _width := POPUP_WIDTH
+## Canto de cima da posição escolhida, sem o tremor.
+var _spot := Vector2.ZERO
 
 
 func _init() -> void:
@@ -75,15 +93,19 @@ func _build() -> void:
 	_popup.visible = false
 	root.add_child(_popup)
 	## O texto quebra depois do primeiro arranjo: a altura volta a encolher.
-	_popup.minimum_size_changed.connect(func() -> void: _popup.offset_bottom = _popup.offset_top)
+	_popup.minimum_size_changed.connect(_popup.reset_size)
 	_place(Vector2.ZERO)
 
-	var column := VBoxContainer.new()
+	## No texto grande a conta usa a letra alta sem alargar: o miolo é estreito.
+	_popup.theme = State.narrow_theme
+	var column := BoxContainer.new()
+	column.vertical = true
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_popup.add_child(column)
+	_column = column
 	## Os dados em cima, com o aviso do natural entre eles; a conta embaixo, na
 	## largura toda.
-	var row := HBoxContainer.new()
+	var row := BoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(row)
@@ -105,33 +127,178 @@ func _build() -> void:
 	## A conta longa (dois nomes e vários termos) cabe acima do menu.
 	_math.add_theme_font_size_override("font_size", T.FONT_LABEL)
 	column.add_child(_math)
+	set_process(false)
 
 
 func _place(shake: Vector2) -> void:
-	_popup.offset_left = -POPUP_WIDTH / 2.0 + shake.x
-	_popup.offset_right = POPUP_WIDTH / 2.0 + shake.x
-	var top := HudLayout.TURN_TOP if _compact else _top
-	_popup.offset_top = top + shake.y
-	_popup.offset_bottom = top + shake.y
+	_popup.offset_left = _spot.x + shake.x
+	_popup.offset_right = _spot.x + _width + shake.x
+	_popup.offset_top = _spot.y + shake.y
+	_popup.offset_bottom = _spot.y + shake.y
+
+
+## O lugar de sempre: ao centro, no alto (ou na linha do turno, compacto). O x
+## conta a partir do meio da tela, onde o popup está ancorado.
+func _default_spot() -> Vector2:
+	return Vector2(-_width / 2.0, HudLayout.TURN_TOP if _compact else _top)
+
+
+func _set_shape(width: int, strip: bool, plain: bool, bare: bool) -> void:
+	_math.visible = not bare
+	## Deitado, o aviso do natural quebra em duas linhas e sobra largura à conta.
+	_tag.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if strip else TextServer.AUTOWRAP_OFF
+	_tag.custom_minimum_size.x = STRIP_TAG_WIDTH if strip else 0.0
+	if plain and State.plain_font != null:
+		_math.add_theme_font_override("font", State.plain_font)
+	else:
+		_math.remove_theme_font_override("font")
+	_width = width
+	_strip = strip
+	_column.vertical = not strip
+	_dice_row.vertical = strip
+	_math.size_flags_horizontal = Control.SIZE_EXPAND_FILL if strip else Control.SIZE_FILL
+	_math.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_popup.custom_minimum_size.x = width
+	_math.custom_minimum_size.x = _math_width()
+	_popup.reset_size()
+
+
+func _math_width() -> float:
+	var free := _width - 24.0
+	if _strip and _dice_row.visible:
+		free -= _dice_row.get_combined_minimum_size().x + _column.get_theme_constant("separation")
+	return free
+
+
+## As formas do popup, da preferida à última saída: [largura, deitado, letra de
+## sempre, sem a conta]. A letra de sempre só entra com o texto maior, quando nem
+## deitado há lugar. Sem lugar nenhum para a conta, ficam o dado e o aviso: ela
+## está no log.
+func _shapes() -> Array:
+	var shapes := [[POPUP_WIDTH, false, false, false], [POPUP_NARROW, false, false, false],
+			[POPUP_WIDTH, true, false, false], [POPUP_NARROW, true, false, false]]
+	if State.text_size != State.TextSize.NORMAL:
+		shapes.append_array([[POPUP_WIDTH, false, true, false], [POPUP_NARROW, false, true, false], [POPUP_WIDTH, true, true, false]])
+	## Na janela de reação os dados já saíram: a conta é tudo o que há.
+	if _dice_row.visible:
+		shapes.append([POPUP_NARROW, false, false, true])
+	return shapes
+
+
+## Escolhe onde abrir: o lugar livre mais perto do de sempre, primeiro em pé,
+## depois estreito e por fim deitado. Sem nenhum livre, vale o que menos cobre
+## (quem age e o alvo pesam muito mais que a HUD).
+func relocate() -> void:
+	_set_shape(POPUP_WIDTH, false, false, false)
+	_spot = _default_spot()
+	if avoid.is_valid() and is_inside_tree():
+		var zones: Dictionary = avoid.call(_roll)
+		var best := {}
+		for shape: Array in _shapes():
+			_set_shape(shape[0], shape[1], shape[2], shape[3])
+			var found := _best_spot(zones)
+			if best.is_empty() or found["cost"] < best["cost"]:
+				best = found
+				best["shape"] = shape
+			if best["cost"] <= 0.0:
+				break
+		_set_shape(best["shape"][0], best["shape"][1], best["shape"][2], best["shape"][3])
+		_spot = best["spot"]
+	_place(Vector2.ZERO)
+
+
+func _best_spot(zones: Dictionary) -> Dictionary:
+	var screen := get_viewport().get_visible_rect().size
+	var size := Vector2(_width, _popup_height())
+	var preferred := Vector2(screen.x / 2.0, 0) + _default_spot()
+	var xs: Array[float] = [preferred.x, float(T.SAFE_MARGIN), screen.x - T.SAFE_MARGIN - size.x]
+	var x := float(T.SAFE_MARGIN)
+	while x < screen.x - T.SAFE_MARGIN - size.x:
+		xs.append(x)
+		x += PLACE_STEP * 4.0
+	var ys: Array[float] = [preferred.y]
+	var y := 2.0
+	while y <= screen.y - size.y - 2.0:
+		ys.append(y)
+		y += PLACE_STEP
+	## Encostado nas peças: a fresta justa não cai no passo da procura.
+	for zone: Rect2 in zones.get("focus", []) + zones.get("hud", []):
+		ys.append(zone.end.y + 1.0)
+		ys.append(zone.position.y - size.y - 1.0)
+		xs.append(zone.end.x + 1.0)
+		xs.append(zone.position.x - size.x - 1.0)
+	xs = xs.filter(func(v: float) -> bool: return v >= 0.0 and v <= screen.x - size.x)
+	ys = ys.filter(func(v: float) -> bool: return v >= 0.0 and v <= screen.y - size.y)
+	var best := preferred
+	var best_cost := INF
+	var best_far := INF
+	for left in xs:
+		for top in ys:
+			var cost := _cost(Rect2(left, top, size.x, size.y), zones)
+			var far := preferred.distance_squared_to(Vector2(left, top))
+			if cost < best_cost or cost == best_cost and far < best_far:
+				best_cost = cost
+				best_far = far
+				best = Vector2(left, top)
+	return {"spot": best - Vector2(screen.x / 2.0, 0), "cost": best_cost}
+
+
+static func _cost(rect: Rect2, zones: Dictionary) -> float:
+	var total := 0.0
+	for zone: Rect2 in zones.get("focus", []):
+		total += rect.intersection(zone).get_area() * 1000.0
+	for zone: Rect2 in zones.get("hud", []):
+		total += rect.intersection(zone).get_area()
+	return total
+
+
+## A altura sai da conta, e não do arranjo, que só se refaz no quadro seguinte.
+func _popup_height() -> float:
+	var font := _math.get_theme_font("font")
+	var size := _math.get_theme_font_size("font_size")
+	var text := font.get_multiline_string_size(_math.text, HORIZONTAL_ALIGNMENT_CENTER, _math_width(), size)
+	var lines := maxf(1.0, roundf(text.y / font.get_height(size)))
+	var math := lines * (ceilf(font.get_height(size)) + _math.get_theme_constant("line_spacing"))
+	var frame := _popup.get_theme_stylebox("panel").get_minimum_size().y
+	if not _math.visible:
+		return _dice_row.get_combined_minimum_size().y + frame
+	if not _dice_row.visible:
+		return math + frame
+	var dice := _dice_row.get_combined_minimum_size().y
+	return frame + (maxf(dice, math) if _strip else dice + _column.get_theme_constant("separation") + math)
+
+
+## A câmera anda e a altura da conta só se sabe depois do arranjo: se o popup
+## passar a cobrir alguém, ou ficar mais alto, procura outro lugar.
+func _process(_delta: float) -> void:
+	if not _popup.visible or not avoid.is_valid():
+		set_process(false)
+		return
+	var zones: Dictionary = avoid.call(_roll)
+	var current := Rect2(Vector2(get_viewport().get_visible_rect().size.x / 2.0, 0) + _spot, Vector2(_width, _popup_height()))
+	if _cost(current, zones) > 0.0:
+		relocate()
 
 
 ## Distância do popup ao topo (fora do combate ele sobe, para não cobrir o
 ## diálogo).
 func set_top(top: float) -> void:
 	_top = top
-	_place(Vector2.ZERO)
+	relocate()
 
 
 ## Encolhe para os cartões da reação caberem embaixo sem a grade escurecer.
 func set_compact(compact: bool) -> void:
 	_compact = compact
 	_dice_row.visible = not compact
-	_place(Vector2.ZERO)
+	_popup.reset_size()
+	relocate()
 
 
 ## Mostra uma rolagem: o d20 (os dois no teste oposto), a conta e a marca do
 ## natural. Guarda o texto no histórico.
 func show_roll(roll: Dictionary, seconds: float = SHOW_SECONDS) -> void:
+	seconds *= State.dice_factor()
 	var text := RollText.format(roll)
 	RollText.push_history(history, text)
 
@@ -142,7 +309,7 @@ func show_roll(roll: Dictionary, seconds: float = SHOW_SECONDS) -> void:
 	## quando o prêmio veio.
 	var percent: bool = kind in [&"egg_drop", &"scroll_drop"]
 	if percent:
-		color = COLOR_NATURAL_20 if roll.get("outcome") in [&"egg", &"scroll"] else COLOR_TEXT
+		color = State.color(&"crit") if roll.get("outcome") in [&"egg", &"scroll"] else COLOR_TEXT
 	_die_attacker.setup(natural, color)
 	_roll = roll
 	sound_requested.emit(&"dado")
@@ -157,16 +324,24 @@ func show_roll(roll: Dictionary, seconds: float = SHOW_SECONDS) -> void:
 
 	_popup.visible = true
 	_popup.modulate.a = 1.0
-	_place(Vector2.ZERO)
+	_popup.reset_size()
+	relocate()
+	set_process(avoid.is_valid())
 	_kill(_tween)
 	_kill(_effect_tween)
 	_flash.visible = false
-	var spin := minf(Timing.DIE_SPIN_SECONDS, seconds * 0.6)
+	var spin := minf(Timing.DIE_SPIN_SECONDS * State.dice_factor(), seconds * 0.6)
+	if State.dice_speed == State.DiceSpeed.INSTANT:
+		spin = 0.0
 	_tween = create_tween()
-	_spin(0.0)
-	_tween.tween_method(_spin, 0.0, spin, spin)
-	_tween.tween_callback(_settle)
-	if not percent and (CombatRules.is_critical(natural) or CombatRules.is_fumble(natural)):
+	if spin > 0.0:
+		_spin(0.0)
+		_tween.tween_method(_spin, 0.0, spin, spin)
+		_tween.tween_callback(_settle)
+	else:
+		_settle()
+	## Reduzir efeitos: sem parada, flash nem tremor; o texto e o som ficam.
+	if not State.reduce_effects and not percent and (CombatRules.is_critical(natural) or CombatRules.is_fumble(natural)):
 		if CombatRules.is_critical(natural):
 			_tween.tween_interval(Timing.CRIT_STOP_SECONDS)
 		_tween.tween_callback(_punch.bind(natural))
@@ -267,9 +442,9 @@ func release() -> void:
 ## Cor do d20 pelo natural (o texto também diz "crítico"/"falha crítica").
 static func natural_color(natural: int) -> Color:
 	if CombatRules.is_critical(natural):
-		return COLOR_NATURAL_20
+		return State.color(&"crit")
 	if CombatRules.is_fumble(natural):
-		return COLOR_NATURAL_1
+		return State.color(&"fumble")
 	return COLOR_TEXT
 
 

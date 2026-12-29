@@ -6,12 +6,16 @@ const CombatScene := preload("res://scenes/combat/combat.tscn")
 const A := CombatAttributes.AttributeType
 const SIZES: Array[Vector2i] = [Vector2i(640, 360), Vector2i(683, 384)]
 const LONG := "Leão de Juba-Rubra Ancestral"
+const SettingsScript := preload("res://common/settings.gd")
+const TEMP_PATH := "user://test_settings_hud.cfg"
 
 var _previous_locale := ""
 var _previous_player: PlayerData
 
 
 func before_test() -> void:
+	Settings.path = TEMP_PATH
+	Settings.load_file()
 	_previous_locale = TranslationServer.get_locale()
 	TranslationServer.set_locale("pt_BR")
 	_previous_player = GameState.player
@@ -19,8 +23,25 @@ func before_test() -> void:
 
 
 func after_test() -> void:
+	DirAccess.remove_absolute(TEMP_PATH)
+	Settings.path = SettingsScript.PATH
+	Settings.load_file()
 	TranslationServer.set_locale(_previous_locale)
 	GameState.player = _previous_player
+
+
+## Cada tela nos três tamanhos de texto (Story 9.9): 0 normal, 1 médio, 2 grande.
+func _cases() -> Array[Vector3i]:
+	var out: Array[Vector3i] = []
+	for level in 3:
+		for size in SIZES:
+			out.append(Vector3i(size.x, size.y, level))
+	return out
+
+
+func _use(case: Vector3i) -> Vector2i:
+	Access.set_value(&"text_size", case.z)
+	return Vector2i(case.x, case.y)
 
 
 func _creature(name: String) -> CreatureData:
@@ -110,11 +131,11 @@ func _assert_layout(combat: Node, size: Vector2i, state: String, expected: Array
 		assert_bool(parts.has(key)).override_failure_message("%s %s: falta %s" % [state, size, key]).is_true()
 	for i in keys.size():
 		var rect: Rect2 = parts[keys[i]]
-		assert_bool(screen.encloses(rect)).override_failure_message("%s %s: %s sai da tela %s" % [state, size, keys[i], rect]).is_true()
+		assert_bool(screen.encloses(rect)).override_failure_message("%s %s texto %d: %s sai da tela %s" % [state, size, Access.value(&"text_size"), keys[i], rect]).is_true()
 		for j in range(i + 1, keys.size()):
 			var other: Rect2 = parts[keys[j]]
 			assert_bool(rect.intersects(other)).override_failure_message(
-					"%s %s: %s %s cobre %s %s" % [state, size, keys[i], rect, keys[j], other]).is_false()
+					"%s %s texto %d: %s %s cobre %s %s" % [state, size, Access.value(&"text_size"), keys[i], rect, keys[j], other]).is_false()
 
 
 func _current_body(combat: Node) -> Rect2:
@@ -129,7 +150,7 @@ func _assert_current_is_clear_of(combat: Node, size: Vector2i, state: String, ke
 	var body := _current_body(combat)
 	for key: String in keys:
 		assert_bool(body.intersects(parts[key])).override_failure_message(
-				"%s %s: %s %s cobre a criatura da vez %s" % [state, size, key, parts[key], body]).is_false()
+				"%s %s texto %d: %s %s cobre a criatura da vez %s" % [state, size, Access.value(&"text_size"), key, parts[key], body]).is_false()
 
 
 ## A criatura da vez fica fora de todas as peças que ficam na tela.
@@ -141,11 +162,12 @@ func _assert_current_is_clear(combat: Node, size: Vector2i, state: String) -> vo
 	parts.erase("reacao")
 	for key: String in parts:
 		assert_bool(body.intersects(parts[key])).override_failure_message(
-				"%s %s: %s %s cobre a criatura da vez %s" % [state, size, key, parts[key], body]).is_false()
+				"%s %s texto %d: %s %s cobre a criatura da vez %s" % [state, size, Access.value(&"text_size"), key, parts[key], body]).is_false()
 
 
 func test_player_turn_with_long_names_eight_units_and_many_effects() -> void:
-	for size in SIZES:
+	for case in _cases():
+		var size := _use(case)
 		var combat := _combat(size)
 		_load_effects(combat)
 		_own_turn(combat)
@@ -159,7 +181,8 @@ func test_player_turn_with_long_names_eight_units_and_many_effects() -> void:
 
 
 func test_menus_open() -> void:
-	for size in SIZES:
+	for case in _cases():
+		var size := _use(case)
 		var combat := _combat(size)
 		var own := _own_turn(combat)
 		var attacks: Array[AttackData] = []
@@ -187,7 +210,8 @@ func test_menus_open() -> void:
 
 
 func test_dice_log_and_intervene() -> void:
-	for size in SIZES:
+	for case in _cases():
+		var size := _use(case)
 		var combat := _combat(size)
 		_load_effects(combat)
 		var own := _own_turn(combat)
@@ -208,7 +232,8 @@ func test_dice_log_and_intervene() -> void:
 
 
 func test_reaction_window_and_forced_swap() -> void:
-	for size in SIZES:
+	for case in _cases():
+		var size := _use(case)
 		var combat := _combat(size)
 		var own := _own_turn(combat)
 		combat._on_reaction_window_opened({"side": 0, "options": [&"ataque_rapido", &"defesa_rapida"], "triggers": []})
@@ -229,7 +254,8 @@ func test_reaction_window_and_forced_swap() -> void:
 
 
 func test_pvp_both_sides() -> void:
-	for size in SIZES:
+	for case in _cases():
+		var size := _use(case)
 		for mode: String in ["host", "client"]:
 			var combat := _combat(size, mode)
 			_load_effects(combat)

@@ -1,17 +1,26 @@
 extends Control
 
-## Tela de opções do menu principal: os volumes (Story 9.7, os mesmos da aba do
-## Caderno, gravados no settings.cfg), o remapeamento, a vibração e a tela cheia.
+## Tela de opções do menu principal: o mesmo componente da aba do Caderno
+## (Story 9.9), numa coluna que rola, com o Voltar sempre à vista.
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
-const AudioOptions := preload("res://scenes/ui/audio_options.gd")
-const ControlOptions := preload("res://scenes/ui/control_options.gd")
+const OptionsPanel := preload("res://scenes/ui/options_panel.gd")
+const MAX_WIDTH := 460.0
+
+var panel: OptionsPanel
+var _title: Label
+var _back: Button
+
 
 func _ready() -> void:
 	MusicDirector.play_menu()
 	anchor_right = 1.0
 	anchor_bottom = 1.0
 	_build_ui()
+	resized.connect(_layout)
+	Access.changed.connect(_on_access_changed)
+	_layout()
+
 
 func _build_ui() -> void:
 	var background := ColorRect.new()
@@ -20,39 +29,37 @@ func _build_ui() -> void:
 	background.anchor_bottom = 1.0
 	add_child(background)
 
-	var panel := VBoxContainer.new()
-	panel.position = Vector2(48, 16)
-	panel.custom_minimum_size = Vector2(320, 0)
+	_title = Label.new()
+	_title.text = tr("MENU.OPTIONS")
+	_title.theme_type_variation = UiTheme.LABEL_TITLE
+	add_child(_title)
+
+	panel = OptionsPanel.new(1)
 	add_child(panel)
 
-	var title := Label.new()
-	title.text = tr("MENU.OPTIONS")
-	title.theme_type_variation = UiTheme.LABEL_TITLE
-	panel.add_child(title)
-
-	var audio := AudioOptions.new()
-	panel.add_child(audio)
-
-	var controls := ControlOptions.new()
-	panel.add_child(controls)
-
-	var back_btn := Button.new()
-	back_btn.text = tr("COMMON.BACK")
-	back_btn.pressed.connect(_on_back_pressed)
-	panel.add_child(back_btn)
-	var ring: Array[Control] = []
-	ring.append_array(audio.sliders)
-	ring.append_array(controls.items())
-	ring.append(back_btn)
-	for i in ring.size():
-		var previous := ring[i].get_path_to(ring[(i - 1 + ring.size()) % ring.size()])
-		var next := ring[i].get_path_to(ring[(i + 1) % ring.size()])
-		ring[i].focus_neighbor_top = previous
-		ring[i].focus_neighbor_bottom = next
-		ring[i].focus_previous = previous
-		ring[i].focus_next = next
+	_back = Button.new()
+	_back.text = tr("COMMON.BACK")
+	_back.pressed.connect(_on_back_pressed)
+	add_child(_back)
+	panel.link([_back])
 	## Teclado e controle entram pelo primeiro volume.
-	audio.sliders[0].grab_focus.call_deferred()
+	panel.audio.sliders[0].grab_focus.call_deferred()
+
+
+func _layout() -> void:
+	var margin := float(T.SAFE_MARGIN)
+	var width := minf(MAX_WIDTH, size.x - 2.0 * margin)
+	var left := floorf((size.x - width) / 2.0)
+	_title.position = Vector2(left, T.SPACE_3)
+	_back.size = _back.get_combined_minimum_size()
+	_back.position = Vector2(left, size.y - T.SPACE_3 - _back.size.y)
+	var top := _title.position.y + _title.get_combined_minimum_size().y + T.SPACE_2
+	panel.place([Rect2(left, top, width, _back.position.y - T.SPACE_2 - top)])
+
+
+func _on_access_changed(_key: StringName) -> void:
+	_layout.call_deferred()
+
 
 func _on_back_pressed() -> void:
 	get_tree().change_scene_to_file("res://scenes/main_menu/main_menu.tscn")

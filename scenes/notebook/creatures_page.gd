@@ -14,6 +14,7 @@ const ItemIcon := preload("res://common/item_icon.gd")
 const PageStyle := preload("res://scenes/notebook/page_style.gd")
 const CreatureSheet := preload("res://scenes/bag_ui/creature_sheet.gd")
 const EquipmentServiceScript := preload("res://systems/progression/equipment_service.gd")
+const AccessState := preload("res://common/access_state.gd")
 const CURSOR_HOLDER_KEY := "creatures_holder"
 const CURSOR_SLOT_KEY := "creatures_slot"
 
@@ -237,7 +238,8 @@ func _rebuild_right() -> void:
 func _build_sheet(current: Resource) -> void:
 	_right.add_child(PageStyle.label(_holder_name(current)))
 	var grid := GridContainer.new()
-	grid.columns = 2
+	## Com o texto grande, duas colunas quebrariam o nome no meio.
+	grid.columns = 1 if AccessState.text_size == AccessState.TextSize.LARGE else 2
 	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_right.add_child(grid)
 	var attributes: CombatAttributes = current.get("attributes")

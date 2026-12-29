@@ -39,6 +39,7 @@ const COLOR_MUTED := T.MUTED
 ## vermelho do vilão (serpent-red) não entra aqui.
 const COLOR_WARNING_MID := T.VIGOR
 const COLOR_WARNING_HIGH := T.HEALTH_LOW
+const AccessState := preload("res://common/access_state.gd")
 const COINS_SIZE := Vector2(108, 18)
 const WARNINGS_SIZE := Vector2(132, 18)
 const PENDING_SIZE := Vector2(172, 18)
@@ -61,6 +62,8 @@ var _period: int = CalendarState.Period.MANHA
 var _last_period_text := ""
 var _last_date_text := ""
 var _quota_dots: Control
+var _panel: Control
+var _quota_label: Label
 ## Situação (ScheduledLesson.Status) de cada bolinha, na ordem dos dias.
 var _quota_marks: Array[int] = []
 
@@ -96,9 +99,9 @@ static func warnings_text(count: int) -> String:
 static func warnings_color(count: int) -> Color:
 	var config := BalanceConfig.current()
 	if count >= config.warnings_notice_high:
-		return COLOR_WARNING_HIGH
+		return AccessState.color(&"health_low")
 	if count >= config.warnings_notice_low:
-		return COLOR_WARNING_MID
+		return AccessState.color(&"vigor")
 	return COLOR_TEXT
 
 
@@ -149,7 +152,42 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
+	Access.changed.connect(_on_access_changed)
 	_build_ui()
+
+
+## A paleta trocou: o contador de advertências muda de cor na hora.
+func _on_access_changed(_key: StringName) -> void:
+	_refresh_warnings()
+	_fit.call_deferred()
+
+
+## As caixas crescem com o texto (Story 9.9); no tamanho normal ficam como são.
+## Tudo encostado na direita.
+func _fit() -> void:
+	if _panel == null or _warnings_label == null:
+		return
+	var font := _coins_label.get_theme_font("font")
+	var line := ceilf(font.get_height(T.FONT_BODY))
+	var text_w := func(label: Label) -> float:
+		return label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, T.FONT_BODY).x
+	var quota_y := 26.0 + line
+	var quota_w: float = text_w.call(_quota_label)
+	var dots_x := maxf(CUT + 38.0, ceilf(CUT + 6.0 + quota_w + 2.0))
+	var height := maxf(PANEL_SIZE.y, quota_y + line + 4.0)
+	var width := maxf(PANEL_SIZE.x, ceilf(maxf(dots_x + _quota_dots.size.x, CUT + 40.0 + text_w.call(_subtitle_label))))
+	_panel.offset_left = -(MARGIN + width)
+	_panel.offset_bottom = MARGIN + height
+	_icon.position.x = width - 30.0
+	_quota_label.position.y = quota_y
+	_quota_dots.position = Vector2(dots_x, quota_y - 1.0 + floorf((line - 14.0) / 2.0))
+	var row := maxf(COINS_SIZE.y, line + 2.0)
+	_coins_background.size = Vector2(maxf(COINS_SIZE.x, 25.0 + text_w.call(_coins_label) + 4.0), row)
+	_coins_background.position = Vector2(width - _coins_background.size.x, height)
+	_pending_background.size = Vector2(maxf(PENDING_SIZE.x, 26.0 + text_w.call(_pending_label) + 4.0), row)
+	_pending_background.position = Vector2(_coins_background.position.x - PENDING_GAP - _pending_background.size.x, height)
+	_warnings_background.size = Vector2(maxf(WARNINGS_SIZE.x, 16.0 + text_w.call(_warnings_label)), row)
+	_warnings_background.position = Vector2(width - _warnings_background.size.x, height + row)
 
 
 func _exit_tree() -> void:
@@ -184,6 +222,7 @@ func refresh(data: PlayerData) -> void:
 	_set_warnings(calendar.warnings)
 	if _pending_background != null:
 		_pending_background.visible = not calendar.pending_beats.is_empty() and not GameState.at_school()
+	_fit()
 
 
 func _show(calendar: CalendarState, coins: int) -> void:
@@ -212,6 +251,7 @@ func _set_warnings(count: int) -> void:
 	_warnings_background.visible = count > 0
 	_warnings_label.text = warnings_text(count)
 	_warnings_label.add_theme_color_override("font_color", warnings_color(count))
+	_fit()
 
 
 ## O contador vem do jogador quando o sinal não o traz.
@@ -327,6 +367,7 @@ func _on_game_events_detention_ended() -> void:
 func _on_game_events_coins_changed(total: int) -> void:
 	if _coins_label != null:
 		_coins_label.text = tr("CALENDAR.COINS").format({"coins": total})
+		_fit()
 
 
 func _build_ui() -> void:
@@ -336,6 +377,7 @@ func _build_ui() -> void:
 
 	## Ancorado ao canto superior direito: o layout segue o tamanho do viewport.
 	var panel := _ignore(Control.new())
+	_panel = panel
 	panel.anchor_left = 1.0
 	panel.anchor_right = 1.0
 	panel.offset_left = -(MARGIN + PANEL_SIZE.x)
@@ -364,6 +406,7 @@ func _build_ui() -> void:
 	panel.add_child(_icon)
 
 	var quota := _make_label(tr("CALENDAR.QUOTA"), UiTheme.LABEL_HINT, Vector2(CUT + 6, 40))
+	_quota_label = quota
 	quota.add_theme_color_override("font_color", COLOR_TEXT)
 	panel.add_child(quota)
 	_quota_dots = _ignore(Control.new())

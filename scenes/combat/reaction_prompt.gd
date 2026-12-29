@@ -21,6 +21,11 @@ const RING_WIDTH := 3.0
 ## Abaixo disso o texto não cabe no cartão: efeito e motivo vão para uma linha
 ## comum embaixo, a do cartão em foco.
 const CARD_FULL_WIDTH := 150.0
+## Com o texto maior o efeito e o motivo rolam nesta altura, para o cartão não
+## subir até a criatura da vez.
+const DETAIL_HEIGHT := 40.0
+const State := preload("res://common/access_state.gd")
+const StickScroll := preload("res://scenes/ui/stick_scroll.gd")
 
 ## O jogador aceitou a reação `skill_id`.
 signal accepted(skill_id: StringName)
@@ -42,6 +47,7 @@ var _seconds_total := 0.0
 var max_width := 400.0
 var _card_width := CARD_WIDTH
 var _detail: Label
+var _detail_scroll: ScrollContainer
 
 
 func _ready() -> void:
@@ -173,6 +179,22 @@ func decline() -> void:
 
 # --- Interno ---
 
+## Cima e baixo rolam o texto quando ele não cabe (esquerda e direita seguem
+## escolhendo).
+func _input(event: InputEvent) -> void:
+	if not _open or _detail_scroll.get_v_scroll_bar().max_value <= _detail_scroll.size.y:
+		return
+	var step := 0
+	if event.is_action_pressed(&"ui_down", true):
+		step = 1
+	elif event.is_action_pressed(&"ui_up", true):
+		step = -1
+	if step == 0:
+		return
+	get_viewport().set_input_as_handled()
+	_detail_scroll.scroll_vertical += step * int(DETAIL_HEIGHT / 2.0)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not _open or not event.is_action_pressed("ui_cancel"):
 		return
@@ -185,8 +207,12 @@ func _show_options() -> void:
 	## Os cartões ficam lado a lado, estreitando para caber no miolo.
 	var count := maxi(_options.size(), 1)
 	_card_width = minf(floorf((max_width - 16.0) / count) - T.SPACE_2, CARD_WIDTH)
-	_detail.visible = _card_width < CARD_FULL_WIDTH
-	_detail.custom_minimum_size = Vector2(max_width - 24.0, 0)
+	var big := State.text_size != State.TextSize.NORMAL
+	_detail.visible = big or _card_width < CARD_FULL_WIDTH
+	_detail_scroll.visible = _detail.visible
+	_detail_scroll.custom_minimum_size = Vector2(max_width - 24.0, DETAIL_HEIGHT if big else 0.0)
+	_detail_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if big else ScrollContainer.SCROLL_MODE_DISABLED
+	_detail.custom_minimum_size = Vector2(max_width - (36.0 if big else 24.0), 0)
 	_title.text = tr("COMBAT.REACTION.TITLE")
 	_decline.text = tr("COMBAT.REACTION.DECLINE")
 	for option: Dictionary in _options:
@@ -209,6 +235,7 @@ func _tighten() -> void:
 
 ## Cartões estreitos: o efeito e o motivo do cartão em foco, na largura toda.
 func _show_detail(option: Dictionary) -> void:
+	_detail_scroll.scroll_vertical = 0
 	_detail.text = "%s\n%s" % [option.get("effect", ""), option.get("reason", "")]
 
 
@@ -317,7 +344,13 @@ func _build_ui() -> void:
 	_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_detail.visible = false
-	column.add_child(_detail)
+	_detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_detail_scroll = ScrollContainer.new()
+	_detail_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_detail_scroll.visible = false
+	_detail_scroll.add_child(_detail)
+	column.add_child(_detail_scroll)
+	StickScroll.attach(_detail_scroll)
 	minimum_size_changed.connect(_tighten)
 
 	_decline = _make_button(tr("COMBAT.REACTION.DECLINE"))

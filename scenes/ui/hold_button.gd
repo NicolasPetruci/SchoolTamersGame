@@ -2,11 +2,16 @@ extends Button
 ## Botão de ação destrutiva (Story 9.8, UX-DR18): só vale segurando. A barra
 ## enche enquanto o botão, a tecla ou o mouse ficam apertados; soltar ou sair
 ## cancela. Cheia, emite o `pressed` de sempre, então quem usa não muda nada.
+## Com "alternar" ligado (Story 9.9) um toque começa a contagem e outro cancela,
+## para quem não consegue manter apertado.
 ## Com `hold_required` falso é um Button comum. Entra por preload.
 
 const T := preload("res://resources/ui/ui_tokens.gd")
-## Quanto segurar. Num lugar só: a 9.9 acrescenta "segurar ou alternar".
+const State := preload("res://common/access_state.gd")
+## Quanto segurar.
 const HOLD_SECONDS := 0.8
+## Alternando, sobra tempo para o segundo toque que desiste.
+const TOGGLE_SECONDS := 2.0
 ## O enchimento atravessa o botão inteiro, por cima, sem esconder o texto: uma
 ## linha no pé se confundiria com o anel do foco.
 const FILL := Color(T.STAR_GOLD, 0.4)
@@ -29,7 +34,12 @@ func _ready() -> void:
 
 ## Fração já cheia, de 0 a 1.
 func progress() -> float:
-	return clampf(_time / HOLD_SECONDS, 0.0, 1.0)
+	return clampf(_time / seconds(), 0.0, 1.0)
+
+
+## Quanto a contagem leva no modo de agora.
+static func seconds() -> float:
+	return TOGGLE_SECONDS if State.hold_toggle else HOLD_SECONDS
 
 
 func is_holding() -> bool:
@@ -55,10 +65,13 @@ func _gui_input(event: InputEvent) -> void:
 	if is_click and click.pressed or not is_click and event.is_action_pressed(&"ui_accept") and not event.is_echo():
 		if is_click:
 			grab_focus()
+		if State.hold_toggle and _holding:
+			cancel_hold()
+			return
 		_holding = true
 		_time = 0.0
 		set_process(true)
-	elif not event.is_echo() and not event.is_pressed():
+	elif not State.hold_toggle and not event.is_echo() and not event.is_pressed():
 		cancel_hold()
 
 
@@ -67,7 +80,7 @@ func _process(delta: float) -> void:
 		return
 	_time += delta
 	queue_redraw()
-	if _time >= HOLD_SECONDS:
+	if _time >= seconds():
 		cancel_hold()
 		pressed.emit()
 
@@ -79,5 +92,5 @@ func _draw() -> void:
 
 func _on_mouse_exited() -> void:
 	## Só o mouse: quem segura no teclado ou controle não depende do ponteiro.
-	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+	if not State.hold_toggle and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		cancel_hold()

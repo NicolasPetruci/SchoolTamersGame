@@ -12,6 +12,9 @@ const LitReceiver := preload("res://common/lit_receiver.gd")
 const MAP_GROUP := &"map_light"
 ## Duração da virada de período, em segundos.
 const DURATION := 1.5
+## Reduzir efeitos (Story 9.9): a virada fica bem mais lenta, sem susto.
+const CALM_DURATION := 4.0
+const State := preload("res://common/access_state.gd")
 
 ## Na ordem de CalendarState.Period: manhã, tarde, noite.
 ## ambient = cor que multiplica os desenhos (branco = como foram pintados);
@@ -32,7 +35,7 @@ var overrides: Dictionary = {}
 var _period := 0
 var _from: Dictionary
 var _shown: Dictionary
-var _elapsed := DURATION
+var _elapsed := CALM_DURATION
 var _suspended := false
 ## Desenhos sem o Lit (a névoa) que escurecem junto com o ambiente.
 var _tinted: Array[CanvasItem] = []
@@ -108,10 +111,10 @@ func set_period(period: int) -> void:
 
 
 func advance(delta: float) -> void:
-	if _suspended or _elapsed >= DURATION:
+	if _suspended or _elapsed >= duration():
 		return
-	_elapsed = minf(_elapsed + delta, DURATION)
-	_shown = blend(_from, profile(_period, overrides), _elapsed / DURATION)
+	_elapsed = minf(_elapsed + delta, duration())
+	_shown = blend(_from, profile(_period, overrides), _elapsed / duration())
 	_apply_shown()
 
 
@@ -135,8 +138,12 @@ func add_tinted(node: CanvasItem) -> void:
 	node.modulate = _shown["ambient"]
 
 
+static func duration() -> float:
+	return CALM_DURATION if State.reduce_effects else DURATION
+
+
 func _snap() -> void:
-	_elapsed = DURATION
+	_elapsed = CALM_DURATION
 	_shown = profile(_period, overrides)
 	_apply_shown()
 

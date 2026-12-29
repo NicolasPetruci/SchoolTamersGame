@@ -4,6 +4,7 @@ extends CanvasLayer
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const HoldButton := preload("res://scenes/ui/hold_button.gd")
+const AccessState := preload("res://common/access_state.gd")
 ## Tela de 3 slots reutilizavel — a mesma UI serve pra CARREGAR (chamada pelo
 ## menu principal, "Continuar") e pra SALVAR (chamada de dentro do jogo pelo
 ## dormitório da escola, "Salvar"). Sempre usada como overlay: quem a instancia
@@ -144,8 +145,9 @@ func _refresh() -> void:
 		## Gravar por cima de um save que existe apaga o que estava: pede segurar.
 		var overwrite: bool = mode == Mode.SAVE and info.state == SaveService.STATE_OK
 		(btn as HoldButton).hold_required = overwrite
+		var overwrite_key := "SAVE.ACTION_OVERWRITE_TOGGLE" if AccessState.hold_toggle else "SAVE.ACTION_OVERWRITE"
 		btn.text = "%s\n[%s]" % [tr("SAVE.SLOT").format({"n": slot, "summary": SaveManager.summary_text(info)}),
-				tr("SAVE.ACTION_OVERWRITE") if overwrite else action_label]
+				tr(overwrite_key) if overwrite else action_label]
 		## Salvar por cima de um rasgado pode: o rasgado vai para .torn.
 		btn.disabled = mode == Mode.LOAD and info.state != SaveService.STATE_OK
 		_backup_buttons[slot].visible = info.state == SaveService.STATE_TORN and info.has_backup

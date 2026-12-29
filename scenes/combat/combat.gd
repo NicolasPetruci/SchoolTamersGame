@@ -20,6 +20,7 @@ const CombatLog := preload("res://scenes/combat/hud/combat_log.gd")
 const ActionMenu := preload("res://scenes/combat/hud/action_menu.gd")
 const InputGlyph := preload("res://scenes/ui/input_glyph.gd")
 const HoldButton := preload("res://scenes/ui/hold_button.gd")
+const AccessState := preload("res://common/access_state.gd")
 const GridCursor := preload("res://scenes/combat/grid_cursor.gd")
 const DetailsPanel := preload("res://scenes/combat/details_panel.gd")
 const Rumble := preload("res://common/rumble.gd")
@@ -97,6 +98,8 @@ var valid_cells: Dictionary:
 const PANEL_WIDTH := 180.0
 ## Linhas de texto da inspeção de célula.
 const INSPECT_LINES := 4
+## Com o texto maior a coluna não comporta as quatro linhas.
+const INSPECT_LINES_BIG := 2
 ## Quantos slots fixos aparecem no submenu de Tecnica/Magica (vazios ficam
 ## desabilitados — ver _show_attack_slot_menu). Criaturas podem ter ate 6
 ## ataques no total (ver CreatureData.MAX_ATTACKS) misturando os dois tipos.
@@ -746,6 +749,7 @@ func _build_ui() -> void:
 		_student_panel.offset_top = -T.SAFE_MARGIN
 		_student_panel.offset_bottom = -T.SAFE_MARGIN
 		_student_panel.can_intervene = _intervene_open
+		_student_panel.theme = AccessState.narrow_theme
 		add_child(_student_panel)
 		_keep_tight(_student_panel)
 		_student_panel.bind(_my_student())
@@ -771,6 +775,7 @@ func _build_ui() -> void:
 		reaction_layer.layer = REACTION_PROMPT_LAYER
 		add_child(reaction_layer)
 		_reaction_prompt = ReactionPrompt.new()
+		_reaction_prompt.theme = AccessState.narrow_theme
 		_reaction_prompt.anchor_left = 0.5
 		_reaction_prompt.anchor_right = 0.5
 		_reaction_prompt.anchor_top = 1.0
@@ -868,7 +873,14 @@ func _build_hud(screen_size: Vector2) -> void:
 	_log_box = CombatLog.new()
 	_log_box.position = Vector2(m, m)
 	add_child(_log_box)
+	## As colunas laterais têm largura fixa: no texto grande elas crescem só na
+	## altura (Story 9.9). O miolo (turno, ações e dado) alarga também.
+	for side: Control in [_player_panel, _enemy_panel, inspect_label, _keys_row, _log_box, turn_label]:
+		side.theme = AccessState.narrow_theme
+	_place_inspect()
 	log_label = _log_box.messages
+	_log_box.resized.connect(_place_inspect)
+	_place_inspect()
 	log_minimize_btn = _log_box.toggle
 	log_minimize_btn.pressed.connect(_toggle_log)
 	InputGlyph.attach(log_minimize_btn, &"combat_log")
@@ -919,6 +931,23 @@ func _place_inspect() -> void:
 	above += _keys_row.get_combined_minimum_size().y
 	inspect_label.offset_bottom = -above
 	inspect_label.offset_top = -above
+	if AccessState.text_size != AccessState.TextSize.NORMAL:
+		inspect_label.max_lines_visible = _inspect_lines_that_fit(above)
+		## O rótulo não encolhe sozinho quando o teto de linhas desce.
+		inspect_label.update_minimum_size()
+		inspect_label.offset_top = -above - inspect_label.get_combined_minimum_size().y
+
+
+## Com o texto maior, quantas linhas cabem entre o log fechado e as teclas.
+func _inspect_lines_that_fit(below: float) -> int:
+	var top := T.SAFE_MARGIN + T.SPACE_2
+	if _log_box != null:
+		top += _log_box.get_combined_minimum_size().y
+	var font := inspect_label.get_theme_font("font")
+	var line := font.get_height(inspect_label.get_theme_font_size("font_size")) + inspect_label.get_theme_constant("line_spacing")
+	var frame := inspect_label.get_theme_stylebox("normal").get_minimum_size().y
+	var free := inspect_label.get_viewport_rect().size.y - below - top - frame
+	return clampi(int(free / line), INSPECT_LINES_BIG, INSPECT_LINES)
 
 
 ## O aluno de quem joga nesta máquina (null sem aluno).
@@ -1924,9 +1953,6 @@ const MARKER_SIZE := 11.0
 const ALPHA_MARKER_SCALE := 1.45
 const ALPHA_ART_SCALE := 1.5
 ## Cores da ajudante (Story 5.4): dourado, longe do azul e do vermelho.
-const ALLY_CELL_COLOR := Color(1.0, 0.85, 0.35)
-const ALLY_MARKER_COLOR := Color(0.95, 0.68, 0.0)
-const ALLY_BASE_COLOR := Color(1.0, 0.97, 0.82)
 
 
 ## Losango mais largo que o ícone, meio por baixo dele, sem sair da célula.
@@ -2168,12 +2194,14 @@ func _connect_controller() -> void:
 	## precisa continuar na tela até o popup sumir.
 	_dice_popup = DicePopup.new()
 	get_tree().root.add_child(_dice_popup)
+	_dice_popup.avoid = _popup_zones
 	events.roll_made.connect(_dice_popup.show_roll)
 	events.roll_made.connect(_on_roll_for_hud)
 	events.roll_made.connect(func(roll: Dictionary) -> void: rumble.on_roll(roll, local_side))
 	_dice_popup.history_changed.connect(_on_roll_history_changed)
 	tree_exiting.connect(_dice_popup.release)
 	events.state_changed.connect(_refresh_grid_ui)
+	Access.changed.connect(_on_access_changed)
 	controller.turn_ready.connect(_on_turn_ready)
 	controller.turn_ending.connect(_on_turn_ending)
 	controller.turn_gate = _turn_gate
@@ -2444,7 +2472,7 @@ func _finish_victory() -> void:
 		_block_input()
 		for unit in females:
 			_roll_egg_drop(unit)
-			await get_tree().create_timer(egg_roll_seconds).timeout
+			await get_tree().create_timer(egg_roll_seconds * AccessState.dice_factor()).timeout
 	## Subiu ou evoluiu (Story 3.5): o banner segura o fim da luta até o jogador
 	## fechar.
 	if not _level_up_events.is_empty():
@@ -2563,17 +2591,112 @@ func _apply_highlight_tint(base: Color, highlight: int) -> Color:
 	var weight := 0.0
 	match highlight:
 		CellHighlight.MOVE_RANGE:
-			tint = Color(0.25, 0.55, 1.0, 0.55)
+			tint = AccessState.color(&"move")
 			weight = 0.6
 		CellHighlight.ATTACK_RANGE:
-			tint = Color(1.0, 0.3, 0.25, 0.45)
+			tint = AccessState.color(&"range")
 			weight = 0.5
 		CellHighlight.ATTACK_TARGET:
-			tint = Color(0.9, 0.05, 0.05, 0.72)
+			tint = AccessState.color(&"target")
 			weight = 0.8
 		_:
 			return base
 	return tint if base.a == 0.0 else base.lerp(tint, weight)
+
+
+## Andar, alcance e alvo também pela forma (Story 9.9): ponto cheio onde dá
+## para andar, contorno fino no alcance e contorno duplo no alvo.
+func _mark_cell(polygon: Polygon2D, highlight: int) -> void:
+	var mark := polygon.get_node_or_null("Mark") as Node2D
+	if highlight == CellHighlight.NONE:
+		if mark != null:
+			mark.visible = false
+		return
+	if mark == null:
+		mark = Node2D.new()
+		mark.name = "Mark"
+		polygon.add_child(mark)
+	mark.visible = true
+	if mark.get_meta("kind", -1) == highlight:
+		return
+	mark.set_meta("kind", highlight)
+	for child in mark.get_children():
+		mark.remove_child(child)
+		child.queue_free()
+	var color := Color(T.TEXT_LIGHT, 0.85)
+	var half := Vector2(ISO_TILE_W, ISO_TILE_H) / 2.0
+	if highlight == CellHighlight.MOVE_RANGE:
+		var dot := Polygon2D.new()
+		dot.polygon = _diamond_points(half.x * 0.16, half.y * 0.2)
+		dot.color = color
+		mark.add_child(dot)
+		return
+	var shares: Array[float] = [0.6]
+	if highlight == CellHighlight.ATTACK_TARGET:
+		shares = [0.85, 0.55]
+	for share: float in shares:
+		var line := Line2D.new()
+		line.points = _diamond_points(half.x * share, half.y * share)
+		line.closed = true
+		line.width = 1.0 if highlight == CellHighlight.ATTACK_RANGE else 2.0
+		line.default_color = color
+		mark.add_child(line)
+
+
+## O time também pela forma do anel: oval o meu, losango o do outro lado e anel
+## duplo a ajudante (a mesma leitura da barra de iniciativa).
+func team_shape(unit: CombatUnit) -> StringName:
+	if unit.is_helper:
+		return &"double"
+	return &"square" if unit.team == local_side else &"cut"
+
+
+## Sem arte não há anel: o outro lado ganha o losango em volta do quadrado.
+func _mark_team(marker: Polygon2D, occupant: CombatUnit) -> void:
+	var line := marker.get_node_or_null("Team") as Line2D
+	var wanted := occupant != null and team_shape(occupant) == &"cut" and marker.self_modulate.a > 0.0
+	if line == null and occupant != null:
+		line = Line2D.new()
+		line.name = "Team"
+		line.closed = true
+		line.width = 1.0
+		line.default_color = T.TEXT_LIGHT
+		line.points = _diamond_points(MARKER_SIZE * 2.2, MARKER_SIZE * 1.6)
+		marker.add_child(line)
+	if line != null:
+		line.visible = wanted
+
+
+## O que o popup do dado não deve cobrir: quem age, o alvo da rolagem e a célula
+## do cursor; e as peças da HUD à mostra.
+func _popup_zones(roll: Dictionary) -> Dictionary:
+	var focus: Array[Rect2] = []
+	var cells: Array[Vector2i] = []
+	for unit: Variant in [current_unit, roll.get("actor"), roll.get("target")]:
+		if unit is CombatUnit:
+			cells.append((unit as CombatUnit).grid_pos)
+	if cursor != null and cursor.active:
+		cells.append(cursor.cell)
+	if grid_container != null and grid_viewport != null:
+		var zoom: float = grid_container.scale.x
+		for pos in cells:
+			var at := grid_viewport.position + grid_container.position + _iso_cell_center(pos) * zoom
+			focus.append(Rect2(at - Vector2(18, 30) * zoom, Vector2(36, 40) * zoom))
+	var hud: Array[Rect2] = []
+	for part: Variant in [_initiative_bar, turn_label, _player_panel, _enemy_panel, _student_panel,
+			_log_box, _actions.context if _actions != null else null, _actions.options if _actions != null else null,
+			_keys_row, inspect_label, _student_menu, _reaction_prompt]:
+		if part is Control and (part as Control).is_visible_in_tree() and (part as Control).size.x > 1.0 \
+				and (part as Control).self_modulate.a > 0.0:
+			hud.append((part as Control).get_global_rect())
+	return {"focus": focus, "hud": hud}
+
+
+## Cores, forma e texto trocaram com a luta aberta: redesenha na hora.
+func _on_access_changed(_key: StringName) -> void:
+	if grid_container == null or state == null:
+		return
+	_refresh_grid_ui()
 
 
 ## A escuridão por cima de um losango: o preto que falta de visão somado à cor.
@@ -2683,10 +2806,10 @@ func _refresh_grid_ui() -> void:
 		ally_base.visible = occupant != null and occupant.is_helper
 		var overlay := Color(0, 0, 0, 0)
 		if occupant != null:
-			var base_color := Color(0.45, 0.7, 1.0) if occupant.team == local_side else Color(1.0, 0.45, 0.45)
+			var base_color := AccessState.color(&"cell_mine" if occupant.team == local_side else &"cell_other")
 			## A ajudante tem cor própria, nem a do jogador nem a dos inimigos.
 			if occupant.is_helper:
-				base_color = ALLY_CELL_COLOR
+				base_color = AccessState.color(&"cell_ally")
 			overlay = Color(base_color, TEAM_CELL_ALPHA)
 			marker.polygon = _marker_shape_points(_unit_shape(occupant))
 			## A crista e a cauda passam do losango: por cima das células vizinhas.
@@ -2695,10 +2818,10 @@ func _refresh_grid_ui() -> void:
 			if occupant.creature.is_alpha:
 				marker.z_index = 1
 				marker.scale = Vector2.ONE * ALPHA_MARKER_SCALE
-			marker.color = Color(0.15, 0.4, 0.95) if occupant.team == local_side else Color(0.85, 0.15, 0.15)
+			marker.color = AccessState.color(&"unit_mine" if occupant.team == local_side else &"unit_other")
 			if occupant.is_helper:
-				marker.color = ALLY_MARKER_COLOR
-				ally_base.color = ALLY_BASE_COLOR
+				marker.color = AccessState.color(&"unit_ally")
+				ally_base.color = AccessState.color(&"ally_base")
 
 		## Visao/tocha (CombatArena.vision_factor; so' visual — a IA e o alcance
 		## nao respeitam a escuridao ate a Story 1.9): escurece em faixas quanto mais longe de toda unidade
@@ -2714,6 +2837,8 @@ func _refresh_grid_ui() -> void:
 			ally_base.color = ally_base.color.darkened((1.0 - vision_factor) * 0.5)
 		scenery.set_obstacle(pos, terrain_obstacles.get(pos, ""), trees.has(pos) and trees[pos].fallen,
 				polygon, center, vision_factor)
+		_mark_cell(polygon, highlight)
+		_mark_team(marker, occupant)
 		_refresh_unit_art(marker, occupant, vision_factor)
 
 	for hole: Vector2i in scenery.hole_shades:
@@ -2727,11 +2852,13 @@ func _refresh_grid_ui() -> void:
 			_hud_tracked_unit = current_unit
 
 	if _reserve_label != null:
-		_reserve_label.text = tr("PVP.RIVAL_RESERVES").format({"n": state.side_state(1 - local_side).reserve_count()})
+		## Com o texto maior a coluna só comporta a versão curta.
+		var short := "" if AccessState.text_size == AccessState.TextSize.NORMAL else "_SHORT"
+		_reserve_label.text = tr("PVP.RIVAL_RESERVES" + short).format({"n": state.side_state(1 - local_side).reserve_count()})
 		## Do aluno do adversário só o que o solo mostra: nome e se já agiu.
 		if state.has_student(1 - local_side):
 			var key := "PVP.RIVAL_STUDENT_READY" if state.student_action_ready(1 - local_side) else "PVP.RIVAL_STUDENT_SPENT"
-			_reserve_label.text += "\n" + tr(key).format({"name": state.side_state(1 - local_side).student.student_name})
+			_reserve_label.text += ("\n" if short == "" else " · ") + tr(key + short).format({"name": state.side_state(1 - local_side).student.student_name})
 	_refresh_hud()
 	_refresh_student_panel()
 
@@ -2758,7 +2885,7 @@ func _refresh_unit_art(marker: Polygon2D, occupant: CombatUnit, vision_factor: f
 		art.scale = Vector2.ONE * (ALPHA_ART_SCALE / ALPHA_MARKER_SCALE)
 	## Os desenhos olham para a direita; o outro time olha para a esquerda.
 	art.show_art(texture, ArtLibrary.row_for_sex(occupant.creature.sex), occupant.team != local_side,
-			marker.color, clampf(vision_factor, 1.0 - UNIT_MAX_DARK, 1.0))
+			marker.color, clampf(vision_factor, 1.0 - UNIT_MAX_DARK, 1.0), team_shape(occupant))
 
 
 ## "Jogador", "Aliado" ou "Inimigo", como a HUD e a inspeção chamam o lado da unidade.
@@ -2820,7 +2947,8 @@ func _show_main_action_menu() -> void:
 	## Sair da Provação ou de uma partida não se desfaz: pede segurar.
 	var flee_btn := HoldButton.new()
 	flee_btn.hold_required = arena_place == &"provacao" or network_mode != "local"
-	flee_btn.text = tr("COMBAT.HUD.FLEE_HOLD" if flee_btn.hold_required else "COMBAT.HUD.FLEE")
+	var held_text := "COMBAT.HUD.FLEE_TOGGLE" if AccessState.hold_toggle else "COMBAT.HUD.FLEE_HOLD"
+	flee_btn.text = tr(held_text if flee_btn.hold_required else "COMBAT.HUD.FLEE")
 	flee_btn.pressed.connect(_request.bind(&"flee", {}))
 	main_action_menu.add_child(flee_btn)
 	if bag_btn.disabled and state.items_allowed:
