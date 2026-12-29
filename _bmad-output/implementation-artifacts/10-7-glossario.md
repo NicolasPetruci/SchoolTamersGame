@@ -23,6 +23,8 @@ maiúscula nas outras línguas quando é nome de sistema (Trial, Prova, Scroll, 
 
 ## 2. Nomes que NÃO mudam
 
+Nome de lugar é igual nos três idiomas, inclusive o "Vila": Vila Allegria, Vila Pazienza, Vila do Coco.
+
 School Tamers · Serenissima · Ànima · Allegria · Meraviglia · Isola della Meraviglia · Pazienza ·
 Vanagloria · casas (Brasarde, Ourival, Duplessi, Marend, Valmont, Alvescura, Belvedere, Corvane, Arqueval,
 Aster, Ventris, Nereu) · pessoas (Aurélio Montclair, Tessália Ceres, Marina Lume, Teo Malaquias, Agatha
@@ -37,8 +39,8 @@ Dragão Zéfiro: en **Zéfiro**; it **Zefiro**. Sem acento a mais nos outros nom
 
 | pt | en | it |
 |---|---|---|
-| Vila Allegria | Allegria Village | Borgo Allegria |
-| Litoral da Vila Allegria | Allegria Village Coast | Costa di Borgo Allegria |
+| Vila Allegria | Vila Allegria | Vila Allegria |
+| Litoral da Vila Allegria | Vila Allegria Coast | Costa di Vila Allegria |
 | Reino da Serenissima | Kingdom of Serenissima | Regno della Serenissima |
 | ilha-escola / a ilha | school island / the island | isola-scuola / l'isola |
 | Diretor Montclair | Headmaster Montclair | Preside Montclair |

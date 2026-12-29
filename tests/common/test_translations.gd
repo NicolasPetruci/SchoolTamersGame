@@ -89,10 +89,11 @@ func test_format_marks_keep_their_order() -> void:
 	assert_array(problems).is_empty()
 
 
-## Lugares, casas e escola têm o mesmo nome nos três idiomas (NFR6); o que o
-## glossário traduz (Vila, Ilha) fica de fora da lista.
+## Lugares, casas e escola têm o mesmo nome nos três idiomas (NFR6), com o
+## "Vila" inteiro.
 func test_proper_names_are_kept() -> void:
-	var names: Array[String] = ["Serenissima", "Ànima", "Allegria", "Meraviglia", "Pazienza", "Vanagloria",
+	var names: Array[String] = ["Vila Allegria", "Vila Pazienza", "Vila do Coco",
+			"Serenissima", "Ànima", "Allegria", "Meraviglia", "Pazienza", "Vanagloria",
 			"Brasarde", "Ourival", "Duplessi", "Marend", "Valmont", "Alvescura", "Belvedere", "Corvane",
 			"Arqueval", "Aster", "Ventris", "Nereu"]
 	var problems: Array[String] = []

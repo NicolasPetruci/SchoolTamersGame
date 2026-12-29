@@ -472,7 +472,7 @@ LESSON.TEOLOGIA.Q2,O que enfraquece uma divindade?,What weakens a deity?,Cosa in
 LESSON.TEOLOGIA.Q2_A,Ser esquecida,Being forgotten,Essere dimenticata
 LESSON.TEOLOGIA.Q2_B,O inverno,Winter,L'inverno
 LESSON.TEOLOGIA.Q2_C,A luz da lua,Moonlight,La luce della luna
-LESSON.TEOLOGIA.Q3,"O Xamã Tobias, de Vila Allegria, é devoto de quê?",Shaman Tobias of Allegria Village is devoted to what?,A cosa è devoto lo Sciamano Tobias di Borgo Allegria?
+LESSON.TEOLOGIA.Q3,"O Xamã Tobias, de Vila Allegria, é devoto de quê?",Shaman Tobias of Vila Allegria is devoted to what?,A cosa è devoto lo Sciamano Tobias di Vila Allegria?
 LESSON.TEOLOGIA.Q3_A,Do Mar,The Sea,Al Mare
 LESSON.TEOLOGIA.Q3_B,Da Terra,The Earth,Alla Terra
 LESSON.TEOLOGIA.Q3_C,Do Fogo,Fire,Al Fuoco
@@ -510,7 +510,7 @@ LESSON.GEOGRAFIA.Q1,Em que continente fica a Serenissima?,Which continent is Ser
 LESSON.GEOGRAFIA.Q1_A,Ànima,Ànima,Ànima
 LESSON.GEOGRAFIA.Q1_B,Allegria,Allegria,Allegria
 LESSON.GEOGRAFIA.Q1_C,Meraviglia,Meraviglia,Meraviglia
-LESSON.GEOGRAFIA.Q2,Onde fica Vila Allegria?,Where is Allegria Village?,Dove si trova Borgo Allegria?
+LESSON.GEOGRAFIA.Q2,Onde fica Vila Allegria?,Where is Vila Allegria?,Dove si trova Vila Allegria?
 LESSON.GEOGRAFIA.Q2_A,No litoral,On the coast,Sulla costa
 LESSON.GEOGRAFIA.Q2_B,No deserto,In the desert,Nel deserto
 LESSON.GEOGRAFIA.Q2_C,No vulcão,On the volcano,Sul vulcano
@@ -891,7 +891,7 @@ COMBAT.CELL.HEIGHT,"Em terreno elevado (altura {n})",On high ground (height {n})
 COMBAT.CELL.ROCK,"Pedra — terreno elevado (altura {n}). Caminhável; dá vantagem a quem atacar de cima.",Rock — high ground (height {n}). Walkable; gives an edge to whoever attacks from above.,Roccia — terreno rialzato (altezza {n}). Percorribile; dà vantaggio a chi attacca dall'alto.
 COMBAT.CELL.TREE_FALLEN,"Árvore caída — ainda bloqueia a passagem.",Fallen tree — still blocks the way.,Albero caduto — blocca ancora il passaggio.
 COMBAT.CELL.TRUNK,"Tronco de árvore caída — bloqueia a passagem.",Fallen tree trunk — blocks the way.,Tronco caduto — blocca il passaggio.
-REGION.NAME.LITORAL,Litoral da Vila Allegria,Allegria Village Coast,Costa di Borgo Allegria
+REGION.NAME.LITORAL,Litoral da Vila Allegria,Vila Allegria Coast,Costa di Vila Allegria
 REGION.NPC.FISHER,Pescador,Fisher,Pescatore
 REGION.NPC.RESIDENT,Moradora,Villager,Paesana
 REGION.NPC.BOY,Menino da praia,Beach boy,Bimbo di spiaggia
@@ -899,7 +899,7 @@ REGION.NPC.STALL,Barraca,Stall,Banco
 REGION.NPC.BRIDGE,Ponte,Bridge,Ponte
 REGION.SAY.FISHER_1,"Chegou pelo cais? O mato anda cheio de bicho. Se a sua criatura estiver cansada, melhor dar a volta.","Came in through the dock? The brush is crawling with critters. If your creature's tired, best go around.","Vieni dal molo? La macchia è piena di bestie. Se la tua creatura è stanca, meglio girare al largo."
 REGION.SAY.FISHER_2,"Rede remendada, barriga vazia e mar bonito. Já tive dias piores.","Patched net, empty belly and a pretty sea. I've had worse days.","Rete rattoppata, pancia vuota e un bel mare. Ho visto giorni peggiori."
-REGION.SAY.RESIDENT_1,"A Vila Allegria é pequena, mas ninguém passa aqui sem ganhar um copo d'água e dois dedos de prosa.","Allegria Village is small, but nobody passes through without a glass of water and a bit of a chat.","Borgo Allegria è piccolo, ma di qui non passa nessuno senza un bicchier d'acqua e due chiacchiere."
+REGION.SAY.RESIDENT_1,"A Vila Allegria é pequena, mas ninguém passa aqui sem ganhar um copo d'água e dois dedos de prosa.","Vila Allegria is small, but nobody passes through without a glass of water and a bit of a chat.","Vila Allegria è piccola, ma di qui non passa nessuno senza un bicchier d'acqua e due chiacchiere."
 REGION.SAY.RESIDENT_2,"Vocês da ilha aparecem depois das aulas, não é? A gente gosta. A praça fica menos quieta.","You island folk show up after lessons, don't you? We like it. The square gets less quiet.","Voi dell'isola arrivate dopo le lezioni, eh? Ci piace. La piazza è meno silenziosa."
 REGION.SAY.RESIDENT_3,"Se for até a planície, vai ter que esperar. A ponte ainda está fechada.","If you're headed to the plain, you'll have to wait. The bridge is still closed.",Se vai alla pianura dovrai aspettare. Il ponte è ancora chiuso.
 REGION.SAY.BOY_1,"Você veio lá de cima, da ilha que voa? Mamma mia! Um dia eu também vou ter uma criatura.","You came from up there, the flying island? Mamma mia! One day I'll have a creature too.","Vieni da lassù, dall'isola che vola? Uè, mamma mia! Un giorno avrò anch'io una creatura."
@@ -1087,9 +1087,9 @@ QUEST.MORADORA_PERGUNTAS.REMINDER,Os vizinhos já puxaram as cadeiras. Vamos às
 QUEST.MORADORA_PERGUNTAS.DONE,Calou a praça inteira! Aqui está o prometido.,You shut up the whole square! Here's what I promised.,Hai zittito tutta la piazza! Ecco quanto promesso.
 QUEST.MORADORA_PERGUNTAS.FAIL,"Os vizinhos ganharam a aposta, e o café ficou por sua conta.","The neighbors won the bet, and the coffee was on you.","I vicini hanno vinto la scommessa, e il caffè l'hai offerto tu."
 QUEST.MORADORA_PERGUNTAS.Q1,Como se chama esta vila?,What is this village called?,Come si chiama questo borgo?
-QUEST.MORADORA_PERGUNTAS.Q1_A,Vila Allegria,Allegria Village,Borgo Allegria
-QUEST.MORADORA_PERGUNTAS.Q1_B,Vila Pazienza,Pazienza Village,Borgo Pazienza
-QUEST.MORADORA_PERGUNTAS.Q1_C,Vila do Coco,Coconut Village,Borgo del Cocco
+QUEST.MORADORA_PERGUNTAS.Q1_A,Vila Allegria,Vila Allegria,Vila Allegria
+QUEST.MORADORA_PERGUNTAS.Q1_B,Vila Pazienza,Vila Pazienza,Vila Pazienza
+QUEST.MORADORA_PERGUNTAS.Q1_C,Vila do Coco,Vila do Coco,Vila do Coco
 QUEST.MORADORA_PERGUNTAS.Q2,Onde se compra água de coco por aqui?,Where do you buy coconut water around here?,Dove si compra l'acqua di cocco da queste parti?
 QUEST.MORADORA_PERGUNTAS.Q2_A,Na barraca da praça,At the stall in the square,Al banco in piazza
 QUEST.MORADORA_PERGUNTAS.Q2_B,No barco do pescador,On the fisher's boat,Sulla barca del pescatore
@@ -1132,7 +1132,7 @@ FRIEND.MISSION.SHAULA_2,Passar um período revendo um caso antigo com a Profa. S
 FRIEND.MISSION.DABIH_1,Vencer um treino de luta contra o Prof. Dabih.,Win a sparring match against Prof. Dabih.,Vincere una lotta di allenamento contro il Prof. Dabih.
 FRIEND.MISSION.DABIH_2,Levar 1 Prato do Dia para o Prof. Dabih.,Take 1 Daily Special to Prof. Dabih.,Portare 1 Piatto del Giorno al Prof. Dabih.
 FRIEND.MISSION.SADAL_1,Levar 3 Chás Gelados para o Prof. Sadal.,Take 3 Iced Teas to Prof. Sadal.,Portare 3 Tè Freddi al Prof. Sadal.
-FRIEND.MISSION.SADAL_2,Buscar o frasco de amostra do Prof. Sadal na praia da Vila Allegria.,Fetch Prof. Sadal's sample flask from Allegria Village beach.,Recuperare la fiala di campione del Prof. Sadal alla spiaggia di Borgo Allegria.
+FRIEND.MISSION.SADAL_2,Buscar o frasco de amostra do Prof. Sadal na praia da Vila Allegria.,Fetch Prof. Sadal's sample flask from Vila Allegria beach.,Recuperare la fiala di campione del Prof. Sadal alla spiaggia di Vila Allegria.
 FRIEND.MISSION.TOBIAS_1,Levar 2 Águas de coco para o Xamã Tobias.,Take 2 Coconut Waters to Shaman Tobias.,Portare 2 Acque di Cocco allo Sciamano Tobias.
 FRIEND.MISSION.TOBIAS_2,Passar um período vendo a maré com o Xamã Tobias.,Spend a time slot watching the tide with Shaman Tobias.,Passare una fascia a guardare la marea con lo Sciamano Tobias.
 FRIEND.OBJECT.SHAULA_LENS,Lupa riscada,Scratched lens,Lente graffiata
@@ -1156,7 +1156,7 @@ FRIEND.MISSION.AGATHA_1,Passar um período estudando com a Agatha no pátio.,Spe
 FRIEND.MISSION.AGATHA_2,Levar 1 Sanduíche para a Agatha.,Take 1 Sandwich to Agatha.,Portare 1 Panino ad Agatha.
 FRIEND.MISSION.GUTO_1,Levar 2 Pratos do Dia para o Guto.,Take 2 Daily Specials to Guto.,Portare 2 Piatti del Giorno a Guto.
 FRIEND.MISSION.GUTO_2,Vencer um treino de luta contra o Guto.,Win a sparring match against Guto.,Vincere una lotta di allenamento contro Guto.
-FRIEND.MISSION.ICARO_1,Buscar a partitura do Ícaro na praia da Vila Allegria.,Fetch Ícaro's sheet music from Allegria Village beach.,Recuperare lo spartito di Ícaro alla spiaggia di Borgo Allegria.
+FRIEND.MISSION.ICARO_1,Buscar a partitura do Ícaro na praia da Vila Allegria.,Fetch Ícaro's sheet music from Vila Allegria beach.,Recuperare lo spartito di Ícaro alla spiaggia di Vila Allegria.
 FRIEND.MISSION.ICARO_2,Passar um período ouvindo o Ícaro ensaiar.,Spend a time slot listening to Ícaro practice.,Passare una fascia ad ascoltare Ícaro che prova.
 FRIEND.MISSION.CASSIO_1,Vencer a revanche contra o Cássio.,Win the rematch against Cássio.,Vincere la rivincita contro Cássio.
 FRIEND.MISSION.CASSIO_2,Passar um período treinando com o Cássio sem plateia.,"Spend a time slot training with Cássio, no audience.","Passare una fascia ad allenarsi con Cássio, senza pubblico."
@@ -1170,9 +1170,9 @@ FRIEND.REWARD.ICARO_3,Presente do Ícaro: 3 x Poção de Energia.,Gift from Íca
 FRIEND.REWARD.CASSIO_2,Presente do Cássio: 3 x Poção de Vigor.,Gift from Cássio: 3 x Vigor Potion.,Regalo di Cássio: 3 x Pozione di Vigore.
 FRIEND.REWARD.CASSIO_3,Presente do Cássio: 3 x Poção de Energia.,Gift from Cássio: 3 x Energy Potion.,Regalo di Cássio: 3 x Pozione di Energia.
 QUEST.AGATHA_OVO.TITLE,O que a vila precisa,What the village needs,Quello che serve al borgo
-QUEST.AGATHA_OVO.OFFER,"Minha família decide o que a Vila Allegria precisa sem perguntar a ninguém de lá. Você ouve o pescador, a moradora e o Xamã Tobias por mim? Comprei um ovo na barraca da vila, e ele merece alguém que saiba ouvir.","My family decides what Allegria Village needs without asking anyone there. Would you hear out the fisher, the villager and Shaman Tobias for me? I bought an egg at the village stall, and it deserves someone who knows how to listen.","La mia famiglia decide cosa serve a Borgo Allegria senza chiedere a nessuno di lì. Ascolti per me il pescatore, la paesana e lo Sciamano Tobias? Ho comprato un uovo al banco del borgo, e merita qualcuno che sappia ascoltare."
-QUEST.AGATHA_OVO.OBJECTIVE,"Na Vila Allegria (o barco sai do cais), ouvir o pescador, a moradora e o Xamã Tobias. Depois voltar à Agatha na escola.","In Allegria Village (the boat leaves from the dock), hear the fisher, the villager and Shaman Tobias. Then return to Agatha at school.","A Borgo Allegria (la barca parte dal molo), ascoltare il pescatore, la paesana e lo Sciamano Tobias. Poi tornare da Agatha a scuola."
-QUEST.AGATHA_OVO.REMINDER,"Na Vila Allegria: pescador, moradora e Xamã Tobias. Quero as palavras deles, sem enfeite.","In Allegria Village: fisher, villager and Shaman Tobias. I want their words, unvarnished.","A Borgo Allegria: pescatore, paesana e Sciamano Tobias. Voglio le loro parole, senza fronzoli."
+QUEST.AGATHA_OVO.OFFER,"Minha família decide o que a Vila Allegria precisa sem perguntar a ninguém de lá. Você ouve o pescador, a moradora e o Xamã Tobias por mim? Comprei um ovo na barraca da vila, e ele merece alguém que saiba ouvir.","My family decides what Vila Allegria needs without asking anyone there. Would you hear out the fisher, the villager and Shaman Tobias for me? I bought an egg at the village stall, and it deserves someone who knows how to listen.","La mia famiglia decide cosa serve a Vila Allegria senza chiedere a nessuno di lì. Ascolti per me il pescatore, la paesana e lo Sciamano Tobias? Ho comprato un uovo al banco del borgo, e merita qualcuno che sappia ascoltare."
+QUEST.AGATHA_OVO.OBJECTIVE,"Na Vila Allegria (o barco sai do cais), ouvir o pescador, a moradora e o Xamã Tobias. Depois voltar à Agatha na escola.","In Vila Allegria (the boat leaves from the dock), hear the fisher, the villager and Shaman Tobias. Then return to Agatha at school.","A Vila Allegria (la barca parte dal molo), ascoltare il pescatore, la paesana e lo Sciamano Tobias. Poi tornare da Agatha a scuola."
+QUEST.AGATHA_OVO.REMINDER,"Na Vila Allegria: pescador, moradora e Xamã Tobias. Quero as palavras deles, sem enfeite.","In Vila Allegria: fisher, villager and Shaman Tobias. I want their words, unvarnished.","A Vila Allegria: pescatore, paesana e Sciamano Tobias. Voglio le loro parole, senza fronzoli."
 QUEST.AGATHA_OVO.DONE,"Rede, água e respeito pela praia. Lá em casa apostavam em uma estátua. Fique com o ovo: na minha casa ele viraria enfeite. Para chocar, ele precisa de uma incubadora do tipo dele, na escola.","Nets, water and respect for the beach. At home they were betting on a statue. Keep the egg: in my house it would become a decoration. To hatch, it needs an incubator of its type, at school.","Reti, acqua e rispetto per la spiaggia. A casa mia scommettevano su una statua. Tieni l'uovo: da me finirebbe a fare da soprammobile. Per schiudersi serve l'incubatrice del suo tipo, a scuola."
 QUEST.AGATHA_OVO.LINE_FISHER,"Do que a gente precisa? De um lugar seco para guardar as redes. Fala isso para a moça fina.",What do we need? A dry place to store the nets. Tell the fine young lady that.,Che ci serve? Un posto asciutto per le reti. Diglielo alla signorina.
 QUEST.AGATHA_OVO.LINE_RESIDENT,"O poço da praça anda salobro. Antes de festa bonita, água boa.","The square's well has gone brackish. Before any fancy party, good water.","Il pozzo in piazza è diventato salmastro. Prima delle feste belle, l'acqua buona."
@@ -1220,8 +1220,8 @@ TRIAL.SHOP.CLOSE,Fechar,Close,Chiudi
 STABLE.SEIZED_RANSOM,"Resgatar confiscadas ({count}): {points} pontos cada, tenho {have}","Recover confiscated ({count}): {points} points each, I have {have}","Riscatta sequestrate ({count}): {points} punti l'una, ne ho {have}"
 CALENDAR_PAGE.TRIAL_POINTS,Pontos de Provação: {points},Trial Points: {points},Punti Prova: {points}
 STORY.PROVACAO_TITLE,Dia de Provação,Trial Day,Giorno della Prova
-STORY.PROVACAO_TEXT,O Xamã da Vila Allegria quer ver meu time encarar a maré.,The Shaman of Allegria Village wants to see my team face the tide.,Lo Sciamano di Borgo Allegria vuole vedere la mia squadra affrontare la marea.
-TRIAL.PLACE.VILA_ALLEGRIA,Vila Allegria,Allegria Village,Borgo Allegria
+STORY.PROVACAO_TEXT,O Xamã da Vila Allegria quer ver meu time encarar a maré.,The Shaman of Vila Allegria wants to see my team face the tide.,Lo Sciamano di Vila Allegria vuole vedere la mia squadra affrontare la marea.
+TRIAL.PLACE.VILA_ALLEGRIA,Vila Allegria,Vila Allegria,Vila Allegria
 TRIAL.TOBIAS.FIRST,A maré chamou! Hoje é dia de mergulho fundo!,The tide called! Today's a day for a deep dive!,La marea ha chiamato! Oggi ci si tuffa al largo!
 TRIAL.TOBIAS.RETRY,Nova maré! Papo na areia ou outro mergulho?,New tide! Sand chat or another dive?,Nuova marea! Chiacchiere a riva o un altro tuffo?
 TRIAL.TOBIAS.WAIT,A maré precisa encher de novo. Volte semana que vem!,The tide needs to fill again. Come back next week!,La marea deve risalire. Torna la settimana prossima!
@@ -1598,24 +1598,24 @@ CUTSCENE.SKIP,Pular (segure),Skip (hold),Salta (tieni)
 CUTSCENE.FAST,Acelerar,Speed up,Accelera
 CONTROLS.ACTION.CUTSCENE_FAST,Acelerar a cena,Speed up the scene,Accelera la scena
 CUTSCENE.SAIDA.T1,"Psiu, {nome}! Um bolsista conhece o outro: a escola ensina de tudo, menos a pagar o resto.","Psst, {nome}! One scholarship kid knows another: this school teaches everything except how to pay for the rest.","Psst, {nome}! Tra borsisti ci si capisce: la scuola insegna di tutto, tranne a pagare il resto."
-CUTSCENE.SAIDA.N1,"Oito dias sem pisar em chão de verdade? Lá embaixo fica a Vila Allegria: praia, barraca e pescador.","Eight days without real ground underfoot? Down below is Allegria Village: beach, stall and fisher.","Otto giorni senza toccare terra vera? Laggiù c'è Borgo Allegria: spiaggia, banco e pescatore."
+CUTSCENE.SAIDA.N1,"Oito dias sem pisar em chão de verdade? Lá embaixo fica a Vila Allegria: praia, barraca e pescador.","Eight days without real ground underfoot? Down below is Vila Allegria: beach, stall and fisher.","Otto giorni senza toccare terra vera? Laggiù c'è Vila Allegria: spiaggia, banco e pescatore."
 CUTSCENE.SAIDA.N2,"Mapa da Allegria, {preco_mapa} moedas. Preço de bolsista é o mesmo preço, só que dói mais.","Allegria map, {preco_mapa} coins. The scholarship price is the same price, it just hurts more.","Mappa dell'Allegria, {preco_mapa} monete. Il prezzo per borsisti è lo stesso, solo che fa più male."
 CUTSCENE.SAIDA.N3,"Dá para ir sem. Vai no escuro, mas vai. Só não diga depois que eu não ofereci.","You can go without. You'll be going blind, but you'll go. Just don't say I didn't offer.","Si può andare senza. Alla cieca, ma si va. Poi non dire che non te l'ho offerta."
 CUTSCENE.SAIDA.M1,"Mapa no bolso e nenhum pé na areia? Mapa não gosta de gaveta, e eu não aceito devolução.","Map in your pocket and not one foot on the sand? Maps hate drawers, and I don't do refunds.","Mappa in tasca e neanche un piede sulla sabbia? Le mappe odiano i cassetti, e io non faccio resi."
-CUTSCENE.SAIDA.M2,"A Vila Allegria fica lá embaixo: praia, barraca e pescador reclamando. O barco espera.","Allegria Village is down there: beach, stall and a grumbling fisher. The boat's waiting.","Borgo Allegria è laggiù: spiaggia, banco e un pescatore che brontola. La barca aspetta."
+CUTSCENE.SAIDA.M2,"A Vila Allegria fica lá embaixo: praia, barraca e pescador reclamando. O barco espera.","Vila Allegria is down there: beach, stall and a grumbling fisher. The boat's waiting.","Vila Allegria è laggiù: spiaggia, banco e un pescatore che brontola. La barca aspetta."
 CUTSCENE.SAIDA.S1,Soube que você já desceu na vila. Sem mapa! É coragem ou é falta de moeda?,Heard you already went down to the village. No map! Is that courage or no coins?,"Senti qua, ho saputo che al borgo ci sei già stato senza mappa! Coraggio o mancanza di monete?"
 CUTSCENE.SAIDA.S2,"Mapa da Allegria, {preco_mapa} moedas. Para quando cansar de andar em círculo.","Allegria map, {preco_mapa} coins. For when you're sick of walking in circles.","Mappa dell'Allegria, {preco_mapa} monete. Per quando ti stanchi di girare in tondo."
 CUTSCENE.SAIDA.V1,Vila visitada e mapa comprado. Você está estragando o meu discurso de vendas.,Village visited and map bought. You're ruining my sales pitch.,Borgo visitato e mappa comprata. Mi stai rovinando il discorso da venditore.
 CUTSCENE.SAIDA.V2,"Então leve um conselho de graça, o único do mês: volte com uma fofoca.","Then take some free advice, this month's only one: come back with gossip.","Allora eccoti un consiglio gratis, l'unico del mese: torna con un pettegolezzo."
 CUTSCENE.SAIDA.T2,O barco sai do cais. Bom passeio... e lembre de quem lhe vendeu o que você não precisava.,The boat leaves from the dock. Enjoy the trip... and remember who sold you what you didn't need.,La barca parte dal molo. Buona gita... e ricorda chi ti ha venduto quel che non ti serviva.
-CUTSCENE.VILA.N1,"Vila Allegria. Cheiro de peixe na brasa, rede estendida ao sol e gaivota discutindo preço.","Allegria Village. Smell of grilled fish, nets drying in the sun and seagulls haggling.","Borgo Allegria. Odore di pesce alla brace, reti stese al sole e gabbiani che litigano sul prezzo."
+CUTSCENE.VILA.N1,"Vila Allegria. Cheiro de peixe na brasa, rede estendida ao sol e gaivota discutindo preço.","Vila Allegria. Smell of grilled fish, nets drying in the sun and seagulls haggling.","Vila Allegria. Odore di pesce alla brace, reti stese al sole e gabbiani che litigano sul prezzo."
 CUTSCENE.VILA.N2,Aqui ninguém pergunta de que casa você é. Só se vai comprar alguma coisa.,Nobody here asks which house you're from. Only whether you're buying something.,Qui nessuno chiede di che casata sei. Solo se compri qualcosa.
 CUTSCENE.VILA.X1,"Gente da ilha! Sou Tobias, Xamã desta praia. Aqui quem manda é a maré; eu só traduzo.","Island folk! I'm Tobias, Shaman of this beach. Here the tide's in charge; I just translate.","Uè, gente dell'isola! Sono Tobias, Sciamano di questa spiaggia. Qui comanda la marea; io traduco soltanto."
 CUTSCENE.VILA.X2,"Pise leve na areia, que tem ninho. E ouça o povo antes de achar que sabe do que a vila precisa.","Step light on the sand, there are nests. And hear the people before you think you know what the village needs.","Piano sulla sabbia, ci sono nidi. E ascolta la gente prima di credere di sapere cosa serve al borgo."
 CUTSCENE.VILA.X3,"Vá, explore. O mar gosta de gente curiosa. Quase sempre.","Go on, explore. The sea likes curious folk. Almost always.","Va', esplora. Al mare piacciono i curiosi. Quasi sempre."
 CUTSCENE.AGATHA.N1,"{nome}, tem um minuto? Prometo que é melhor que o chá da minha mãe.","{nome}, got a minute? I promise it beats my mother's tea.","{nome}, hai un minuto? Prometto che è meglio del tè di mia madre."
 CUTSCENE.AGATHA.N2,Ela diz que um Belvedere nunca suja as mãos. Ela nunca chocou um ovo.,She says a Belvedere never gets their hands dirty. She never hatched an egg.,Lei dice che un Belvedere non si sporca mai le mani. Lei un uovo non l'ha mai fatto schiudere.
-CUTSCENE.AGATHA.N3,"Minha família decide do que a Vila Allegria precisa sem perguntar a ninguém de lá. E, se eu for, eles só fazem reverência.","My family decides what Allegria Village needs without asking anyone there. And if I go, they just bow.","La mia famiglia decide cosa serve a Borgo Allegria senza chiedere a nessuno di lì. E se ci vado io, fanno solo inchini."
+CUTSCENE.AGATHA.N3,"Minha família decide do que a Vila Allegria precisa sem perguntar a ninguém de lá. E, se eu for, eles só fazem reverência.","My family decides what Vila Allegria needs without asking anyone there. And if I go, they just bow.","La mia famiglia decide cosa serve a Vila Allegria senza chiedere a nessuno di lì. E se ci vado io, fanno solo inchini."
 CUTSCENE.AGATHA.N4,"Você ouve o pescador, a moradora e o Xamã Tobias por mim? Comprei um ovo na barraca da vila. Ele merece quem sabe ouvir.","Would you hear out the fisher, the villager and Shaman Tobias for me? I bought an egg at the village stall. It deserves someone who can listen.","Ascolti per me il pescatore, la paesana e lo Sciamano Tobias? Ho comprato un uovo al banco del borgo. Merita qualcuno che sappia ascoltare."
 CUTSCENE.AGATHA.O1,"O convite continua de pé, {nome}. A vila ainda não foi ouvida, e o ovo ainda não escolheu prateleira.","The invitation still stands, {nome}. The village hasn't been heard yet, and the egg hasn't picked a shelf yet.","L'invito resta valido, {nome}. Il borgo non è ancora stato ascoltato, e l'uovo non ha ancora scelto la mensola."
 CUTSCENE.AGATHA.SIM,"Obrigada. Traga as palavras deles sem enfeite. E, de preferência, sem areia no meu tapete.","Thank you. Bring their words back unvarnished. And, preferably, no sand on my rug.","Grazie. Portami le loro parole senza fronzoli. E, possibilmente, niente sabbia sul mio tappeto."
@@ -1644,9 +1644,9 @@ CUTSCENE.SADAL.ESC_NEU,Não sei. Cheguei há pouco.,I don't know. I only just go
 CUTSCENE.SADAL.ESC_NEG,"Se cansou tanto, por que não larga?","If it wears you out so much, why not quit?","Se La stanca tanto, perché non molla?"
 CUTSCENE.SADAL.S6,"Vá dormir. O rio não volta, mas a aula começa cedo.","Go to bed. The river isn't coming back, but lessons start early.","Va' a dormire. Il fiume non torna, ma la lezione comincia presto."
 STORY.PRIMEIRA_SAIDA_TITLE,Um convite para sair,An invitation to go out,Un invito a uscire
-STORY.PRIMEIRA_SAIDA_TEXT,Teo apresenta a Vila Allegria e o mapa do litoral.,Teo introduces Allegria Village and the coast map.,Teo presenta Borgo Allegria e la mappa della costa.
+STORY.PRIMEIRA_SAIDA_TEXT,Teo apresenta a Vila Allegria e o mapa do litoral.,Teo introduces Vila Allegria and the coast map.,Teo presenta Vila Allegria e la mappa della costa.
 STORY.PEDIDO_AGATHA_TITLE,O pedido de Agatha,Agatha's request,La richiesta di Agatha
-STORY.PEDIDO_AGATHA_TEXT,Agatha quer saber do que a Vila Allegria precisa de verdade.,Agatha wants to know what Allegria Village really needs.,Agatha vuole sapere di cosa ha davvero bisogno Borgo Allegria.
+STORY.PEDIDO_AGATHA_TEXT,Agatha quer saber do que a Vila Allegria precisa de verdade.,Agatha wants to know what Vila Allegria really needs.,Agatha vuole sapere di cosa ha davvero bisogno Vila Allegria.
 STORY.NOITE_SADAL_TITLE,Luz acesa depois do toque,A light on after curfew,Luce accesa dopo il coprifuoco
 STORY.NOITE_SADAL_TEXT,"O Prof. Sadal fala de pesquisa, verba e do que se perde.","Prof. Sadal talks about research, funding and what gets lost.","Il Prof. Sadal parla di ricerca, fondi e di ciò che si perde."
 SKILL.ATAQUE_RAPIDO.EFFECT_SHORT,Ataca quem errou o golpe.,Strikes whoever missed.,Colpisce chi ha mancato.
@@ -2277,8 +2277,8 @@ TXT.GUIZO_DE_CONCHA.71AB2F08,Guizo de concha,Shell Rattle,Sonaglio di conchiglia
 TXT.TILINTA_BAIXINHO_QUANDO_ALGO_SE_MEXE_NO.9B60785A,Tilinta baixinho quando algo se mexe no mato.,Jingles softly when something stirs in the brush.,Tintinna piano quando qualcosa si muove tra le frasche.
 TXT.PEDRA_BRILHANTE.AA475E8A,Pedra Brilhante,Shiny Stone,Pietra Lucente
 TXT.UM_ITEM_AVULSO_ENCONTRADO_DURANTE_A_JORN.C5C5056D,Um item avulso encontrado durante a jornada. Talvez sirva pra algo.,A stray item found along the way. Might be good for something.,Un oggetto trovato lungo il viaggio. Forse servirà a qualcosa.
-TXT.MAPA_DA_VILA_ALLEGRIA.A9411556,Mapa da Vila Allegria,Map of Allegria Village,Mappa di Borgo Allegria
-TXT.O_MAPA_DO_LITORAL_RUAS_PRAIA_E_CAIS_DA_V.CC747F17,"O mapa do litoral: ruas, praia e cais da Vila Allegria. Usado uma vez, o desenho fica com você.","The coast map: streets, beach and dock of Allegria Village. Used once, the drawing stays with you.","La mappa della costa: strade, spiaggia e molo di Borgo Allegria. Una volta usata, il disegno resta a te."
+TXT.MAPA_DA_VILA_ALLEGRIA.A9411556,Mapa da Vila Allegria,Map of Vila Allegria,Mappa di Vila Allegria
+TXT.O_MAPA_DO_LITORAL_RUAS_PRAIA_E_CAIS_DA_V.CC747F17,"O mapa do litoral: ruas, praia e cais da Vila Allegria. Usado uma vez, o desenho fica com você.","The coast map: streets, beach and dock of Vila Allegria. Used once, the drawing stays with you.","La mappa della costa: strade, spiaggia e molo di Vila Allegria. Una volta usata, il disegno resta a te."
 TXT.PAO_CASEIRO.480D358D,Pão Caseiro,Homemade Bread,Pane di Casa
 TXT.RECUPERA_1D6_DE_VIDA_DO_MONSTRO.C2C4E807,Recupera 1d6 de vida do monstro.,Restores 1d6 of the monster's HP.,Recupera 1d6 di vita del mostro.
 TXT.PEITORAL_DE_ESCAMAS.417CAE0B,Peitoral de escamas,Scale Breastplate,Pettorale di squame
@@ -2398,54 +2398,54 @@ TXT.PORTAL_DO_FIM.0BA9BF86,Portal do Fim,Portal of the End,Portale della Fine
 TXT.AO_ESTAR_PRESTES_A_RECEBER_UM_GOLPE_FATA.55AC4EB6,"Ao estar prestes a receber um golpe fatal, rola 1d20. Tirando mais que 10, escapa da batalha com vida.","When about to take a fatal blow, roll 1d20. On more than 10, escape the battle alive.","Quando sta per arrivare un colpo fatale, tira 1d20. Con più di 10, fugge viva dalla battaglia."
 TXT.REI_DO_FIM.EDA01C54,Rei do Fim,King of the End,Re della Fine
 TXT.GANHA_IMUNIDADE_AOS_TIPOS_DE_DANO_AOS_QU.000FBD40,"Ganha imunidade aos tipos de dano aos quais originalmente era fraco. Cada ataque desses tipos aumenta seu próprio dano em 10%, até um teto de 50%.","Gains immunity to the damage types it was originally weak to. Each attack of those types raises its own damage by 10%, up to 50%.","Ottiene immunità ai tipi di danno a cui era debole. Ogni attacco di quei tipi aumenta il suo danno del 10%, fino al 50%."
-CONFRONT.BANNER,Confronto,,
-CONFRONT.BANNER_SUB,Os três herdeiros,,
-CUTSCENE.CONFRONTO.N1,"O vento do Zéfiro varre o cais. Três sombras, um embrulho quente, nenhum barco ainda.",,
-CUTSCENE.CONFRONTO.I1,"São eles. O passo pesado, o passo exato... e o que quase não soa.",,
-CUTSCENE.CONFRONTO.G1,"Valmont! Põe isso no chão. Devagar, que é ovo, não saco de farinha.",,
-CUTSCENE.CONFRONTO.C1,Olha só. A bolsa veio com plateia.,,
-CUTSCENE.CONFRONTO.C2,"Isso aqui tem comprador a partir de hoje. Volte pro seu campo, que ovo não é coisa pra bolsista.",,
-CUTSCENE.CONFRONTO.M1,O embrulho se mexe quando você fala. O ovo de {especie} reconhece a sua voz.,,
-CUTSCENE.CONFRONTO.MG,Cássio. Eu cresci nos mesmos salões que você. Nunca achei que ia te ver carregando ovo roubado.,,
-CUTSCENE.CONFRONTO.A1,"Esse ovo era meu, e eu escolhi quem ia cuidar dele. Você não escolhe nada aqui, Cássio.",,
-CUTSCENE.CONFRONTO.A2,"No embrulho, o ovo de {especie} se mexe. Ainda está quente.",,
-CUTSCENE.CONFRONTO.L1,Que adorável. Você realmente acredita que esforço basta.,,
-CUTSCENE.CONFRONTO.Y1,E se o ovo nunca foi seu? Quem decide de quem é uma vida?,,
-CUTSCENE.CONFRONTO.C3,Chega de conversa. Quer de volta? Toma de mim.,,
-CUTSCENE.CONFRONTO.G2,"Tô logo atrás. Levo o lanche e a moral, que é o que sobrou.",,
-CUTSCENE.CONFRONTO.R1,"De novo o cais, de novo a noite. O embrulho continua aqui: o comprador ainda não veio.",,
-CUTSCENE.CONFRONTO.R2,Voltou? Tem gente que não aprende.,,
-CUTSCENE.CONFRONTO.R3,"Tem gente que não desiste. É diferente, Valmont. Pergunta pro meu estômago.",,
-CUTSCENE.DESFECHO.N1,"A última criatura recua. O embrulho fica no chão, e ninguém do outro lado se abaixa pra pegar.",,
-CUTSCENE.DESFECHO.C1,Era só entregar. Meu pai disse que era só... entregar.,,
-CUTSCENE.DESFECHO.C2,Não me olha assim. Não é pena que eu quero.,,
-CUTSCENE.DESFECHO.L1,"Anote, Cássio: você perdeu. Eu ainda estou calculando quanto isso me custa.",,
-CUTSCENE.DESFECHO.Y1,Quem perde uma noite às vezes ganha uma pergunta. A sua é qual?,,
-CUTSCENE.DESFECHO.N2,"Quando você olha de novo, o lugar de Nyx está vazio.",,
-CUTSCENE.DESFECHO.I1,Lá no alto da rocha... ouviu? Cascos. Quatro. E pararam para escutar a gente.,,
-CUTSCENE.DESFECHO.N3,"Longe, contra o céu vermelho, uma silhueta de centaura observa. O vento vira, e ela já não está.",,
-CUTSCENE.DESFECHO.N4,"Você desfaz o embrulho. No nó do pano há um selo pequeno, quase apagado. Não é o brasão de nenhuma casa da escola.",,
-CUTSCENE.DESFECHO.C3,Esse selo? Não é pra nós. Nunca foi pra nós.,,
-CUTSCENE.DESFECHO.L2,Cássio. Cale a boca.,,
-CUTSCENE.DESFECHO.M1,"O ovo de {especie} está morno. Quando suas mãos se fecham nele, alguma coisa lá dentro responde.",,
-CUTSCENE.DESFECHO.M2,"Ele voltou. Leva pra incubadora, {nome}. Ele já esperou demais.",,
-CUTSCENE.DESFECHO.A1,"O ovo de {especie} está morno. Você o entrega à Agatha, que o segura junto do peito.",,
-CUTSCENE.DESFECHO.A2,"Ainda está quente... Obrigada, {nome}. Eu não ia me perdoar.",,
-CUTSCENE.DESFECHO.G1,"Amanhã a direção vai saber. De mim, com sobrenome e tudo. Pra alguma coisa ele serve.",,
-CUTSCENE.DESFECHO.G2,"Tá. Agora bateu fome de verdade. Fome de vitória e de pão, nessa ordem... não, na outra.",,
-CUTSCENE.DESFECHO.N5,"Cássio fica parado um instante, como quem quer dizer mais uma coisa. Não diz.",,
-CUTSCENE.DESFECHO.N6,"O ovo vai pra casa. Em algum lugar, alguém ainda espera uma entrega que não vai chegar.",,
-STORY.CONFRONTO_FINAL_TITLE,Luzes no cais,,
-STORY.CONFRONTO_FINAL_TEXT,"A noite caiu. Há vozes no cais, e uma delas você conhece.",,
-CONFRONT.CREATURE_CASSIO,Maré do Cássio,,
-CONFRONT.CREATURE_LIRIEL,Sibila da Liriel,,
-CONFRONT.CREATURE_NYX,Sombra de Nyx,,
-CONFRONT.NO_TEAM,"As vozes no cais são dos herdeiros, mas você não tem nenhuma criatura para levar. Ninguém vai embarcar esta noite. Volte quando tiver companhia.",,
-ENDING.TITLE,Fim da versão 1.0,,
-ENDING.TEXT,"Obrigado por jogar. A sua história continua em jogo livre, a partir da manhã seguinte.",,
-ENDING.SAVED,Jogo gravado no espaço {n}.,,
-ENDING.NO_SLOT,Nenhum espaço livre: escolha onde gravar antes de voltar.,,
-ENDING.SAVE_FAILED,Não foi possível gravar. Escolha um espaço.,,
-ENDING.CHOOSE_SLOT,Escolher espaço,,
-ENDING.TO_TITLE,Voltar ao título,,
-SAVE.CONCLUDED,História concluída,,
+CONFRONT.BANNER,Confronto,Showdown,Resa dei conti
+CONFRONT.BANNER_SUB,Os três herdeiros,The three heirs,I tre eredi
+CUTSCENE.CONFRONTO.N1,"O vento do Zéfiro varre o cais. Três sombras, um embrulho quente, nenhum barco ainda.","Zéfiro's wind sweeps the dock. Three shadows, a warm bundle, no boat yet.","Il vento di Zefiro spazza il molo. Tre ombre, un fagotto caldo, nessuna barca ancora."
+CUTSCENE.CONFRONTO.I1,"São eles. O passo pesado, o passo exato... e o que quase não soa.","It's them. The heavy step, the exact step... and the one that barely sounds.","Sono loro. Il passo pesante, il passo esatto... e quello che quasi non suona."
+CUTSCENE.CONFRONTO.G1,"Valmont! Põe isso no chão. Devagar, que é ovo, não saco de farinha.","Valmont! Put that down. Slowly, it's an egg, not a sack of flour.","Aò, Valmont! Mettilo giù. Piano, che è un uovo, mica un sacco de farina."
+CUTSCENE.CONFRONTO.C1,Olha só. A bolsa veio com plateia.,"Well, look. The scholarship came with an audience.",Guarda un po'. La borsa di studio si porta il pubblico.
+CUTSCENE.CONFRONTO.C2,"Isso aqui tem comprador a partir de hoje. Volte pro seu campo, que ovo não é coisa pra bolsista.","As of today, this has a buyer. Go back to your field. Eggs aren't for scholarship kids.",Da oggi questo ha un compratore. Torna al tuo campo: le uova non sono roba da borsisti.
+CUTSCENE.CONFRONTO.M1,O embrulho se mexe quando você fala. O ovo de {especie} reconhece a sua voz.,The bundle stirs when you speak. The {especie} egg knows your voice.,Il fagotto si muove quando parli. L'uovo di {especie} riconosce la tua voce.
+CUTSCENE.CONFRONTO.MG,Cássio. Eu cresci nos mesmos salões que você. Nunca achei que ia te ver carregando ovo roubado.,Cássio. I grew up in the same halls as you. I never thought I'd see you carrying a stolen egg.,Cássio. Sono cresciuta nei tuoi stessi saloni. Non avrei mai creduto di vederti con un uovo rubato.
+CUTSCENE.CONFRONTO.A1,"Esse ovo era meu, e eu escolhi quem ia cuidar dele. Você não escolhe nada aqui, Cássio.","That egg was mine, and I chose who would care for it. You choose nothing here, Cássio.","Quell'uovo era mio, e ho scelto io chi doveva averne cura. Qui non scegli niente, Cássio."
+CUTSCENE.CONFRONTO.A2,"No embrulho, o ovo de {especie} se mexe. Ainda está quente.","Inside the bundle, the {especie} egg stirs. It's still warm.","Nel fagotto, l'uovo di {especie} si muove. È ancora caldo."
+CUTSCENE.CONFRONTO.L1,Que adorável. Você realmente acredita que esforço basta.,How adorable. You truly believe effort is enough.,Che delizia. Credi davvero che l'impegno basti.
+CUTSCENE.CONFRONTO.Y1,E se o ovo nunca foi seu? Quem decide de quem é uma vida?,And if the egg was never yours? Who decides whose a life is?,E se l'uovo non fosse mai stato tuo? Chi decide a chi appartiene una vita?
+CUTSCENE.CONFRONTO.C3,Chega de conversa. Quer de volta? Toma de mim.,Enough talk. Want it back? Take it from me.,Basta parole. Lo rivuoi? Strappamelo.
+CUTSCENE.CONFRONTO.G2,"Tô logo atrás. Levo o lanche e a moral, que é o que sobrou.","Right behind you. I've got the snacks and the morale, which is what's left.","Te sto dietro. Porto la merenda e il morale, che è quello che resta."
+CUTSCENE.CONFRONTO.R1,"De novo o cais, de novo a noite. O embrulho continua aqui: o comprador ainda não veio.","The dock again, the night again. The bundle is still here: the buyer hasn't come yet.","Ancora il molo, ancora la notte. Il fagotto è sempre qui: il compratore non è venuto."
+CUTSCENE.CONFRONTO.R2,Voltou? Tem gente que não aprende.,Back? Some people never learn.,Di nuovo? C'è gente che non impara.
+CUTSCENE.CONFRONTO.R3,"Tem gente que não desiste. É diferente, Valmont. Pergunta pro meu estômago.","Some people never quit. Different thing, Valmont. Ask my stomach.","C'è gente che nun molla. È diverso, Valmont. Chiedilo al mio stomaco."
+CUTSCENE.DESFECHO.N1,"A última criatura recua. O embrulho fica no chão, e ninguém do outro lado se abaixa pra pegar.","The last creature falls back. The bundle stays on the ground, and no one on the other side bends to take it.","L'ultima creatura arretra. Il fagotto resta a terra, e dall'altra parte nessuno si china a prenderlo."
+CUTSCENE.DESFECHO.C1,Era só entregar. Meu pai disse que era só... entregar.,"All I had to do was hand it over. My father said, just... hand it over.",Dovevo solo consegnarlo. Mio padre ha detto che era solo... consegnare.
+CUTSCENE.DESFECHO.C2,Não me olha assim. Não é pena que eu quero.,Don't look at me like that. It's not pity I want.,Non guardarmi così. Non è pietà che voglio.
+CUTSCENE.DESFECHO.L1,"Anote, Cássio: você perdeu. Eu ainda estou calculando quanto isso me custa.","Take note, Cássio: you lost. I'm still working out what that costs me.","Prendi nota, Cássio: hai perso. Sto ancora calcolando quanto mi costa."
+CUTSCENE.DESFECHO.Y1,Quem perde uma noite às vezes ganha uma pergunta. A sua é qual?,Whoever loses a night sometimes wins a question. What's yours?,Chi perde una notte a volte vince una domanda. Qual è la tua?
+CUTSCENE.DESFECHO.N2,"Quando você olha de novo, o lugar de Nyx está vazio.","When you look again, Nyx's place is empty.","Quando guardi di nuovo, il posto di Nyx è vuoto."
+CUTSCENE.DESFECHO.I1,Lá no alto da rocha... ouviu? Cascos. Quatro. E pararam para escutar a gente.,Up on the rock... hear that? Hooves. Four. And they stopped to listen to us.,Lassù sulla roccia... hai sentito? Zoccoli. Quattro. E si sono fermati ad ascoltarci.
+CUTSCENE.DESFECHO.N3,"Longe, contra o céu vermelho, uma silhueta de centaura observa. O vento vira, e ela já não está.","Far off, against the red sky, a centaur's silhouette watches. The wind turns, and she is gone.","Lontano, contro il cielo rosso, una sagoma di centaura osserva. Il vento gira, e non c'è più."
+CUTSCENE.DESFECHO.N4,"Você desfaz o embrulho. No nó do pano há um selo pequeno, quase apagado. Não é o brasão de nenhuma casa da escola.","You unwrap the bundle. On the knot there's a small seal, almost worn off. It isn't the crest of any house in the school.","Sciogli il fagotto. Sul nodo c'è un piccolo sigillo, quasi cancellato. Non è lo stemma di nessuna casata della scuola."
+CUTSCENE.DESFECHO.C3,Esse selo? Não é pra nós. Nunca foi pra nós.,That seal? It's not for us. It was never for us.,Quel sigillo? Non è per noi. Non è mai stato per noi.
+CUTSCENE.DESFECHO.L2,Cássio. Cale a boca.,Cássio. Shut your mouth.,Cássio. Chiudi la bocca.
+CUTSCENE.DESFECHO.M1,"O ovo de {especie} está morno. Quando suas mãos se fecham nele, alguma coisa lá dentro responde.","The {especie} egg is warm. When your hands close around it, something inside answers.","L'uovo di {especie} è tiepido. Quando le tue mani lo stringono, qualcosa là dentro risponde."
+CUTSCENE.DESFECHO.M2,"Ele voltou. Leva pra incubadora, {nome}. Ele já esperou demais.","It's back. Take it to the incubator, {nome}. It has waited long enough.","È tornato. Portalo in incubatrice, {nome}. Ha già aspettato troppo."
+CUTSCENE.DESFECHO.A1,"O ovo de {especie} está morno. Você o entrega à Agatha, que o segura junto do peito.","The {especie} egg is warm. You hand it to Agatha, who holds it to her chest.","L'uovo di {especie} è tiepido. Lo consegni ad Agatha, che lo stringe al petto."
+CUTSCENE.DESFECHO.A2,"Ainda está quente... Obrigada, {nome}. Eu não ia me perdoar.","Still warm... Thank you, {nome}. I'd never have forgiven myself.","È ancora caldo... Grazie, {nome}. Non me lo sarei perdonato."
+CUTSCENE.DESFECHO.G1,"Amanhã a direção vai saber. De mim, com sobrenome e tudo. Pra alguma coisa ele serve.","Tomorrow the headmaster's office will know. From me, surname and all. It may as well be good for something.","Domani la Presidenza lo saprà. Da me, con tanto di cognome. A qualcosa dovrà pur servire."
+CUTSCENE.DESFECHO.G2,"Tá. Agora bateu fome de verdade. Fome de vitória e de pão, nessa ordem... não, na outra.","Okay. Now I'm properly hungry. Hungry for victory and for bread, in that order... no, the other one.","Vabbè. Mo m'è venuta fame vera. Fame de vittoria e de pane, in quest'ordine... no, nell'altro."
+CUTSCENE.DESFECHO.N5,"Cássio fica parado um instante, como quem quer dizer mais uma coisa. Não diz.","Cássio stands still a moment, like someone who wants to say one more thing. He doesn't.","Cássio resta fermo un istante, come chi vuol dire ancora qualcosa. Non lo dice."
+CUTSCENE.DESFECHO.N6,"O ovo vai pra casa. Em algum lugar, alguém ainda espera uma entrega que não vai chegar.","The egg goes home. Somewhere, someone is still waiting for a delivery that will never come.","L'uovo torna a casa. Da qualche parte, qualcuno aspetta ancora una consegna che non arriverà."
+STORY.CONFRONTO_FINAL_TITLE,Luzes no cais,Lights on the dock,Luci sul molo
+STORY.CONFRONTO_FINAL_TEXT,"A noite caiu. Há vozes no cais, e uma delas você conhece.","Night has fallen. There are voices on the dock, and you know one of them.","È scesa la notte. Ci sono voci al molo, e una la conosci."
+CONFRONT.CREATURE_CASSIO,Maré do Cássio,Cássio's Tide,Marea di Cássio
+CONFRONT.CREATURE_LIRIEL,Sibila da Liriel,Liriel's Sibyl,Sibilla di Liriel
+CONFRONT.CREATURE_NYX,Sombra de Nyx,Nyx's Shadow,Ombra di Nyx
+CONFRONT.NO_TEAM,"As vozes no cais são dos herdeiros, mas você não tem nenhuma criatura para levar. Ninguém vai embarcar esta noite. Volte quando tiver companhia.","The voices on the dock belong to the heirs, but you have no creature to bring. No one is shipping out tonight. Come back when you have company.","Le voci al molo sono degli eredi, ma non hai nessuna creatura da portare. Stanotte non si imbarca nessuno. Torna quando avrai compagnia."
+ENDING.TITLE,Fim da versão 1.0,End of version 1.0,Fine della versione 1.0
+ENDING.TEXT,"Obrigado por jogar. A sua história continua em jogo livre, a partir da manhã seguinte.","Thanks for playing. Your story goes on in free play, from the next morning.","Grazie per aver giocato. La tua storia continua in gioco libero, dalla mattina dopo."
+ENDING.SAVED,Jogo gravado no espaço {n}.,Game saved to slot {n}.,Partita salvata nello spazio {n}.
+ENDING.NO_SLOT,Nenhum espaço livre: escolha onde gravar antes de voltar.,No free slot: choose where to save before going back.,Nessuno spazio libero: scegli dove salvare prima di tornare.
+ENDING.SAVE_FAILED,Não foi possível gravar. Escolha um espaço.,Couldn't save. Choose a slot.,Salvataggio non riuscito. Scegli uno spazio.
+ENDING.CHOOSE_SLOT,Escolher espaço,Choose slot,Scegli spazio
+ENDING.TO_TITLE,Voltar ao título,Back to title,Torna al titolo
+SAVE.CONCLUDED,História concluída,Story complete,Storia conclusa

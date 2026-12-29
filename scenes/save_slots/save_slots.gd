@@ -40,11 +40,17 @@ func _ready() -> void:
 	## debug enquanto durar (project-context, "Direcional").
 	add_to_group(MOVEMENT_BLOCKER_GROUP)
 	_build_ui()
+	Settings.language_changed.connect(_on_language_changed)
 	## Tela por cima (project-context): o Enter não pode apertar o botão com
 	## foco embaixo (o "Salvar Jogo" da bolsa). O foco vem para esta tela.
 	get_viewport().gui_release_focus()
 	_refresh()
 	_focus_first()
+
+## Os resumos dos espaços são montados à mão: refeitos na troca de idioma.
+func _on_language_changed(_locale: String) -> void:
+	_status_label.text = ""
+	_refresh()
 
 func open_for_load() -> void:
 	mode = Mode.LOAD

@@ -1,5 +1,7 @@
 extends Node
 
+const Loc := preload("res://common/loc.gd")
+
 ## Autoload de save: repasse para o SaveService (systems/save/, Story 4.1).
 ## Mesmo nome e mesma API de antes, para a bolsa, o menu e o player.gd não
 ## mudarem de chamada. Quem lê e escreve o arquivo é o SaveService; aqui só
@@ -77,7 +79,7 @@ func summary_text(info: Dictionary) -> String:
 			return tr("SAVE.TORN")
 	var lead := tr("SAVE.NO_CREATURES")
 	if info.lead_name != "":
-		lead = tr("SAVE.LEAD").format({"name": info.lead_name, "level": info.lead_level})
+		lead = tr("SAVE.LEAD").format({"name": Loc.t(info.lead_name), "level": info.lead_level})
 	## Story 10.5: o save que viu o fim da v1.0 aparece marcado na lista.
 	if info.get("concluded", false):
 		lead += " · " + tr("SAVE.CONCLUDED")

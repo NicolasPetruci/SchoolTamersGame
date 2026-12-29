@@ -750,7 +750,7 @@ ICARO_PENNA_PAPO_A_DOM,Agora não. A clave de fá me desafiou.,Not now. The bass
 ICARO_PENNA_PAPO_A_OUT,"Shh... faltam oito compassos. Depois converso, prometo.","Shh... eight bars left. I'll talk after, promise.","Shh... mancano otto battute. Dopo parliamo, prometto."
 ICARO_PENNA_G1_PEDIDO_A,O vento levou minha partitura pela janela.,The wind took my sheet music out the window.,Il vento mi ha portato via lo spartito dalla finestra.
 ICARO_PENNA_G1_PEDIDO_B,Vi o papel descer rumo às pedras da praia.,I saw the paper drift down toward the rocks on the beach.,Ho visto il foglio volare giù verso gli scogli.
-ICARO_PENNA_G1_PEDIDO_C,"Se for à Vila Allegria, procura? Caranguejos me apavoram.","If you go to Allegria Village, will you look? Crabs terrify me.","Se vai a Borgo Allegria, lo cerchi? I granchi mi terrorizzano."
+ICARO_PENNA_G1_PEDIDO_C,"Se for à Vila Allegria, procura? Caranguejos me apavoram.","If you go to Vila Allegria, will you look? Crabs terrify me.","Se vai a Vila Allegria, lo cerchi? I granchi mi terrorizzano."
 ICARO_PENNA_G1_ESPERA_A,"Sem aquela folha, a música acaba no meio.","Without that page, the music stops halfway.",Senza quel foglio la musica finisce a metà.
 ICARO_PENNA_G1_FEITO_A,É ela! Só tem uma pegada de gaivota. Perfeito.,That's it! Just one seagull footprint on it. Perfect.,È lui! Ha solo un'impronta di gabbiano. Perfetto.
 ICARO_PENNA_G1_FEITO_B,Toma chá de ervas. Bebo quando a mão treme.,Have some herb tea. I drink it when my hand shakes.,Prendi la tisana. La bevo quando mi trema la mano.
@@ -1003,7 +1003,7 @@ SADAL_G1_PEDIDO_C,A loja vende. Você traz?,The shop has it. Will you?,C'è in b
 SADAL_G1_ESPERA_A,"Sigo piscando devagar. Três chás gelados, quando puder.","Still blinking slowly. Three iced teas, when you can.","Sbatto ancora le palpebre piano. Tre tè freddi, quando può."
 SADAL_G1_FEITO_A,Gelado! Acordei até a ponta das presas.,Ice cold! I'm awake to the tips of my tusks.,Freddo! Sveglio fino alla punta delle zanne.
 SADAL_G1_FEITO_B,"Leve poções de energia. Funcionam em criatura, não em mim.","Take energy potions. They work on creatures, not on me.","Prenda pozioni di energia. Sulle creature funzionano, su di me no."
-SADAL_G2_PEDIDO_A,Preciso de areia molhada da Vila Allegria.,I need wet sand from Allegria Village.,Mi serve sabbia bagnata di Borgo Allegria.
+SADAL_G2_PEDIDO_A,Preciso de areia molhada da Vila Allegria.,I need wet sand from Vila Allegria.,Mi serve sabbia bagnata di Vila Allegria.
 SADAL_G2_PEDIDO_B,"Deixei um frasco enterrado na praia, longe do cais.","I left a vial buried on the beach, far from the dock.","Ho lasciato una fiala sepolta in spiaggia, lontano dal molo."
 SADAL_G2_PEDIDO_C,"Busca para mim? Não agite, tem gente pequena dentro.","Will you fetch it? Don't shake it, there are little folk inside.","Me la va a prendere? Non la agiti, dentro c'è gente piccola."
 SADAL_G2_ESPERA_A,O frasco segue no litoral. Os moradores dele esperam.,The vial's still on the coast. Its residents are waiting.,La fiala è ancora sulla costa. I suoi abitanti aspettano.
@@ -1131,7 +1131,7 @@ SHAULA_G2_PEDIDO_C,Senta comigo um período e relê as folhas?,Sit with me a whi
 SHAULA_G2_ESPERA_A,O caso segue aberto na mesa. Volte com tempo.,The case is still open on the desk. Come back with time.,Il caso è ancora aperto sulla scrivania. Torni con calma.
 SHAULA_G2_FEITO_A,Você notou a data rasurada. Eu sempre pulava.,You noticed the altered date. I always skipped it.,Ha notato la data raschiata. Io la saltavo sempre.
 SHAULA_G2_FEITO_B,"Obrigada. Tome, para quando sua equipe se machucar.","Thank you. Here, for when your team gets hurt.","Grazie. Tenga, per quando la Sua squadra si fa male."
-TEO_MALAQUIAS_N1_1_A_MIL,"Cara de futuro capitão! Capitão precisa de desconto, né?","The face of a future captain! Captains need a discount, right?","Aria da futuri gradi! Pure i gradi vogliono lo sconto, no?"
+TEO_MALAQUIAS_N1_1_A_MIL,"Cara de futuro capitão! Capitão precisa de desconto, né?","The face of a future captain! Captains need a discount, right?","Ti ci vedo già, al comando! E chi comanda vuole lo sconto, no?"
 TEO_MALAQUIAS_N1_1_A_DOM,"Cara de maior domador! Fama não paga poção, sabia?","Greatest-tamer face! Fame doesn't pay for potions, ya know?",La faccia del numero uno della doma! La fama non paga le pozioni.
 TEO_MALAQUIAS_N1_1_A_EST,"Cara de quem quer só estudar. Raro e bonito, {{nome}}.","The face of someone who just wants to study. Rare and nice, {{nome}}.","La faccia di chi vuole solo studiare. Roba rara e bella, {{nome}}."
 TEO_MALAQUIAS_N1_1_B,Sou o Teo. Trabalho na loja pra pagar a bolsa.,I'm Teo. I work the shop to pay for my scholarship.,So' Teo. Lavoro in bottega per pagarmi la borsa di studio.
