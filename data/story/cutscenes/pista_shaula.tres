@@ -55,6 +55,7 @@ steps = Array[Dictionary]([{
 "text": "CUTSCENE.SHAULA.S3"
 }, {
 "do": "say",
+"expression": &"serio",
 "who": &"shaula",
 "text": "CUTSCENE.SHAULA.S4"
 }, {
@@ -92,6 +93,7 @@ steps = Array[Dictionary]([{
 "text": "CUTSCENE.SHAULA.S5"
 }, {
 "do": "say",
+"expression": &"serio",
 "who": &"shaula",
 "text": "CUTSCENE.SHAULA.S6"
 }, {

@@ -95,6 +95,7 @@ steps = Array[Dictionary]([{
 "seconds": 0.6
 }, {
 "do": "say",
+"expression": &"serio",
 "who": &"tobias_brisamar",
 "text": "CUTSCENE.DEPOIS.C1"
 }, {
@@ -103,6 +104,7 @@ steps = Array[Dictionary]([{
 "face": "left"
 }, {
 "do": "say",
+"expression": &"serio",
 "who": &"tobias_brisamar",
 "text": "CUTSCENE.DEPOIS.C2"
 }, {

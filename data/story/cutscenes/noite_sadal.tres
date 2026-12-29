@@ -48,6 +48,7 @@ steps = Array[Dictionary]([{
 "seconds": 1.8
 }, {
 "do": "say",
+"expression": &"serio",
 "who": &"sadal",
 "text": "CUTSCENE.SADAL.S1"
 }, {
@@ -59,6 +60,7 @@ steps = Array[Dictionary]([{
 "face": "left"
 }, {
 "do": "say",
+"expression": &"triste",
 "who": &"sadal",
 "text": "CUTSCENE.SADAL.S2"
 }, {
@@ -76,6 +78,7 @@ steps = Array[Dictionary]([{
 }]
 }, {
 "do": "say",
+"expression": &"triste",
 "who": &"sadal",
 "text": "CUTSCENE.SADAL.S3"
 }, {
@@ -87,6 +90,7 @@ steps = Array[Dictionary]([{
 "face": "right"
 }, {
 "do": "say",
+"expression": &"triste",
 "who": &"sadal",
 "text": "CUTSCENE.SADAL.S4"
 }, {
@@ -100,6 +104,7 @@ steps = Array[Dictionary]([{
 "face": "left"
 }, {
 "do": "say",
+"expression": &"serio",
 "who": &"sadal",
 "text": "CUTSCENE.SADAL.S5"
 }, {
@@ -112,6 +117,7 @@ steps = Array[Dictionary]([{
 "seconds": 0.8
 }, {
 "do": "choice",
+"expression": &"serio",
 "who": &"sadal",
 "text": "CUTSCENE.SADAL.ESC",
 "options": [{
@@ -141,6 +147,7 @@ steps = Array[Dictionary]([{
 "seconds": 1.0
 }, {
 "do": "say",
+"expression": &"triste",
 "who": &"sadal",
 "text": "CUTSCENE.SADAL.R_NEG"
 }]
@@ -154,6 +161,7 @@ steps = Array[Dictionary]([{
 "seconds": 1.2
 }, {
 "do": "say",
+"expression": &"triste",
 "who": &"sadal",
 "text": "CUTSCENE.SADAL.S6"
 }, {

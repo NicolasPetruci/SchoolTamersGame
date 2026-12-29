@@ -33,7 +33,12 @@ func before_test() -> void:
 	config.litter_chance = 0.0
 	config.wild_female_chance = 1.0
 	_player = PlayerData.new()
-	_player.inventory.tamed_creatures.append(CreatureFactory.from_species(&"lobo_negro_do_mar"))
+	var wolf := CreatureFactory.from_species(&"lobo_negro_do_mar")
+	## Vida de sobra: um crítico do selvagem na abertura não pode acabar a luta
+	## antes de o teste agir.
+	wolf.vida.max_value = 999
+	wolf.vida.current_value = 999
+	_player.inventory.tamed_creatures.append(wolf)
 
 
 func after_test() -> void:

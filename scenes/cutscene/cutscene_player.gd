@@ -116,7 +116,7 @@ func play(data: CutsceneData, context: Dictionary = {}) -> void:
 	_build()
 	## A vila é visitada em qualquer período: a luz é a de agora.
 	if context.has("period"):
-		_stage.modulate = Stage.stage_light(context["period"])
+		_stage.modulate = Stage.stage_light(context["period"]) * _data.light_tint
 	_focus = _cell_position(data.camera_cell)
 	_zoom = data.camera_zoom
 	_apply_camera()
@@ -281,7 +281,7 @@ func _begin(step: Dictionary) -> Dictionary:
 					options.append(_text(option["text"]))
 			_set_speaker(_actors.get(who))
 			_box.present(ContentDB.cutscene_character(who) if who != &"" else null, _line_of(step), options,
-					step.get("highlight", false))
+					step.get("highlight", false), StringName(step.get("expression", "")))
 		"request":
 			_waiting_request = true
 			task["done"] = false

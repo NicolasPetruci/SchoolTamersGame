@@ -48,6 +48,9 @@ const LetterUiScript := preload("res://scenes/mail/letter_ui.gd")
 const NpcTalkFlowScript := preload("res://scenes/common/npc_talk_flow.gd")
 const QuestText := preload("res://scenes/common/quest_text.gd")
 const TrialServiceScript := preload("res://systems/trials/trial_service.gd")
+const ConfrontationFlowScript := preload("res://scenes/common/confrontation_flow.gd")
+## Onde o aluno acorda depois de perder o confronto.
+const HUB_SCENE := "res://scenes/school/school_hub.tscn"
 const TrialScript := preload("res://resources/trial/trial_data.gd")
 const SchoolLayout := preload("res://resources/school/school_layout.gd")
 const MapLightScript := preload("res://scenes/common/map_light.gd")
@@ -954,6 +957,10 @@ func _show_next_beat() -> void:
 	var beat := StoryDirector.next_pending(GameState.player)
 	if beat == null:
 		return
+	## Story 10.5: o confronto final tem cenas, luta e fecho próprios.
+	if beat.id == Confrontation.BEAT:
+		_open_confrontation()
+		return
 	var text := "%s\n\n%s" % [tr(beat.title_key), tr(beat.text_key)]
 	_beat_showing_id = beat.id
 	if beat.cutscene_id != &"":
@@ -969,6 +976,31 @@ func _show_next_beat() -> void:
 			_beat_dialog = scene
 			return
 	_beat_dialog = OverworldUiScript.open_choice(self, text, [tr("STORY.CONTINUE")], _on_beat_dialog_chosen)
+
+
+## Story 10.5: o fluxo do confronto ocupa o lugar do diálogo do beat até acabar.
+func _open_confrontation() -> void:
+	var flow := ConfrontationFlowScript.new()
+	add_child(flow)
+	flow.setup(self, _enter_combat, _exit_combat, _cutscene_context)
+	flow.finished.connect(func() -> void:
+		_beat_dialog = null
+		flow.queue_free()
+		_advance_queue.call_deferred())
+	flow.lost.connect(_on_confrontation_lost)
+	_beat_dialog = flow
+	flow.open()
+
+
+## Perder ou fugir é a derrota normal (FR40): o aluno acorda no dormitório na
+## manhã seguinte.
+func _on_confrontation_lost() -> void:
+	_traveling = true
+	## A semana nova que o desmaio abre é anunciada na chegada, não aqui.
+	_overworld_ui.defer_banners = true
+	ExplorationScript.faint(GameState.player)
+	GameState.travel_arrival = TravelArrivalScript.SCHOOL_DORM
+	_go_to_scene("TRAVEL.WAKING", HUB_SCENE)
 
 
 ## Algo no caminho de um diálogo novo: a chegada em andamento, a viagem, outro
@@ -1011,6 +1043,8 @@ static func _story_flags(data: PlayerData) -> Array[StringName]:
 	var flags: Array[StringName] = []
 	if data == null or data.calendar == null:
 		return flags
+	if Confrontation.is_retry(data):
+		flags.append(&"confronto_repetido")
 	if AreaMap.is_revealed(data, ExplorationScript.DESTINATION) \
 			or (data.inventory != null and data.inventory.count_of(ContentDB.item(&"mapa_vila_allegria")) > 0):
 		flags.append(&"tem_mapa")

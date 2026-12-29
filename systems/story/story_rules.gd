@@ -96,7 +96,8 @@ static func day_of(beat: StoryBeatData, calendar: CalendarState) -> int:
 	return int(calendar.beat_retry_days.get(beat.id, beat.day))
 
 
-## Devido = dia e período batem, não está visto nem na fila e todos os requisitos
+## Devido = dia e período batem (beat com `retry_next_day` também depois do dia:
+## quem perdeu tarde não fica sem a revanche), não está visto nem na fila e todos os requisitos
 ## já aconteceram: estão em `fired_beats` (vistos) ou em `pending_beats` (na fila,
 ## o dependente entra logo depois deles). Requisito que nunca aconteceu deixa o
 ## beat de fora, e o dia passa: ele não volta.
@@ -131,7 +132,8 @@ static func due_beats(beats: Array[StoryBeatData], calendar: CalendarState, day:
 
 ## Dia e período batem e o beat ainda não foi visto nem está na fila.
 static func _is_candidate(beat: StoryBeatData, calendar: CalendarState, day: int, period: int) -> bool:
-	if day_of(beat, calendar) != day or beat.period != period:
+	var due_day := day_of(beat, calendar)
+	if (day < due_day if beat.retry_next_day else day != due_day) or beat.period != period:
 		return false
 	return not calendar.fired_beats.has(beat.id) and not calendar.pending_beats.has(beat.id)
 
