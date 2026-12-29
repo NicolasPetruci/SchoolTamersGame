@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="School Tamers"
-config/version="0.8.7"
+config/version="0.9.0"
 run/main_scene="res://scenes/main_menu/main_menu.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.svg"
@@ -25,6 +25,7 @@ GameEvents="*res://common/game_events.gd"
 Settings="*res://common/settings.gd"
 Controls="*res://common/controls.gd"
 Sfx="*res://common/sfx.gd"
+Access="*res://common/access.gd"
 MusicDirector="*res://common/music_director.gd"
 Economy="*res://systems/economy/economy.gd"
 Friendship="*res://systems/social/friendship.gd"

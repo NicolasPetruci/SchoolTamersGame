@@ -122,8 +122,8 @@ func test_mouse_value_takes_effect_and_zero_says_mute() -> void:
 func test_focus_is_a_vertical_ring_and_cancel_returns_to_the_tab() -> void:
 	_key(KEY_RIGHT)
 	_key(KEY_UP)
-	## Story 9.8: o anel segue para os controles, à direita.
-	assert_object(_focused()).is_same(ui.options_page().controls.items().back())
+	## Story 9.9: o anel termina no último controle de Acessibilidade.
+	assert_object(_focused()).is_same(ui.options_page().panel.ring().back())
 	_key(KEY_DOWN)
 	assert_object(_focused()).is_same(_sliders()[0])
 	_joy(JOY_BUTTON_B)
@@ -133,8 +133,15 @@ func test_focus_is_a_vertical_ring_and_cancel_returns_to_the_tab() -> void:
 	assert_bool(ui.is_open()).is_false()
 
 
+## Com as explicações (Story 9.9) a página rola: a largura continua cabendo e a
+## rolagem leva cada volume inteiro para dentro da página.
 func test_the_volumes_fit_the_left_page_in_the_smallest_window() -> void:
 	ui.apply_layout(Vector2(640, 360))
 	var left: Rect2 = ui.page_rects()[0]
-	assert_bool(left.size.y >= ui.options_page().audio.get_combined_minimum_size().y).is_true()
 	assert_bool(left.size.x >= ui.options_page().audio.get_combined_minimum_size().x).is_true()
+	var view: ScrollContainer = ui.options_page().panel.scrolls()[0]
+	for slider in _sliders():
+		slider.grab_focus()
+		await await_idle_frame()
+		await await_idle_frame()
+		assert_bool(view.get_global_rect().grow(0.5).encloses(slider.get_global_rect())).is_true()

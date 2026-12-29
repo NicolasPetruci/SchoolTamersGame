@@ -13,6 +13,14 @@ signal answered(npc_id: StringName, tone: StringName)
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const NpcPortrait := preload("res://scenes/dialogue/npc_portrait.gd")
+const AccessState := preload("res://common/access_state.gd")
+## Avanço automático (Story 9.9): o tempo de leitura de uma página, pelo tamanho
+## dela. Fala com a marca [#aviso] sempre espera o jogador.
+const AUTO_BASE_SECONDS := 1.5
+const AUTO_PER_CHAR := 0.06
+const AUTO_MIN_SECONDS := 2.5
+const AUTO_MAX_SECONDS := 12.0
+const WARNING_TAG := "aviso"
 
 const LAYER := 15
 ## Como os ChoiceDialog: o mapa sabe que há um diálogo aberto e a luta que
@@ -54,6 +62,8 @@ var _text: Label
 var _hint: Label
 var _responses: VBoxContainer
 var _buttons: Array[Button] = []
+## Há quanto tempo a página atual está inteira na tela.
+var _read_time := 0.0
 
 
 func _init() -> void:
@@ -145,6 +155,23 @@ func choose(index: int) -> void:
 	## Quem ouviu pode ter fechado a caixa.
 	if generation == _generation:
 		_fetch(response.next_id)
+
+
+## Quanto a página `content` fica antes de avançar sozinha.
+static func auto_seconds(content: String) -> float:
+	return clampf(AUTO_BASE_SECONDS + content.length() * AUTO_PER_CHAR, AUTO_MIN_SECONDS, AUTO_MAX_SECONDS)
+
+
+## Avança sozinho só o que não pede decisão: nunca escolhe uma resposta nem
+## passa por um aviso.
+func _process(delta: float) -> void:
+	if not AccessState.auto_dialogue or not is_open() or _busy or _line == null or is_choosing() \
+			or _line.tags.has(WARNING_TAG):
+		return
+	_read_time += delta
+	if _read_time >= auto_seconds(_text.text):
+		_read_time = 0.0
+		advance()
 
 
 # --- Ganchos da ModalScreen ---
@@ -301,6 +328,7 @@ func _translated(shown: String, static_id: String) -> String:
 
 
 func _show_page() -> void:
+	_read_time = 0.0
 	_text.text = _pages[_page]
 	var last := _page == _pages.size() - 1
 	if last and not _line.responses.is_empty():

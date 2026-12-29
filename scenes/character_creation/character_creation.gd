@@ -33,6 +33,7 @@ const COLOR_FOCUS := T.STAR_GOLD
 const NONE := -1
 ## Larguras das colunas (px na base): somadas com os espaços, cabem nos 608 úteis
 ## de 640×360, sem rolagem horizontal.
+const AccessState := preload("res://common/access_state.gd")
 const RACE_LIST_WIDTH := 112.0
 const RACE_INFO_WIDTH := 232.0
 const CLASS_CARD_WIDTH := 300.0
@@ -510,7 +511,8 @@ func _render_race() -> Control:
 	if race != null:
 		_add_portrait(side, Control.SIZE_SHRINK_CENTER)
 	side.add_child(_label(tr("CREATION.PREVIEW")))
-	side.add_child(_attribute_grid(2))
+	## Com o texto grande as duas colunas empurravam a prévia para fora da tela.
+	side.add_child(_attribute_grid(1 if AccessState.text_size == AccessState.TextSize.LARGE else 2))
 	return default_focus
 
 
@@ -532,6 +534,8 @@ func _render_class() -> Control:
 	var default_focus: Control
 	var grid := GridContainer.new()
 	grid.columns = 2
+	## Os quatro cartões têm largura fixa: no texto grande crescem só na altura.
+	grid.theme = AccessState.narrow_theme
 	_body.add_child(grid)
 	for id in ContentDB.student_class_ids():
 		var data: StudentClassData = ContentDB.student_class(id)
@@ -545,6 +549,8 @@ func _render_class() -> Control:
 		btn.toggle_mode = true
 		btn.button_pressed = id == class_id
 		card.add_child(btn)
+		## O foco mostra o cartão inteiro, com a skill, não só o botão.
+		btn.focus_entered.connect(func() -> void: _scroll.ensure_control_visible(card), CONNECT_DEFERRED)
 		if default_focus == null or id == class_id:
 			default_focus = btn
 		card.add_child(_wrapped("%s: %s (%s, %s)" % [tr("CREATION.SKILL_START"), tr(data.skill_name_key), tr(data.skill_kind_key), _cost_text(data)]))

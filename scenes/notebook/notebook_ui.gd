@@ -224,6 +224,18 @@ func hint_rect() -> Rect2:
 	return Rect2(_hint.position, _hint.size)
 
 
+func _on_access_changed(_key: StringName) -> void:
+	if not is_open():
+		return
+	## Depois de o tema remedir o texto.
+	_relayout.call_deferred()
+
+
+func _relayout() -> void:
+	if is_open() and _viewport_size != Vector2.ZERO:
+		apply_layout(_viewport_size)
+
+
 ## Mede e posiciona tudo para uma janela de `viewport_size`. Chamada a cada abertura
 ## com o tamanho real da janela e quando ela muda com o Caderno aberto: nada tem tamanho
 ## fixo (stretch é canvas_items/expand). Em janela pequena a aba encolhe (altura e fonte)
@@ -298,6 +310,8 @@ func apply_layout(viewport_size: Vector2) -> void:
 # --- Ganchos da ModalScreen ---
 
 func _build_content() -> void:
+	## Texto maior e paleta trocam com o Caderno aberto (aba Opções).
+	Access.changed.connect(_on_access_changed)
 	_root = Control.new()
 	_root.name = "Root"
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

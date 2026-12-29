@@ -19,6 +19,7 @@ const COLOR_PANEL := T.NIGHT_900
 const COLOR_TEXT := T.TEXT_LIGHT
 const COLOR_DIM := T.MUTED
 const COLOR_LOSS := T.CRIT_FAIL
+const AccessState := preload("res://common/access_state.gd")
 
 var animating := false
 ## O banner da promoção, depois que o dado para (some sozinho).
@@ -90,7 +91,7 @@ func _on_opened() -> void:
 	var after: RankedState = _result.after
 	var before: RankedState = _result.before
 	_title.text = tr("RANK.RESULT_WIN" if won else "RANK.RESULT_LOSE")
-	_title.add_theme_color_override("font_color", COLOR_FOCUS if won else COLOR_LOSS)
+	_title.add_theme_color_override("font_color", COLOR_FOCUS if won else AccessState.color(&"fumble"))
 	_subtitle.text = tr("PVP.WIN" if won else "PVP.LOSE") if _student_name == "" \
 			else tr("RANK.STUDENT_WIN" if won else "RANK.STUDENT_LOSE").format({"name": _student_name})
 	_die_name.text = tr("RANK.DIE").format({"sides": _result.sides})

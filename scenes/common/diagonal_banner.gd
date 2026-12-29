@@ -10,6 +10,7 @@ const LAYER := 28
 const DURATION := 1.2
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
+const State := preload("res://common/access_state.gd")
 const COLOR_PANEL := T.NIGHT_900
 const COLOR_ACCENT := T.STAR_GOLD
 
@@ -30,6 +31,15 @@ func show_text(title: String, subtitle: String = "") -> void:
 		push_error("Banner chamado fora da árvore")
 		return
 	_build_ui(title, subtitle)
+	## Reduzir efeitos: a faixa aparece e some no lugar, sem atravessar a tela.
+	if State.reduce_effects:
+		_band.modulate.a = 0.0
+		var fade := create_tween()
+		fade.tween_property(_band, "modulate:a", 1.0, DURATION * 0.25)
+		fade.tween_interval(DURATION * 0.5)
+		fade.tween_property(_band, "modulate:a", 0.0, DURATION * 0.25)
+		fade.finished.connect(_on_tween_finished)
+		return
 	var width := get_viewport().get_visible_rect().size.x
 	_band.position.x = -width
 	## Entra deslizando, fica e sai: 0.3 + 0.6 + 0.3 = DURATION.

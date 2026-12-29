@@ -8,6 +8,7 @@ const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const HudLayout := preload("res://scenes/combat/hud/hud_layout.gd")
 const ArtLibrary := preload("res://common/art_library.gd")
+const AccessState := preload("res://common/access_state.gd")
 
 const SLOT := 20.0
 const CURRENT_SLOT := 24.0
@@ -127,9 +128,9 @@ func _draw_slot(index: int) -> void:
 	var unit := _units[index]
 	var rect := Rect2(Vector2.ZERO, slot.size).grow(-1.0)
 	var shape := frame_shape(index)
-	var color := T.ENERGY if unit.team == _local_side else T.HEALTH_LOW
+	var color := AccessState.color(&"frame_mine" if unit.team == _local_side else &"frame_other")
 	if unit.is_helper:
-		color = T.VIGOR
+		color = AccessState.color(&"frame_ally")
 	var width := 1.0
 	if unit == _current:
 		color = T.STAR_GOLD

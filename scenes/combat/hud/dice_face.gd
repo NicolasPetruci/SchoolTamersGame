@@ -5,6 +5,7 @@ extends Control
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const Timing := preload("res://scenes/combat/hud/hud_timing.gd")
+const State := preload("res://common/access_state.gd")
 
 const SHEET_PATH := "res://assets/art/ui/dado_d20.png"
 const SIZE := 32
@@ -77,17 +78,17 @@ func settle() -> void:
 
 ## 1 natural: o dado cai torto.
 func is_tilted() -> bool:
-	return CombatRules.is_fumble(_natural) and tint == T.CRIT_FAIL
+	return CombatRules.is_fumble(_natural) and tint == State.color(&"fumble")
 
 
 ## 20 natural: estrelas nos cantos.
 func has_stars() -> bool:
-	return CombatRules.is_critical(_natural) and tint == T.CRIT_SUCCESS
+	return CombatRules.is_critical(_natural) and tint == State.color(&"crit")
 
 
 func _draw() -> void:
 	if not _settled or not has_stars():
 		return
 	for corner: Vector2 in [Vector2(2, 2), Vector2(SIZE - 3, 2), Vector2(2, SIZE - 3), Vector2(SIZE - 3, SIZE - 3)]:
-		draw_rect(Rect2(corner + Vector2(-2, 0), Vector2(5, 1)), T.CRIT_SUCCESS)
-		draw_rect(Rect2(corner + Vector2(0, -2), Vector2(1, 5)), T.CRIT_SUCCESS)
+		draw_rect(Rect2(corner + Vector2(-2, 0), Vector2(5, 1)), tint)
+		draw_rect(Rect2(corner + Vector2(0, -2), Vector2(1, 5)), tint)

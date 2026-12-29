@@ -46,6 +46,11 @@ func _init() -> void:
 		slider.focus_exited.connect(_mark.bind(sliders.size(), false))
 		add_child(slider)
 		sliders.append(slider)
+		var hint := Label.new()
+		hint.theme_type_variation = UiTheme.LABEL_MUTED
+		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hint.text = tr("OPTIONS.AUDIO.%s_HINT" % String(key).to_upper())
+		add_child(hint)
 	refresh()
 
 

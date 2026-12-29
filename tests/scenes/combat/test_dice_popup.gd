@@ -109,3 +109,27 @@ func test_release_waits_for_the_last_roll() -> void:
 	assert_bool(popup.is_queued_for_deletion()).is_false()
 	await get_tree().create_timer(0.1 + DicePopup.FADE_SECONDS + 0.2).timeout
 	assert_bool(is_instance_valid(popup)).is_false()
+
+
+## Story 9.9: quem age e o alvo ficam fora do popup; com o miolo apertado ele
+## muda de forma.
+func test_the_popup_goes_where_it_does_not_cover_the_actor_or_the_target() -> void:
+	var screen: SubViewport = auto_free(SubViewport.new())
+	screen.size = Vector2i(640, 360)
+	add_child(screen)
+	var popup: DicePopup = auto_free(DicePopup.new())
+	screen.add_child(popup)
+	var focus: Array[Rect2] = [Rect2(310, 90, 36, 40), Rect2(420, 180, 36, 40)]
+	var sides: Array[Rect2] = [Rect2(16, 16, 180, 328), Rect2(444, 16, 180, 328)]
+	popup.avoid = func(_r: Dictionary) -> Dictionary: return {"focus": focus, "hud": sides}
+	popup.show_roll(_roll(14, &"hit", {"value": 12}))
+	for i in 4:
+		await get_tree().process_frame
+	for zone in focus + sides:
+		assert_bool(popup.popup_rect().intersects(zone)).override_failure_message(
+				"%s cobre %s" % [popup.popup_rect(), zone]).is_false()
+	## O alvo passa para baixo do popup (a câmera andou): ele sai de cima.
+	focus[1] = Rect2(popup.popup_rect().get_center() - Vector2(18, 20), Vector2(36, 40))
+	for i in 4:
+		await get_tree().process_frame
+	assert_bool(popup.popup_rect().intersects(focus[1])).is_false()

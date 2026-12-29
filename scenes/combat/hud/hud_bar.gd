@@ -7,6 +7,7 @@ extends HBoxContainer
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const Timing := preload("res://scenes/combat/hud/hud_timing.gd")
+const State := preload("res://common/access_state.gd")
 
 const LABEL_WIDTH := 58.0
 const NUMBER_WIDTH := 50.0
@@ -145,7 +146,8 @@ func _set_low(low: bool) -> void:
 func _process(delta: float) -> void:
 	_pulse = fmod(_pulse + delta, Timing.LOW_PULSE_SECONDS)
 	var wave := 0.5 + 0.5 * cos(TAU * _pulse / Timing.LOW_PULSE_SECONDS)
-	var alpha := lerpf(Timing.LOW_PULSE_MIN, 1.0, wave)
+	## Reduzir efeitos: a Vida baixa continua marcada (listras e "!"), sem piscar.
+	var alpha := 1.0 if State.reduce_effects else lerpf(Timing.LOW_PULSE_MIN, 1.0, wave)
 	_track.modulate.a = alpha
 	_icon.modulate.a = alpha
 

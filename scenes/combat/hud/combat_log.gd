@@ -112,7 +112,7 @@ func scroll_area() -> ScrollContainer:
 
 
 func _apply() -> void:
-	_scroll.custom_minimum_size = Vector2(0, open_height if _open else HudLayout.LOG_COLLAPSED_HEIGHT)
+	_scroll.custom_minimum_size = Vector2(0, open_height if _open else HudLayout.log_collapsed_height())
 	_scroll.focus_mode = Control.FOCUS_ALL if _open else Control.FOCUS_NONE
 	## Recolhido, o clique passa para a grade.
 	_scroll.mouse_filter = Control.MOUSE_FILTER_STOP if _open else Control.MOUSE_FILTER_IGNORE

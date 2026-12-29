@@ -32,6 +32,9 @@ const COLOR_TODAY := T.STAR_GOLD
 const COLOR_LESSON := T.PAPER_LESSON
 
 const MAX_FONT_SIZE := T.FONT_BODY
+const SCROLL_ROOM := 10.0
+const StickScroll := preload("res://scenes/ui/stick_scroll.gd")
+const AccessState := preload("res://common/access_state.gd")
 const TODAY_BORDER := 2
 ## Marcas no texto: o período atual, o evento da semana e o beat que já disparou. O
 ## estado da aula (✓, ✗) e o "!" da obrigatória vêm do ui.csv.
@@ -48,6 +51,9 @@ var _left_rect := Rect2()
 var _right_rect := Rect2()
 var _left: Control
 var _right: Control
+## Cada página rola quando o conteúdo (com o texto maior) passa da altura.
+var _left_scroll: ScrollContainer
+var _right_scroll: ScrollContainer
 var _header: Label
 var _day_headers: Array[Label] = []
 var _period_headers: Array[Label] = []
@@ -75,6 +81,8 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_left = _make_holder("Left")
 	_right = _make_holder("Right")
+	_left_scroll = _left.get_parent()
+	_right_scroll = _right.get_parent()
 	_header = _make_label(&"")
 	_header.name = "Header"
 	_left.add_child(_header)
@@ -136,6 +144,23 @@ func _init() -> void:
 		_left.add_child(label)
 
 
+## A página não tem o que focar: Page Up e Page Down rolam o que passou da
+## altura (o mouse e o direcional direito já rolam).
+func _unhandled_input(event: InputEvent) -> void:
+	if not is_visible_in_tree():
+		return
+	var step := 0
+	if event.is_action_pressed(&"ui_page_down", true):
+		step = 1
+	elif event.is_action_pressed(&"ui_page_up", true):
+		step = -1
+	if step == 0:
+		return
+	for scroll in [_left_scroll, _right_scroll]:
+		scroll.scroll_vertical += step * int(scroll.size.y / 2.0)
+	get_viewport().set_input_as_handled()
+
+
 # --- API pública ---
 
 ## Relê o jogador e refaz tudo. `data` nulo mostra uma semana vazia.
@@ -166,7 +191,7 @@ func cell_rect(weekday: int, period: int) -> Rect2:
 	if not _valid_cell(weekday, period):
 		return Rect2()
 	var panel: Panel = _cell_panels[weekday][period]
-	return Rect2(_left.position + panel.position, panel.size)
+	return Rect2(_left_scroll.position + panel.position, panel.size)
 
 
 ## A cor de fundo da célula: `#f7d98a` com aula, transparente sem.
@@ -178,7 +203,7 @@ func cell_fill_color(weekday: int, period: int) -> Color:
 
 ## O contorno de hoje (a coluna do dia, com o cabeçalho), em coordenadas do pai.
 func today_outline_rect() -> Rect2:
-	return Rect2(_left.position + _today_outline.position, _today_outline.size)
+	return Rect2(_left_scroll.position + _today_outline.position, _today_outline.size)
 
 
 func today_outline_color() -> Color:
@@ -251,11 +276,26 @@ static func _full_name(lesson_id: StringName) -> String:
 
 
 func _make_holder(holder_name: String) -> Control:
+	var scroll := ScrollContainer.new()
+	scroll.name = holder_name + "Scroll"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(scroll)
+	StickScroll.attach(scroll)
 	var holder := Control.new()
 	holder.name = holder_name
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(holder)
+	scroll.add_child(holder)
 	return holder
+
+
+## Só o que passa da altura rola (e pega a roda do mouse); o resto deixa o
+## mouse passar, como o Caderno todo. A barra usa o respiro da página.
+func _fit_scroll(scroll: ScrollContainer, holder: Control, rect: Rect2, content_height: float) -> void:
+	var overflow := content_height > rect.size.y
+	scroll.position = rect.position
+	scroll.size = Vector2(rect.size.x + (SCROLL_ROOM if overflow else 0.0), rect.size.y)
+	scroll.mouse_filter = Control.MOUSE_FILTER_PASS if overflow else Control.MOUSE_FILTER_IGNORE
+	holder.custom_minimum_size = Vector2(rect.size.x, content_height if overflow else 0.0)
 
 
 func _make_label(variation: StringName) -> Label:
@@ -513,10 +553,20 @@ func _build_right_rows(calendar: CalendarState, first_day: int, week: int, beats
 
 ## Mede fontes e alturas pelos retângulos e posiciona tudo.
 func _place() -> void:
-	_left.position = _left_rect.position
-	_left.size = _left_rect.size
-	_right.position = _right_rect.position
-	_right.size = _right_rect.size
+	## Com o texto grande a grade fica com a letra alta e estreita: sete colunas
+	## não têm como alargar.
+	var narrow: Font = AccessState.narrow_font if AccessState.text_size == AccessState.TextSize.LARGE else null
+	var grid_labels: Array[Label] = []
+	grid_labels.append_array(_day_headers)
+	grid_labels.append_array(_period_headers)
+	for weekday in CalendarRules.DAYS_PER_WEEK:
+		for period in CalendarRules.PERIOD_COUNT:
+			grid_labels.append(_cell_label(weekday, period))
+	for label in grid_labels:
+		if narrow != null:
+			label.add_theme_font_override("font", narrow)
+		else:
+			label.remove_theme_font_override("font")
 	var w := _left_rect.size.x
 	var h := _left_rect.size.y
 	var font := _header.get_theme_default_font()
@@ -539,7 +589,7 @@ func _place() -> void:
 	var lh := ceilf(font.get_height(fs))
 	var row_header_w := 0.0
 	for label in _period_headers:
-		row_header_w = maxf(row_header_w, font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, cfs).x)
+		row_header_w = maxf(row_header_w, label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, cfs).x)
 	row_header_w = ceilf(row_header_w) + 2.0
 	var col_w := floorf((w - row_header_w) / CalendarRules.DAYS_PER_WEEK)
 	var gap := 4.0
@@ -548,7 +598,8 @@ func _place() -> void:
 	for label in summary:
 		summary_heights.append(_wrapped_height(font, label.text, w, fs))
 		summary_total += summary_heights.back()
-	var fixed := (lh + 2.0) + (lh + 2.0) + summary_total + 3.0 * gap
+	var header_h := _wrapped_height(font, _header.text, w, fs) + 1.0
+	var fixed := header_h + (lh + 2.0) + summary_total + 3.0 * gap
 	var cell_h := 2.0 * lh + 2.0
 	## Em retângulo muito baixo a célula vira uma linha só (as marcas vão para o
 	## fim da primeira linha).
@@ -567,10 +618,8 @@ func _place() -> void:
 	## Sobra de altura vira altura de célula, até 1,6 vezes a mínima.
 	cell_h = clampf(floorf((h - fixed) / 3.0), cell_h, floorf(cell_h * 1.6))
 
-	_header.add_theme_font_size_override("font_size", fs)
-	_header.position = Vector2.ZERO
-	_header.size = Vector2(w, lh_final + 2.0)
-	var grid_y := lh_final + 2.0 + gap
+	_place_wrapped(_header, fs, Vector2.ZERO, Vector2(w, header_h))
+	var grid_y := header_h + gap
 	for weekday in CalendarRules.DAYS_PER_WEEK:
 		var label := _day_headers[weekday]
 		label.add_theme_font_size_override("font_size", cfs)
@@ -597,16 +646,14 @@ func _place() -> void:
 		_place_wrapped(summary[i], fs, Vector2(0.0, line_y), Vector2(w, summary_heights[i]))
 		line_y += summary_heights[i]
 	var left_bottom := summary_y + summary_total
-	_left_content = Rect2(_left_rect.position, Vector2(w, left_bottom))
+	_left_content = Rect2(_left_rect.position, Vector2(w, minf(left_bottom, h)))
+	_fit_scroll(_left_scroll, _left, _left_rect, left_bottom)
 
 	var list_w := _right_rect.size.x
 	var row_y := 0.0
-	var fitting := true
 	for label in _list_rows:
 		var row_h := _wrapped_height(font, label.text, list_w, fs)
-		fitting = fitting and row_y + row_h <= _right_rect.size.y
-		label.visible = fitting
 		_place_wrapped(label, fs, Vector2(0.0, row_y), Vector2(list_w, row_h))
-		if fitting:
-			row_y += row_h
-	_right_content = Rect2(_right_rect.position, Vector2(list_w, row_y))
+		row_y += row_h
+	_right_content = Rect2(_right_rect.position, Vector2(list_w, minf(row_y, _right_rect.size.y)))
+	_fit_scroll(_right_scroll, _right, _right_rect, row_y)
