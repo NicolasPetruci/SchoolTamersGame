@@ -1,0 +1,49 @@
+[gd_resource type="Resource" script_class="CutsceneData" format=3]
+
+[ext_resource type="Script" path="res://resources/story/cutscene_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"recado_tobias"
+ground = "escola_gramado"
+patches = Array[Dictionary]([{
+"tile": "escola_pedra",
+"from": Vector2i(3, 3),
+"to": Vector2i(7, 8)
+}])
+props = Array[Dictionary]([{
+"prop": "escola_dormitorio",
+"cell": Vector2i(6, 4)
+}])
+sky = true
+period = 0
+camera_cell = Vector2i(5, 5)
+music = &"manha"
+cast = Array[StringName]([&"aluno", &"tobias_brisamar"])
+steps = Array[Dictionary]([{
+"do": "enter",
+"who": &"aluno",
+"cell": Vector2i(3, 7),
+"face": "right"
+}, {
+"do": "sound",
+"event": &"periodo"
+}, {
+"do": "move",
+"who": &"aluno",
+"cell": Vector2i(4, 6),
+"seconds": 1.0
+}, {
+"do": "say",
+"text": "CUTSCENE.RECADO.N1"
+}, {
+"do": "say",
+"who": &"tobias_brisamar",
+"text": "CUTSCENE.RECADO.X1"
+}, {
+"do": "say",
+"text": "CUTSCENE.RECADO.N2"
+}, {
+"do": "wait",
+"seconds": 0.5
+}])
