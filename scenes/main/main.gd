@@ -136,7 +136,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	## A bolsa antiga só alterna onde o Caderno não existe.
 	if event.is_action_pressed("toggle_bag") and notebook_ui == null and _can_toggle_bag():
 		bag_ui.toggle()
-	if event.is_action_pressed("debug_combat") \
+	## A luta de teste (tecla C) não existe na build de venda (Story 10.10).
+	if BuildFlags.debug_tools and event.is_action_pressed("debug_combat") \
 			and not (notebook_ui != null and notebook_ui.is_open()):
 		_start_debug_combat()
 	## Os comandos de debug do dia, do período e do ovo (N, P, G, H) ficam só no

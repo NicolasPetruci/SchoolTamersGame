@@ -1,0 +1,13 @@
+// O que entra no depósito do Windows: a pasta game inteira.
+"DepotBuild"
+{
+	"DepotID" "__DEPOTID__"
+	"FileMapping"
+	{
+		"LocalPath" "*"
+		"DepotPath" "."
+		"Recursive" "1"
+	}
+	"FileExclusion" "steam_appid.txt"
+	"FileExclusion" "*.pdb"
+}

@@ -63,7 +63,7 @@ func has_steam_connection() -> bool:
 
 ## `port` só muda nos testes e na fumaça de dois processos.
 func host_game(port: int = PORT) -> bool:
-	if not OS.is_debug_build():
+	if not BuildFlags.debug_tools:
 		return false
 	disconnect_game()
 	var peer := ENetMultiplayerPeer.new()
@@ -76,7 +76,7 @@ func host_game(port: int = PORT) -> bool:
 	return true
 
 func join_game(ip: String, port: int = PORT) -> bool:
-	if not OS.is_debug_build():
+	if not BuildFlags.debug_tools:
 		return false
 	disconnect_game()
 	var peer := ENetMultiplayerPeer.new()

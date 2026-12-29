@@ -20,7 +20,7 @@ enum Mode { NO_STEAM, IDLE, SEARCHING, WAITING }
 ## Trocar de cena. Vazio = pela árvore; os testes injetam o seu.
 var scene_runner := Callable()
 ## O teste local (127.0.0.1) só existe em build de debug.
-var local_tools := OS.is_debug_build()
+var local_tools := BuildFlags.debug_tools
 
 var matchmaker: Matchmaker
 ## O aviso da punição (Story 8.7); null se não houve.

@@ -16,6 +16,10 @@ inteiras. Servem de rede de segurança para refatorações do combate (Epic 1).
 inicia (AppID 480), cria uma sala, acha-a na lista e sai; com o Steam fechado,
 diz o motivo e termina com código 0.
 
+`smoke_build.gd` (Story 10.10) confere o pacote exportado por fora, com
+`--main-pack`, sem pôr argumento de teste no jogo. Quem a roda é o
+`tools/build/build.ps1`.
+
 Rodar todas, na raiz do projeto:
 
 ```powershell
