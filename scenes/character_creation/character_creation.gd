@@ -29,6 +29,13 @@ const COLOR_BG := T.NIGHT_900
 const COLOR_TEXT := T.TEXT_LIGHT
 const COLOR_FOCUS := T.STAR_GOLD
 const NONE := -1
+## Larguras das colunas (px na base): somadas com os espaços, cabem nos 608 úteis
+## de 640×360, sem rolagem horizontal.
+const RACE_LIST_WIDTH := 112.0
+const RACE_INFO_WIDTH := 232.0
+const CLASS_CARD_WIDTH := 300.0
+## Ampliação do desenho do aluno (16×16) nos passos Raça e Confirmação.
+const PORTRAIT_SCALE := 4
 ## Id do item "nenhum" no seletor de atributo. Não pode ser −1: o
 ## OptionButton troca o id −1 pelo índice do item, que colide com Combate (0).
 const PICKER_NONE_ID := 100
@@ -328,26 +335,36 @@ func _build_ui() -> void:
 	var column := VBoxContainer.new()
 	margin.add_child(column)
 
-	_counter = _label("")
-	column.add_child(_counter)
+	## Título e contador na mesma linha: a altura fica para o passo.
+	var header := HBoxContainer.new()
+	column.add_child(header)
 	_title = _label("", UiTheme.LABEL_TITLE)
-	column.add_child(_title)
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(_title)
+	_counter = _label("", UiTheme.LABEL_HINT)
+	_counter.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	header.add_child(_counter)
 
+	## A rolagem vertical é só a rede de segurança; horizontal, nunca.
 	_scroll = ScrollContainer.new()
 	_scroll.follow_focus = true
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(_scroll)
 	_body = VBoxContainer.new()
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_body)
 
-	_error = _label("")
-	column.add_child(_error)
-
+	## O motivo de não avançar fica entre os dois botões, sem gastar outra linha.
 	var nav := HBoxContainer.new()
 	column.add_child(nav)
 	_back = _button("", go_back, "nav_back")
 	nav.add_child(_back)
+	_error = _label("")
+	_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_error.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_error.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nav.add_child(_error)
 	_next = _button("", _on_next_pressed, "nav_next")
 	nav.add_child(_next)
 
@@ -433,9 +450,15 @@ func _render_name() -> Control:
 	return edit
 
 
+## Três colunas à vista ao mesmo tempo: as raças, o que a raça muda (com os
+## seletores) e a prévia (desenho do aluno e atributos).
 func _render_race() -> Control:
-	var list := HBoxContainer.new()
-	_body.add_child(list)
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", T.SPACE_3)
+	_body.add_child(columns)
+
+	var list := VBoxContainer.new()
+	columns.add_child(list)
 	var default_focus: Control
 	for id in ContentDB.race_ids():
 		var race: RaceData = ContentDB.race(id)
@@ -443,78 +466,111 @@ func _render_race() -> Control:
 		var btn := _button(tr(race.name_key), func() -> void:
 			select_race(id)
 			_rerender_from(key), key)
+		btn.custom_minimum_size.x = RACE_LIST_WIDTH
 		btn.toggle_mode = true
 		btn.button_pressed = id == race_id
 		list.add_child(btn)
 		if default_focus == null or id == race_id:
 			default_focus = btn
 
+	var info := VBoxContainer.new()
+	info.custom_minimum_size.x = RACE_INFO_WIDTH
+	columns.add_child(info)
 	var race: RaceData = ContentDB.race(race_id) if race_id != &"" else null
 	if race != null:
-		_body.add_child(_label("%s: %s" % [tr("CREATION.RACE_PLUS"), _fixed_text(race.fixed_bonuses, "+")]))
+		if not race.fixed_bonuses.is_empty():
+			info.add_child(_wrapped("%s: %s" % [tr("CREATION.RACE_PLUS"), _fixed_text(race.fixed_bonuses, "+")]))
 		if not race.fixed_penalties.is_empty():
-			_body.add_child(_label("%s: %s" % [tr("CREATION.RACE_MINUS"), _fixed_text(race.fixed_penalties, "−")]))
+			info.add_child(_wrapped("%s: %s" % [tr("CREATION.RACE_MINUS"), _fixed_text(race.fixed_penalties, "−")]))
 		if race.choice_plus_count > 0:
-			_body.add_child(_label(tr("CREATION.CHOOSE_PLUS").format({"n": race.choice_plus_count})))
+			info.add_child(_wrapped(tr("CREATION.CHOOSE_PLUS").format({"n": race.choice_plus_count})))
 			for slot in plus_choices.size():
 				var key := "plus_%d" % slot
-				_body.add_child(_attribute_picker(plus_choices[slot], key, func(attr: int) -> void:
+				## Os +1 são diferentes entre si: o dos outros seletores sai da lista.
+				var taken := plus_choices.duplicate()
+				taken.remove_at(slot)
+				info.add_child(_attribute_picker(plus_choices[slot], key, func(attr: int) -> void:
 					set_plus_choice(slot, attr)
-					_rerender_from(key)))
+					_rerender_from(key), taken))
 		if race.choice_minus_count > 0:
-			_body.add_child(_label(tr("CREATION.CHOOSE_MINUS").format({"n": race.choice_minus_count})))
+			info.add_child(_wrapped(tr("CREATION.CHOOSE_MINUS").format({"n": race.choice_minus_count})))
 			for slot in minus_choices.size():
 				var key := "minus_%d" % slot
-				_body.add_child(_attribute_picker(minus_choices[slot], key, func(attr: int) -> void:
+				info.add_child(_attribute_picker(minus_choices[slot], key, func(attr: int) -> void:
 					set_minus_choice(slot, attr)
 					_rerender_from(key)))
 
-	_body.add_child(_label(tr("CREATION.PREVIEW")))
-	_body.add_child(_attribute_grid())
+	var side := VBoxContainer.new()
+	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	columns.add_child(side)
+	if race != null:
+		_add_portrait(side, Control.SIZE_SHRINK_CENTER)
+	side.add_child(_label(tr("CREATION.PREVIEW")))
+	side.add_child(_attribute_grid(2))
 	return default_focus
 
 
+## O aluno como vai aparecer no jogo (9.2). Antes de escolher a classe, veste a
+## roupa da primeira: o que o passo mostra é a raça.
+func _add_portrait(parent: Control, align: Control.SizeFlags) -> void:
+	var sample := StudentData.new()
+	sample.race_id = race_id
+	sample.student_class_id = class_id if class_id != &"" else ContentDB.student_class_ids()[0]
+	sample.appearance_index = appearance_index
+	var portrait := ArtLibrary.portrait(ArtLibrary.student_icon(sample, PORTRAIT_SCALE))
+	if portrait != null:
+		portrait.size_flags_horizontal = align
+		parent.add_child(portrait)
+
+
+## As 4 classes em 2×2, cada uma com a skill à vista.
 func _render_class() -> Control:
 	var default_focus: Control
+	var grid := GridContainer.new()
+	grid.columns = 2
+	_body.add_child(grid)
 	for id in ContentDB.student_class_ids():
 		var data: StudentClassData = ContentDB.student_class(id)
 		var key := "class_%s" % id
+		var card := VBoxContainer.new()
+		card.custom_minimum_size.x = CLASS_CARD_WIDTH
+		grid.add_child(card)
 		var btn := _button(tr(data.name_key), func() -> void:
 			select_class(id)
 			_rerender_from(key), key)
 		btn.toggle_mode = true
 		btn.button_pressed = id == class_id
-		_body.add_child(btn)
+		card.add_child(btn)
 		if default_focus == null or id == class_id:
 			default_focus = btn
-		_body.add_child(_label("  %s: %s (%s, %s)" % [tr("CREATION.SKILL_START"), tr(data.skill_name_key), tr(data.skill_kind_key), _cost_text(data)]))
-		var effect := _label("  " + tr(data.skill_effect_key))
-		effect.autowrap_mode = TextServer.AUTOWRAP_WORD
-		_body.add_child(effect)
-		## Só o botão ganha foco: a rolagem também tem de mostrar o que vem abaixo dele.
-		btn.focus_entered.connect(_reveal.bind(btn, effect))
+		card.add_child(_wrapped("%s: %s (%s, %s)" % [tr("CREATION.SKILL_START"), tr(data.skill_name_key), tr(data.skill_kind_key), _cost_text(data)]))
+		var effect := _wrapped(tr(data.skill_effect_key))
+		effect.theme_type_variation = UiTheme.LABEL_MUTED
+		card.add_child(effect)
 	_body.add_child(_label(tr("CREATION.CLASS_FIXED")))
 	return default_focus
 
 
-func _reveal(button: Control, below: Control) -> void:
-	await get_tree().process_frame
-	if is_instance_valid(button) and is_instance_valid(below) and button.has_focus():
-		_scroll.ensure_control_visible(below)
-		_scroll.ensure_control_visible(button)
-
-
+## Os 8 atributos com − e + à esquerda; a rolagem, o saldo e a sugestão ao lado.
 func _render_attributes() -> Control:
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", T.SPACE_5)
+	_body.add_child(columns)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", T.SPACE_3)
+	columns.add_child(grid)
+	var side := VBoxContainer.new()
+	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	columns.add_child(side)
 	var die := BalanceConfig.current().student_attribute_die
-	_body.add_child(_label(tr("CREATION.ROLL_RESULT").format({"n": rolled_points, "die": die})))
-	_body.add_child(_label(tr("CREATION.POINTS_LEFT").format({"n": points_left()})))
+	side.add_child(_wrapped(tr("CREATION.ROLL_RESULT").format({"n": rolled_points, "die": die})))
+	side.add_child(_wrapped(tr("CREATION.POINTS_LEFT").format({"n": points_left()})))
 	var suggestion := _button(tr("CREATION.SUGGESTION"), func() -> void:
 		apply_suggestion()
 		_rerender_from("suggestion"), "suggestion")
-	_body.add_child(suggestion)
-	var grid := GridContainer.new()
-	grid.columns = 4
-	_body.add_child(grid)
+	suggestion.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	side.add_child(suggestion)
 	var base := race_attributes()
 	for attr in CombatAttributes.AttributeType.values():
 		var given: int = distribution.get(attr, 0)
@@ -524,14 +580,14 @@ func _render_attributes() -> Control:
 		var minus := _button(tr("CREATION.POINT_MINUS"), func() -> void:
 			remove_point(attr)
 			_rerender_from(minus_key), minus_key)
-		minus.custom_minimum_size = Vector2(40, 32)
+		minus.custom_minimum_size = Vector2(32, T.BUTTON_MIN_HEIGHT)
 		minus.disabled = given <= 0
 		grid.add_child(minus)
 		var plus_key := "plus_point_%d" % attr
 		var plus := _button(tr("CREATION.POINT_PLUS"), func() -> void:
 			add_point(attr)
 			_rerender_from(plus_key), plus_key)
-		plus.custom_minimum_size = Vector2(40, 32)
+		plus.custom_minimum_size = Vector2(32, T.BUTTON_MIN_HEIGHT)
 		plus.disabled = points_left() <= 0 or base.get_value(attr) + given >= CombatAttributes.MAX_VALUE
 		grid.add_child(plus)
 	return suggestion
@@ -556,26 +612,20 @@ func _render_confirm() -> Control:
 	_body.add_child(_label(tr("CREATION.SUMMARY")))
 	var race: RaceData = ContentDB.race(race_id)
 	var data: StudentClassData = ContentDB.student_class(class_id)
-	## O aluno como vai aparecer no jogo, se a raça e a classe já têm arte (9.2).
-	var sample := StudentData.new()
-	sample.race_id = race_id
-	sample.student_class_id = class_id
-	sample.appearance_index = appearance_index
-	var portrait := ArtLibrary.portrait(ArtLibrary.student_icon(sample, 3))
-	if portrait != null:
-		_body.add_child(portrait)
+	_add_portrait(_body, Control.SIZE_SHRINK_BEGIN)
 	_body.add_child(_label("%s · %s" % [student_name.strip_edges(), tr("CREATION.APPEARANCE_N").format({"n": appearance_index + 1})]))
 	if race != null and data != null and ambition != NONE:
 		_body.add_child(_label("%s · %s · %s" % [tr(race.name_key), tr(data.name_key), tr(AMBITION_KEYS[ambition])]))
 		_body.add_child(_label("%s: %s" % [tr("CREATION.SKILL_START"), tr(data.skill_name_key)]))
 		_body.add_child(_label("%s: %s %d · %s %d · %s %d" % [tr("CREATION.RESOURCES"), tr("RESOURCE.VIDA"), data.base_vida, tr("RESOURCE.VIGOR"), data.base_vigor, tr(data.energy_resource_key), data.base_energy]))
-	_body.add_child(_attribute_grid())
+	_body.add_child(_attribute_grid(4))
 	return _next
 
 
-func _attribute_grid() -> GridContainer:
+func _attribute_grid(columns: int) -> GridContainer:
 	var grid := GridContainer.new()
-	grid.columns = 4
+	grid.columns = columns
+	grid.add_theme_constant_override("h_separation", T.SPACE_3)
 	var values := preview_attributes()
 	for attr in CombatAttributes.AttributeType.values():
 		grid.add_child(_label("%s %+d" % [tr(ATTR_KEYS[attr]), values[attr]]))
@@ -583,13 +633,19 @@ func _attribute_grid() -> GridContainer:
 
 
 ## Seletor de atributo: o item "nenhum" usa PICKER_NONE_ID (ver a constante);
-## os atributos usam o próprio AttributeType como id.
-func _attribute_picker(current: int, key: String, on_pick: Callable) -> OptionButton:
+## os atributos usam o próprio AttributeType como id. Os de `taken` aparecem na
+## lista apagados, com o motivo.
+func _attribute_picker(current: int, key: String, on_pick: Callable, taken: Array = []) -> OptionButton:
 	var picker := OptionButton.new()
 	picker.add_item(tr("CREATION.NONE"), PICKER_NONE_ID)
 	for attr in CombatAttributes.AttributeType.values():
-		picker.add_item(tr(ATTR_KEYS[attr]), attr)
+		var repeated: bool = attr != current and taken.has(attr)
+		picker.add_item(tr("CREATION.PICKER_TAKEN").format({"attr": tr(ATTR_KEYS[attr])}) if repeated else tr(ATTR_KEYS[attr]), attr)
+		picker.set_item_disabled(picker.item_count - 1, repeated)
 	picker.select(picker.get_item_index(PICKER_NONE_ID if current == NONE else current))
+	## Fechado, a largura não muda conforme o item escolhido.
+	picker.fit_to_longest_item = false
+	picker.custom_minimum_size = Vector2(RACE_INFO_WIDTH, T.BUTTON_MIN_HEIGHT)
 	picker.set_meta("focus_key", key)
 	picker.focus_mode = Control.FOCUS_ALL
 	picker.mouse_entered.connect(picker.grab_focus)
@@ -631,10 +687,17 @@ func _label(text: String, variation: StringName = &"") -> Label:
 	return label
 
 
+## Texto de coluna: quebra em vez de alargar a coluna.
+func _wrapped(text: String) -> Label:
+	var label := _label(text)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return label
+
+
 func _button(text: String, callback: Callable, key: String = "") -> Button:
 	var btn := Button.new()
 	btn.text = text
-	btn.custom_minimum_size = Vector2(120, 32)
+	btn.custom_minimum_size = Vector2(120, T.BUTTON_MIN_HEIGHT)
 	btn.focus_mode = Control.FOCUS_ALL
 	if key != "":
 		btn.set_meta("focus_key", key)
