@@ -181,6 +181,9 @@ const SYNERGY_MAX := 3
 ## Adornos vendidos (itens básicos), todos por `adornment_price`. Lista explícita
 ## porque nem todo adorno futuro vai à venda.
 @export var shop_adornments: Array[StringName] = [&"amuleto_draconico", &"entalhe_de_bestas", &"ninho_de_palha_de_golens", &"pena_espiritual"]
+## Venda (Story 9.11): fração do MENOR preço de compra do item que a loja paga,
+## arredondada para baixo. Até 1, para comprar e vender nunca dar lucro.
+@export_range(0.0, 1.0) var sell_price_factor: float = 0.5
 
 @export_group("Sinergia")
 ## Bônus de acerto da criatura do jogador pela classe do aluno (FR22; GDD M2,

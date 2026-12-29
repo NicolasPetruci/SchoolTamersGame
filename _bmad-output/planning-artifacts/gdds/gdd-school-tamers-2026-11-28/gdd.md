@@ -302,7 +302,7 @@ O jogo cobre **um ano letivo**. São **4 mapas**: a própria ilha-escola, que é
 **Comércio**
 - **Loja da escola:** comida (cura de Vida), líquidos (Vigor) e poções (foco em Energia; também há poções de Vigor e de Vida). Vende também mapas da cidade atual e itens básicos.
 - **Comércio local de cada região:** preços, itens, armaduras, armas e ovos próprios da região.
-- [NOTE FOR DESIGNER: o jogador pode vender itens?]
+- **Venda (decisão de 2026-12-28):** o jogador pode vender itens nas lojas por metade do preço de compra. Itens-chave e equipados não se vendem.
 
 **Equipamento**
 
@@ -575,7 +575,7 @@ São três trilhas de progressão. Cada uma alimenta o loop por uma porta difere
   - Entrada: 1d20 por Provação vencida com maestria.
   - Saída: 10 por criatura resgatada, 15 por skill.
 - **Recursos de combate:** Vida, Vigor e Energia, do aluno e das criaturas. Só se recuperam por completo na escola. No campo, só com itens.
-- [NOTE FOR DESIGNER: valor da mesada, faixa de preços e se o jogador pode vender itens.]
+- [NOTE FOR DESIGNER: valor da mesada e faixa de preços.]
 
 ---
 
