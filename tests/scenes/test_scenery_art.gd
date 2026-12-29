@@ -36,7 +36,7 @@ func test_every_scenery_name_has_its_png() -> void:
 	props.append_array(RegionHouse.ARTS)
 	props.append_array([SchoolPlace.DEFAULT_ART, &"litoral_arvore", &"litoral_pedra", &"litoral_ninho_cheio",
 			&"litoral_ninho_vazio", &"vila_barraca", &"vila_barreira", &"comum_embrulho",
-			&"arena_pedra", &"arena_arvore_caida", &"arena_tronco"])
+			&"arena_pedra", &"arena_arvore_caida", &"arena_tronco", SchoolPlace.GLINT_ART])
 	for name: StringName in props:
 		assert_object(ArtLibrary.prop(name)).override_failure_message("falta o objeto %s" % name).is_not_null()
 	for theme: Array in ArenaScenery.THEMES.values():

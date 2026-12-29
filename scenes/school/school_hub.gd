@@ -14,6 +14,8 @@ extends Node2D
 ## Story 4.5: as aulas, a luta de treino e o evento da semana rodam no LessonFlow
 ## (filho do hub); enquanto ele está ocupado nada mais abre. O dormitório passa o
 ## tempo: Descansar gasta 1 período e Dormir vai para a manhã seguinte.
+## Story 10.6: os lugares que têm um documento de lore brilham; interagir o oferece
+## sem tirar o que o lugar já fazia (a regra é do LoreDocuments).
 ## Story 6.1: os NPCs do mapa (NpcData) ficam no hub e conversam; com a caixa
 ## aberta a fila, os lugares e o Caderno esperam, como em qualquer diálogo.
 
@@ -48,6 +50,9 @@ const TrialServiceScript := preload("res://systems/trials/trial_service.gd")
 const TrialScript := preload("res://resources/trial/trial_data.gd")
 const SchoolLayout := preload("res://resources/school/school_layout.gd")
 const MapLightScript := preload("res://scenes/common/map_light.gd")
+const LoreDocuments := preload("res://systems/lore/lore_documents.gd")
+const DocumentUiScript := preload("res://scenes/lore/document_ui.gd")
+const DocumentScript := preload("res://resources/document/lore_document_data.gd")
 
 ## Grade e células dos lugares (SchoolLayout, que o validador também lê).
 const GRID_SIZE := SchoolLayout.GRID_SIZE
@@ -95,6 +100,10 @@ var _pending_arrival_level_up := false
 var _creature_choice: CreatureChoiceUiScript = null
 ## Carta dos pais aberta (Story 4.10, camada 12).
 var _letter_ui: LetterUiScript = null
+## Os lugares no mapa: id -> nó (o brilho dos documentos).
+var _places: Dictionary = {}
+## Documento aberto na tela (Story 10.6, camada 13).
+var _document_ui: DocumentUiScript = null
 ## Os NPCs do mapa: conversas e missões de grau (Stories 6.1 e 6.3).
 var _talk_flow: NpcTalkFlowScript
 ## Aviso antes de faltar que espera a vez na fila (texto vazio = nenhum) e o que fazer
@@ -150,6 +159,7 @@ func _ready() -> void:
 	_lit_ambient.sync()
 	GameState.travel_arrival = TravelArrivalScript.NONE
 	LessonService.ensure_schedule(GameState.player)
+	_refresh_document_glints()
 	bag_ui = BAG_UI_SCENE.instantiate()
 	add_child(bag_ui)
 	notebook_ui = NotebookUiScript.new()
@@ -170,11 +180,16 @@ func _ready() -> void:
 func _enter_tree() -> void:
 	if not GameEvents.beat_pending.is_connected(_on_game_events_beat_pending):
 		GameEvents.beat_pending.connect(_on_game_events_beat_pending)
+	## Virou o dia: o lugar que já entregou hoje volta a ter o que mostrar.
+	if not GameEvents.period_changed.is_connected(_on_game_events_period_changed):
+		GameEvents.period_changed.connect(_on_game_events_period_changed)
 
 
 func _exit_tree() -> void:
 	if GameEvents.beat_pending.is_connected(_on_game_events_beat_pending):
 		GameEvents.beat_pending.disconnect(_on_game_events_beat_pending)
+	if GameEvents.period_changed.is_connected(_on_game_events_period_changed):
+		GameEvents.period_changed.disconnect(_on_game_events_period_changed)
 	IsoGrid.bounds_size = IsoGrid.GRID_SIZE
 	## Quem sai do hub (para a região ou para o menu) não está mais na escola.
 	GameState.set_at_school(false)
@@ -260,6 +275,60 @@ func _spawn_places() -> void:
 		place.can_open = _can_open_place
 		place.open_requested.connect(_on_place_open_requested.bind(id))
 		add_child(place)
+		_places[id] = place
+
+
+# --- Documentos de lore (Story 10.6) ---
+
+func place_node(id: StringName) -> Node2D:
+	return _places.get(id)
+
+
+func document_ui() -> DocumentUiScript:
+	return _document_ui
+
+
+func _refresh_document_glints() -> void:
+	for id: StringName in _places:
+		var place: Node2D = _places[id]
+		if place.has_method("set_glint"):
+			place.set_glint(LoreDocuments.pending_at(GameState.player, id) != null)
+
+
+func _on_game_events_period_changed(_day: int, _period: int) -> void:
+	## No fim do quadro: quem avança o dia ainda está mexendo no calendário.
+	_refresh_document_glints.call_deferred()
+
+
+## Pega o documento e já o mostra para ler.
+func _collect_document(id: StringName) -> void:
+	if not LoreDocuments.collect(GameState.player, id):
+		return
+	_refresh_document_glints()
+	_document_ui = DocumentUiScript.new()
+	add_child(_document_ui)
+	_document_ui.closed.connect(_on_document_closed.bind(_document_ui))
+	_document_ui.open_document(ContentDB.lore_document(id))
+
+
+func _on_document_closed(screen: DocumentUiScript) -> void:
+	if _document_ui == screen:
+		_document_ui = null
+	screen.queue_free()
+	_advance_queue.call_deferred()
+
+
+## Lugar ainda fechado com um documento do lado de fora: o aviso de sempre, a
+## frase do achado e a escolha de ler. "Agora não" deixa tudo como está.
+func _offer_document(place_id: StringName, doc: DocumentScript) -> void:
+	var place_name := tr(SchoolPlaceScript.name_key(place_id))
+	var text := "%s\n\n%s" % [tr("SCHOOL.PLACE_CLOSED").format({"place": place_name}), tr(doc.offer_key)]
+	_open_choice(text, [tr(doc.action_key), tr("DOCS.LATER")], _on_document_offer_chosen.bind(doc.id))
+
+
+func _on_document_offer_chosen(index: int, id: StringName) -> void:
+	if index == 0:
+		_collect_document(id)
 
 
 # --- NPCs (Stories 6.1 e 6.3) ---
@@ -285,6 +354,8 @@ func _flow_busy() -> bool:
 
 ## Uma das telas das estações (incubadora, estábulo ou loja) está aberta.
 func _station_ui_open() -> bool:
+	if is_instance_valid(_document_ui) and _document_ui.is_open():
+		return true
 	return (incubator_ui != null and incubator_ui.is_open()) or (stable_ui != null and stable_ui.is_open()) \
 			or (shop_ui != null and shop_ui.is_open())
 
@@ -343,15 +414,23 @@ func _can_open_notebook() -> bool:
 func _on_place_open_requested(id: StringName) -> void:
 	if not _can_open_place():
 		return
+	var doc := LoreDocuments.pending_at(GameState.player, id)
 	match id:
 		&"incubators":
 			incubator_ui.open(GameState.player)
 		&"stable":
 			stable_ui.open(GameState.player)
 		&"shop":
+			if doc == null:
+				shop_ui.set_extra("")
+			else:
+				shop_ui.set_extra(tr(doc.action_key), _collect_document.bind(doc.id))
 			shop_ui.open_for(GameState.player)
 		&"classrooms":
-			_lesson_flow.open_classrooms()
+			if doc == null:
+				_lesson_flow.open_classrooms()
+			else:
+				_lesson_flow.open_classrooms(tr(doc.action_key), _collect_document.bind(doc.id))
 		&"dorm":
 			_open_dorm()
 		&"dock":
@@ -362,7 +441,10 @@ func _on_place_open_requested(id: StringName) -> void:
 				return
 			_open_choice(tr("TRAVEL.LEAVE_PROMPT"), [tr("COMMON.YES"), tr("COMMON.NO")], _on_dock_dialog_chosen)
 		_:
-			_open_closed_notice(id)
+			if doc != null:
+				_offer_document(id, doc)
+			else:
+				_open_closed_notice(id)
 
 
 ## Lugar sem conteúdo ainda: aviso curto na voz do caderno.

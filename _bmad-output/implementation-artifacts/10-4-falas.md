@@ -57,7 +57,7 @@ Notas fora das cenas: `STORY.MISSING_OWN` (Roubado no Dia 24: ovo de {especie}. 
 
 - **Agatha**: A gente faz o quê agora?  `CUTSCENE.ARROMBAMENTO.ESC`
   - Resposta: A gente acha. Eu não vou desistir desse ovo.  `CUTSCENE.ARROMBAMENTO.ESC_POS`
-    - **Agatha**: Então somos duas pernas a mais. Quatro, contando as minhas.  `CUTSCENE.ARROMBAMENTO.R_POS`
+    - **Agatha**: Então são quatro pernas procurando. E as minhas não cansam.  `CUTSCENE.ARROMBAMENTO.R_POS`
   - Resposta: Primeiro, ver quem sabe de alguma coisa.  `CUTSCENE.ARROMBAMENTO.ESC_NEU`
     - **Agatha**: Certo. Perguntar antes de acusar. Minha casa devia tentar um dia.  `CUTSCENE.ARROMBAMENTO.R_NEU`
   - Resposta: Se eu pegar quem fez isso...  `CUTSCENE.ARROMBAMENTO.ESC_NEG`

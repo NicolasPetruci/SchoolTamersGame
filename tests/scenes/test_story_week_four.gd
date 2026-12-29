@@ -7,6 +7,7 @@ const CutscenePlayer := preload("res://scenes/cutscene/cutscene_player.gd")
 const AccessState := preload("res://common/access_state.gd")
 const CalendarPageScript := preload("res://scenes/notebook/calendar_page.gd")
 const IncubatorScene := preload("res://scenes/incubator/incubator_ui.tscn")
+const LoreDocuments := preload("res://systems/lore/lore_documents.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
 
 const EGG := &"litoral_qualquer_1"
@@ -274,6 +275,7 @@ func test_the_break_in_shows_the_note_once_in_the_villain_color_and_delivers_it(
 		if own:
 			_with_second_egg(data)
 		EggTheft.apply(data)
+		GameState.player = data
 		var player := _play(&"arrombamento", _context(data))
 		assert_that(MusicDirector.current_context()).is_equal(&"")
 		var red := 0
@@ -288,17 +290,20 @@ func test_the_break_in_shows_the_note_once_in_the_villain_color_and_delivers_it(
 		assert_str(text).contains("O seu ninho" if own else "a Agatha deixou com você")
 		assert_str(text).not_contains("{")
 		assert_array(player.documents).is_equal([&"bilhete_amassado"])
+		assert_bool(LoreDocuments.is_found(data, &"bilhete_amassado")).is_true()
 
 
 func test_skipping_the_break_in_delivers_the_note_all_the_same() -> void:
 	var data := _data()
 	EggTheft.apply(data)
+	GameState.player = data
 	var player := _play(&"arrombamento", _context(data))
 	var ends: Array = []
 	player.finished.connect(func(skipped: bool) -> void: ends.append(skipped))
 	player.skip()
 	assert_array(ends).is_equal([true])
 	assert_array(player.documents).is_equal([&"bilhete_amassado"])
+	assert_bool(LoreDocuments.is_found(data, &"bilhete_amassado")).is_true()
 
 
 func test_every_clue_plays_for_both_eggs() -> void:

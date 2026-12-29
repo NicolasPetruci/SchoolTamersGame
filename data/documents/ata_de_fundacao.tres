@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="LoreDocumentData" format=3]
+
+[ext_resource type="Script" path="res://resources/document/lore_document_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"ata_de_fundacao"
+number = 7
+style = 3
+source = 0
+place = &"principal"
+title_key = "DOCS.ATA_DE_FUNDACAO.TITLE"
+text_key = "DOCS.ATA_DE_FUNDACAO.TEXT"
+offer_key = "DOCS.ATA_DE_FUNDACAO.OFFER"
+action_key = "DOCS.ATA_DE_FUNDACAO.ACTION"

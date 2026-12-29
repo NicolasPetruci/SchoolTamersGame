@@ -420,3 +420,7 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 ## Deferred from: Story 10.2 (2026-12-29)
 
 - Save antigo com a missão da Agatha já feita e o ovo já chocado fica como `EGG_UNKNOWN`: a 10.4 decide o que mostrar.
+
+## Deferred from: Story 10.6 (2026-12-29)
+
+- Log `Error calling deferred method: 'GDScript::fit'`: `BigText.fit` adiado roda com a tela já liberada. Não falha teste; corrigir na 10.8.

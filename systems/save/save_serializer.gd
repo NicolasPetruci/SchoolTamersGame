@@ -43,6 +43,7 @@ static func player_to_dict(player: PlayerData) -> Dictionary:
 		"hatchery": hatchery_to_dict(player.hatchery),
 		"economy": _economy_to_dict(player.economy),
 		"mail": _mail_to_dict(player.mail),
+		"documents": _documents_to_dict(player.documents),
 		"revealed_areas": _ids_to_strings(player.revealed_areas),
 		"nests_taken": _nests_to_dict(player.nests_taken),
 		"friendship": _friendship_to_dict(player.friendship),
@@ -138,6 +139,9 @@ static func player_from_dict(d: Dictionary) -> PlayerData:
 	## Chave opcional (Story 4.10): save sem ela abre sem cartas (e sem o bilhete,
 	## que é só do jogo novo). Também não sobe a versão do save.
 	player.mail = _mail_from(_dict(d.get("mail")))
+	## Chave opcional (Story 10.6): save sem ela abre sem documentos achados. Também
+	## não sobe a versão do save.
+	player.documents = _documents_from(d.get("documents"), calendar.day)
 	## Chave opcional (Story 5.1): save sem ela abre sem área revelada. Lixo e
 	## repetição saem, como nos beats. Também não sobe a versão do save.
 	player.revealed_areas = _beat_ids(d.get("revealed_areas"))
@@ -216,6 +220,30 @@ static func _nests_from(raw: Variant, today: int) -> Dictionary:
 		if id != &"" and day >= 1 and day <= today:
 			nests[id] = day
 	return nests
+
+
+# --- Documentos de lore ---
+
+static func _documents_to_dict(documents: Dictionary) -> Dictionary:
+	var d := {}
+	for id: StringName in documents:
+		d[String(id)] = int(documents[id])
+	return d
+
+
+## Documento que saiu do conteúdo fica de fora, com aviso. Dia estranho (save
+## editado) vira o Dia 1: o achado não se perde.
+static func _documents_from(raw: Variant, today: int) -> Dictionary:
+	var documents := {}
+	var table := _dict(raw)
+	for key in table:
+		var id := _id(key)
+		if id == &"" or not ContentDB.has_lore_document(id):
+			Log.warn("save", "Documento '%s' não existe: fica de fora" % id)
+			continue
+		var day := _int(table[key], 1)
+		documents[id] = day if day >= 1 and day <= today else 1
+	return documents
 
 
 # --- Amizades ---

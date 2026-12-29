@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="LoreDocumentData" format=3]
+
+[ext_resource type="Script" path="res://resources/document/lore_document_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"cronica_primeira_guerra"
+number = 3
+style = 1
+source = 0
+place = &"library"
+title_key = "DOCS.CRONICA_PRIMEIRA_GUERRA.TITLE"
+text_key = "DOCS.CRONICA_PRIMEIRA_GUERRA.TEXT"
+offer_key = "DOCS.CRONICA_PRIMEIRA_GUERRA.OFFER"
+action_key = "DOCS.CRONICA_PRIMEIRA_GUERRA.ACTION"

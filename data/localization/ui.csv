@@ -1613,6 +1613,79 @@ STORY.NOITE_SADAL_TEXT,"O Prof. Sadal fala de pesquisa, verba e do que se perde.
 SKILL.ATAQUE_RAPIDO.EFFECT_SHORT,Ataca quem errou o golpe.,,
 SKILL.DEFESA_RAPIDA.EFFECT_SHORT,Tenta anular este golpe.,,
 SKILL.ATRAPALHAR.EFFECT_SHORT,O próximo golpe dele perde 1d4 no acerto.,,
+DOCS.CRONICA_PRIMEIRA_GUERRA.TITLE,"Crônica da 1ª Grande Guerra",,
+DOCS.CRONICA_PRIMEIRA_GUERRA.TEXT,"Ouvi, vós que hoje dormis em paz. Houve um século em que os mortais mal ousavam erguer os olhos, pois as criaturas reinavam e os deuses caminhavam entre elas. Então os primeiros domadores tomaram pela mão as criaturas menores e marcharam pela liberdade.
+Mas por trás de cada estandarte havia uma mesma voz. Chamava-se Star, o Primeiro Deicida, demônio que devorava deuses e engordava com a queda deles. Ele acendeu a guerra e dela se alimentou. Milhões de criaturas pereceram; altares ficaram mudos.
+Só quando os inimigos de ontem se deram as costas e se defenderam uns aos outros é que Star foi destruído. Que se escreva, e que se lembre: nenhuma casa venceu sozinha. Quem contar a história diferente, desconfiai do que ganha com isso.",,
+DOCS.CRONICA_PRIMEIRA_GUERRA.OFFER,"No balcão de devolução, do lado de fora da porta, ficou um volume grosso esquecido.",,
+DOCS.CRONICA_PRIMEIRA_GUERRA.ACTION,"Ler a crônica",,
+DOCS.CRONICA_SEGUNDA_GUERRA.TITLE,"Crônica da 2ª Grande Guerra",,
+DOCS.CRONICA_SEGUNDA_GUERRA.TEXT,"Passados setenta anos de trégua, a paz mostrou a sua rachadura. Um culto que ainda rezava por Star entregou a Archas uma herança envenenada: poder sem medida e o mundo inteiro como prêmio. Archas acreditou, e tornou-se o Segundo Deicida.
+Domadores e belicistas de todas as terras se ergueram para detê-lo, enquanto os fiéis tentavam trazer o devorador de volta. O jovem cavaleiro Aurélio Montclair e outros, hoje celebrados, cavalgaram na linha da frente. Archas caiu; Star não voltou.
+Naqueles mesmos meses, as Casas declararam ter encontrado o culto também entre as suas, e fizeram o que chamaram de justiça. Recebi ordem de não me alongar sobre o caso. Obedeço com esta única linha, e deixo ao leitor o espaço em branco que se segue.",,
+DOCS.CRONICA_SEGUNDA_GUERRA.OFFER,"Outro tomo da mesma coleção apareceu no carrinho de livros ao lado da porta.",,
+DOCS.CRONICA_SEGUNDA_GUERRA.ACTION,"Ler a crônica",,
+DOCS.DIARIO_UMILE_1.TITLE,"Diário de Matteo Umile, página 1",,
+DOCS.DIARIO_UMILE_1.TEXT,"Chamam-me herói, e eu só sei que estava com fome. Quando encontrei Zéfiro, ele ocupava o vale inteiro, ferido e furioso, e o vento arrancava os telhados. Os outros levaram correntes. Eu levei pão, porque era o que eu tinha.
+Sentei longe e comi devagar. No segundo dia, sentei mais perto. No quarto, parti o pão ao meio e deixei a parte dele no chão. Não era muito para uma boca daquele tamanho. Mesmo assim ele baixou a cabeça e respirou em cima de mim, e quase voei.
+Não o dominei. Ninguém domina o vento. Ele decidiu ficar, e desde então pergunto se quer antes de montar. Quem vier depois de mim e quiser ensinar a domar, que comece por aí: espere. Divida. Pergunte.",,
+DOCS.DIARIO_UMILE_1.OFFER,"Na ala antiga, uma janela sem tranca deixa ver um caderno caído sob a estante.",,
+DOCS.DIARIO_UMILE_1.ACTION,"Ler a página",,
+DOCS.DIARIO_UMILE_2.TITLE,"Diário de Matteo Umile, página 2",,
+DOCS.DIARIO_UMILE_2.TEXT,"Assinamos esta noite, aqui no alto, porque eu quis que as estrelas servissem de testemunha. Treze casas assinaram. Treze penas, treze selos, e eu, que não tenho casa, segurando a lanterna.
+Os patriarcas brindaram, mas reparei que ninguém quis sentar ao lado da última família. Gente calada, de roupa escura. Perguntei à matriarca o que eles guardavam com tanto zelo. Ela sorriu sem alegria: “Uma coisa que dorme, professor. Reze para que continuem esquecendo dela.”
+Depois pediu que um dia houvesse lugar nesta escola para os filhos dos filhos deles. Prometi. Zéfiro estremeceu sob os meus pés, como faz antes da tempestade. Espero ser um homem de palavra. Espero que a escola seja.",,
+DOCS.DIARIO_UMILE_2.OFFER,"Uma folha dobrada ficou presa sob a soleira do Observatório.",,
+DOCS.DIARIO_UMILE_2.ACTION,"Ler a página",,
+DOCS.ATA_DE_FUNDACAO.TITLE,"Ata de fundação",,
+DOCS.ATA_DE_FUNDACAO.TEXT,"ATA DA SESSÃO DE FUNDAÇÃO da School Tamers, lavrada no primeiro ano de paz.
+Presentes os patronos das Casas Brasarde, Ourival, Duplessi, Marend, Valmont, Alvescura, Belvedere, Corvane, Arqueval, Aster, Ventris, Nereu e {raspado}.
+Item primeiro: cria-se escola para a formação profissional de magos e domadores, com sede sobre o dorso do dragão Zéfiro.
+Item segundo: nomeia-se diretor o senhor Matteo Umile, plebeu, por mérito de guerra, com um voto de protesto da Casa Valmont.
+Item terceiro: cabe à Casa {raspado} manter a guarda antiga que lhe é própria, sem que as demais a questionem.
+Item quarto: as despesas serão rateadas em partes iguais.
+Nada mais havendo, encerrou-se a sessão. Assinam os presentes: treze assinaturas.
+(Carimbo da Direção: “cópia conferida”.)",,
+DOCS.ATA_DE_FUNDACAO.OFFER,"Na vitrine ao lado da porta da Direção, há uma ata amarelada em exposição.",,
+DOCS.ATA_DE_FUNDACAO.ACTION,"Ler a ata",,
+DOCS.MANUAL_DO_DOMADOR.TITLE,"Manual do Domador: A Lei das Criaturas",,
+DOCS.MANUAL_DO_DOMADOR.TEXT,"CAPÍTULO 1: O QUE TODO DOMADOR PRECISA SABER.
+1. A criatura de um domador pertence a ele e é protegida em todo o mundo. Ninguém pode tomá-la, comprá-la à força ou separá-la do dono.
+2. O tráfico de criaturas é extremamente proibido. Isso vale para filhotes, adultos e ovos, inteiros ou em parte.
+3. Desconfie de vendedor sem registro, de ovo “achado” e de preço bom demais. Comprar também é crime.
+4. A formação dura três anos. Ao se formar, o domador pode levar consigo até três criaturas.
+5. Criatura ferida se trata antes de qualquer luta.
+6. Viu gaiola sem placa ou carga que se mexe? Não enfrente sozinho. Anote o lugar e avise um adulto de confiança.
+(A lápis, na margem: “Regra 6, escolha bem o adulto. — T.”)",,
+DOCS.MANUAL_DO_DOMADOR.ACTION,"Folhear o manual",,
+DOCS.ANOTACOES_DE_SADAL.TITLE,"Anotações de pesquisa do Prof. Sadal",,
+DOCS.ANOTACOES_DE_SADAL.TEXT,"Campanha 4, rio da planície. Vazão: zero. Repito porque a banca não vai acreditar: zero.
+Há seis anos contei onze espécies nas margens. Hoje contei cascos secos. A represa rio acima explica metade. A outra metade são ninhos vazios sem casca quebrada. Predador quebra casca. Quem leva o ovo inteiro tem mãos.
+Pedi verba para voltar. Negada: “tema sem impacto”. A revista aceita o artigo se eu tirar o parágrafo sobre quem financia a represa e acrescentar três citações do parecerista. Meu currículo agradece. O rio não lê currículo.
+Nota para mim: dormir. Segunda nota: não publicar os mapas dos ninhos que sobraram. Se alguém os procura, não serei eu a indicar o caminho.
+Café acabou.",,
+DOCS.ANOTACOES_DE_SADAL.ACTION,"Ler as anotações",,
+DOCS.BILHETE_AMASSADO.TITLE,"Bilhete amassado",,
+DOCS.BILHETE_AMASSADO.TEXT,"Depois do toque, não antes. A velha fala com os ovos até tarde; espere a luz dela apagar e conte duzentas respirações.
+Leve só o que couber no saco forrado. Ovo frio não serve, então nada de deixar no chão enquanto mexe na tranca. Os comuns ficam: chamam atenção à toa e não pagam o risco.
+Os do Fim valem o dobro. Se achar um, não marque na lista, leve direto.
+Nada de nomes, nada de perguntar para quem é. Quem paga não gosta de curiosos, e o último que quis saber não voltou a trabalhar.
+Queime isto quando terminar de ler.",,
+DOCS.COUNT,"Documentos: {n} de {total}",,
+DOCS.EMPTY_SLOT,"— — — — —",,
+DOCS.SECTION_LETTERS,"Cartas dos pais",,
+DOCS.SECTION_FOUND,"Documentos",,
+DOCS.ROW_HINT,"Abra para ler no papel.",,
+DOCS.ABOUT,"{kind} · Onde: {place}",,
+DOCS.CLOSE,"Guardar",,
+DOCS.LATER,"Agora não",,
+DOCS.KIND_0,"Carta",,
+DOCS.KIND_1,"Livro",,
+DOCS.KIND_2,"Diário",,
+DOCS.KIND_3,"Ata",,
+DOCS.KIND_4,"Manual",,
+DOCS.KIND_5,"Caderno de pesquisa",,
+DOCS.KIND_6,"Bilhete",,
 CUTSCENE.RECADO.N1,"Uma garrafa apareceu na porta do dormitório. Dentro, areia, uma concha e um bilhete ainda úmido.",,
 CUTSCENE.RECADO.X1,A maré chamou! Hoje é dia de mergulho fundo. Venha à vila e traga quem cuida de você.,,
 CUTSCENE.RECADO.N2,"No rodapé, o desenho de um tubarão. Sorrindo, o que talvez seja o pior.",,
@@ -1665,7 +1738,7 @@ CUTSCENE.ARROMBAMENTO.T3,Valem o dobro... Quem escreve isso conta ovo como quem 
 CUTSCENE.ARROMBAMENTO.G1,"Vim correndo. É verdade? Levaram... ai, não.",,
 CUTSCENE.ARROMBAMENTO.G2,"Era o que eu te dei. {nome}, eu sinto muito. Ele confiava em você, e eu também.",,
 CUTSCENE.ARROMBAMENTO.G3,O meu. Eu deixei com você pra ficar seguro... e você não tem culpa. Ouviu? Nenhuma.,,
-CUTSCENE.ARROMBAMENTO.R_POS,"Então somos duas pernas a mais. Quatro, contando as minhas.",,
+CUTSCENE.ARROMBAMENTO.R_POS,"Então são quatro pernas procurando. E as minhas não cansam.",,
 CUTSCENE.ARROMBAMENTO.R_NEU,Certo. Perguntar antes de acusar. Minha casa devia tentar um dia.,,
 CUTSCENE.ARROMBAMENTO.R_NEG,Eu entendo. Só pega primeiro a pessoa certa.,,
 CUTSCENE.ARROMBAMENTO.ESC,A gente faz o quê agora?,,

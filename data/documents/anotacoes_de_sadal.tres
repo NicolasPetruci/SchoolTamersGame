@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="LoreDocumentData" format=3]
+
+[ext_resource type="Script" path="res://resources/document/lore_document_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"anotacoes_de_sadal"
+number = 9
+style = 5
+source = 0
+place = &"classrooms"
+title_key = "DOCS.ANOTACOES_DE_SADAL.TITLE"
+text_key = "DOCS.ANOTACOES_DE_SADAL.TEXT"
+action_key = "DOCS.ANOTACOES_DE_SADAL.ACTION"

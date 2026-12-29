@@ -5,7 +5,7 @@ extends CanvasLayer
 ## cutscene_fast acelera. Ao terminar, pular ou ser cancelada, devolve foco,
 ## música e controle: não mexe no mapa, na câmera, na luz nem no jogador.
 ##
-## A cena NÃO aplica efeito nenhum no jogo: quem a abre ouve `finished` (ver ou
+## A cena NÃO aplica efeito no jogo (só entrega o papel do passo "document"): quem a abre ouve `finished` (ver ou
 ## pular dão o mesmo) e só então marca o beat ou entrega. `aborted` não marca.
 ## Entra por preload; `start()` é o atalho.
 
@@ -22,6 +22,7 @@ const Box := preload("res://scenes/cutscene/cutscene_box.gd")
 const CutsceneRules := preload("res://resources/story/cutscene_rules.gd")
 const ArtLibrary := preload("res://common/art_library.gd")
 const AccessState := preload("res://common/access_state.gd")
+const LoreDocuments := preload("res://systems/lore/lore_documents.gd")
 const HoldButton := preload("res://scenes/ui/hold_button.gd")
 const InputGlyph := preload("res://scenes/ui/input_glyph.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
@@ -406,12 +407,15 @@ func _apply_end(step: Dictionary) -> void:
 			_deliver_document(StringName(step["id"]))
 
 
-## Entrega um documento (passo "document"; ver ou pular dá no mesmo). Aqui só
-## anota o id: é o único ponto a ligar aos documentos de lore. A entrega tem de
-## aceitar ser chamada de novo (cena interrompida e revista).
+## Entrega um documento (passo "document"; ver ou pular dá no mesmo). É o único
+## efeito que a cena aplica: o papel já aparece em quadro. A entrega aceita ser
+## chamada de novo (cena interrompida e revista) e não duplica.
 func _deliver_document(id: StringName) -> void:
 	documents.append(id)
-	Log.info("story", "Documento '%s' por entregar" % id)
+	if id == LoreDocuments.CRUMPLED_NOTE:
+		LoreDocuments.deliver_crumpled_note(GameState.player)
+	else:
+		Log.warn("story", "Documento '%s' sem entrega pela história" % id)
 
 
 func _on_line_done() -> void:

@@ -132,7 +132,9 @@ func is_busy() -> bool:
 ## As Salas: a lista da semana, com "Assistir" quando há aula agora e, depois da
 ## primeira maestria, a compra de skill com pontos de Provação (no fim, para não
 ## ficar no caminho de quem veio para a aula).
-func open_classrooms() -> void:
+## `extra_label`/`extra_action` é uma escolha a mais, no fim da lista (o documento
+## que está nas salas, Story 10.6).
+func open_classrooms(extra_label: String = "", extra_action: Callable = Callable()) -> void:
 	if _busy or GameState.player == null:
 		return
 	var calendar := GameState.player.calendar
@@ -144,8 +146,16 @@ func open_classrooms() -> void:
 	if GameState.player.student != null and TrialPoints.has_record(GameState.player):
 		points_index = options.size()
 		options.append(tr("TRIAL.BUTTON.POINTS").format({"n": TrialPoints.balance(GameState.player)}))
+	var extra_index := -2
+	if extra_label != "":
+		extra_index = options.size()
+		options.append(extra_label)
 	OverworldUiScript.open_choice(self, classrooms_text(calendar), options,
-			_on_classrooms_dialog_chosen.bind(current, points_index))
+			func(index: int) -> void:
+				if index == extra_index:
+					extra_action.call()
+				else:
+					_on_classrooms_dialog_chosen(index, current, points_index))
 
 
 ## Começa a aula. Recusa se há outro fluxo, se a aula é nula ou já passou.
