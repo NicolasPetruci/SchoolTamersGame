@@ -198,7 +198,7 @@ Padrão comercial (inspirado nas diretrizes da AbleGamers e do Xbox):
 - **Tamanho do texto** com 3 níveis, e um tamanho mínimo efetivo para a leitura no sofá.
 - **Legendas** para todos os sons importantes ("O ovo racha", "Rugido da criatura alfa").
 - **Reduzir efeitos** (tremor, flash, parada) e velocidade do dado ajustável.
-- **Tempo:** o solo nunca exige reflexo, porque a janela de reação espera. No PvP, o timer de 15 s
+- **Tempo:** no solo, a reação tem 10 s (decisão de 2026-12-29), com opção de 20 s ou sem limite. No PvP, o timer de 15 s
   aparece em texto e em anel.
 - **Segurar ou alternar** nas ações de segurar (acelerar texto, confirmações destrutivas).
 - **Texto do diálogo** com avanço manual por padrão; avanço automático opcional.

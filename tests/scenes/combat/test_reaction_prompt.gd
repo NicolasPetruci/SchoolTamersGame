@@ -119,3 +119,38 @@ func test_focus_is_not_returned_to_a_freed_button() -> void:
 	prompt.open(_options())
 	prompt.press(0)
 	assert_object(get_viewport().gui_get_focus_owner()).is_not_same(before)
+
+
+## Story 9.13: o botão grande aceita a opção em foco, no mesmo tempo para todas.
+func test_two_skills_share_the_time_and_the_big_button_takes_the_focused_one() -> void:
+	prompt.open(_options())
+	prompt.show_time(10.0, 10.0)
+	prompt.option_buttons()[1].grab_focus()
+	assert_float(prompt.seconds_left()).is_equal(10.0)
+	prompt.big_button().pressed.emit()
+	assert_array(accepted).is_equal([&"atrapalhar"])
+
+
+func test_the_last_seconds_are_written_not_only_colored() -> void:
+	prompt.open(_options())
+	prompt.show_time(4.0, 10.0)
+	assert_bool(prompt.warning_visible()).is_false()
+	prompt.show_time(3.0, 10.0)
+	assert_bool(prompt.warning_visible()).is_true()
+	prompt.show_time(0.0, 0.0)
+	assert_bool(prompt.warning_visible()).is_false()
+	assert_bool(prompt.ring_visible()).is_false()
+
+
+func test_first_instants_ignore_confirm_and_cancel() -> void:
+	prompt.open(_options())
+	assert_bool(prompt.is_armed()).is_false()
+	var event := InputEventAction.new()
+	event.action = "ui_cancel"
+	event.pressed = true
+	get_viewport().push_input(event)
+	assert_int(declines).is_equal(0)
+	prompt._process(prompt.arm_seconds)
+	assert_bool(prompt.is_armed()).is_true()
+	get_viewport().push_input(event)
+	assert_int(declines).is_equal(1)

@@ -258,7 +258,7 @@ func _compare() -> void:
 			problems.append("%s: os alunos nao chegaram" % side)
 	problems.append_array(_check_bag_and_effects(host, client))
 	for side in ["host", "client"]:
-		for key in ["aceitou", "recusou", "estouro_visto", "intervir", "troca_obrigatoria", "esperou_janela", "esperou_troca"]:
+		for key in ["aceitou", "recusou", "estouro_visto", "intervir", "troca_obrigatoria", "esperou_janela", "esperou_troca", "estouro_turno"]:
 			if int(sides[side].used.get(key, 0)) < 1:
 				problems.append("%s: faltou %s" % [side, key])
 		if str(sides[side].get("stage_error", "")) != "":
@@ -419,7 +419,7 @@ func _on_state(snapshot: Dictionary) -> void:
 		var lines: Array[String] = []
 		lines.assign(_combat.log_lines)
 		current = bridge.serialize_state(_combat.state, lines, snapshot.awaiting, snapshot.winner, 1, snapshot.notice,
-				{"swap": snapshot.swap, "window": snapshot.window})
+				{"swap": snapshot.swap, "window": snapshot.window, "clock": snapshot.clock})
 	_states.append(JSON.stringify(current, "", true))
 	if not _summary.has("arena"):
 		var cells: Array = _combat.valid_cells.keys()
@@ -495,6 +495,9 @@ func _set_stage(step: String) -> void:
 func _answer() -> bool:
 	var stage := _stage()
 	var mode := stage.get_slice(" ", 0)
+	## Story 9.13: ninguém joga; o relógio do host encerra o turno e os dois avisam.
+	if mode == "turno" and _combat.time_up_text() != "":
+		_use_once("estouro_turno", stage)
 	for child: Node in _combat.action_panel.get_children():
 		if child is Label and not child.is_queued_for_deletion():
 			if child.text == tr("PVP.WAITING") and mode in ["aceita", "recusa", "estouro"]:
@@ -779,6 +782,15 @@ func _run_stage() -> void:
 		if not await _until(func() -> bool: return controller.pending_forced_swaps().is_empty(), _stage()):
 			return
 		await _wait(200)
+	## Story 9.13: o turno do cliente estoura (relógio quase no fim).
+	await _prepare(1)
+	_set_stage("turno")
+	await _wait(200)
+	var serial: int = controller.turn_serial
+	controller.turn_left = 0.4
+	if not await _until(func() -> bool: return controller.turn_serial > serial, _stage()):
+		return
+	await _wait(400)
 	## Fim sem sorte: o cliente foge no 20 natural.
 	await _prepare(1)
 	_set_stage("fim")

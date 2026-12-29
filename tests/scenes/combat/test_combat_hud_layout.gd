@@ -113,7 +113,7 @@ func _parts(combat: Node) -> Dictionary:
 	var named := {"iniciativa": combat._initiative_bar, "turno": combat.turn_label, "minha": combat._player_panel,
 			"inimigo": combat._enemy_panel, "inspecao": combat.inspect_label, "log": combat._log_box,
 			"menu": combat._actions, "aluno": combat._student_panel, "intervir": combat._student_menu,
-			"reacao": combat._reaction_prompt}
+			"reacao": combat._reaction_prompt, "relogio": combat.turn_clock}
 	for key: String in named:
 		var node: Control = named[key]
 		if node != null and node.is_visible_in_tree() and node.size.y > 0.0:
@@ -265,8 +265,9 @@ func test_pvp_both_sides() -> void:
 				combat.state.current_unit = combat.state.units[0]
 				combat._refresh_grid_ui()
 				combat._show_waiting_message()
+				combat._apply_clock({"turn": 1, "side": 0, "left": 8.0, "limit": 30.0, "running": false, "swaps": {}, "expired": {}})
 			await _frames()
-			_assert_layout(combat, size, "pvp " + mode, ["minha", "inimigo", "aluno", "iniciativa"])
+			_assert_layout(combat, size, "pvp " + mode, ["minha", "inimigo", "aluno", "iniciativa", "turno", "relogio"])
 			assert_str(combat._reserve_label.text).contains("Reservas")
 			if mode == "client":
 				assert_bool(combat.action_panel.get_node("Waiting").is_visible_in_tree()).is_true()

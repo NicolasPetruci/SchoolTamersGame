@@ -19,6 +19,8 @@ signal state_received(snapshot: Dictionary)
 signal roll_received(data: Dictionary)
 ## Só no cliente: o golpe ou o erro a mostrar sobre a criatura (Story 9.12).
 signal mark_received(data: Dictionary)
+## Só no cliente: os relógios do host (CombatController.clock_info, Story 9.13).
+signal clock_received(data: Dictionary)
 
 ## Comandos da criatura da vez que o cliente pode pedir; "pass" é interno. Os do
 ## aluno e a troca obrigatória têm saneamento próprio.
@@ -62,6 +64,11 @@ func send_mark(data: Dictionary) -> void:
 		rpc_mark.rpc_id(remote_peer_id, data)
 
 
+func send_clock(data: Dictionary) -> void:
+	if _can_send():
+		rpc_clock.rpc_id(remote_peer_id, data)
+
+
 ## Sem conexão (o outro lado caiu) a mensagem some em silêncio; quem trata a
 ## queda é a cena da partida.
 func _can_send() -> bool:
@@ -90,6 +97,11 @@ func rpc_roll(data: Dictionary) -> void:
 @rpc("authority", "call_remote", "reliable")
 func rpc_mark(data: Dictionary) -> void:
 	mark_received.emit(data)
+
+
+@rpc("authority", "call_remote", "reliable")
+func rpc_clock(data: Dictionary) -> void:
+	clock_received.emit(data)
 
 
 # --- Pedido do cliente ---
@@ -151,6 +163,14 @@ static func sanitize_command(raw: Variant, state: CombatState, sender_side: int,
 			return {}
 		extra["bench_index"] = bench_index
 	return CombatController.command(type, state.index_of(unit), extra)
+
+
+## Comando da criatura da vez que saiu num turno que já passou (o estouro cruzou
+## com ele no caminho). Sem o número, vale a regra de sempre.
+static func is_stale(raw: Variant, turn_serial: int) -> bool:
+	if not raw is Dictionary or not raw.has("turn") or not raw.get("type") is String:
+		return false
+	return ACCEPTED_TYPES.has(StringName(raw.type)) and (typeof(raw.turn) != TYPE_INT or raw.turn != turn_serial)
 
 
 static func _is_short_text(value: Variant) -> bool:
@@ -277,7 +297,12 @@ static func flow_of(controller: CombatController, viewer: int = CLIENT_SIDE) -> 
 			window["limit"] = info.limit
 			window["options"] = info.options.map(func(id: StringName) -> String: return String(id))
 			window["triggers"] = info.triggers.map(func(trigger: Dictionary) -> Dictionary: return trigger_data(trigger))
-	return {"swap": Array(controller.swap_waiting()), "window": window}
+	var clock := controller.clock_info()
+	## O estouro da reação é só de quem tinha a janela.
+	var expired: Dictionary = clock.get("expired", {})
+	if expired.get("kind", "") == "reaction" and expired.side != viewer:
+		clock["expired"] = {"n": expired.n, "side": expired.side, "kind": ""}
+	return {"swap": Array(controller.swap_waiting()), "window": window, "clock": clock}
 
 
 ## O motivo do gatilho, só com os nomes que o prompt mostra.
@@ -298,7 +323,7 @@ static func trigger_data(trigger: Dictionary) -> Dictionary:
 ## o solo mostra do aluno (nome e se já agiu); a bolsa, o banco, as ações bônus e
 ## os recursos do aluno são só os de `viewer`, quem recebe.
 ## `notice` é o motivo de uma recusa, [chave, argumentos], só dele também.
-## `flow` é o flow_of().
+## `flow` é o flow_of() (espera, janela e relógios).
 static func serialize_state(state: CombatState, log_lines: Array[String], awaiting: bool, winner: int,
 		viewer: int = CLIENT_SIDE, notice: Array = [], flow: Dictionary = {}) -> Dictionary:
 	var units := []
@@ -351,6 +376,7 @@ static func serialize_state(state: CombatState, log_lines: Array[String], awaiti
 		"own": _private_side(state, viewer),
 		"swap": flow.get("swap", []).duplicate(),
 		"window": flow.get("window", {}).duplicate(true),
+		"clock": flow.get("clock", {}).duplicate(true),
 		"notice": notice.duplicate(true),
 		"log": log_lines.duplicate(),
 		"awaiting": awaiting,

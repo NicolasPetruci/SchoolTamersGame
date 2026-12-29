@@ -12,7 +12,7 @@ const Captions := preload("res://common/captions.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const SECTION := "accessibility"
 ## As que têm mais de dois valores, com a quantidade deles.
-const CHOICES := {&"colorblind": 4, &"text_size": 3, &"dice_speed": 3, &"rhythm": 3}
+const CHOICES := {&"colorblind": 4, &"text_size": 3, &"dice_speed": 3, &"rhythm": 3, &"reaction_time": 3}
 ## Padrão das escolhas que não começam na primeira.
 const DEFAULTS := {&"rhythm": State.Rhythm.MEDIUM}
 const TOGGLES: Array[StringName] = [&"reduce_effects", &"captions", &"hold_toggle", &"auto_dialogue"]
@@ -70,6 +70,7 @@ func reload() -> void:
 	State.text_size = _read_choice(&"text_size") as State.TextSize
 	State.dice_speed = _read_choice(&"dice_speed") as State.DiceSpeed
 	State.rhythm = _read_choice(&"rhythm") as State.Rhythm
+	State.reaction_time = _read_choice(&"reaction_time") as State.ReactionTime
 	State.reduce_effects = _read_toggle(&"reduce_effects")
 	State.captions = _read_toggle(&"captions")
 	State.hold_toggle = _read_toggle(&"hold_toggle")
@@ -105,6 +106,8 @@ func set_value(key: StringName, new_value: Variant) -> void:
 			State.dice_speed = new_value as State.DiceSpeed
 		&"rhythm":
 			State.rhythm = new_value as State.Rhythm
+		&"reaction_time":
+			State.reaction_time = new_value as State.ReactionTime
 		&"reduce_effects":
 			State.reduce_effects = new_value
 		&"captions":
@@ -128,6 +131,8 @@ func _current(key: StringName) -> Variant:
 			return State.dice_speed
 		&"rhythm":
 			return State.rhythm
+		&"reaction_time":
+			return State.reaction_time
 		&"reduce_effects":
 			return State.reduce_effects
 		&"captions":
