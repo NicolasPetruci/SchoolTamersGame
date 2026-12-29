@@ -16,7 +16,9 @@ const BIRTH := &"nascimento"
 const EGG_WAITING := &"ovo_fora_da_incubadora"
 ## A Agatha ainda tem o que dizer sobre o segundo ovo (Story 10.2).
 const AGATHA_WAITING := &"agatha_com_assunto"
-const CONDITIONS: Array[StringName] = [EGG_WAITING, AGATHA_WAITING]
+## A Provação anunciada pelo beat ainda não foi tentada nem vencida (Story 10.3).
+const TRIAL_PENDING := &"provacao_por_fazer"
+const CONDITIONS: Array[StringName] = [EGG_WAITING, AGATHA_WAITING, TRIAL_PENDING]
 ## A cena da primeira chegada à vila (beat 6): segue a viagem, não a data.
 const VILLAGE_ARRIVAL := &"chegada_vila"
 ## O segundo ovo da história (beat 7): quem o dá e a marca dele.
@@ -68,6 +70,13 @@ static func condition_met(beat: StoryBeatData, data: PlayerData) -> bool:
 			## Há ovo e nenhum está na incubadora, antes do primeiro nascimento.
 			return birth_scene_due(data) and data.hatchery != null and not data.hatchery.eggs.is_empty() \
 					and data.hatchery.eggs.all(func(egg: EggState) -> bool: return egg.incubator_type == EggState.NO_INCUBATOR)
+		TRIAL_PENDING:
+			var trial := TrialService.opened_by(beat.id)
+			if trial == null or TrialService.is_mastered(data, trial) or TrialService.last_attempt_day(data, trial) > 0:
+				return false
+			## Com a região fechada o recado não chama ninguém.
+			return ContentDB.has_region(trial.region_id) and data.calendar != null \
+					and RegionSchedule.is_open(ContentDB.region(trial.region_id), data.calendar.day)
 		AGATHA_WAITING:
 			## Missão já feita, falhada ou expirada, ou a vila fechada: não toca.
 			var quest := data.quests.get(SECOND_EGG_QUEST) as QuestState

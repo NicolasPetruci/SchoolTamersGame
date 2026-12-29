@@ -94,9 +94,19 @@ func _see_the_beat_in_the_hub() -> Node2D:
 	_player.calendar.pending_beats.append(BEAT)
 	var hub := _hub()
 	await _frames()
-	assert_str(_dialog().text()).contains("Dia de Provação")
-	await _press(0)
+	var scene := _scene_of(hub)
+	assert_object(scene).is_not_null()
+	assert_array(_player.calendar.fired_beats).not_contains([BEAT])
+	scene.skip()
+	await _frames()
 	return hub
+
+
+func _scene_of(node: Node) -> Node:
+	for child in node.get_children():
+		if child.has_method("skip") and child.is_running():
+			return child
+	return null
 
 
 func _departure() -> Array:
@@ -161,7 +171,10 @@ func test_arriving_at_the_village_the_first_attempt_cannot_be_refused() -> void:
 		_player.trials.last_attempt_days = {}
 		var region := _region()
 		await _frames()
-		assert_str(_dialog().text()).contains(tr(Service.trial_of(TOBIAS).first_key)).contains(tr("TRIAL.RULES"))
+		## Story 10.3: a cena faz a chamada; o diálogo traz só as regras.
+		_scene_of(region).skip()
+		await _frames()
+		assert_str(_dialog().text()).is_equal(tr("TRIAL.RULES"))
 		assert_array(_labels()).is_equal(["Encarar"])
 		if cancel:
 			_dialog().cancel()
@@ -175,7 +188,9 @@ func test_arriving_at_the_village_the_first_attempt_cannot_be_refused() -> void:
 		combat.outcome = CombatScript.Outcome.FUGA
 		combat.finished.emit(false)
 		await _frames()
-		await _press(0)
+		## A cena do resultado no lugar da fala; fugindo não há prêmio a mostrar.
+		_scene_of(region).skip()
+		await _frames()
 		assert_bool(region._talk_flow.is_busy()).is_false()
 		assert_object(_dialog()).is_null()
 		region.free()
