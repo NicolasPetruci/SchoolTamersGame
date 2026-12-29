@@ -91,6 +91,7 @@ const RepertoireUI := preload("res://scenes/repertoire/repertoire_ui.gd")
 ## Marca do bolso aberto: o texto também diz qual é, não só a cor.
 const ACTIVE_MARK := "▸ "
 ## A ficha da criatura e os pontos de atributo, comuns a esta bolsa e ao Caderno.
+const StickScroll := preload("res://scenes/ui/stick_scroll.gd")
 const CreatureSheet := preload("res://scenes/bag_ui/creature_sheet.gd")
 
 var _active_tab: Tab = Tab.CREATURES
@@ -243,6 +244,7 @@ func _build_ui() -> void:
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.gui_input.connect(_on_scroll_gui_input)
 	paper.add_child(_scroll)
+	StickScroll.attach(_scroll)
 	var sheet := VBoxContainer.new()
 	sheet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(sheet)

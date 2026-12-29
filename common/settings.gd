@@ -6,6 +6,8 @@ extends Node
 
 ## Um volume mudou; `key` é uma das chaves de AUDIO_KEYS e `value` vai de 0 a 100.
 signal volume_changed(key: StringName, value: int)
+## O arquivo foi (re)lido: quem guarda preferência aplica de novo.
+signal loaded
 
 const PATH := "user://settings.cfg"
 const AUDIO_SECTION := "audio"
@@ -34,6 +36,7 @@ func load_file() -> void:
 			_config = ConfigFile.new()
 	for key in AUDIO_KEYS:
 		_apply(key)
+	loaded.emit()
 
 
 func save() -> Error:
@@ -50,6 +53,13 @@ func get_value(section: String, key: String, default: Variant) -> Variant:
 func set_value(section: String, key: String, value: Variant) -> void:
 	_config.set_value(section, key, value)
 	save()
+
+
+## Tira a chave (volta ao padrão) e grava.
+func erase_value(section: String, key: String) -> void:
+	if _config.has_section_key(section, key):
+		_config.erase_section_key(section, key)
+		save()
 
 
 ## O volume do barramento, de 0 a 100. Valor que não é número vale o padrão.

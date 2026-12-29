@@ -18,6 +18,11 @@ const CreaturePanel := preload("res://scenes/combat/hud/creature_panel.gd")
 const InitiativeBar := preload("res://scenes/combat/hud/initiative_bar.gd")
 const CombatLog := preload("res://scenes/combat/hud/combat_log.gd")
 const ActionMenu := preload("res://scenes/combat/hud/action_menu.gd")
+const InputGlyph := preload("res://scenes/ui/input_glyph.gd")
+const HoldButton := preload("res://scenes/ui/hold_button.gd")
+const GridCursor := preload("res://scenes/combat/grid_cursor.gd")
+const DetailsPanel := preload("res://scenes/combat/details_panel.gd")
+const Rumble := preload("res://common/rumble.gd")
 ## Camada do prompt de reação (project-context: combate 20, prompt 22, dado 23).
 const REACTION_PROMPT_LAYER := 22
 ## HUD escurecida 30% com a janela de reação aberta (a grade não: UX-DR8).
@@ -284,6 +289,12 @@ var _wants_focus := false
 ## unico jeito de "fixar" a info na tela, ja' que o tooltip nativo some
 ## quando o mouse sai de cima. Funciona em qualquer turno (so' leitura).
 var inspect_label: Label
+## Linha de glifos abaixo da inspeção: o que o teclado e o controle fazem aqui.
+var _keys_row: HBoxContainer
+## Cursor de célula do teclado e do controle (Story 9.8).
+var cursor: GridCursor
+var details_panel: DetailsPanel
+var rumble := Rumble.new()
 var log_lines: Array[String] = []
 
 ## Acoes bonus da bolsa por combate: BalanceConfig.bonus_actions_per_combat.
@@ -838,9 +849,18 @@ func _build_hud(screen_size: Vector2) -> void:
 	inspect_label.offset_right = m + HudLayout.SIDE_WIDTH
 	inspect_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	inspect_label.max_lines_visible = INSPECT_LINES
-	inspect_label.text = tr("COMBAT.HUD.INSPECT_HINT")
+	inspect_label.text = _idle_hint()
 	add_child(inspect_label)
 	_keep_tight(inspect_label)
+	_keys_row = InputGlyph.row([])
+	_keys_row.name = "Keys"
+	_anchor(_keys_row, 0.0, 1.0)
+	_keys_row.offset_left = m
+	_keys_row.offset_right = m
+	add_child(_keys_row)
+	_keep_tight(_keys_row)
+	_refresh_keys_row()
+	Controls.glyphs_changed.connect(_on_glyphs_changed)
 	_player_panel.resized.connect(_place_inspect)
 	_player_panel.visibility_changed.connect(_place_inspect)
 	_place_inspect()
@@ -851,6 +871,7 @@ func _build_hud(screen_size: Vector2) -> void:
 	log_label = _log_box.messages
 	log_minimize_btn = _log_box.toggle
 	log_minimize_btn.pressed.connect(_toggle_log)
+	InputGlyph.attach(log_minimize_btn, &"combat_log")
 	_log_box.show_rolls(_dice_popup.history)
 
 	_actions = ActionMenu.new()
@@ -859,6 +880,11 @@ func _build_hud(screen_size: Vector2) -> void:
 	_actions.place(HudLayout.center_left(), HudLayout.center_width(screen_size))
 	action_panel = _actions.context
 	main_action_menu = _actions.options
+
+	cursor = GridCursor.new(self)
+	add_child(cursor)
+	details_panel = DetailsPanel.new()
+	add_child(details_panel)
 
 
 static func _anchor(node: Control, x: float, y: float) -> void:
@@ -888,6 +914,9 @@ func _place_inspect() -> void:
 	var above := float(T.SAFE_MARGIN)
 	if _player_panel.visible:
 		above += _player_panel.size.y + T.SPACE_2
+	_keys_row.offset_bottom = -above
+	_keys_row.offset_top = -above - _keys_row.get_combined_minimum_size().y
+	above += _keys_row.get_combined_minimum_size().y
 	inspect_label.offset_bottom = -above
 	inspect_label.offset_top = -above
 
@@ -1129,6 +1158,7 @@ func _on_reaction_visibility() -> void:
 
 ## Com a janela aberta saem o menu do Intervir, a mira e a barra de ações.
 func _clear_for_window() -> void:
+	_close_cursor_tools()
 	if _student_menu != null and _student_menu.is_open():
 		_student_menu.close()
 	_cancel_pending_for_student_menu()
@@ -1339,6 +1369,8 @@ func _input(event: InputEvent) -> void:
 		_wants_focus = true
 	elif event is InputEventMouseButton and event.is_pressed():
 		_wants_focus = false
+	elif event is InputEventJoypadMotion and absf(event.axis_value) >= Controls.STICK_THRESHOLD:
+		_wants_focus = true
 
 
 ## Intervir (ação student_intervene) só repassa ao painel, que só avisa com a
@@ -1347,13 +1379,19 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _reaction_prompt_open() or _actions == null:
 		return
-	if event.is_action_pressed("student_intervene"):
+	if event.is_action_pressed("combat_details"):
+		if not can_use_cursor():
+			return
+		open_details()
+	elif event.is_action_pressed("student_intervene"):
 		if _student_panel == null:
 			return
+		cursor.leave(false)
 		_student_panel.request_intervene()
 	elif event.is_action_pressed("combat_log"):
 		if _combat_bag_open:
 			return
+		cursor.leave(false)
 		_toggle_log()
 	elif event.is_action_pressed("ui_cancel"):
 		if _log_box.is_open():
@@ -1403,6 +1441,7 @@ func _toggle_log() -> void:
 		_log_box.open_height = maxf(60.0, get_viewport().get_visible_rect().size.y - bottom - T.SAFE_MARGIN - 36.0)
 	_log_box.set_open(open)
 	inspect_label.visible = not open
+	_keys_row.visible = not open
 	_show_log_text()
 
 
@@ -1571,40 +1610,170 @@ func _is_local_player_turn() -> bool:
 		return false
 	return network_mode != "client" or _client_can_act
 
-## Teclas de seta/WASD pra' olhar ao redor do mapa "quando quisermos" — nao
-## depende de turno (ver nota em _is_local_player_turn). O arrasto do mouse
-## (ver _on_cell_raw_input) faz a mesma coisa, so' que pelo clique-e-arraste.
+## Câmera: o analógico direito ou WASD (sem o cursor ligado) e, sem foco na HUD,
+## também as setas; gatilhos (ou + e -) andam um nível de zoom. Não depende de
+## turno. O arrasto do mouse (ver _on_cell_raw_input) faz a mesma coisa.
 func _process(delta: float) -> void:
 	## O relógio da reação é do host e não para com menu aberto nem com o aviso
 	## do controle (Story 8.5).
 	if network_mode == "host" and not _net_over:
 		controller.tick_reaction(delta)
-	if grid_container == null:
+	## Sem o que dizer (no controle, nada inspecionado), a caixa da inspeção some.
+	if inspect_label != null:
+		inspect_label.self_modulate.a = 0.0 if inspect_label.text.is_empty() else 1.0
+	if grid_container == null or cursor_blocked():
 		return
-	## Setas/D-pad navegam no menu do Intervir aberto, não na câmera.
-	if _student_menu != null and _student_menu.is_open():
-		return
-	## Story 2.5: o direcional escolhe a reação, não move a câmera.
-	if _reaction_prompt_open():
-		return
-	## Story 9.5: com o foco na HUD (menu, iniciativa, log), idem.
-	if _hud_has_focus():
-		return
-	## Story 9.6: na mochila o direcional anda pela grade.
-	if _combat_bag_open or is_instance_valid(_forced_bag):
-		return
+	var zoom_steps := 0
+	if Input.is_action_just_pressed("zoom_in"):
+		zoom_steps += 1
+	if Input.is_action_just_pressed("zoom_out"):
+		zoom_steps -= 1
+	if zoom_steps != 0:
+		zoom_by(zoom_steps)
 	var pan := Vector2.ZERO
-	if Input.is_action_pressed("ui_left"):
-		pan.x += 1.0
-	if Input.is_action_pressed("ui_right"):
-		pan.x -= 1.0
-	if Input.is_action_pressed("ui_up"):
-		pan.y += 1.0
-	if Input.is_action_pressed("ui_down"):
-		pan.y -= 1.0
+	## Com o cursor no teclado, WASD é dele; o analógico direito segue livre.
+	if not cursor.active or Controls.is_pad():
+		pan = -Input.get_vector("camera_left", "camera_right", "camera_up", "camera_down")
+	## Story 9.5: com o foco na HUD (menu, iniciativa, log), as setas são dela.
+	if pan == Vector2.ZERO and not cursor.active and not _hud_has_focus():
+		pan = -Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_up", "ui_down"))
 	if pan == Vector2.ZERO:
 		return
-	_pan_camera(pan.normalized() * CAMERA_PAN_SPEED * delta)
+	_pan_camera(pan.limit_length(1.0) * CAMERA_PAN_SPEED * delta)
+
+
+## Zoom sem mouse: em volta do cursor, ou do meio da tela.
+func zoom_by(steps: int) -> void:
+	var anchor := _viewport_size / 2.0
+	if cursor.active:
+		anchor = grid_container.position + _iso_cell_center(cursor.cell) * grid_container.scale.x
+	_zoom_camera(steps, anchor)
+
+
+# --- Cursor de célula e detalhes (Story 9.8) ---
+
+## Outra coisa está no comando: menu do Intervir, reação (Story 2.5), mochila
+## (Story 9.6), banner ou o painel de detalhes.
+func cursor_blocked() -> bool:
+	return grid_container == null or (_student_menu != null and _student_menu.is_open()) \
+			or _reaction_prompt_open() or _combat_bag_open or is_instance_valid(_forced_bag) \
+			or _awaiting_forced_swap or is_instance_valid(level_up_banner) \
+			or (details_panel != null and details_panel.is_open())
+
+
+func can_use_cursor() -> bool:
+	return not cursor_blocked() and current_unit != null and not valid_cells.is_empty()
+
+
+func cell_center(pos: Vector2i) -> Vector2:
+	return _iso_cell_center(pos)
+
+
+func cell_outline(shrink: float) -> PackedVector2Array:
+	var outline := _diamond_points(ISO_TILE_W / 2.0 - shrink, ISO_TILE_H / 2.0 - shrink / 2.0)
+	outline.append(outline[0])
+	return outline
+
+
+## O que o mouse faria ao passar por cima, e a câmera vai junto.
+func on_cursor_moved(pos: Vector2i) -> void:
+	var description := _cell_description(pos)
+	inspect_label.text = description if description != "" else tr("COMBAT.HUD.INSPECT_EMPTY")
+	_on_cell_hovered(pos)
+	_refresh_keys_row()
+	var zoom: float = grid_container.scale.x
+	var at := grid_viewport.position + grid_container.position + _iso_cell_center(pos) * zoom
+	var safe := Rect2(Vector2.ZERO, _viewport_size).grow_individual(-190, -70, -190, -130)
+	if not safe.has_point(at):
+		_pan_camera(at.clamp(safe.position, safe.end) - at)
+
+
+func on_cursor_left(refocus: bool) -> void:
+	_refresh_keys_row()
+	inspect_label.text = _idle_hint()
+	if refocus and _actions != null and not _actions.buttons().is_empty():
+		_actions.focus_first()
+
+
+## Confirmar na célula: o mesmo que clicar nela. Na própria criatura, na vez e
+## com movimento sobrando, começa a andar (o que no mouse é arrastá-la).
+func confirm_cursor(pos: Vector2i) -> void:
+	if pending_mode == "" and current_unit != null and _unit_at(pos) == current_unit \
+			and _is_local_player_turn() and current_unit.effective_movement() - movement_used_this_turn > 0:
+		_enter_move_mode()
+		return
+	var mode := pending_mode
+	if mode == "move" and current_unit != null and pos == current_unit.grid_pos:
+		pending_mode = ""
+		_refresh_grid_ui()
+		_show_cell_inspection(pos)
+		return
+	_on_cell_pressed(pos)
+	## Agiu: o cursor sai e o menu volta a mandar.
+	if mode != "" and pending_mode != mode:
+		cursor.leave()
+
+
+## Voltar: primeiro desfaz a mira ou o movimento; depois sai do cursor.
+func cancel_cursor() -> void:
+	if pending_mode == "move":
+		pending_mode = ""
+		_refresh_grid_ui()
+		on_cursor_moved(cursor.cell)
+		return
+	cursor.leave()
+
+
+func _close_cursor_tools() -> void:
+	if cursor != null:
+		cursor.leave(false)
+	if details_panel != null and details_panel.is_open():
+		details_panel.close()
+
+
+func open_details() -> void:
+	cursor.leave(false)
+	details_panel.show_text(details_text())
+
+
+## A opção em foco, a célula do cursor e todas as criaturas com os seus efeitos.
+func details_text() -> String:
+	var parts: Array[String] = []
+	var focused := get_viewport().gui_get_focus_owner() as Button
+	if focused != null and focused.tooltip_text != "":
+		parts.append(focused.tooltip_text)
+	if cursor.cell != INVALID_CELL and _unit_at(cursor.cell) == null and _cell_description(cursor.cell) != "":
+		parts.append(_cell_description(cursor.cell))
+	for unit in units:
+		if not unit.is_alive():
+			continue
+		var text := _cell_description(unit.grid_pos)
+		if CreaturePanel.effect_texts(unit).is_empty():
+			text += "\n" + tr("COMBAT.DETAILS.NO_EFFECTS")
+		parts.append(text)
+	return "\n\n".join(parts)
+
+
+## A dica de quando nada foi inspecionado: fala de mouse só para quem o usa.
+func _idle_hint() -> String:
+	return "" if Controls.is_pad() else tr("COMBAT.HUD.INSPECT_HINT")
+
+
+func _refresh_keys_row() -> void:
+	if _keys_row == null:
+		return
+	if cursor != null and cursor.active:
+		InputGlyph.fill(_keys_row, [&"ui_accept", tr("COMBAT.HUD.KEY_CONFIRM"), &"ui_cancel", tr("COMBAT.HUD.KEY_BACK")],
+				UiTheme.LABEL_HUD_HINT)
+	else:
+		InputGlyph.fill(_keys_row, [&"combat_cursor", tr("COMBAT.HUD.KEY_CURSOR"), &"combat_details", tr("COMBAT.HUD.KEY_DETAILS")],
+				UiTheme.LABEL_HUD_HINT)
+
+
+func _on_glyphs_changed() -> void:
+	if inspect_label.text == "" or inspect_label.text == tr("COMBAT.HUD.INSPECT_HINT"):
+		inspect_label.text = _idle_hint()
+
 
 ## Desloca grid_container por conta propria (nao recalcula a partir de
 ## _camera_focus_pos, ao contrario de _apply_camera_offset) — trava cada
@@ -1980,6 +2149,8 @@ func _is_own(unit: CombatUnit) -> bool:
 	return unit.team == local_side and not unit.is_helper
 
 func _on_turn_ending(_unit: CombatUnit) -> void:
+	if cursor != null:
+		cursor.leave(false)
 	for child in action_panel.get_children():
 		child.queue_free()
 	for child in main_action_menu.get_children():
@@ -1999,6 +2170,7 @@ func _connect_controller() -> void:
 	get_tree().root.add_child(_dice_popup)
 	events.roll_made.connect(_dice_popup.show_roll)
 	events.roll_made.connect(_on_roll_for_hud)
+	events.roll_made.connect(func(roll: Dictionary) -> void: rumble.on_roll(roll, local_side))
 	_dice_popup.history_changed.connect(_on_roll_history_changed)
 	tree_exiting.connect(_dice_popup.release)
 	events.state_changed.connect(_refresh_grid_ui)
@@ -2039,7 +2211,7 @@ func _request(type: StringName, extra: Dictionary = {}) -> void:
 	if network_mode != "local" and (_net_over or not _is_local_player_turn()):
 		return
 	if _notice_text != "" and inspect_label.text == _notice_text:
-		inspect_label.text = tr("COMBAT.HUD.INSPECT_HINT")
+		inspect_label.text = _idle_hint()
 	if network_mode == "client":
 		var action := {"type": String(type)}
 		if extra.has("cell"):
@@ -2645,8 +2817,10 @@ func _show_main_action_menu() -> void:
 	bag_btn.pressed.connect(_open_combat_bag)
 	main_action_menu.add_child(bag_btn)
 
-	var flee_btn := Button.new()
-	flee_btn.text = tr("COMBAT.HUD.FLEE")
+	## Sair da Provação ou de uma partida não se desfaz: pede segurar.
+	var flee_btn := HoldButton.new()
+	flee_btn.hold_required = arena_place == &"provacao" or network_mode != "local"
+	flee_btn.text = tr("COMBAT.HUD.FLEE_HOLD" if flee_btn.hold_required else "COMBAT.HUD.FLEE")
 	flee_btn.pressed.connect(_request.bind(&"flee", {}))
 	main_action_menu.add_child(flee_btn)
 	if bag_btn.disabled and state.items_allowed:
@@ -2659,7 +2833,7 @@ func _show_main_action_menu() -> void:
 func _finish_menu(back: Callable) -> void:
 	_menu_back = back
 	_actions.link()
-	if not _wants_focus or _combat_bag_open or _reaction_prompt_open() or not is_inside_tree():
+	if not _wants_focus or (cursor != null and cursor.active) or _combat_bag_open or _reaction_prompt_open() or not is_inside_tree():
 		return
 	if _student_menu != null and _student_menu.is_open():
 		return

@@ -13,6 +13,7 @@ extends CanvasLayer
 
 enum Step { LIST, INCUBATOR, HATCHING, NAME, ADORNMENT }
 
+const ScreenKeyboard := preload("res://scenes/ui/screen_keyboard.gd")
 const ItemIcon := preload("res://common/item_icon.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
@@ -674,6 +675,7 @@ func _build_ui() -> void:
 		_refresh_confirm())
 	_name_edit.text_submitted.connect(func(_t: String) -> void: confirm_name())
 	_name_edit.gui_input.connect(_on_name_gui_input)
+	ScreenKeyboard.attach(_name_edit)
 	_name_box.add_child(_name_edit)
 
 	_message = _label("")

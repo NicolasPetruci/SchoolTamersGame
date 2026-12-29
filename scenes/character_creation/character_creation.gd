@@ -20,6 +20,8 @@ const MAX_NAME_LENGTH := 16
 ## Cores dos presets de aparência (compartilhadas com o painel do combate).
 const StudentLook := preload("res://scenes/common/student_look.gd")
 const ArtLibrary := preload("res://common/art_library.gd")
+const ScreenKeyboard := preload("res://scenes/ui/screen_keyboard.gd")
+const StickScroll := preload("res://scenes/ui/stick_scroll.gd")
 ## Escolha do ovo inicial (Story 3.1), aberta por cima ao confirmar o aluno.
 const EggChoiceScene := preload("res://scenes/egg_choice/egg_choice.tscn")
 const AMBITION_KEYS := ["AMBITION.MAIOR_DOMADOR", "AMBITION.MILITAR", "AMBITION.ESTUDANTE_COMUM"]
@@ -351,6 +353,7 @@ func _build_ui() -> void:
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(_scroll)
+	StickScroll.attach(_scroll)
 	_body = VBoxContainer.new()
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_body)
@@ -433,6 +436,7 @@ func _render_name() -> Control:
 		set_student_name(text)
 		_refresh_validation())
 	edit.text_submitted.connect(func(_t: String) -> void: _on_next_pressed())
+	ScreenKeyboard.attach(edit)
 	_body.add_child(edit)
 
 	_body.add_child(_label(tr("CREATION.APPEARANCE_LABEL")))

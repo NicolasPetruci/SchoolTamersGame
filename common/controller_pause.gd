@@ -12,12 +12,6 @@ const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 
 ## Acima dos saves (30) e abaixo do debug (40).
 const LAYER := 35
-## Alavanca parada com folga não conta como uso do controle.
-const STICK_DEADZONE := 0.5
-## Mouse esbarrado não conta como troca de dispositivo (pixels).
-const MOUSE_NUDGE := 2.0
-
-var _using_joypad := false
 var _paused_before := false
 var _pausing := false
 var _root: Control
@@ -60,10 +54,11 @@ func _build_ui() -> void:
 		column.add_child(label)
 
 
-func _on_joy_connection_changed(_device: int, connected: bool) -> void:
+## Só o controle em uso conta: tirar um segundo controle parado não pausa.
+func _on_joy_connection_changed(device: int, connected: bool) -> void:
 	if connected:
 		dismiss()
-	elif _using_joypad:
+	elif Controls.is_pad() and device == Controls.pad_device:
 		_show_warning()
 
 
@@ -88,18 +83,17 @@ func dismiss() -> void:
 		_pausing = false
 
 
+## Quem diz o dispositivo é o Controls (a mesma folga dos glifos): alavanca parada
+## e mouse esbarrado não fecham o aviso.
 func _input(event: InputEvent) -> void:
-	var joypad: bool = event is InputEventJoypadButton and event.pressed \
-			or event is InputEventJoypadMotion and absf(event.axis_value) > STICK_DEADZONE
-	var desktop: bool = event is InputEventKey and event.pressed or event is InputEventMouseButton and event.pressed \
-			or event is InputEventMouseMotion and event.relative.length() > MOUSE_NUDGE
-	if joypad:
-		_using_joypad = true
-	elif desktop:
-		_using_joypad = false
+	Controls.observe(event)
 	if not visible:
 		return
 	## Com o aviso na tela nada chega ao jogo; o toque que o fecha também não.
 	get_viewport().set_input_as_handled()
-	if joypad or desktop:
+	var meant: bool = event is InputEventKey and event.pressed or event is InputEventMouseButton and event.pressed \
+			or event is InputEventJoypadButton and event.pressed \
+			or event is InputEventJoypadMotion and absf(event.axis_value) >= Controls.STICK_THRESHOLD \
+			or event is InputEventMouseMotion and event.relative.length() >= Controls.MOUSE_THRESHOLD
+	if meant:
 		dismiss()

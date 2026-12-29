@@ -22,6 +22,7 @@ extends Control
 ## Story 5.1: no bolso Chave, um mapa (KeyItemData.reveals_area) abre os detalhes com
 ## "Usar o mapa" (regra do `AreaMap`).
 
+const StickScroll := preload("res://scenes/ui/stick_scroll.gd")
 const RepertoireUI := preload("res://scenes/repertoire/repertoire_ui.gd")
 const CreatureSheet := preload("res://scenes/bag_ui/creature_sheet.gd")
 const ArtLibrary := preload("res://common/art_library.gd")
@@ -136,6 +137,7 @@ func _init() -> void:
 	_detail_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_detail_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
 	detail_column.add_child(_detail_scroll)
+	StickScroll.attach(_detail_scroll)
 	_detail_box = VBoxContainer.new()
 	_detail_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_detail_scroll.add_child(_detail_box)

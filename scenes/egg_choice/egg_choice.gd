@@ -11,6 +11,7 @@ extends Control
 
 enum Step { CARDS, NAME }
 
+const ScreenKeyboard := preload("res://scenes/ui/screen_keyboard.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const ItemIcon := preload("res://common/item_icon.gd")
@@ -228,6 +229,7 @@ func _build_ui() -> void:
 	## O LineEdit em edição come o ui_cancel (sai da edição); aqui ele volta
 	## aos cartões direto, como o Esc/B de qualquer outro controle da tela.
 	_name_edit.gui_input.connect(_on_name_gui_input)
+	ScreenKeyboard.attach(_name_edit)
 	_name_box.add_child(_name_edit)
 
 	var nav := HBoxContainer.new()

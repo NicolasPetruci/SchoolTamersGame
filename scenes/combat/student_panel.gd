@@ -6,6 +6,7 @@ extends PanelContainer
 ##
 ## Entra por preload (sem class_name). UI por código em _build_ui().
 
+const InputGlyph := preload("res://scenes/ui/input_glyph.gd")
 const StudentLook := preload("res://scenes/common/student_look.gd")
 
 const T := preload("res://resources/ui/ui_tokens.gd")
@@ -189,6 +190,7 @@ func _build_ui() -> void:
 	_intervene_btn = Button.new()
 	_intervene_btn.theme_type_variation = UiTheme.BUTTON_SMALL
 	_intervene_btn.text = tr("COMBAT.INTERVENE")
+	InputGlyph.attach(_intervene_btn, &"student_intervene")
 	## Sem foco: no controle o Intervir é o Y (ação student_intervene), e um
 	## botão focado roubaria o Espaço/A (ui_accept) da bolsa e do menu de ação.
 	_intervene_btn.focus_mode = Control.FOCUS_NONE

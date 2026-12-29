@@ -83,7 +83,7 @@ func test_intervene_button_emits_signal() -> void:
 	panel.intervene_requested.connect(func() -> void: hits.append(true))
 	panel.intervene_button().pressed.emit()
 	assert_int(hits.size()).is_equal(1)
-	assert_str(panel.intervene_button().text).is_equal("Intervir (R / Y)")
+	assert_str(panel.intervene_button().text).is_equal("Intervir")
 
 
 func test_spent_action_blocks_button_and_key() -> void:

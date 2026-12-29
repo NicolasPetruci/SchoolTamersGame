@@ -122,7 +122,8 @@ func test_mouse_value_takes_effect_and_zero_says_mute() -> void:
 func test_focus_is_a_vertical_ring_and_cancel_returns_to_the_tab() -> void:
 	_key(KEY_RIGHT)
 	_key(KEY_UP)
-	assert_object(_focused()).is_same(_sliders()[3])
+	## Story 9.8: o anel segue para os controles, à direita.
+	assert_object(_focused()).is_same(ui.options_page().controls.items().back())
 	_key(KEY_DOWN)
 	assert_object(_focused()).is_same(_sliders()[0])
 	_joy(JOY_BUTTON_B)

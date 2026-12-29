@@ -274,9 +274,11 @@ func test_hub_interact_and_intervene_are_consumed_by_the_notebook() -> void:
 			child.open_requested.connect(func() -> void: opened[0] += 1)
 			hub.player.global_position = child.global_position
 	_press_tab(hub)
-	for index in [JOY_BUTTON_X, JOY_BUTTON_Y]:
-		hub.get_viewport().push_input(_joy_button(index))
-		assert_bool(hub.get_viewport().is_input_handled()).is_true()
+	## Story 9.8: interagir é o A (também o confirmar, que fica com o Caderno:
+	## basta que nada abra atrás); o X virou a bolsa e fecha o Caderno.
+	hub.get_viewport().push_input(_joy_button(JOY_BUTTON_Y))
+	assert_bool(hub.get_viewport().is_input_handled()).is_true()
+	hub.get_viewport().push_input(_joy_button(JOY_BUTTON_A))
 	assert_int(opened[0]).is_equal(0)
 	assert_bool(hub.incubator_ui.is_open()).is_false()
 	assert_int(_open_dialogs().size()).is_equal(0)

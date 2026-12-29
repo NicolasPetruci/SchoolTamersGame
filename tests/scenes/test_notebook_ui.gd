@@ -189,7 +189,19 @@ func test_footer_shows_page_numbers() -> void:
 
 func test_hint_line_text() -> void:
 	_open()
-	assert_str(ui.hint_text()).is_equal("Q/E ou LB/RB: abas · Esc ou B: fechar")
+	## Story 9.8: as teclas são glifos (aqui, o código de cada um) do
+	## dispositivo em uso.
+	assert_str(ui.hint_text()).is_equal("[k:81] [k:69] abas [k:4194305] fechar")
+	Controls.observe(_joy(JOY_BUTTON_Y))
+	assert_str(ui.hint_text()).is_equal("[b:9] [b:10] abas [b:1] fechar")
+	Controls.observe(_action_key(KEY_SHIFT))
+
+
+func _action_key(keycode: Key) -> InputEventKey:
+	var event := InputEventKey.new()
+	event.keycode = keycode
+	event.pressed = true
+	return event
 
 
 # --- Troca de aba ---
@@ -324,7 +336,8 @@ func test_physical_tab_key_closes_instead_of_moving_focus() -> void:
 
 func test_interact_and_intervene_are_consumed_in_every_phase() -> void:
 	_open()
-	for index in [JOY_BUTTON_X, JOY_BUTTON_Y]:
+	## Story 9.8: o X do controle virou a bolsa (fecha o Caderno, como o Espaço).
+	for index in [JOY_BUTTON_Y]:
 		var press := _joy(index)
 		ui.get_viewport().push_input(press)
 		assert_bool(ui.get_viewport().is_input_handled()).is_true()
