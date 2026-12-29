@@ -1,9 +1,10 @@
 class_name Shop
 extends RefCounted
-## Regra das lojas (Stories 4.9 e 5.5): estoque, preços e a compra. Só static; a
-## cobrança é do autoload Economy. Não há venda. Sem `stock`, vale a loja do Teo
+## Regra das lojas (Stories 4.9, 5.5 e 9.11): estoque, preços, a compra e a venda.
+## Só static; o dinheiro é do autoload Economy. Sem `stock`, vale a loja do Teo
 ## (estoque e preços do BalanceConfig); com ele, a loja da região, que também
-## vende ovos.
+## vende ovos. As duas compram do jogador qualquer item que tenha preço, pelo mesmo
+## valor. A tenda da Provação não usa esta regra: ela não compra nada.
 
 const RegionShopScript := preload("res://resources/region/region_shop_data.gd")
 
@@ -13,6 +14,13 @@ const ERR_STACK_FULL := "SHOP.ERR_STACK_FULL"
 const ERR_NOT_SOLD := "SHOP.ERR_NOT_SOLD"
 ## O mesmo, numa loja de região (o texto do outro fala do Teo).
 const ERR_NOT_SOLD_HERE := "SHOP.ERR_NOT_SOLD_HERE"
+## Recusas da venda (Story 9.11).
+const ERR_SELL_KEY := "SHOP.SELL_ERR_KEY"
+const ERR_SELL_NO_PRICE := "SHOP.SELL_ERR_NO_PRICE"
+const ERR_SELL_MISSION := "SHOP.SELL_ERR_MISSION"
+const ERR_SELL_AMOUNT := "SHOP.SELL_ERR_AMOUNT"
+## A peça vestida nem está na bolsa; a tela a mostra para dizer por que não sai.
+const ERR_SELL_EQUIPPED := "SHOP.SELL_ERR_EQUIPPED"
 
 ## Seções na ordem da tela; "basics" recebe os adornos e o que não tiver seção.
 const SECTION_IDS: Array[StringName] = [&"food", &"drinks", &"potions", &"maps", &"basics"]
@@ -173,3 +181,125 @@ static func buy_egg(data: PlayerData, species_id: StringName, stock: RegionShopS
 	Hatchery.add_egg(data.hatchery, egg)
 	GameEvents.egg_found.emit(egg, &"shop")
 	return ""
+
+
+# --- Venda (Story 9.11) ---
+
+## Quanto se ganha por unidade, ou -1 se não se vende: item-chave, ou item que
+## loja nenhuma vende. Sai do MENOR preço cheio do item entre as lojas: o preço de
+## amigo não faz o jogador vender por menos. Nunca passa do que ele mesmo pagaria,
+## para não haver lucro indo de uma loja à outra.
+static func sell_price(data: PlayerData, id: StringName) -> int:
+	if not ContentDB.has_item(id) or ContentDB.item(id) is KeyItemData:
+		return -1
+	var lowest := -1
+	var cheapest_buy := -1
+	for stock in _all_stocks():
+		var price := price_of(id, stock)
+		if price <= 0:
+			continue
+		var buy_price := final_price(data, id, stock)
+		lowest = price if lowest < 0 else mini(lowest, price)
+		cheapest_buy = buy_price if cheapest_buy < 0 else mini(cheapest_buy, buy_price)
+	if lowest < 0:
+		return -1
+	var value := mini(floori(lowest * clampf(BalanceConfig.current().sell_price_factor, 0.0, 1.0)), cheapest_buy)
+	return value if value > 0 else -1
+
+
+## Quantas unidades uma missão em andamento ainda vai cobrar: entrega de morador
+## ou presente da missão de grau.
+static func reserved(data: PlayerData, id: StringName) -> int:
+	if data == null:
+		return 0
+	var total := 0
+	for quest in ContentDB.quests():
+		if quest.kind == QuestData.Kind.DELIVER and quest.item_id == id \
+				and Quests.state_of(quest.id, data) == QuestState.State.ACTIVE:
+			total += quest.needed()
+	for npc in ContentDB.npcs():
+		if not Friendship.mission_in_progress(npc, data):
+			continue
+		var mission := Friendship.mission_of(npc, data)
+		if mission.kind == Friendship.MissionScript.Kind.PRESENTE and mission.item_id == id:
+			total += mission.amount
+	return total
+
+
+## Quantas unidades da bolsa podem sair agora. A vestida não conta: equipar a tira
+## da bolsa.
+static func sellable_count(data: PlayerData, id: StringName) -> int:
+	if sell_price(data, id) < 0:
+		return 0
+	return maxi(0, owned(data, id) - reserved(data, id))
+
+
+## "" se `amount` unidades podem ser vendidas; senão, a chave do motivo.
+static func sell_error(data: PlayerData, id: StringName, amount: int = 1) -> String:
+	if owned(data, id) <= 0 or amount <= 0:
+		return ERR_SELL_AMOUNT
+	if ContentDB.item(id) is KeyItemData:
+		return ERR_SELL_KEY
+	if sell_price(data, id) < 0:
+		return ERR_SELL_NO_PRICE
+	if amount > sellable_count(data, id):
+		return ERR_SELL_MISSION if reserved(data, id) > 0 else ERR_SELL_AMOUNT
+	return ""
+
+
+## Vende `amount` unidades: saem da bolsa e as moedas entram, tudo ou nada.
+## Devolve "" ou a chave do motivo; a recusa não muda nada.
+static func sell(data: PlayerData, id: StringName, amount: int = 1) -> String:
+	var error := sell_error(data, id, amount)
+	if error != "":
+		return error
+	var total := sell_price(data, id) * amount
+	var item := ContentDB.item(id)
+	## Uma a uma: um save antigo pode ter o item em mais de uma pilha.
+	for i in amount:
+		data.inventory.remove_item(item)
+	Economy.add_coins(total, data)
+	GameEvents.inventory_changed.emit()
+	return ""
+
+
+## Os ids do que há na bolsa, sem repetir: cura, gerais e chave.
+static func bag_ids(data: PlayerData) -> Array[StringName]:
+	var ids: Array[StringName] = []
+	if data == null or data.inventory == null:
+		return ids
+	for list in [data.inventory.healing_items, data.inventory.general_items, data.inventory.key_items]:
+		for stack: ItemStackData in list:
+			if stack.item == null or stack.quantity <= 0:
+				continue
+			var id := stack.item.id
+			if ContentDB.has_item(id) and not ids.has(id):
+				ids.append(id)
+	return ids
+
+
+## Id -> quantas peças vestidas pelo aluno e pelas criaturas do time e do estábulo.
+static func equipped_items(data: PlayerData) -> Dictionary:
+	var result := {}
+	if data == null or data.inventory == null:
+		return result
+	var holders: Array[Resource] = [data.student]
+	holders.append_array(data.inventory.tamed_creatures)
+	holders.append_array(data.inventory.stable_creatures)
+	for holder in holders:
+		if holder == null:
+			continue
+		for slot in EquipmentService.slots_of(holder):
+			var piece := EquipmentService.equipped(holder, slot)
+			if piece != null:
+				result[piece.id] = int(result.get(piece.id, 0)) + 1
+	return result
+
+
+## Todas as lojas do jogo: a do Teo (nulo) e a de cada região, aberta ou não.
+static func _all_stocks() -> Array[RegionShopScript]:
+	var stocks: Array[RegionShopScript] = [null]
+	for region in ContentDB.regions():
+		if region.shop != null:
+			stocks.append(region.shop)
+	return stocks

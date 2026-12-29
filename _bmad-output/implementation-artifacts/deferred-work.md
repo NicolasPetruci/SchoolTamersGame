@@ -391,3 +391,8 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 
 - Lampiões e janelas acesas à noite: opcional, se Nicolas quiser.
 - Nicolas decide se a noite está escura ou clara demais (tabela PROFILES em map_light.gd).
+
+## Deferred from: Story 9.11 (2026-12-28)
+
+- Presentes dos pais, pergaminhos e adornos raros não têm preço e não se vendem: Nicolas decide se devem ter.
+- Subir `config/version` no fechamento do Epic 9 (o balanceamento mudou).
