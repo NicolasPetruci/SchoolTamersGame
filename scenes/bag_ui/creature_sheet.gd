@@ -6,6 +6,7 @@ extends RefCounted
 ## Caderno); `wrap` faz o texto comprido quebrar em vez de alargar a ficha para fora do livro.
 
 
+const Loc := preload("res://common/loc.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
 const ArtLibrary := preload("res://common/art_library.gd")
@@ -54,7 +55,7 @@ static func build_detail(parent: VBoxContainer, creature: CreatureData, unit: Co
 		parent.add_child(portrait)
 
 	var header := Label.new()
-	header.text = _t("SHEET.HEADER").format({"name": creature.creature_name, "species": creature.species,
+	header.text = _t("SHEET.HEADER").format({"name": Loc.t(creature.creature_name), "species": Loc.t(creature.species),
 		"level": creature.level, "max": CreatureData.MAX_LEVEL})
 	header.theme_type_variation = UiTheme.LABEL_ACCENT
 	_wrap(header, wrap)
@@ -130,19 +131,19 @@ static func build_detail(parent: VBoxContainer, creature: CreatureData, unit: Co
 		for attack in creature.attacks:
 			var kind_name := _t("SHEET.KIND_TECHNIQUE" if attack.kind == AttackData.AttackKind.TECNICA else "SHEET.KIND_MAGIC")
 			var attack_lbl := Label.new()
-			attack_lbl.text = _t("SHEET.ATTACK_ROW").format({"name": attack.attack_name, "kind": kind_name,
+			attack_lbl.text = _t("SHEET.ATTACK_ROW").format({"name": Loc.t(attack.attack_name), "kind": kind_name,
 				"cost": cost_name(attack.cost_type), "amount": attack.cost_amount})
 			_wrap(attack_lbl, wrap)
 			parent.add_child(attack_lbl)
 
 	if creature.special_ability != null:
 		var ability_lbl := Label.new()
-		ability_lbl.text = _t("SHEET.ABILITY").format({"name": creature.special_ability.ability_name})
+		ability_lbl.text = _t("SHEET.ABILITY").format({"name": Loc.t(creature.special_ability.ability_name)})
 		parent.add_child(ability_lbl)
 
 	if creature.passive_trait != null:
 		var passive_lbl := Label.new()
-		passive_lbl.text = _t("SHEET.PASSIVE").format({"name": creature.passive_trait.trait_name})
+		passive_lbl.text = _t("SHEET.PASSIVE").format({"name": Loc.t(creature.passive_trait.trait_name)})
 		parent.add_child(passive_lbl)
 
 

@@ -1,6 +1,7 @@
 class_name SaveSlotsUI
 extends CanvasLayer
 
+const Loc := preload("res://common/loc.gd")
 const LoadTimer := preload("res://common/load_timer.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
@@ -41,11 +42,17 @@ func _ready() -> void:
 	## debug enquanto durar (project-context, "Direcional").
 	add_to_group(MOVEMENT_BLOCKER_GROUP)
 	_build_ui()
+	Settings.language_changed.connect(_on_language_changed)
 	## Tela por cima (project-context): o Enter não pode apertar o botão com
 	## foco embaixo (o "Salvar Jogo" da bolsa). O foco vem para esta tela.
 	get_viewport().gui_release_focus()
 	_refresh()
 	_focus_first()
+
+## Os resumos dos espaços são montados à mão: refeitos na troca de idioma.
+func _on_language_changed(_locale: String) -> void:
+	_status_label.text = ""
+	_refresh()
 
 func open_for_load() -> void:
 	mode = Mode.LOAD
@@ -120,7 +127,7 @@ func _build_ui() -> void:
 		row.add_child(btn)
 		_slot_buttons[slot] = btn
 		var backup := Button.new()
-		backup.text = tr("SAVE.USE_BACKUP")
+		Loc.bind(backup, "SAVE.USE_BACKUP")
 		backup.visible = false
 		backup.pressed.connect(_on_backup_pressed.bind(slot))
 		row.add_child(backup)
@@ -130,7 +137,7 @@ func _build_ui() -> void:
 	panel.add_child(_status_label)
 
 	_back_button = Button.new()
-	_back_button.text = tr("SAVE.BACK")
+	Loc.bind(_back_button, "SAVE.BACK")
 	_back_button.pressed.connect(_on_back_pressed)
 	panel.add_child(_back_button)
 

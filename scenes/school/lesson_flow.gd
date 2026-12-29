@@ -12,6 +12,7 @@ extends Node
 ## O fluxo terminou (a aula, o evento ou a distribuição de pontos acabou).
 signal finished
 
+const Loc := preload("res://common/loc.gd")
 const QuizUiScript := preload("res://scenes/lessons/quiz_ui.gd")
 const LevelUpUiScript := preload("res://scenes/student/student_level_up_ui.gd")
 const ItemIcon := preload("res://common/item_icon.gd")
@@ -399,7 +400,7 @@ func _join_event(scheduled: ScheduledEvent) -> void:
 		_end()
 		return
 	var item := ContentDB.item(event_data.item_id)
-	var text := tr("EVENT.REWARD").format({"amount": maxi(1, event_data.item_amount), "item": item.item_name})
+	var text := tr("EVENT.REWARD").format({"amount": maxi(1, event_data.item_amount), "item": Loc.t(item.item_name)})
 	## O diálogo da escolha ainda está na árvore (estamos dentro do `chosen` dele).
 	_open_event_reward.call_deferred(text, ItemIcon.of(item))
 

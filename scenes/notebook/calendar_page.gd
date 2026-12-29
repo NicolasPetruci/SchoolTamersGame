@@ -16,6 +16,7 @@ extends Control
 ## Story 7.3: a Provação já anunciada e sem maestria ganha uma linha no alto da
 ## direita, com o que dá para fazer (ou esperar).
 
+const Loc := preload("res://common/loc.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const CalendarStripScript := preload("res://scenes/hud/calendar_strip.gd")
@@ -90,7 +91,7 @@ func _init() -> void:
 	for weekday in CalendarRules.DAYS_PER_WEEK:
 		var label := _make_label(UiTheme.LABEL_MUTED)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.text = TranslationServer.translate("CALENDAR.WEEKDAY_%d" % weekday)
+		Loc.bind(label, "CALENDAR.WEEKDAY_%d" % weekday)
 		_left.add_child(label)
 		_day_headers.append(label)
 	for period in CalendarRules.PERIOD_COUNT:

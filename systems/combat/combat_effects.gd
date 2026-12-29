@@ -48,26 +48,26 @@ func apply_effect(user_name: String, source_label: String, effect_type: EffectDa
 	match effect_type:
 		EffectData.EffectType.CURA:
 			target.creature.vida.modify(magnitude)
-			_log("%s usa %s e cura %d de vida em %s." % [user_name, source_label, magnitude, target.creature.creature_name])
+			_log(Loc.t("%s usa %s e cura %d de vida em %s.") % [user_name, source_label, magnitude, Loc.t(target.creature.creature_name)])
 		EffectData.EffectType.BUFF_ATAQUE:
 			target.apply_modifier(CombatAttributes.AttributeType.COMBATE, magnitude, duration_turns)
-			_log("%s usa %s: +%d de Combate em %s por %d turnos." % [user_name, source_label, magnitude, target.creature.creature_name, duration_turns])
+			_log(Loc.t("%s usa %s: +%d de Combate em %s por %d turnos.") % [user_name, source_label, magnitude, Loc.t(target.creature.creature_name), duration_turns])
 		EffectData.EffectType.DEBUFF_ATAQUE:
 			target.apply_modifier(CombatAttributes.AttributeType.COMBATE, -magnitude, duration_turns)
-			_log("%s usa %s: -%d de Combate em %s por %d turnos." % [user_name, source_label, magnitude, target.creature.creature_name, duration_turns])
+			_log(Loc.t("%s usa %s: -%d de Combate em %s por %d turnos.") % [user_name, source_label, magnitude, Loc.t(target.creature.creature_name), duration_turns])
 		EffectData.EffectType.BUFF_DEFESA:
 			target.apply_modifier(CombatAttributes.AttributeType.RESISTENCIA, magnitude, duration_turns)
-			_log("%s usa %s: +%d de Resistencia em %s por %d turnos." % [user_name, source_label, magnitude, target.creature.creature_name, duration_turns])
+			_log(Loc.t("%s usa %s: +%d de Resistencia em %s por %d turnos.") % [user_name, source_label, magnitude, Loc.t(target.creature.creature_name), duration_turns])
 		EffectData.EffectType.DEBUFF_DEFESA:
 			target.apply_modifier(CombatAttributes.AttributeType.RESISTENCIA, -magnitude, duration_turns)
-			_log("%s usa %s: -%d de Resistencia em %s por %d turnos." % [user_name, source_label, magnitude, target.creature.creature_name, duration_turns])
+			_log(Loc.t("%s usa %s: -%d de Resistencia em %s por %d turnos.") % [user_name, source_label, magnitude, Loc.t(target.creature.creature_name), duration_turns])
 		EffectData.EffectType.ATORDOAR:
 			target.stunned_turns += 1
-			_log("%s usa %s e atordoa %s." % [user_name, source_label, target.creature.creature_name])
+			_log(Loc.t("%s usa %s e atordoa %s.") % [user_name, source_label, Loc.t(target.creature.creature_name)])
 		EffectData.EffectType.ENVENENAR:
 			target.poison_turns += duration_turns
 			target.poison_damage = magnitude
-			_log("%s usa %s e envenena %s." % [user_name, source_label, target.creature.creature_name])
+			_log(Loc.t("%s usa %s e envenena %s.") % [user_name, source_label, Loc.t(target.creature.creature_name)])
 
 	_refresh_grid_ui()
 
@@ -98,7 +98,7 @@ func _apply_guard(caster: CombatUnit, target: CombatUnit, kind: EffectCatalog.Ki
 	match kind:
 		EffectCatalog.Kind.SOBREVIDA:
 			target.add_guard(kind, duration_turns, magnitude)
-			_log("%s usa %s: %s sobrevive com 1 de vida na proxima vez que levaria um golpe fatal (%d turnos)." % [caster.creature.creature_name, name, target.creature.creature_name, duration_turns])
+			_log(Loc.t("%s usa %s: %s sobrevive com 1 de vida na proxima vez que levaria um golpe fatal (%d turnos).") % [Loc.t(caster.creature.creature_name), name, Loc.t(target.creature.creature_name), duration_turns])
 
 		EffectCatalog.Kind.PURIFICACAO:
 			var had_negative := target.active_negative_effect != null
@@ -106,89 +106,89 @@ func _apply_guard(caster: CombatUnit, target: CombatUnit, kind: EffectCatalog.Ki
 				_undo_negative(target, target.active_negative_effect)
 			target.active_negative_effect = null
 			if had_negative:
-				_log("%s usa %s e purifica o efeito negativo de %s." % [caster.creature.creature_name, name, target.creature.creature_name])
+				_log(Loc.t("%s usa %s e purifica o efeito negativo de %s.") % [Loc.t(caster.creature.creature_name), name, Loc.t(target.creature.creature_name)])
 			else:
-				_log("%s usa %s em %s (sem efeito negativo pra purificar agora)." % [caster.creature.creature_name, name, target.creature.creature_name])
+				_log(Loc.t("%s usa %s em %s (sem efeito negativo pra purificar agora).") % [Loc.t(caster.creature.creature_name), name, Loc.t(target.creature.creature_name)])
 
 		EffectCatalog.Kind.ENERGIZACAO:
 			var percent := clampf(magnitude / 100.0, 0.0, 1.0)
 			CombatController.refund_all_energy(target.creature, percent)
-			_log("%s usa %s e recupera energia de %s (%d%%)." % [caster.creature.creature_name, name, target.creature.creature_name, magnitude])
+			_log(Loc.t("%s usa %s e recupera energia de %s (%d%%).") % [Loc.t(caster.creature.creature_name), name, Loc.t(target.creature.creature_name), magnitude])
 
 		EffectCatalog.Kind.SOBREMANA:
 			## Reserva temporaria (interpretacao provisoria — ver CombatUnit.reserve_total).
 			target.add_guard(kind, duration_turns, magnitude)
-			_log("%s usa %s: %s ganha uma reserva de %d de mana por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, magnitude, duration_turns])
+			_log(Loc.t("%s usa %s: %s ganha uma reserva de %d de mana por %d turnos.") % [Loc.t(caster.creature.creature_name), name, Loc.t(target.creature.creature_name), magnitude, duration_turns])
 
 		EffectCatalog.Kind.REVIGOR:
 			target.creature.vigor.modify(magnitude)
-			_log("%s usa %s e recupera %d de vigor em %s." % [caster.creature.creature_name, name, magnitude, target.creature.creature_name])
+			_log(Loc.t("%s usa %s e recupera %d de vigor em %s.") % [Loc.t(caster.creature.creature_name), name, magnitude, Loc.t(target.creature.creature_name)])
 
 		EffectCatalog.Kind.CAMUFLAGEM:
 			## O +1 no maximo vem de CombatUnit.effective_max_dodges(); aqui so'
 			## libera a esquiva extra ja nesta rodada.
 			target.dodges_remaining += 1
 			target.add_guard(kind, duration_turns, magnitude)
-			_log("%s usa %s: %s ganha +1 esquiva por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, duration_turns])
+			_log(Loc.t("%s usa %s: %s ganha +1 esquiva por %d turnos.") % [Loc.t(caster.creature.creature_name), name, Loc.t(target.creature.creature_name), duration_turns])
 
 		EffectCatalog.Kind.RESISTENCIA_MAGICA:
 			_apply_temp_defense(target, kind, DefenseData.Kind.MAGICA, duration_turns)
-			_log("%s usa %s: %s resiste a dano Magico por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, duration_turns])
+			_log(Loc.t("%s usa %s: %s resiste a dano Magico por %d turnos.") % [Loc.t(caster.creature.creature_name), name, Loc.t(target.creature.creature_name), duration_turns])
 
 		EffectCatalog.Kind.RESISTENCIA_FISICA:
 			_apply_temp_defense(target, kind, DefenseData.Kind.FISICA, duration_turns)
-			_log("%s usa %s: %s resiste a dano Fisico por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, duration_turns])
+			_log(Loc.t("%s usa %s: %s resiste a dano Fisico por %d turnos.") % [Loc.t(caster.creature.creature_name), name, Loc.t(target.creature.creature_name), duration_turns])
 
 		EffectCatalog.Kind.RESISTENCIA_ARCANA:
 			_apply_temp_defense(target, kind, DefenseData.Kind.ARCANA, duration_turns)
-			_log("%s usa %s: %s resiste a dano Arcano por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, duration_turns])
+			_log(Loc.t("%s usa %s: %s resiste a dano Arcano por %d turnos.") % [Loc.t(caster.creature.creature_name), name, Loc.t(target.creature.creature_name), duration_turns])
 
 		EffectCatalog.Kind.INVISIBILIDADE:
 			target.add_guard(kind, duration_turns, magnitude)
-			_log("%s usa %s: %s fica fora da mira de inimigos por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, duration_turns])
+			_log(Loc.t("%s usa %s: %s fica fora da mira de inimigos por %d turnos.") % [Loc.t(caster.creature.creature_name), name, Loc.t(target.creature.creature_name), duration_turns])
 
 		EffectCatalog.Kind.RESSURREICAO:
 			target.add_guard(kind, duration_turns, magnitude)
-			_log("%s usa %s: se %s cair em combate nos proximos %d turnos, volta com metade da vida." % [caster.creature.creature_name, name, target.creature.creature_name, duration_turns])
+			_log(Loc.t("%s usa %s: se %s cair em combate nos proximos %d turnos, volta com metade da vida.") % [Loc.t(caster.creature.creature_name), name, Loc.t(target.creature.creature_name), duration_turns])
 
 		EffectCatalog.Kind.REFORCO_FISICO, EffectCatalog.Kind.REFORCO_MAGICO, EffectCatalog.Kind.REFORCO_ARCANO:
 			target.add_guard(kind, duration_turns, magnitude)
-			var category_label := "Fisico"
+			var category_label := Loc.t("Fisico")
 			if kind == EffectCatalog.Kind.REFORCO_MAGICO:
-				category_label = "Magico"
+				category_label = Loc.t("Magico")
 			elif kind == EffectCatalog.Kind.REFORCO_ARCANO:
-				category_label = "Arcano"
-			_log("%s usa %s: dano %s de %s +%d%% por %d turnos." % [caster.creature.creature_name, name, category_label, target.creature.creature_name, magnitude, duration_turns])
+				category_label = Loc.t("Arcano")
+			_log(Loc.t("%s usa %s: dano %s de %s +%d%% por %d turnos.") % [Loc.t(caster.creature.creature_name), name, category_label, Loc.t(target.creature.creature_name), magnitude, duration_turns])
 
 		EffectCatalog.Kind.REGENERACAO:
 			target.regen_turns += duration_turns
 			target.regen_amount = magnitude
-			_log("%s usa %s: %s regenera %d de vida por turno, por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, magnitude, duration_turns])
+			_log(Loc.t("%s usa %s: %s regenera %d de vida por turno, por %d turnos.") % [Loc.t(caster.creature.creature_name), name, Loc.t(target.creature.creature_name), magnitude, duration_turns])
 
 		EffectCatalog.Kind.SOBREVIGOR:
 			## Reserva temporaria (interpretacao provisoria — ver CombatUnit.reserve_total).
 			target.add_guard(kind, duration_turns, magnitude)
-			_log("%s usa %s: %s ganha uma reserva de %d de vigor por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, magnitude, duration_turns])
+			_log(Loc.t("%s usa %s: %s ganha uma reserva de %d de vigor por %d turnos.") % [Loc.t(caster.creature.creature_name), name, Loc.t(target.creature.creature_name), magnitude, duration_turns])
 
 		EffectCatalog.Kind.PROTECAO:
 			target.add_guard(kind, duration_turns, magnitude)
-			_log("%s usa %s: %s fica protegido contra roubo de recursos por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, duration_turns])
+			_log(Loc.t("%s usa %s: %s fica protegido contra roubo de recursos por %d turnos.") % [Loc.t(caster.creature.creature_name), name, Loc.t(target.creature.creature_name), duration_turns])
 
 		EffectCatalog.Kind.CURA:
 			target.creature.vida.modify(magnitude)
-			_log("%s usa %s e cura %d de vida em %s." % [caster.creature.creature_name, name, magnitude, target.creature.creature_name])
+			_log(Loc.t("%s usa %s e cura %d de vida em %s.") % [Loc.t(caster.creature.creature_name), name, magnitude, Loc.t(target.creature.creature_name)])
 
 		EffectCatalog.Kind.ACELERACAO:
 			## Somado em CombatUnit.effective_movement(), nunca no CreatureData.
 			target.add_guard(kind, duration_turns, magnitude)
-			_log("%s usa %s: +%d de movimento em %s por %d turnos." % [caster.creature.creature_name, name, magnitude, target.creature.creature_name, duration_turns])
+			_log(Loc.t("%s usa %s: +%d de movimento em %s por %d turnos.") % [Loc.t(caster.creature.creature_name), name, magnitude, Loc.t(target.creature.creature_name), duration_turns])
 
 		EffectCatalog.Kind.ABENCOAR:
 			target.add_guard(kind, duration_turns, magnitude)
-			_log("%s usa %s: +%d de acerto em %s por %d turnos." % [caster.creature.creature_name, name, magnitude, target.creature.creature_name, duration_turns])
+			_log(Loc.t("%s usa %s: +%d de acerto em %s por %d turnos.") % [Loc.t(caster.creature.creature_name), name, magnitude, Loc.t(target.creature.creature_name), duration_turns])
 
 		_:
-			_log("%s tenta usar %s em %s, mas essa Guarda ainda nao tem mecanica implementada." % [caster.creature.creature_name, name, target.creature.creature_name])
+			_log(Loc.t("%s tenta usar %s em %s, mas essa Guarda ainda nao tem mecanica implementada.") % [Loc.t(caster.creature.creature_name), name, Loc.t(target.creature.creature_name)])
 
 	_refresh_grid_ui()
 
@@ -223,8 +223,9 @@ func revert_expired_guard(unit: CombatUnit, guard: Dictionary) -> void:
 			_remove_one_temp_defense(unit, DefenseData.Kind.ARCANA)
 		_:
 			pass
-	_log("O efeito de %s em %s termina." % [EffectCatalog.name_of(kind), unit.creature.creature_name])
+	_log(Loc.t("O efeito de %s em %s termina.") % [EffectCatalog.name_of(kind), Loc.t(unit.creature.creature_name)])
 
+const Loc := preload("res://common/loc.gd")
 ## --- Controles de Grupo (26, negativos) ---
 ## Regra do sistema: no maximo 1 negativo ativo por alvo — aplicar um novo
 ## SUBSTITUI o anterior. 10 deles tem duracao "Ataque Direto"/instantanea na
@@ -250,7 +251,7 @@ func _roll_resistance(target: CombatUnit, cd: int, attrs: Array, kind: EffectCat
 		total += target.get_attribute(attr)
 	var resisted := total >= cd
 	if resisted:
-		_log("%s resiste a %s! (%d contra CD %d)" % [target.creature.creature_name, EffectCatalog.name_of(kind), total, cd])
+		_log(Loc.t("%s resiste a %s! (%d contra CD %d)") % [Loc.t(target.creature.creature_name), EffectCatalog.name_of(kind), total, cd])
 	return resisted
 
 ## "Necessario qualquer Guarda": QUALQUER Guarda ativa bloqueia e e' consumida.
@@ -259,7 +260,7 @@ func _consume_any_guard_to_resist(target: CombatUnit, kind: EffectCatalog.Kind) 
 		return false
 	var blocking: Dictionary = target.active_guards[0]
 	target.remove_guard_at(0)
-	_log("%s usa %s pra resistir a %s!" % [target.creature.creature_name, EffectCatalog.name_of(blocking["kind"]), EffectCatalog.name_of(kind)])
+	_log(Loc.t("%s usa %s pra resistir a %s!") % [Loc.t(target.creature.creature_name), EffectCatalog.name_of(blocking["kind"]), EffectCatalog.name_of(kind)])
 	return true
 
 ## "Necessario X": so a Guarda X especifica bloqueia (e e' consumida).
@@ -267,7 +268,7 @@ func _consume_guard_to_resist(target: CombatUnit, required_guard: EffectCatalog.
 	if not target.has_guard(required_guard):
 		return false
 	target.remove_one_guard(required_guard)
-	_log("%s usa %s pra resistir a %s!" % [target.creature.creature_name, EffectCatalog.name_of(required_guard), EffectCatalog.name_of(kind)])
+	_log(Loc.t("%s usa %s pra resistir a %s!") % [Loc.t(target.creature.creature_name), EffectCatalog.name_of(required_guard), EffectCatalog.name_of(kind)])
 	return true
 
 ## Testa se o alvo resiste a um Controle de Grupo PERSISTENTE (os instantaneos
@@ -343,41 +344,41 @@ func _apply_group_control(caster: CombatUnit, target: CombatUnit, kind: EffectCa
 	var name := EffectCatalog.name_of(kind)
 
 	if target.active_negative_effect != null:
-		_log("%s substitui o efeito anterior (%s) em %s." % [name, EffectCatalog.name_of(target.active_negative_effect["kind"]), target.creature.creature_name])
+		_log(Loc.t("%s substitui o efeito anterior (%s) em %s.") % [name, EffectCatalog.name_of(target.active_negative_effect["kind"]), Loc.t(target.creature.creature_name)])
 		_undo_negative(target, target.active_negative_effect)
 	target.active_negative_effect = {"kind": kind, "turns_left": duration_turns, "magnitude": magnitude, "source": caster}
 
 	match kind:
 		EffectCatalog.Kind.TRAICAO, EffectCatalog.Kind.PESADELO, EffectCatalog.Kind.CONGELADO, EffectCatalog.Kind.SONHO:
 			target.stunned_turns += duration_turns
-			_log("%s usa %s em %s: perde os proximos %d turno(s)." % [caster.creature.creature_name, name, target.creature.creature_name, duration_turns])
+			_log(Loc.t("%s usa %s em %s: perde os proximos %d turno(s).") % [Loc.t(caster.creature.creature_name), name, Loc.t(target.creature.creature_name), duration_turns])
 
 		EffectCatalog.Kind.MUDEZ:
-			_log("%s usa %s em %s: fica silenciado (so ataque basico/defender/fugir) por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, duration_turns])
+			_log(Loc.t("%s usa %s em %s: fica silenciado (so ataque basico/defender/fugir) por %d turnos.") % [Loc.t(caster.creature.creature_name), name, Loc.t(target.creature.creature_name), duration_turns])
 
 		EffectCatalog.Kind.CEGUEIRA:
-			_log("%s usa %s em %s: fica cego (todo ataque acerta) por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, duration_turns])
+			_log(Loc.t("%s usa %s em %s: fica cego (todo ataque acerta) por %d turnos.") % [Loc.t(caster.creature.creature_name), name, Loc.t(target.creature.creature_name), duration_turns])
 
 		EffectCatalog.Kind.AFOGADO, EffectCatalog.Kind.RADIOATIVO, EffectCatalog.Kind.QUEIMADURA, EffectCatalog.Kind.EPIDEMIA, EffectCatalog.Kind.SUFOCADO, EffectCatalog.Kind.ENVENENADO:
 			target.poison_turns = duration_turns
 			target.poison_damage = magnitude
-			_log("%s usa %s em %s: %d de dano por turno, por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, magnitude, duration_turns])
+			_log(Loc.t("%s usa %s em %s: %d de dano por turno, por %d turnos.") % [Loc.t(caster.creature.creature_name), name, Loc.t(target.creature.creature_name), magnitude, duration_turns])
 
 		EffectCatalog.Kind.SURDEZ:
 			target.apply_modifier(CombatAttributes.AttributeType.SENTIDOS, -magnitude, duration_turns)
-			_log("%s usa %s em %s: -%d de Sentidos por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, magnitude, duration_turns])
+			_log(Loc.t("%s usa %s em %s: -%d de Sentidos por %d turnos.") % [Loc.t(caster.creature.creature_name), name, Loc.t(target.creature.creature_name), magnitude, duration_turns])
 
 		EffectCatalog.Kind.SEDUCAO:
 			target.apply_modifier(CombatAttributes.AttributeType.COMBATE, -magnitude, duration_turns)
-			_log("%s seduz %s: -%d de Combate por %d turnos." % [caster.creature.creature_name, target.creature.creature_name, magnitude, duration_turns])
+			_log(Loc.t("%s seduz %s: -%d de Combate por %d turnos.") % [Loc.t(caster.creature.creature_name), Loc.t(target.creature.creature_name), magnitude, duration_turns])
 
 		EffectCatalog.Kind.AMALDICOAR:
 			target.apply_modifier(CombatAttributes.AttributeType.COMBATE, -magnitude, duration_turns)
 			target.apply_modifier(CombatAttributes.AttributeType.MAGIA, -magnitude, duration_turns)
-			_log("%s amaldicoa %s: -%d de Combate e Magia por %d turnos." % [caster.creature.creature_name, target.creature.creature_name, magnitude, duration_turns])
+			_log(Loc.t("%s amaldicoa %s: -%d de Combate e Magia por %d turnos.") % [Loc.t(caster.creature.creature_name), Loc.t(target.creature.creature_name), magnitude, duration_turns])
 
 		EffectCatalog.Kind.PROVOCAR:
-			_log("%s provoca %s: ele e' forcado a atacar %s por %d turnos." % [caster.creature.creature_name, target.creature.creature_name, caster.creature.creature_name, duration_turns])
+			_log(Loc.t("%s provoca %s: ele e' forcado a atacar %s por %d turnos.") % [Loc.t(caster.creature.creature_name), Loc.t(target.creature.creature_name), Loc.t(caster.creature.creature_name), duration_turns])
 
 		_:
 			pass
@@ -403,7 +404,7 @@ func _apply_instant_group_control(caster: CombatUnit, target: CombatUnit, kind: 
 				var amount := mini(stat.current_value, to_steal)
 				stat.modify(-amount)
 				stolen += amount
-			_log("%s rouba %d de energia de %s!" % [caster.creature.creature_name, stolen, target.creature.creature_name])
+			_log(Loc.t("%s rouba %d de energia de %s!") % [Loc.t(caster.creature.creature_name), stolen, Loc.t(target.creature.creature_name)])
 
 		EffectCatalog.Kind.ROUBO_DE_VIDA:
 			if _consume_guard_to_resist(target, EffectCatalog.Kind.PROTECAO, kind):
@@ -411,7 +412,7 @@ func _apply_instant_group_control(caster: CombatUnit, target: CombatUnit, kind: 
 			var amount := mini(target.creature.vida.current_value, magnitude)
 			target.creature.vida.modify(-amount)
 			caster.creature.vida.modify(amount)
-			_log("%s rouba %d de vida de %s!" % [caster.creature.creature_name, amount, target.creature.creature_name])
+			_log(Loc.t("%s rouba %d de vida de %s!") % [Loc.t(caster.creature.creature_name), amount, Loc.t(target.creature.creature_name)])
 
 		EffectCatalog.Kind.ROUBO_DE_VIGOR:
 			if _consume_guard_to_resist(target, EffectCatalog.Kind.PROTECAO, kind):
@@ -423,48 +424,48 @@ func _apply_instant_group_control(caster: CombatUnit, target: CombatUnit, kind: 
 			target.creature.vigor.modify(-from_base)
 			var amount := from_reserve + from_base
 			caster.creature.vigor.modify(amount)
-			_log("%s rouba %d de vigor de %s!" % [caster.creature.creature_name, amount, target.creature.creature_name])
+			_log(Loc.t("%s rouba %d de vigor de %s!") % [Loc.t(caster.creature.creature_name), amount, Loc.t(target.creature.creature_name)])
 
 		EffectCatalog.Kind.ROUBO_DE_RESISTENCIAS:
 			if _consume_guard_to_resist(target, EffectCatalog.Kind.PROTECAO, kind) or _consume_guard_to_resist(target, EffectCatalog.Kind.PURIFICACAO, kind):
 				return
 			if target.temp_defenses.is_empty():
-				_log("%s tenta roubar uma resistencia de %s, mas ele nao tem nenhuma temporaria pra roubar." % [caster.creature.creature_name, target.creature.creature_name])
+				_log(Loc.t("%s tenta roubar uma resistencia de %s, mas ele nao tem nenhuma temporaria pra roubar.") % [Loc.t(caster.creature.creature_name), Loc.t(target.creature.creature_name)])
 			else:
 				var stolen_defense: DefenseData = target.temp_defenses.pop_back()
 				caster.temp_defenses.append(stolen_defense)
-				_log("%s rouba a %s de %s!" % [caster.creature.creature_name, DefenseData.kind_name(stolen_defense.kind), target.creature.creature_name])
+				_log(Loc.t("%s rouba a %s de %s!") % [Loc.t(caster.creature.creature_name), DefenseData.kind_name(stolen_defense.kind), Loc.t(target.creature.creature_name)])
 
 		EffectCatalog.Kind.EXECUCAO_VERDADEIRA:
 			if _consume_guard_to_resist(target, EffectCatalog.Kind.PURIFICACAO, kind):
 				return
-			_log("%s executa %s!" % [caster.creature.creature_name, target.creature.creature_name])
+			_log(Loc.t("%s executa %s!") % [Loc.t(caster.creature.creature_name), Loc.t(target.creature.creature_name)])
 			_controller.deal_damage(target, target.creature.vida.current_value)
 
 		EffectCatalog.Kind.EXECUCAO_FALSA:
 			if _resist_group_control_vs_caster(caster, target, kind):
 				return
-			_log("%s finge um golpe fraco em %s, mas e' letal de verdade!" % [caster.creature.creature_name, target.creature.creature_name])
+			_log(Loc.t("%s finge um golpe fraco em %s, mas e' letal de verdade!") % [Loc.t(caster.creature.creature_name), Loc.t(target.creature.creature_name)])
 			_controller.deal_damage(target, target.creature.vida.current_value)
 
 		EffectCatalog.Kind.JUSTICA:
 			if _consume_guard_to_resist(target, EffectCatalog.Kind.PURIFICACAO, kind):
 				return
 			_controller.deal_damage(target, magnitude)
-			_log("%s invoca Justica contra %s (%d de dano extra)!" % [caster.creature.creature_name, target.creature.creature_name, magnitude])
+			_log(Loc.t("%s invoca Justica contra %s (%d de dano extra)!") % [Loc.t(caster.creature.creature_name), Loc.t(target.creature.creature_name), magnitude])
 
 		EffectCatalog.Kind.IMPUREZA:
 			if _consume_guard_to_resist(target, EffectCatalog.Kind.PURIFICACAO, kind):
 				return
 			target.poison_turns = maxi(target.poison_turns, 1)
 			target.poison_damage = magnitude
-			_log("%s corrompe %s com Impureza!" % [caster.creature.creature_name, target.creature.creature_name])
+			_log(Loc.t("%s corrompe %s com Impureza!") % [Loc.t(caster.creature.creature_name), Loc.t(target.creature.creature_name)])
 
 		EffectCatalog.Kind.PENETRACAO, EffectCatalog.Kind.PERFURACAO:
 			if _consume_guard_to_resist(target, EffectCatalog.Kind.PURIFICACAO, kind):
 				return
 			_controller.deal_damage(target, magnitude)
-			_log("%s causa %d de dano extra em %s com %s (ignora defesas)!" % [caster.creature.creature_name, magnitude, target.creature.creature_name, EffectCatalog.name_of(kind)])
+			_log(Loc.t("%s causa %d de dano extra em %s com %s (ignora defesas)!") % [Loc.t(caster.creature.creature_name), magnitude, Loc.t(target.creature.creature_name), EffectCatalog.name_of(kind)])
 
 		_:
 			pass
@@ -523,46 +524,46 @@ func _apply_special_effect(caster: CombatUnit, target: CombatUnit, kind: EffectC
 	var name := EffectCatalog.name_of(kind)
 
 	if target.active_negative_effect != null:
-		_log("%s substitui o efeito anterior (%s) em %s." % [name, EffectCatalog.name_of(target.active_negative_effect["kind"]), target.creature.creature_name])
+		_log(Loc.t("%s substitui o efeito anterior (%s) em %s.") % [name, EffectCatalog.name_of(target.active_negative_effect["kind"]), Loc.t(target.creature.creature_name)])
 		_undo_negative(target, target.active_negative_effect)
 	target.active_negative_effect = {"kind": kind, "turns_left": duration_turns, "magnitude": magnitude, "source": caster}
 
 	match kind:
 		EffectCatalog.Kind.DESCARGA, EffectCatalog.Kind.PRISAO, EffectCatalog.Kind.ATORDOAMENTO:
 			target.stunned_turns += duration_turns
-			_log("%s usa %s em %s: perde os proximos %d turno(s)." % [caster.creature.creature_name, name, target.creature.creature_name, duration_turns])
+			_log(Loc.t("%s usa %s em %s: perde os proximos %d turno(s).") % [Loc.t(caster.creature.creature_name), name, Loc.t(target.creature.creature_name), duration_turns])
 
 		EffectCatalog.Kind.SANGRAMENTO, EffectCatalog.Kind.ANEMICO, EffectCatalog.Kind.NECROSE:
 			target.poison_turns = duration_turns
 			target.poison_damage = magnitude
-			_log("%s usa %s em %s: %d de dano por turno, por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, magnitude, duration_turns])
+			_log(Loc.t("%s usa %s em %s: %d de dano por turno, por %d turnos.") % [Loc.t(caster.creature.creature_name), name, Loc.t(target.creature.creature_name), magnitude, duration_turns])
 
 		EffectCatalog.Kind.LOUCURA, EffectCatalog.Kind.AMEDRONTADO, EffectCatalog.Kind.DESLEIXO:
 			target.apply_modifier(CombatAttributes.AttributeType.COMBATE, -magnitude, duration_turns)
-			_log("%s usa %s em %s: -%d de Combate por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, magnitude, duration_turns])
+			_log(Loc.t("%s usa %s em %s: -%d de Combate por %d turnos.") % [Loc.t(caster.creature.creature_name), name, Loc.t(target.creature.creature_name), magnitude, duration_turns])
 
 		EffectCatalog.Kind.EMBURRECIDO:
 			target.apply_modifier(CombatAttributes.AttributeType.PERICIA, -magnitude, duration_turns)
-			_log("%s usa %s em %s: -%d de Pericia por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, magnitude, duration_turns])
+			_log(Loc.t("%s usa %s em %s: -%d de Pericia por %d turnos.") % [Loc.t(caster.creature.creature_name), name, Loc.t(target.creature.creature_name), magnitude, duration_turns])
 
 		EffectCatalog.Kind.ABALADO:
 			target.apply_modifier(CombatAttributes.AttributeType.RESISTENCIA, -magnitude, duration_turns)
-			_log("%s usa %s em %s: -%d de Resistencia por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, magnitude, duration_turns])
+			_log(Loc.t("%s usa %s em %s: -%d de Resistencia por %d turnos.") % [Loc.t(caster.creature.creature_name), name, Loc.t(target.creature.creature_name), magnitude, duration_turns])
 
 		EffectCatalog.Kind.LENTIDAO:
 			## Subtraido em CombatUnit.effective_movement() enquanto este for o
 			## active_negative_effect — Purificacao/substituicao/fim da luta
 			## devolvem o movimento sozinhos, o CreatureData nunca muda.
-			_log("%s usa %s em %s: -%d de movimento por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, magnitude, duration_turns])
+			_log(Loc.t("%s usa %s em %s: -%d de movimento por %d turnos.") % [Loc.t(caster.creature.creature_name), name, Loc.t(target.creature.creature_name), magnitude, duration_turns])
 
 		EffectCatalog.Kind.INUTILIZACAO:
-			_log("%s usa %s em %s: fica incapaz de usar tecnicas com custo por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, duration_turns])
+			_log(Loc.t("%s usa %s em %s: fica incapaz de usar tecnicas com custo por %d turnos.") % [Loc.t(caster.creature.creature_name), name, Loc.t(target.creature.creature_name), duration_turns])
 
 		EffectCatalog.Kind.ILUSORIO, EffectCatalog.Kind.FLUTUAR:
-			_log("%s usa %s em %s: qualquer ataque acerta em cheio por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, duration_turns])
+			_log(Loc.t("%s usa %s em %s: qualquer ataque acerta em cheio por %d turnos.") % [Loc.t(caster.creature.creature_name), name, Loc.t(target.creature.creature_name), duration_turns])
 
 		EffectCatalog.Kind.FRAQUEZA_ARCANA, EffectCatalog.Kind.FRAQUEZA_MAGICA, EffectCatalog.Kind.FRAQUEZA_FISICA:
-			_log("%s usa %s em %s: +50%% de dano recebido daquela categoria por %d turnos." % [caster.creature.creature_name, name, target.creature.creature_name, duration_turns])
+			_log(Loc.t("%s usa %s em %s: +50%% de dano recebido daquela categoria por %d turnos.") % [Loc.t(caster.creature.creature_name), name, Loc.t(target.creature.creature_name), duration_turns])
 
 		_:
 			pass
@@ -582,7 +583,7 @@ func revert_expired_negative_effect(unit: CombatUnit, negative: Dictionary) -> v
 			unit.poison_turns = 0
 		_:
 			pass
-	_log("O efeito de %s em %s termina." % [EffectCatalog.name_of(kind), unit.creature.creature_name])
+	_log(Loc.t("O efeito de %s em %s termina.") % [EffectCatalog.name_of(kind), Loc.t(unit.creature.creature_name)])
 
 
 const _STUN_NEGATIVES := [

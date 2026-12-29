@@ -9,6 +9,7 @@ extends "res://scenes/common/modal_screen.gd"
 enum Mode { BUY, SELL }
 enum Step { LIST, CONFIRM }
 
+const Loc := preload("res://common/loc.gd")
 const AccessState := preload("res://common/access_state.gd")
 const ItemIcon := preload("res://common/item_icon.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
@@ -215,7 +216,7 @@ func confirm_sale() -> void:
 		message = tr(error)
 	else:
 		Sfx.play(&"compra")
-		message = tr("SHOP.SOLD").format({"name": ContentDB.item(_sale_id).item_name, "n": _quantity, "total": total})
+		message = tr("SHOP.SOLD").format({"name": Loc.t(ContentDB.item(_sale_id).item_name), "n": _quantity, "total": total})
 	_show_list(_sale_row, message)
 
 
@@ -246,10 +247,12 @@ func _build_content() -> void:
 	_coins.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	balance.add_child(_coins)
 	## Na mesma linha do saldo: a lista não perde altura em 640×360.
-	_buy_tab = make_button(tr("SHOP.TAB_BUY"))
+	_buy_tab = make_button("")
+	Loc.bind(_buy_tab, "SHOP.TAB_BUY")
 	_buy_tab.pressed.connect(show_mode.bind(Mode.BUY))
 	balance.add_child(_buy_tab)
-	_sell_tab = make_button(tr("SHOP.TAB_SELL"))
+	_sell_tab = make_button("")
+	Loc.bind(_sell_tab, "SHOP.TAB_SELL")
 	_sell_tab.pressed.connect(show_mode.bind(Mode.SELL))
 	balance.add_child(_sell_tab)
 	_scroll = ScrollContainer.new()
@@ -274,7 +277,8 @@ func _build_content() -> void:
 	_extra.visible = false
 	_extra.pressed.connect(_on_extra_pressed)
 	column.add_child(_extra)
-	_exit = make_button(tr("SHOP.EXIT"))
+	_exit = make_button("")
+	Loc.bind(_exit, "SHOP.EXIT")
 	_exit.pressed.connect(close)
 	column.add_child(_exit)
 
@@ -309,11 +313,13 @@ func _build_confirm(column: VBoxContainer) -> void:
 	_confirm_box.add_child(_total)
 	var nav := HBoxContainer.new()
 	_confirm_box.add_child(nav)
-	_back = make_button(tr("SHOP.BACK"))
+	_back = make_button("")
+	Loc.bind(_back, "SHOP.BACK")
 	_back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_back.pressed.connect(cancel_sale)
 	nav.add_child(_back)
-	_confirm = make_button(tr("SHOP.CONFIRM_SELL"))
+	_confirm = make_button("")
+	Loc.bind(_confirm, "SHOP.CONFIRM_SELL")
 	_confirm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_confirm.pressed.connect(confirm_sale)
 	_confirm.gui_input.connect(_on_confirm_gui_input)
@@ -408,7 +414,7 @@ func _ask_quantity(id: StringName, row: int) -> void:
 	_extra.visible = false
 	_confirm_box.visible = true
 	_confirm_icon.texture = ItemIcon.of_id(id)
-	_confirm_name.text = tr("SHOP.SELL_ASK").format({"name": ContentDB.item(id).item_name, "price": Shop.sell_price(_data, id)})
+	_confirm_name.text = tr("SHOP.SELL_ASK").format({"name": Loc.t(ContentDB.item(id).item_name), "price": Shop.sell_price(_data, id)})
 	var ring: Array[Control] = []
 	_minus.visible = _max_quantity > 1
 	_plus.visible = _max_quantity > 1
@@ -498,11 +504,11 @@ func _refresh() -> void:
 				"name": _egg_name(id), "price": Shop.egg_price_of(id, _stock), "n": Shop.owned_eggs(_data, id)})
 		else:
 			_rows[i].text = tr("SHOP.ROW").format({
-				"name": ContentDB.item(id).item_name, "price": Shop.final_price(_data, id, _stock), "n": Shop.owned(_data, id)})
+				"name": Loc.t(ContentDB.item(id).item_name), "price": Shop.final_price(_data, id, _stock), "n": Shop.owned(_data, id)})
 
 
 func _sell_row_text(id: StringName, equipped: bool) -> String:
-	var name_text := ContentDB.item(id).item_name
+	var name_text := Loc.t(ContentDB.item(id).item_name)
 	if equipped:
 		return tr("SHOP.SELL_ROW_EQUIPPED").format({"name": name_text, "n": Shop.equipped_items(_data).get(id, 0)})
 	var price := Shop.sell_price(_data, id)
@@ -560,7 +566,7 @@ func _on_row_pressed(id: StringName, index: int) -> void:
 		if egg:
 			_message.text = tr("SHOP.BOUGHT_EGG").format({"name": _egg_name(id)})
 		else:
-			_message.text = tr("SHOP.BOUGHT").format({"name": ContentDB.item(id).item_name})
+			_message.text = tr("SHOP.BOUGHT").format({"name": Loc.t(ContentDB.item(id).item_name)})
 	_refresh()
 
 

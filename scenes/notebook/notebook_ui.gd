@@ -239,6 +239,14 @@ func _on_access_changed(_key: StringName) -> void:
 	_relayout.call_deferred()
 
 
+func _on_language_changed(_locale: String) -> void:
+	if not is_open():
+		return
+	_refresh()
+	## A largura das abas sai do nome delas.
+	_relayout()
+
+
 func _relayout() -> void:
 	if is_open() and _viewport_size != Vector2.ZERO:
 		apply_layout(_viewport_size)
@@ -320,6 +328,8 @@ func apply_layout(viewport_size: Vector2) -> void:
 func _build_content() -> void:
 	## Texto maior e paleta trocam com o Caderno aberto (aba Opções).
 	Access.changed.connect(_on_access_changed)
+	## O idioma troca pela própria aba Opções (Story 10.7).
+	Settings.language_changed.connect(_on_language_changed)
 	_root = Control.new()
 	_root.name = "Root"
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

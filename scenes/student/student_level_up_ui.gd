@@ -11,6 +11,7 @@ extends CanvasLayer
 ## Saiu depois do Confirmar (uma vez só).
 signal closed
 
+const Loc := preload("res://common/loc.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 ## Mesma camada do quiz: abaixo do repertório (20).
@@ -360,7 +361,8 @@ func _build_ui() -> void:
 	_points_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_column.add_child(_points_label)
 
-	_suggestion = _make_button(tr("CREATION.SUGGESTION"))
+	_suggestion = _make_button("")
+	Loc.bind(_suggestion, "CREATION.SUGGESTION")
 	_suggestion.name = "Suggestion"
 	_suggestion.pressed.connect(apply_suggestion)
 	_column.add_child(_suggestion)
@@ -389,7 +391,8 @@ func _build_ui() -> void:
 		_grid.add_child(plus)
 		_plus_buttons[attr] = plus
 
-	_confirm = _make_button(tr("REPERTOIRE.CONFIRM"))
+	_confirm = _make_button("")
+	Loc.bind(_confirm, "REPERTOIRE.CONFIRM")
 	_confirm.name = "Confirm"
 	_confirm.pressed.connect(confirm)
 	_column.add_child(_confirm)

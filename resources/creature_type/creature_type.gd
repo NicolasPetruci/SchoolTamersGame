@@ -18,6 +18,7 @@ enum Type {
 
 enum Relation { NORMAL, VANTAGEM, RESISTENCIA, IMUNE }
 
+const Loc := preload("res://common/loc.gd")
 const NAMES := {
 	Type.BESTAS: "Bestas",
 	Type.HUMANOIDES: "Humanoides",
@@ -94,4 +95,4 @@ static func attack_multiplier(attacker_types: Array, defender_types: Array) -> f
 	return best
 
 static func type_name(t: Type) -> String:
-	return NAMES.get(t, "?")
+	return Loc.t(NAMES.get(t, "?"))

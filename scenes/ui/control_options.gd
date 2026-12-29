@@ -4,6 +4,7 @@ extends VBoxContainer
 ## preload.
 
 const ControlsScreen := preload("res://scenes/ui/controls_screen.gd")
+const Loc := preload("res://common/loc.gd")
 
 var remap: Button
 var vibration: CheckBox
@@ -54,17 +55,17 @@ func _enter_tree() -> void:
 func _build() -> void:
 	remap = Button.new()
 	remap.name = "Remap"
-	remap.text = tr("OPTIONS.CONTROLS")
+	Loc.bind(remap, "OPTIONS.CONTROLS")
 	remap.pressed.connect(open_screen)
 	add_child(remap)
 	vibration = CheckBox.new()
 	vibration.name = "Vibration"
-	vibration.text = tr("OPTIONS.VIBRATION")
+	Loc.bind(vibration, "OPTIONS.VIBRATION")
 	vibration.toggled.connect(Controls.set_vibration_enabled)
 	add_child(vibration)
 	fullscreen = CheckBox.new()
 	fullscreen.name = "Fullscreen"
-	fullscreen.text = tr("OPTIONS.FULLSCREEN")
+	Loc.bind(fullscreen, "OPTIONS.FULLSCREEN")
 	fullscreen.toggled.connect(WindowSetup.set_fullscreen)
 	add_child(fullscreen)
 	for button: Button in [remap, vibration, fullscreen]:

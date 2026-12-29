@@ -40,6 +40,7 @@ const COLOR_MUTED := T.MUTED
 const COLOR_WARNING_MID := T.VIGOR
 const COLOR_WARNING_HIGH := T.HEALTH_LOW
 const AccessState := preload("res://common/access_state.gd")
+const Loc := preload("res://common/loc.gd")
 const COINS_SIZE := Vector2(108, 18)
 const WARNINGS_SIZE := Vector2(132, 18)
 const PENDING_SIZE := Vector2(172, 18)
@@ -211,6 +212,12 @@ func _exit_tree() -> void:
 		GameEvents.detention_ended.disconnect(_on_game_events_detention_ended)
 	if GameEvents.coins_changed.is_connected(_on_game_events_coins_changed):
 		GameEvents.coins_changed.disconnect(_on_game_events_coins_changed)
+
+
+## A troca de idioma refaz a data, o período e as moedas (Story 10.7).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and _root != null:
+		refresh(GameState.player)
 
 
 func refresh(data: PlayerData) -> void:
@@ -405,7 +412,8 @@ func _build_ui() -> void:
 	_icon.draw.connect(_on_icon_draw)
 	panel.add_child(_icon)
 
-	var quota := _make_label(tr("CALENDAR.QUOTA"), UiTheme.LABEL_HINT, Vector2(CUT + 6, 40))
+	var quota := _make_label("", UiTheme.LABEL_HINT, Vector2(CUT + 6, 40))
+	Loc.bind(quota, "CALENDAR.QUOTA")
 	_quota_label = quota
 	quota.add_theme_color_override("font_color", COLOR_TEXT)
 	panel.add_child(quota)
@@ -445,7 +453,8 @@ func _build_ui() -> void:
 	letter.size = Vector2(14, 10)
 	letter.draw.connect(_on_letter_draw.bind(letter))
 	_pending_background.add_child(letter)
-	_pending_label = _make_label(tr("STORY.PENDING"), UiTheme.LABEL_HINT, Vector2(26, 2))
+	_pending_label = _make_label("", UiTheme.LABEL_HINT, Vector2(26, 2))
+	Loc.bind(_pending_label, "STORY.PENDING")
 	_pending_label.add_theme_color_override("font_color", COLOR_TEXT)
 	_pending_background.add_child(_pending_label)
 

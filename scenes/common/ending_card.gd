@@ -5,6 +5,7 @@ extends CanvasLayer
 ## o jogo é gravado no espaço em uso; sem ele, no primeiro livre, e sem nenhum
 ## livre o jogador escolhe qual.
 
+const Loc := preload("res://common/loc.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const CutsceneRules := preload("res://resources/story/cutscene_rules.gd")
@@ -21,6 +22,9 @@ var leave := Callable()
 
 var _button: Button
 var _status: Label
+## A chave do aviso e o espaço dele, para reescrever quando o idioma muda.
+var _status_key := ""
+var _status_slot := 0
 ## O jogo já foi dado por concluído (uma vez só).
 var _concluded := false
 ## O fim já foi gravado pela tela de espaços.
@@ -34,6 +38,7 @@ func _init() -> void:
 func _ready() -> void:
 	add_to_group(&"blocks_player_movement")
 	add_to_group(&"overworld_dialog")
+	Settings.language_changed.connect(_on_language_changed)
 
 
 func open(tint: Variant = null) -> void:
@@ -65,11 +70,11 @@ func open(tint: Variant = null) -> void:
 	picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(picture)
 
-	_add_label(column, tr("ENDING.TITLE"), UiTheme.LABEL_TITLE)
-	_add_label(column, tr("ENDING.TEXT"), &"")
+	Loc.bind(_add_label(column, tr("ENDING.TITLE"), UiTheme.LABEL_TITLE), "ENDING.TITLE")
+	Loc.bind(_add_label(column, tr("ENDING.TEXT"), &""), "ENDING.TEXT")
 	_status = _add_label(column, "", UiTheme.LABEL_HINT)
 	_button = Button.new()
-	_button.text = tr("ENDING.TO_TITLE")
+	Loc.bind(_button, "ENDING.TO_TITLE")
 	_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_button.pressed.connect(confirm)
 	column.add_child(_button)
@@ -104,12 +109,24 @@ func confirm() -> void:
 	_conclude(data)
 	var slot := _target_slot()
 	if slot > 0 and SaveManager.save_game(slot, Vector2.ZERO):
-		_status.text = tr("ENDING.SAVED").format({"n": slot})
+		_show_status("ENDING.SAVED", slot)
 		_leave()
 		return
-	_status.text = tr("ENDING.NO_SLOT") if slot == 0 else tr("ENDING.SAVE_FAILED")
-	_button.text = tr("ENDING.CHOOSE_SLOT")
+	_show_status("ENDING.NO_SLOT" if slot == 0 else "ENDING.SAVE_FAILED")
+	Loc.bind(_button, "ENDING.CHOOSE_SLOT")
 	_open_slots()
+
+
+func _show_status(key: String, slot: int = 0) -> void:
+	_status_key = key
+	_status_slot = slot
+	_status.text = tr(key).format({"n": slot})
+
+
+## Título, texto e botão têm chave presa (Loc); o aviso tem número dentro.
+func _on_language_changed(_locale: String) -> void:
+	if _status_key != "":
+		_show_status(_status_key, _status_slot)
 
 
 func _conclude(data: PlayerData) -> void:

@@ -13,6 +13,7 @@ extends CanvasLayer
 
 enum Step { LIST, INCUBATOR, HATCHING, NAME, ADORNMENT }
 
+const Loc := preload("res://common/loc.gd")
 const ScreenKeyboard := preload("res://scenes/ui/screen_keyboard.gd")
 const ItemIcon := preload("res://common/item_icon.gd")
 const BigText := preload("res://scenes/common/big_text.gd")
@@ -343,7 +344,7 @@ func confirm_name() -> CreatureData:
 		return null
 	_egg = null
 	var hatched_key := "INCUBATOR.HATCHED_TO_STABLE" if _data.inventory.stable_creatures.has(creature) else "INCUBATOR.HATCHED"
-	_message.text = tr(hatched_key).format({"name": creature.creature_name})
+	_message.text = tr(hatched_key).format({"name": Loc.t(creature.creature_name)})
 	GameEvents.egg_hatched.emit(egg, creature)
 	_go(Step.LIST)
 	if after_hatching.is_valid():
@@ -486,9 +487,9 @@ func _adapt_to_text_size() -> void:
 	var big := BigText.on()
 	var width := _viewport_width() - 4.0 * BigText.MARGIN if big else _viewport_width() * WIDTH_FRACTION
 	_panel.custom_minimum_size = Vector2(width, 0)
-	var wrap := TextServer.AUTOWRAP_WORD_SMART if big else TextServer.AUTOWRAP_OFF
-	_title.autowrap_mode = wrap
-	_message.autowrap_mode = wrap
+	## Sempre quebram: a frase de outro idioma é mais longa (Story 10.7).
+	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if big:
 		BigText.wrap(_rows_box)
 		_fit_later()
@@ -507,6 +508,9 @@ func _fit_scroll() -> void:
 		BigText.fit(_scroll, _rows_box, _panel)
 		return
 	var limit := get_viewport().get_visible_rect().size.y - LIST_REST if is_inside_tree() else INF
+	## Cada linha a mais do título ou da mensagem sai da lista.
+	for label: Label in [_title, _message]:
+		limit -= maxf(0.0, label.get_combined_minimum_size().y - label.get_line_height())
 	_scroll.custom_minimum_size.y = minf(_rows_box.get_combined_minimum_size().y, limit)
 
 
@@ -523,6 +527,8 @@ func _build_list() -> void:
 		_rows_box.add_child(note)
 	for egg in eggs:
 		var row := _button(_egg_text(egg), func() -> void: select_egg(egg))
+		## A linha quebra em vez de empurrar a tela (Story 10.7: texto mais longo).
+		row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		ItemIcon.apply(row, ItemIcon.egg(egg.species_id))
 		_rows_box.add_child(row)
 
@@ -539,19 +545,23 @@ func _build_incubators() -> void:
 	_rows_box.add_child(header)
 	for type in CreatureType.Type.values():
 		var row := _button(_incubator_text(type), func() -> void: choose_incubator(type))
+		row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_rows_box.add_child(row)
 
 
 ## Adornos que servem no ovo (nome, quantidade e efeito curto) e "Sem adorno".
 func _build_adornments() -> void:
-	_rows_box.add_child(_label(tr("INCUBATOR.ADORN_CHOOSE").format({"species": _species_name(_egg.species_id)})))
+	var heading := _label(tr("INCUBATOR.ADORN_CHOOSE").format({"species": _species_name(_egg.species_id)}))
+	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_rows_box.add_child(heading)
 	for adornment in _usable():
 		var text := tr("INCUBATOR.ADORN_ROW").format({
-			"name": adornment.item_name,
+			"name": Loc.t(adornment.item_name),
 			"count": _data.inventory.count_of(adornment),
 			"effect": _adornment_effect(adornment),
 		})
 		var row := _button(text, func() -> void: choose_adornment(adornment))
+		row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		ItemIcon.apply(row, ItemIcon.of(adornment))
 		_rows_box.add_child(row)
 	_rows_box.add_child(_button(tr("INCUBATOR.ADORN_NONE"), skip_adornment))
@@ -566,7 +576,7 @@ func _adornment_effect(adornment: AdornmentData) -> String:
 				return ""
 			return tr("INCUBATOR.ADORN_EFFECT_ATTR").format({"bonus": adornment.attribute_bonus, "attribute": tr("ATTR." + attr_key)})
 		AdornmentData.Kind.SKILL:
-			var ability_name := adornment.ability.ability_name if adornment.ability != null else ""
+			var ability_name := Loc.t(adornment.ability.ability_name) if adornment.ability != null else ""
 			return tr("INCUBATOR.ADORN_EFFECT_SKILL").format({"ability": ability_name})
 		AdornmentData.Kind.CHOCAR:
 			var key := "INCUBATOR.ADORN_EFFECT_HATCH_ONE" if adornment.hatch_days_cut == 1 else "INCUBATOR.ADORN_EFFECT_HATCH"
@@ -589,7 +599,7 @@ func _usable() -> Array[AdornmentData]:
 func _egg_text(egg: EggState) -> String:
 	var text := _egg_base_text(egg)
 	if egg.adornment_id != &"" and ContentDB.has_adornment(egg.adornment_id):
-		text = tr("INCUBATOR.EGG_ADORNED").format({"text": text, "adornment": ContentDB.adornment(egg.adornment_id).item_name})
+		text = tr("INCUBATOR.EGG_ADORNED").format({"text": text, "adornment": Loc.t(ContentDB.adornment(egg.adornment_id).item_name)})
 	return text
 
 
@@ -724,10 +734,12 @@ func _build_ui() -> void:
 
 	_name_box = VBoxContainer.new()
 	column.add_child(_name_box)
-	_name_box.add_child(_label(tr("INCUBATOR.NAME_LABEL")))
+	var fixed := _label("")
+	Loc.bind(fixed, "INCUBATOR.NAME_LABEL")
+	_name_box.add_child(fixed)
 	_name_edit = LineEdit.new()
 	_name_edit.max_length = StarterEggs.MAX_NAME_LENGTH
-	_name_edit.placeholder_text = tr("INCUBATOR.NAME_PLACEHOLDER")
+	Loc.bind(_name_edit, "INCUBATOR.NAME_PLACEHOLDER", false, &"placeholder_text")
 	_name_edit.custom_minimum_size = Vector2(240, 20)
 	_name_edit.mouse_entered.connect(_name_edit.grab_focus)
 	_name_edit.text_changed.connect(func(text: String) -> void:
@@ -745,13 +757,17 @@ func _build_ui() -> void:
 
 	var nav := HBoxContainer.new()
 	column.add_child(nav)
-	_remove = _button(tr("INCUBATOR.REMOVE"), remove_from_incubator)
+	_remove = _button("", remove_from_incubator)
+	Loc.bind(_remove, "INCUBATOR.REMOVE")
 	nav.add_child(_remove)
-	_adorn = _button(tr("INCUBATOR.ADORN_BUTTON"), open_adornments)
+	_adorn = _button("", open_adornments)
+	Loc.bind(_adorn, "INCUBATOR.ADORN_BUTTON")
 	nav.add_child(_adorn)
-	_back = _button(tr("INCUBATOR.BACK"), go_back)
+	_back = _button("", go_back)
+	Loc.bind(_back, "INCUBATOR.BACK")
 	nav.add_child(_back)
-	_confirm = _button(tr("INCUBATOR.CONFIRM"), func() -> void: confirm_name())
+	_confirm = _button("", func() -> void: confirm_name())
+	Loc.bind(_confirm, "INCUBATOR.CONFIRM")
 	nav.add_child(_confirm)
 
 	_banner = CanvasLayer.new()
@@ -762,7 +778,8 @@ func _build_ui() -> void:
 	banner_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	banner_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_banner.add_child(banner_center)
-	_banner_label = _label(tr("INCUBATOR.BANNER"), UiTheme.LABEL_TITLE)
+	_banner_label = _label("", UiTheme.LABEL_TITLE)
+	Loc.bind(_banner_label, "INCUBATOR.BANNER")
 	_banner_label.theme_type_variation = UiTheme.LABEL_ACCENT
 	banner_center.add_child(_banner_label)
 

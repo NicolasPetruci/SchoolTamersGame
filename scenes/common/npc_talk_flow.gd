@@ -8,6 +8,7 @@ extends Node
 ## A conversa (ou a missão) acabou.
 signal finished
 
+const Loc := preload("res://common/loc.gd")
 const NpcActorScript := preload("res://scenes/common/npc_actor.gd")
 const MissionObjectScript := preload("res://scenes/common/mission_object.gd")
 const DialogueBoxScript := preload("res://scenes/dialogue/dialogue_box.gd")
@@ -168,7 +169,7 @@ func _ask(npc: NpcData) -> void:
 	var yes := "FRIEND.BUTTON.GIVE"
 	match mission.kind:
 		MissionScript.Kind.PRESENTE:
-			values["item"] = ContentDB.item(mission.item_id).item_name
+			values["item"] = Loc.t(ContentDB.item(mission.item_id).item_name)
 			values["amount"] = mission.amount
 			text = tr("FRIEND.CONFIRM.PRESENT").format(values)
 		MissionScript.Kind.PEGAR:
@@ -267,7 +268,7 @@ func _show_level_up(npc: NpcData, result: Dictionary) -> void:
 func _reward_list(items: Dictionary, skills: Array) -> String:
 	var parts: Array[String] = []
 	for id: StringName in items:
-		parts.append(tr("FRIEND.ITEM").format({"amount": items[id], "item": ContentDB.item(id).item_name}))
+		parts.append(tr("FRIEND.ITEM").format({"amount": items[id], "item": Loc.t(ContentDB.item(id).item_name)}))
 	for id: StringName in skills:
 		parts.append(tr("FRIEND.SKILL").format({"skill": tr(ContentDB.student_skill(id).name_key)}))
 	return ", ".join(parts)

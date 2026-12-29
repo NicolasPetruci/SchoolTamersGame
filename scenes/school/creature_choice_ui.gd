@@ -11,6 +11,7 @@ extends CanvasLayer
 ## A criatura que volta, já confirmada.
 signal chosen(creature: CreatureData)
 
+const Loc := preload("res://common/loc.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const ArtLibrary := preload("res://common/art_library.gd")
@@ -177,7 +178,7 @@ func _input(event: InputEvent) -> void:
 ## "Nome, Espécie (Nv N)".
 func _creature_text(creature: CreatureData) -> String:
 	return tr("DETENTION.CHOICE_ROW").format({
-		"name": creature.creature_name, "species": _species_name(creature), "level": creature.level})
+		"name": Loc.t(creature.creature_name), "species": _species_name(creature), "level": creature.level})
 
 
 ## O nome da espécie traduzido, ou o da própria criatura se a chave não existe.
@@ -187,7 +188,7 @@ func _species_name(creature: CreatureData) -> String:
 		var text := tr(key)
 		if text != key:
 			return text
-	return creature.species
+	return Loc.t(creature.species)
 
 
 func _confirm_message(creature: CreatureData) -> String:
@@ -197,7 +198,7 @@ func _confirm_message(creature: CreatureData) -> String:
 		key = "DETENTION.CONFIRM_ONE"
 	elif others > 1:
 		key = "DETENTION.CONFIRM_MANY"
-	return tr(key).format({"name": creature.creature_name, "n": others})
+	return tr(key).format({"name": Loc.t(creature.creature_name), "n": others})
 
 
 ## Um botão por criatura (reconstruído a cada abertura).

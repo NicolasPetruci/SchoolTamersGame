@@ -5,6 +5,7 @@ extends Control
 ## partida 1v1 (scenes/pvp/pvp_match.tscn, Story 8.3). Cabe em 640×360.
 ## Ao abrir, cobra quem saiu no meio de uma partida (Story 8.7).
 
+const Loc := preload("res://common/loc.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const PVP_SCENE := "res://scenes/pvp/pvp_match.tscn"
@@ -285,7 +286,7 @@ func _fill_slot(slot: int) -> void:
 	if info.state == SaveService.STATE_TORN:
 		text = tr("SAVE.TORN")
 	elif info.state == SaveService.STATE_OK:
-		text = tr("SAVE.NO_CREATURES") if info.lead_name == "" else tr("SAVE.LEAD").format({"name": info.lead_name, "level": info.lead_level})
+		text = tr("SAVE.NO_CREATURES") if info.lead_name == "" else tr("SAVE.LEAD").format({"name": Loc.t(info.lead_name), "level": info.lead_level})
 	button.text = tr("SAVE.SLOT").format({"n": slot, "summary": text})
 	button.tooltip_text = button.text
 	button.set_meta(&"playable", info.state == SaveService.STATE_OK and info.lead_name != "" and slot not in _unpaid)

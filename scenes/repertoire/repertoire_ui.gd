@@ -217,6 +217,8 @@ func _add_row(index: int, id: StringName) -> void:
 	var mark := tr("REPERTOIRE.ACTIVE_MARK") if _selected.has(id) else tr("REPERTOIRE.INACTIVE_MARK")
 	var row := _make_button("")
 	row.name = "Row%d" % index
+	## A linha quebra em vez de empurrar a tela (Story 10.7: texto mais longo).
+	row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	row.pressed.connect(toggle.bind(index))
 	_rows_box.add_child(row)
 	row.focus_entered.connect(func() -> void: _reveal.bind(row).call_deferred())
