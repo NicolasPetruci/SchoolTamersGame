@@ -76,6 +76,7 @@ steps = Array[Dictionary]([{
 "tone": "negativa",
 "reply": [{
 "do": "say",
+"expression": &"bravo",
 "who": &"cassio_valmont",
 "text": "CUTSCENE.PROV.R_NEG"
 }]
@@ -111,6 +112,7 @@ steps = Array[Dictionary]([{
 "seconds": 0.9
 }, {
 "do": "say",
+"expression": &"bravo",
 "who": &"guto_pedreira",
 "text": "CUTSCENE.PROV.G1"
 }, {

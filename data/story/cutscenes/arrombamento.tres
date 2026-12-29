@@ -91,6 +91,7 @@ steps = Array[Dictionary]([{
 "text": "CUTSCENE.ARROMBAMENTO.N2"
 }, {
 "do": "say",
+"expression": &"triste",
 "who": &"tessalia_ceres",
 "text": "CUTSCENE.ARROMBAMENTO.T1"
 }, {
@@ -99,6 +100,7 @@ steps = Array[Dictionary]([{
 "face": "left"
 }, {
 "do": "say",
+"expression": &"triste",
 "who": &"tessalia_ceres",
 "text": "CUTSCENE.ARROMBAMENTO.T2"
 }, {
@@ -115,6 +117,7 @@ steps = Array[Dictionary]([{
 "when": "ovo_proprio"
 }, {
 "do": "say",
+"expression": &"triste",
 "who": &"tessalia_ceres",
 "text": "CUTSCENE.ARROMBAMENTO.M2",
 "when": "ovo_proprio"
@@ -124,6 +127,7 @@ steps = Array[Dictionary]([{
 "when": "ovo_agatha"
 }, {
 "do": "say",
+"expression": &"triste",
 "who": &"tessalia_ceres",
 "text": "CUTSCENE.ARROMBAMENTO.A2",
 "when": "ovo_agatha"
@@ -156,6 +160,7 @@ steps = Array[Dictionary]([{
 "seconds": 1.6
 }, {
 "do": "say",
+"expression": &"serio",
 "who": &"tessalia_ceres",
 "text": "CUTSCENE.ARROMBAMENTO.T3"
 }, {
@@ -170,20 +175,24 @@ steps = Array[Dictionary]([{
 "seconds": 1.2
 }, {
 "do": "say",
+"expression": &"medo",
 "who": &"agatha_belvedere",
 "text": "CUTSCENE.ARROMBAMENTO.G1"
 }, {
 "do": "say",
+"expression": &"triste",
 "who": &"agatha_belvedere",
 "text": "CUTSCENE.ARROMBAMENTO.G2",
 "when": "ovo_proprio"
 }, {
 "do": "say",
+"expression": &"triste",
 "who": &"agatha_belvedere",
 "text": "CUTSCENE.ARROMBAMENTO.G3",
 "when": "ovo_agatha"
 }, {
 "do": "choice",
+"expression": &"serio",
 "who": &"agatha_belvedere",
 "text": "CUTSCENE.ARROMBAMENTO.ESC",
 "options": [{
@@ -191,6 +200,7 @@ steps = Array[Dictionary]([{
 "tone": "positiva",
 "reply": [{
 "do": "say",
+"expression": &"serio",
 "who": &"agatha_belvedere",
 "text": "CUTSCENE.ARROMBAMENTO.R_POS"
 }]
@@ -199,6 +209,7 @@ steps = Array[Dictionary]([{
 "tone": "neutra",
 "reply": [{
 "do": "say",
+"expression": &"serio",
 "who": &"agatha_belvedere",
 "text": "CUTSCENE.ARROMBAMENTO.R_NEU"
 }]
@@ -207,12 +218,14 @@ steps = Array[Dictionary]([{
 "tone": "negativa",
 "reply": [{
 "do": "say",
+"expression": &"triste",
 "who": &"agatha_belvedere",
 "text": "CUTSCENE.ARROMBAMENTO.R_NEG"
 }]
 }]
 }, {
 "do": "say",
+"expression": &"serio",
 "who": &"tessalia_ceres",
 "text": "CUTSCENE.ARROMBAMENTO.T4"
 }, {

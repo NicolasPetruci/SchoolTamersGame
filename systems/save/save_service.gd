@@ -219,13 +219,14 @@ static func _fail(error: String) -> Dictionary:
 ## O que a tela de slots mostra: {state, has_backup, error, player_name,
 ## lead_name, lead_level, saved_at}. Sem lead_name = time vazio.
 func slot_info(slot: int) -> Dictionary:
-	var info := {"state": STATE_EMPTY, "has_backup": false, "error": "", "player_name": "", "lead_name": "", "lead_level": 0, "saved_at": 0}
+	var info := {"state": STATE_EMPTY, "has_backup": false, "error": "", "player_name": "", "lead_name": "", "lead_level": 0, "saved_at": 0, "concluded": false}
 	var result := read(slot)
 	if result.ok:
 		var data: SaveGameData = result.value
 		info.state = STATE_OK
 		info.player_name = data.player_data.player_name
 		info.saved_at = data.saved_at_unix
+		info.concluded = Confrontation.is_concluded(data.player_data)
 		var team := data.player_data.inventory.tamed_creatures
 		if not team.is_empty():
 			info.lead_name = team[0].creature_name

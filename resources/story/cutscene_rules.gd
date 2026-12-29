@@ -5,7 +5,9 @@ extends RefCounted
 ## Cada passo é um Dictionary com "do" e os campos dele:
 ##   enter {who, cell, face?}   exit {who}
 ##   move {who, cell, seconds?}   face {who, face: "right"|"left"|"front"|"back"}
-##   say {who?, text, by?: "ambicao"}      (sem "who" = o caderno narra)
+##   say {who?, text, by?: "ambicao", expression?}   (sem "who" = o caderno narra)
+##     expression: uma de EXPRESSIONS; troca a cara do retrato nesta fala
+##     (também no choice e no decide).
 ##   choice {who?, text, options: [{text, tone, reply: [passos]}]}  (3 tons)
 ##   camera {cell, zoom?, seconds?}   wait {seconds}
 ##   sound {event}   music {context}   fade {to: 0.0 ou 1.0, seconds?}
@@ -29,11 +31,14 @@ const ILLUSTRATIONS_DIR := "res://assets/art/illustrations/"
 ## O que as telas de quem abre uma cena sabem fazer.
 const REQUESTS: Array[StringName] = [&"egg_choice"]
 const FACES: Array[String] = ["right", "left", "front", "back"]
+## As caras que o retrato sabe fazer (NpcPortrait.EXPRESSIONS).
+const EXPRESSIONS: Array[StringName] = [&"serio", &"triste", &"bravo", &"medo"]
 const TONES: Array[String] = ["negativa", "neutra", "positiva"]
 ## Situações que quem abre a cena pode informar (contexto "flags").
 const FLAGS: Array[StringName] = [&"tem_mapa", &"ja_saiu", &"agatha_nova", &"agatha_ouvida",
 		&"agatha_ativa", &"agatha_pronta",
-		&"conhece_tobias", &"provacao_perdida", &"provacao_vencida", &"provacao_maestria", &"ovo_proprio", &"ovo_agatha"]
+		&"conhece_tobias", &"provacao_perdida", &"provacao_vencida", &"provacao_maestria", &"ovo_proprio", &"ovo_agatha",
+		&"confronto_repetido"]
 ## Passos que param a cena à espera do jogador.
 const BLOCKING: Array[String] = ["say", "choice", "decide", "request"]
 
@@ -104,6 +109,12 @@ static func _steps_errors(where: String, data: CutsceneData, steps: Array, prese
 		for wanted: String in str(step.get("when", "")).split(" ", false):
 			if not FLAGS.has(StringName(wanted.trim_prefix("!"))):
 				out.append("%s: situacao '%s' desconhecida" % [at, wanted])
+		if step.has("expression"):
+			var face := StringName(str(step["expression"]))
+			if not EXPRESSIONS.has(face):
+				out.append("%s: expressao '%s' desconhecida" % [at, face])
+			elif not ["say", "choice", "decide"].has(op) or str(step.get("who", "")) == "":
+				out.append("%s: expressao so em fala de personagem" % at)
 		match op:
 			"enter", "exit", "move", "face":
 				var who := StringName(str(step.get("who", "")))

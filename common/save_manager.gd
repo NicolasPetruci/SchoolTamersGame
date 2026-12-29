@@ -14,6 +14,10 @@ var pending_load_data: SaveGameData = null
 ## Os testes trocam por um SaveService da pasta de teste e devolvem depois.
 var service := SaveService.new()
 
+## O espaço do jogo em andamento (o último lido ou gravado); 0 = nenhum. O fim
+## da v1.0 (Story 10.5) grava nele.
+var current_slot := 0
+
 
 func has_save(slot: int) -> bool:
 	return service.slot_info(slot).state == SaveService.STATE_OK
@@ -25,7 +29,10 @@ func save_game(slot: int, overworld_position: Vector2) -> bool:
 	if GameState.player == null:
 		Log.warn("save", "Salvar sem jogador em jogo")
 		return false
-	return service.write(slot, GameState.player, overworld_position)
+	var ok := service.write(slot, GameState.player, overworld_position)
+	if ok:
+		current_slot = slot
+	return ok
 
 
 ## O jogo do slot, ou null se vazio ou rasgado.
@@ -34,6 +41,7 @@ func load_slot(slot: int) -> SaveGameData:
 	if not result.ok:
 		return null
 	Log.info("save", "Slot %d carregado" % slot)
+	current_slot = slot
 	return result.value
 
 
@@ -70,5 +78,8 @@ func summary_text(info: Dictionary) -> String:
 	var lead := tr("SAVE.NO_CREATURES")
 	if info.lead_name != "":
 		lead = tr("SAVE.LEAD").format({"name": info.lead_name, "level": info.lead_level})
+	## Story 10.5: o save que viu o fim da v1.0 aparece marcado na lista.
+	if info.get("concluded", false):
+		lead += " · " + tr("SAVE.CONCLUDED")
 	var dt := Time.get_datetime_dict_from_unix_time(info.saved_at)
 	return "%s\n%02d/%02d/%04d %02d:%02d" % [lead, dt.day, dt.month, dt.year, dt.hour, dt.minute]

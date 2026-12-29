@@ -26,8 +26,12 @@ const DESIGN := Vector2(72, 90)
 const MOOD_NONE := 0
 const MOOD_UP := 1
 const MOOD_DOWN := -1
+## As variantes de uma fala de cena (Story 10.5), por cima da expressão de
+## sempre do personagem.
+const EXPRESSIONS: Array[StringName] = [&"serio", &"triste", &"bravo", &"medo"]
 
 var _npc: NpcData
+var _expression: StringName = &""
 var _mood := MOOD_NONE
 
 
@@ -36,10 +40,19 @@ func _init() -> void:
 	resized.connect(queue_redraw)
 
 
-func setup(npc: NpcData) -> void:
+## `expression` (de EXPRESSIONS) troca a cara só desta vez; "" = a do personagem.
+func setup(npc: NpcData, expression: StringName = &"") -> void:
 	_npc = npc
+	_expression = expression
 	_mood = MOOD_NONE
 	queue_redraw()
+
+
+## A expressão desenhada agora.
+func expression() -> StringName:
+	if _expression != &"" or _npc == null:
+		return _expression
+	return _npc.expression
 
 
 func npc() -> NpcData:
@@ -133,7 +146,7 @@ func _draw_hair() -> void:
 
 ## Olhos, sobrancelhas, boca (pela expressão) e o que se usa no rosto.
 func _draw_face() -> void:
-	var expression := _npc.expression
+	var expression := expression()
 	if _has(&"cheeks"):
 		for side: float in SIDES:
 			draw_circle(Vector2(36 + 11 * side, 45), 5.0, _npc.skin_color.lerp(COLOR_BLUSH, 0.45))
@@ -142,8 +155,16 @@ func _draw_face() -> void:
 		if expression == &"gentle":
 			## Olhos fechados de quem sorri.
 			draw_arc(eye + Vector2(0, 1), 3.0, PI + 0.3, TAU - 0.3, 8, COLOR_INK, 1.5)
+		elif expression == &"medo":
+			## Olho arregalado: o branco aparece em volta.
+			draw_circle(eye, 3.8, COLOR_PAPER)
+			draw_circle(eye, 1.6, _npc.eye_color)
+			draw_arc(eye, 3.8, 0.0, TAU, 14, COLOR_INK, 1.0)
 		else:
 			draw_circle(eye, 2.2, _npc.eye_color)
+		if expression == &"triste":
+			## Pálpebra pesada, caída para o lado de fora.
+			draw_line(eye + Vector2(-3.0 * side, -2.2), eye + Vector2(3.0 * side, -0.6), COLOR_INK, 1.0)
 		if expression == &"dreamy":
 			## Pálpebra caída.
 			draw_line(eye + Vector2(-3.5, -1.5), eye + Vector2(3.5, -1.5), COLOR_INK, 1.5)
@@ -156,7 +177,20 @@ func _draw_face() -> void:
 			&"gentle", &"dreamy":
 				inner.y = 30.0
 				outer.y = 31.5
-		draw_line(inner, outer, COLOR_INK, 2.0 if expression == &"stern" else 1.5)
+			&"serio":
+				inner.y = 33.0
+				outer.y = 32.5
+			&"triste":
+				inner.y = 28.5
+				outer.y = 34.0
+			&"bravo":
+				inner.y = 35.5
+				outer.y = 28.0
+			&"medo":
+				inner.y = 27.0
+				outer.y = 30.0
+		var heavy: bool = expression == &"stern" or expression == &"bravo"
+		draw_line(inner, outer, COLOR_INK, 2.5 if expression == &"bravo" else (2.0 if heavy else 1.5))
 		if _has(&"glasses"):
 			draw_arc(eye, 5.0, 0.0, TAU, 16, COLOR_INK, 1.0)
 	if _has(&"glasses"):
@@ -172,6 +206,18 @@ func _draw_face() -> void:
 			draw_arc(Vector2(36, 50), 2.0, 0.0, TAU, 10, COLOR_INK, 1.5)
 		&"stern":
 			draw_line(Vector2(31, 51), Vector2(41, 51), COLOR_INK, 1.5)
+		&"serio":
+			draw_line(Vector2(32, 50), Vector2(40, 50), COLOR_INK, 1.5)
+		&"triste":
+			draw_arc(Vector2(36, 55), 6.0, PI + 0.5, TAU - 0.5, 10, COLOR_INK, 1.5)
+		&"bravo":
+			## Boca aberta, de dentes à mostra, com os cantos para baixo.
+			_poly([Vector2(29, 53), Vector2(33, 48), Vector2(39, 48), Vector2(43, 53)], COLOR_INK)
+			draw_line(Vector2(33, 50), Vector2(39, 50), COLOR_PAPER, 1.5)
+		&"medo":
+			_oval(Vector2(36, 51), Vector2(3, 4), COLOR_INK)
+			## A gota de suor.
+			_poly([Vector2(56, 24), Vector2(59, 31), Vector2(56, 33), Vector2(53, 31)], COLOR_WING)
 		_:
 			draw_line(Vector2(32, 50), Vector2(40, 50), COLOR_INK, 1.5)
 	if _has(&"mustache"):

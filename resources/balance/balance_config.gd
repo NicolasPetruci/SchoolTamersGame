@@ -148,6 +148,16 @@ const SYNERGY_MAX := 3
 ## Conhecimento (FR60; [ASSUMPTION] de valor).
 @export_range(0, 100) var trial_scroll_chance_percent: int = 50
 
+@export_group("Confronto")
+## O confronto final (Story 10.5). Os três índices são o tamanho do time do
+## jogador (1, 2 e 3 criaturas): o nível dos herdeiros é o de referência do
+## time mais este ajuste, entre o piso e o teto, e a Vida deles é esta parte
+## (por cento) da que o nível daria. Ajustados com tools/sim_confronto.gd.
+@export var confront_level_offset: Array[int] = [-4, -2, -2]
+@export var confront_vida_percent: Array[int] = [35, 60, 80]
+@export var confront_min_level: int = 1
+@export var confront_max_level: int = 12
+
 @export_group("Ovos")
 ## Aluguel de uma incubadora (FR28; [ASSUMPTION] de valor), cobrado ao alugar
 ## (Story 4.9, `Hatchery.rent_paid`).

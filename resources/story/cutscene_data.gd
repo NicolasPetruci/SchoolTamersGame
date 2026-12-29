@@ -20,6 +20,8 @@ extends Resource
 @export var sky: bool = true
 ## Luz do palco (CalendarState.Period).
 @export var period: int = CalendarState.Period.MANHA
+## Cor que tinge o palco por cima da luz do período (o confronto é vermelho).
+@export var light_tint: Color = Color.WHITE
 ## Célula que a câmera mostra na abertura e a ampliação (1 ou 2).
 @export var camera_cell: Vector2i = Vector2i(5, 5)
 @export var camera_zoom: int = 2
