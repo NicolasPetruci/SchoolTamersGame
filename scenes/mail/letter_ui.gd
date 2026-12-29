@@ -8,6 +8,8 @@ const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const ItemIcon := preload("res://common/item_icon.gd")
 const LetterText := preload("res://scenes/mail/letter_text.gd")
+const BigText := preload("res://scenes/common/big_text.gd")
+const StickScroll := preload("res://scenes/ui/stick_scroll.gd")
 
 ## Telas do mapa: acima da bolsa (10), abaixo do diálogo (15).
 const LAYER := 12
@@ -28,6 +30,8 @@ var _option := -1
 var _type := -1
 var _scroll: ScrollContainer
 var _column: VBoxContainer
+## Segura a rolagem e, com o texto maior, os botões fora dela.
+var _page: VBoxContainer
 var _title: Label
 var _body: Label
 var _received: Label
@@ -102,11 +106,16 @@ func _build_content() -> void:
 	panel.gui_input.connect(_on_backdrop_gui_input)
 	center.add_child(panel)
 
+	_page = VBoxContainer.new()
+	_page.mouse_filter = Control.MOUSE_FILTER_PASS
+	panel.add_child(_page)
+
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
 	_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
-	panel.add_child(_scroll)
+	StickScroll.attach(_scroll)
+	_page.add_child(_scroll)
 
 	_column = VBoxContainer.new()
 	_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -121,6 +130,7 @@ func _build_content() -> void:
 	_received = _make_label(UiTheme.LABEL_MUTED)
 	_prompt = _make_label(&"")
 	_grid = GridContainer.new()
+	_grid.minimum_size_changed.connect(_fit_later)
 	_column.add_child(_grid)
 
 
@@ -135,6 +145,10 @@ func _on_opened() -> void:
 	_column.custom_minimum_size.x = width
 	_scroll.custom_minimum_size.x = width
 	_scroll.scroll_vertical = 0
+	## Com o texto maior só a carta rola: as respostas ficam sempre à vista.
+	var home: Control = _page if BigText.on() else _column
+	if _grid.get_parent() != home:
+		_grid.reparent(home, false)
 	if ParentsMail.awaits_answer(_letter):
 		_show_options(0)
 	else:
@@ -155,7 +169,9 @@ func _handle_input(event: InputEvent) -> bool:
 				(focused as Button).pressed.emit()
 		return true
 	## Só com o "Guardar" não há para onde o foco andar: o direcional rola o papel.
-	if _step == Step.KEEP and (event.is_action(&"ui_up") or event.is_action(&"ui_down")):
+	## Com o texto maior, cima e baixo rolam a carta em todo passo (esquerda, direita
+	## e Tab andam pelas respostas).
+	if (_step == Step.KEEP or BigText.on()) and (event.is_action(&"ui_up") or event.is_action(&"ui_down")):
 		if event.is_pressed():
 			_scroll.scroll_vertical += -SCROLL_STEP if event.is_action(&"ui_up") else SCROLL_STEP
 		return true
@@ -196,7 +212,8 @@ func _show_type(focus_index: int) -> void:
 	_step = Step.TYPE
 	_prompt.text = tr("MAIL.CHOOSE_TYPE").format({"name": tr(ParentsMail.options()[_option]["label_key"])})
 	_show_letter_text(false)
-	_clear_buttons(4)
+	## Com o texto maior, quatro colunas partiriam "Espirituais" no meio.
+	_clear_buttons(3 if BigText.on() else 4)
 	for type in ParentsMail.type_options():
 		_add_button(tr("INCUBATOR.TYPE_%d" % type), _on_type_pressed.bind(type))
 	_add_button(tr("MAIL.BACK"), _on_cancel)
@@ -321,6 +338,8 @@ func _fit_height() -> void:
 	if not is_inside_tree():
 		return
 	var limit := get_viewport().get_visible_rect().size.y - 2.0 * (SCREEN_MARGIN + PAPER_PADDING + 2.0)
+	if _grid.get_parent() == _page:
+		limit -= _grid.get_combined_minimum_size().y + _page.get_theme_constant("separation")
 	var height := minf(_column.get_combined_minimum_size().y, limit)
 	if _scroll.custom_minimum_size.y != height:
 		_scroll.custom_minimum_size.y = height

@@ -18,6 +18,7 @@ const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const InputGlyph := preload("res://scenes/ui/input_glyph.gd")
 const StickScroll := preload("res://scenes/ui/stick_scroll.gd")
+const BigText := preload("res://scenes/common/big_text.gd")
 const SCROLL_STEP := 34
 
 var _label: Label
@@ -82,6 +83,10 @@ func setup(events: Array) -> void:
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	scroll.add_child(_label)
 	column.add_child(scroll)
+	## Com o texto maior a linha é mais alta que LINE_HEIGHT: mede o texto.
+	if BigText.on():
+		_label.minimum_size_changed.connect(func() -> void:
+			scroll.custom_minimum_size.y = minf(_label.get_combined_minimum_size().y, LINES_MAX_HEIGHT))
 	var hint := InputGlyph.row([&"ui_accept", tr("COMBAT.BANNER_CONTINUE")], UiTheme.LABEL_MUTED)
 	hint.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_child(hint)
