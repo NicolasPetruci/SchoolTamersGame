@@ -372,8 +372,9 @@ func _build_ui() -> void:
 
 	_debug = _make_button("")
 	_debug.name = "DebugLearnAll"
-	_debug.visible = OS.is_debug_build()
-	_debug.pressed.connect(_on_debug_learn_all)
+	_debug.visible = BuildFlags.debug_tools
+	if BuildFlags.debug_tools:
+		_debug.pressed.connect(_on_debug_learn_all)
 	column.add_child(_debug)
 
 	var buttons := HBoxContainer.new()

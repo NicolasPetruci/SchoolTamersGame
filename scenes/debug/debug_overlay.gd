@@ -21,7 +21,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
 	set_process(false)
-	if not OS.is_debug_build():
+	if not BuildFlags.debug_tools:
 		set_process_input(false)
 		return
 	var panel := PanelContainer.new()

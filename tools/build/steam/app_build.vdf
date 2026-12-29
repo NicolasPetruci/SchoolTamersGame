@@ -1,0 +1,18 @@
+// Modelo do envio pelo SteamPipe (Story 10.10). tools/build/build.ps1 troca os
+// marcadores e grava a cópia pronta em <build>\steam. Formato: conferir no site
+// do Steamworks (Uploading to Steam).
+"AppBuild"
+{
+	"AppID" "__APPID__"
+	"Desc" "__DESC__"
+	"ContentRoot" "__CONTENT__"
+	"BuildOutput" "__OUTPUT__"
+	// "1" só simula, sem enviar.
+	"Preview" "0"
+	// Vazio: a build sobe, mas nenhuma branch passa a usá-la sozinha.
+	"SetLive" ""
+	"Depots"
+	{
+		"__DEPOTID__" "depot_build.vdf"
+	}
+}

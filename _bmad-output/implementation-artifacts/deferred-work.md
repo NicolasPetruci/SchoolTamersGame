@@ -452,3 +452,10 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 
 - `lembrete_ovo` quase nunca toca, porque o ovo inicial nasce na hora: remover ou mover, a critério de Nicolas.
 - `pedido_agatha` não toca se a missão for aceita na conversa e entregue antes da tarde do Dia 9: comportamento aceito.
+
+## Deferred from: Story 10.10 (2026-12-29)
+
+- Envio ao Steam: conta de parceiro, AppID próprio, depósito, loja e branch de teste (`docs/publicar-no-steam.md`).
+- Tela de créditos com os avisos de licença de terceiros (Godot, GodotSteam, Steamworks, Lit, Dialogue Manager, assets de loja).
+- Nome da empresa e direitos autorais no `.exe`; assinatura do executável.
+- Medir a build na GTX 660 antes de publicar os requisitos mínimos.

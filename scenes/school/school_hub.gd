@@ -232,7 +232,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		bag_ui.toggle()
 	## Comandos de debug do dia (N), do período (P), do ovo (G) e do adorno (H):
 	## só no hub (o tempo não passa explorando), sem outro menu aberto nem escolha pendente.
-	if OS.is_debug_build() and GameState.player != null and not _traveling and not _flow_busy() \
+	if BuildFlags.debug_tools and GameState.player != null and not _traveling and not _flow_busy() \
 			and not _must_choose_creature() \
 			and get_tree().get_first_node_in_group(&"blocks_player_movement") == null \
 			and not OverworldUiScript.dialog_open(get_tree()):
