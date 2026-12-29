@@ -405,3 +405,8 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 ## Deferred from: Story 9.9 (2026-12-29)
 
 - [Resolvido em 2026-12-29] Conferir no texto Grande: incubadora, estábulo, prova, carta, tenda da Provação, subida de nível, repertório e resultado do PvP (branch fix/texto-grande).
+
+## Deferred from: Story 9.12 (2026-12-29)
+
+- Com criaturas coladas, os números cobrem parte dos desenhos: ver com Nicolas depois de jogar.
+- Sem teste automático: a tela de resultado do PvP esperando a última ação ser lida.

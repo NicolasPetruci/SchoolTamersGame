@@ -4,7 +4,7 @@ baseline_commit: 291a85a
 
 # Story 9.12: Ritmo da luta
 
-Status: in-progress
+Status: done
 
 ## Story
 
@@ -27,10 +27,10 @@ Pedido de Nicolas em 2026-12-29: "as animações estão muito rápidas, n dá pr
 
 ## Tasks / Subtasks
 
-- [ ] **T1. Tempos do ritmo e opção** (AC: 1)
-- [ ] **T2. Espera entre ações e fila de rolagens** (AC: 2, 5, 6, 7)
-- [ ] **T3. Números sobre a criatura e movimento** (AC: 3, 4)
-- [ ] **T4. Testes e fechamento** (AC: 8)
+- [x] **T1. Tempos do ritmo e opção** (AC: 1)
+- [x] **T2. Espera entre ações e fila de rolagens** (AC: 2, 5, 6, 7)
+- [x] **T3. Números sobre a criatura e movimento** (AC: 3, 4)
+- [x] **T4. Testes e fechamento** (AC: 8)
 
 ## Dev Notes
 
@@ -55,8 +55,18 @@ Planejamento e conferência na sessão principal; implementação pelo dev-medio
 
 ### Completion Notes List
 
+- Suíte, já com a main: 2641 casos, 0 falhas. Fumaças do solo com o mesmo hash; smoke_pvp OK.
+- Turno de 2 inimigos até o menu do jogador: antes 2,4 s; Lento 7,1 s; Médio 4,9 s; Rápido 3,3 s.
+- `config/version` 0.9.1: há uma mensagem de rede nova (`rpc_mark`).
+- Não testado: jogo manual, controle físico, PvP em dois PCs, números com "Reduzir efeitos".
+
 ### File List
+
+- _bmad-output/implementation-artifacts/9-12-ritmo-da-luta.md
+- _bmad-output/implementation-artifacts/deferred-work.md
+- _bmad-output/implementation-artifacts/sprint-status.yaml
 
 ### Change Log
 
 - 2026-12-29: Story criada.
+- 2026-12-29: Implementada, testada e concluída (code review dispensado a pedido).
