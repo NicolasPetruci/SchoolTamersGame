@@ -230,15 +230,15 @@ func _build_ui() -> void:
 	_name_edit.gui_input.connect(_on_name_gui_input)
 	_name_box.add_child(_name_edit)
 
-	_error = _label("")
-	column.add_child(_error)
-
 	var nav := HBoxContainer.new()
 	column.add_child(nav)
 	_back = _button(tr("EGG.BACK"), go_back)
 	nav.add_child(_back)
 	_confirm = _button(tr("EGG.CONFIRM"), confirm)
 	nav.add_child(_confirm)
+	## Na linha dos botões: uma linha a mais empurrava os cartões para a rolagem.
+	_error = _label("")
+	nav.add_child(_error)
 
 
 ## Cartão do ovo: o nome da espécie é o botão; abaixo, classe de foco,
@@ -325,8 +325,6 @@ func _refresh_validation() -> void:
 		return
 	var problem := StarterEggs.hatch_error(_selected, creature_name)
 	_error.text = tr(problem) if problem != "" else ""
-	## Vazio não ocupa linha: a altura é dos cartões.
-	_error.visible = _error.text != ""
 	_confirm.disabled = problem != ""
 
 
