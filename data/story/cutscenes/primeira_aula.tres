@@ -9,14 +9,11 @@ ground = "escola_madeira"
 patches = Array[Dictionary]([])
 props = Array[Dictionary]([{
 "prop": "escola_salas",
-"cell": Vector2i(5, 2)
-}, {
-"prop": "escola_biblioteca",
-"cell": Vector2i(3, 4)
+"cell": Vector2i(6, 3)
 }])
 sky = true
 period = 0
-camera_cell = Vector2i(5, 5)
+camera_cell = Vector2i(4, 4)
 music = &"manha"
 cast = Array[StringName]([&"aluno", &"dabih", &"guto_pedreira", &"cassio_valmont"])
 steps = Array[Dictionary]([{
@@ -32,12 +29,12 @@ steps = Array[Dictionary]([{
 }, {
 "do": "enter",
 "who": &"guto_pedreira",
-"cell": Vector2i(3, 6),
+"cell": Vector2i(3, 7),
 "face": "right"
 }, {
 "do": "enter",
 "who": &"cassio_valmont",
-"cell": Vector2i(5, 7),
+"cell": Vector2i(5, 6),
 "face": "right"
 }, {
 "do": "say",

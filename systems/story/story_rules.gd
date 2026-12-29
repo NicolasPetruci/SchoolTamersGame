@@ -14,7 +14,42 @@ const INTRO: Array[StringName] = [&"embarque", &"ovo_inicial"]
 const BIRTH := &"nascimento"
 ## Condições que um beat pode pedir além da data.
 const EGG_WAITING := &"ovo_fora_da_incubadora"
-const CONDITIONS: Array[StringName] = [EGG_WAITING]
+## A Agatha ainda tem o que dizer sobre o segundo ovo (Story 10.2).
+const AGATHA_WAITING := &"agatha_com_assunto"
+const CONDITIONS: Array[StringName] = [EGG_WAITING, AGATHA_WAITING]
+## A cena da primeira chegada à vila (beat 6): segue a viagem, não a data.
+const VILLAGE_ARRIVAL := &"chegada_vila"
+## O segundo ovo da história (beat 7): quem o dá e a marca dele.
+const SECOND_EGG_QUEST := &"agatha_segundo_ovo"
+const SECOND_EGG := &"segundo_ovo"
+## Onde o segundo ovo está (`second_egg`).
+const EGG_NONE := &"nenhum"
+const EGG_UNHATCHED := &"ovo"
+const EGG_HATCHED := &"criatura"
+## A missão foi cumprida antes da marca existir e o ovo já chocou.
+const EGG_UNKNOWN := &"desconhecido"
+
+
+## A Story 10.4 pergunta aqui: {"state": EGG_*, "egg": EggState ou null,
+## "creature": CreatureData ou null}. Procura no time, no estábulo e nas
+## recolhidas pela punição.
+static func second_egg(data: PlayerData) -> Dictionary:
+	var found := {"state": EGG_NONE, "egg": null, "creature": null}
+	if data == null:
+		return found
+	if data.hatchery != null:
+		for egg in data.hatchery.eggs:
+			if egg.story_id == SECOND_EGG:
+				return {"state": EGG_UNHATCHED, "egg": egg, "creature": null}
+	if data.inventory != null:
+		for list: Array in [data.inventory.tamed_creatures, data.inventory.stable_creatures, data.inventory.seized_creatures]:
+			for creature: CreatureData in list:
+				if creature.story_id == SECOND_EGG:
+					return {"state": EGG_HATCHED, "egg": null, "creature": creature}
+	var quest := data.quests.get(SECOND_EGG_QUEST) as QuestState
+	if quest != null and quest.state == QuestState.State.COMPLETED:
+		found["state"] = EGG_UNKNOWN
+	return found
 
 
 ## O primeiro nascimento na incubadora de um jogo que começou pela história.
@@ -33,6 +68,13 @@ static func condition_met(beat: StoryBeatData, data: PlayerData) -> bool:
 			## Há ovo e nenhum está na incubadora, antes do primeiro nascimento.
 			return birth_scene_due(data) and data.hatchery != null and not data.hatchery.eggs.is_empty() \
 					and data.hatchery.eggs.all(func(egg: EggState) -> bool: return egg.incubator_type == EggState.NO_INCUBATOR)
+		AGATHA_WAITING:
+			## Missão já feita, falhada ou expirada, ou a vila fechada: não toca.
+			var quest := data.quests.get(SECOND_EGG_QUEST) as QuestState
+			if quest != null and quest.state == QuestState.State.ACTIVE:
+				return true
+			return (quest == null or quest.state == QuestState.State.AVAILABLE) \
+					and Quests.can_offer(ContentDB.quest(SECOND_EGG_QUEST), data)
 	return false
 
 

@@ -158,7 +158,22 @@ static func player_from_dict(d: Dictionary) -> PlayerData:
 	player.ranked = RankedRules.from_dict(d.get("ranked"))
 	player.hatchery = hatchery_from_dict(_dict(d.get("hatchery")))
 	Hatchery.ensure_state(player)
+	_mark_old_second_egg(player)
 	return player
+
+
+## Missão da Agatha concluída antes da marca existir (Story 10.2): se o ovo dela
+## ainda não chocou, ganha a marca. Já chocado, não dá para saber qual criatura é.
+static func _mark_old_second_egg(player: PlayerData) -> void:
+	var quest: QuestState = player.quests.get(StoryRules.SECOND_EGG_QUEST)
+	if quest == null or quest.state != QuestState.State.COMPLETED \
+			or StoryRules.second_egg(player)["state"] != StoryRules.EGG_UNKNOWN:
+		return
+	var species := ContentDB.quest(StoryRules.SECOND_EGG_QUEST).reward_egg
+	for egg in player.hatchery.eggs:
+		if egg.species_id == species:
+			egg.story_id = StoryRules.SECOND_EGG
+			return
 
 
 static func _region_warnings_to_dict(seen: Dictionary) -> Dictionary:
@@ -398,6 +413,9 @@ static func creature_to_dict(c: CreatureData) -> Dictionary:
 	}
 	for key in ENERGY_KEYS:
 		d["energia"][key] = _stat_to_dict(c.energia.get(key))
+	## Chave opcional (Story 10.2): só na criatura de um ovo da história.
+	if c.story_id != &"":
+		d["story_id"] = String(c.story_id)
 	_equipment_to_dict(d, c.equipment)
 	_attacks_to_dict(d, c)
 	return d
@@ -440,6 +458,7 @@ static func creature_from_dict(d: Dictionary, returned: Array[ItemData] = []) ->
 	for key in ENERGY_KEYS:
 		_stat_from_dict(c.energia.get(key), energia.get(key))
 	c.birth_adornment_id = _id(d.get("birth_adornment_id"))
+	c.story_id = _id(d.get("story_id"))
 	_reapply_birth_skill(c)
 	c.equipment = _equipment_from(d.get("equipment"), EquipmentServiceScript.slots_of(c), returned)
 	ScrollLearning.restore(c, _array(d.get("learned_attacks")), _array(d.get("forgotten_attacks")))
@@ -660,6 +679,8 @@ static func hatchery_to_dict(h: HatcheryState) -> Dictionary:
 			"incubator_type": egg.incubator_type,
 			"adornment_id": String(egg.adornment_id),
 		})
+		if egg.story_id != &"":
+			eggs[-1]["story_id"] = String(egg.story_id)
 	return {"eggs": eggs, "rented_incubators": Array(h.rented_incubators)}
 
 
@@ -682,6 +703,8 @@ static func hatchery_from_dict(d: Dictionary) -> HatcheryState:
 			Log.warn("save", "Ovo em incubadora de tipo %d, que não existe: sai da incubadora" % egg.incubator_type)
 			egg.incubator_type = EggState.NO_INCUBATOR
 		egg.adornment_id = _id(raw.get("adornment_id"))
+		## Chave opcional (Story 10.2).
+		egg.story_id = _id(raw.get("story_id"))
 		if egg.adornment_id != &"" and not ContentDB.has_adornment(egg.adornment_id):
 			Log.warn("save", "Adorno '%s' do ovo não existe mais: nasce sem o efeito" % egg.adornment_id)
 		h.eggs.append(egg)

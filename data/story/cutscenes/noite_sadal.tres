@@ -1,0 +1,174 @@
+[gd_resource type="Resource" script_class="CutsceneData" format=3]
+
+[ext_resource type="Script" path="res://resources/story/cutscene_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"noite_sadal"
+ground = "escola_gramado"
+patches = Array[Dictionary]([{
+"tile": "escola_pedra",
+"from": Vector2i(3, 3),
+"to": Vector2i(7, 7)
+}])
+props = Array[Dictionary]([{
+"prop": "escola_observatorio",
+"cell": Vector2i(6, 3)
+}])
+sky = true
+period = 2
+camera_cell = Vector2i(5, 3)
+music = &"noite"
+cast = Array[StringName]([&"aluno", &"sadal"])
+steps = Array[Dictionary]([{
+"do": "fade",
+"to": 1.0,
+"seconds": 0.01
+}, {
+"do": "enter",
+"who": &"sadal",
+"cell": Vector2i(6, 4),
+"face": "right"
+}, {
+"do": "enter",
+"who": &"aluno",
+"cell": Vector2i(1, 9),
+"face": "right"
+}, {
+"do": "fade",
+"to": 0.0,
+"seconds": 1.6
+}, {
+"do": "wait",
+"seconds": 1.2
+}, {
+"do": "move",
+"who": &"aluno",
+"cell": Vector2i(3, 7),
+"seconds": 1.8
+}, {
+"do": "say",
+"who": &"sadal",
+"text": "CUTSCENE.SADAL.S1"
+}, {
+"do": "wait",
+"seconds": 0.8
+}, {
+"do": "face",
+"who": &"sadal",
+"face": "left"
+}, {
+"do": "say",
+"who": &"sadal",
+"text": "CUTSCENE.SADAL.S2"
+}, {
+"do": "together",
+"steps": [{
+"do": "move",
+"who": &"aluno",
+"cell": Vector2i(4, 6),
+"seconds": 1.2
+}, {
+"do": "camera",
+"cell": Vector2i(4, 4),
+"zoom": 2,
+"seconds": 1.6
+}]
+}, {
+"do": "say",
+"who": &"sadal",
+"text": "CUTSCENE.SADAL.S3"
+}, {
+"do": "wait",
+"seconds": 1.0
+}, {
+"do": "face",
+"who": &"sadal",
+"face": "right"
+}, {
+"do": "say",
+"who": &"sadal",
+"text": "CUTSCENE.SADAL.S4"
+}, {
+"do": "move",
+"who": &"sadal",
+"cell": Vector2i(5, 5),
+"seconds": 1.4
+}, {
+"do": "face",
+"who": &"sadal",
+"face": "left"
+}, {
+"do": "say",
+"who": &"sadal",
+"text": "CUTSCENE.SADAL.S5"
+}, {
+"do": "say",
+"who": &"sadal",
+"text": "CUTSCENE.SADAL.AMB",
+"by": "ambicao"
+}, {
+"do": "wait",
+"seconds": 0.8
+}, {
+"do": "choice",
+"who": &"sadal",
+"text": "CUTSCENE.SADAL.ESC",
+"options": [{
+"text": "CUTSCENE.SADAL.ESC_POS",
+"tone": "positiva",
+"reply": [{
+"do": "wait",
+"seconds": 1.0
+}, {
+"do": "say",
+"who": &"sadal",
+"text": "CUTSCENE.SADAL.R_POS"
+}]
+}, {
+"text": "CUTSCENE.SADAL.ESC_NEU",
+"tone": "neutra",
+"reply": [{
+"do": "say",
+"who": &"sadal",
+"text": "CUTSCENE.SADAL.R_NEU"
+}]
+}, {
+"text": "CUTSCENE.SADAL.ESC_NEG",
+"tone": "negativa",
+"reply": [{
+"do": "wait",
+"seconds": 1.0
+}, {
+"do": "say",
+"who": &"sadal",
+"text": "CUTSCENE.SADAL.R_NEG"
+}]
+}]
+}, {
+"do": "face",
+"who": &"sadal",
+"face": "right"
+}, {
+"do": "wait",
+"seconds": 1.2
+}, {
+"do": "say",
+"who": &"sadal",
+"text": "CUTSCENE.SADAL.S6"
+}, {
+"do": "move",
+"who": &"aluno",
+"cell": Vector2i(1, 9),
+"seconds": 2.0
+}, {
+"do": "exit",
+"who": &"aluno"
+}, {
+"do": "wait",
+"seconds": 1.0
+}, {
+"do": "fade",
+"to": 1.0,
+"seconds": 1.6
+}])

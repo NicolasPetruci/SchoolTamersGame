@@ -178,6 +178,7 @@ static func hatch(state: HatcheryState, egg: EggState, creature_name: String, in
 	if creature == null:
 		return null
 	creature.creature_name = creature_name.strip_edges()
+	creature.story_id = egg.story_id
 	_apply_birth_effect(creature, egg.adornment_id)
 	Stable.receive(inventory, creature)
 	state.eggs.erase(egg)

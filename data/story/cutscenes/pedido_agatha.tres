@@ -1,0 +1,121 @@
+[gd_resource type="Resource" script_class="CutsceneData" format=3]
+
+[ext_resource type="Script" path="res://resources/story/cutscene_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"pedido_agatha"
+ground = "escola_gramado"
+patches = Array[Dictionary]([{
+"tile": "escola_pedra",
+"from": Vector2i(2, 2),
+"to": Vector2i(7, 7)
+}])
+props = Array[Dictionary]([{
+"prop": "escola_biblioteca",
+"cell": Vector2i(6, 3)
+}, {
+"prop": "escola_patio",
+"cell": Vector2i(3, 6)
+}])
+sky = true
+period = 1
+camera_cell = Vector2i(4, 4)
+music = &"tarde"
+cast = Array[StringName]([&"aluno", &"agatha_belvedere"])
+steps = Array[Dictionary]([{
+"do": "enter",
+"who": &"agatha_belvedere",
+"cell": Vector2i(6, 4),
+"face": "left"
+}, {
+"do": "enter",
+"who": &"aluno",
+"cell": Vector2i(2, 8),
+"face": "right"
+}, {
+"do": "move",
+"who": &"aluno",
+"cell": Vector2i(4, 6),
+"seconds": 1.4
+}, {
+"do": "wait",
+"seconds": 0.4
+}, {
+"do": "say",
+"who": &"agatha_belvedere",
+"text": "CUTSCENE.AGATHA.N1",
+"when": "agatha_nova"
+}, {
+"do": "say",
+"who": &"agatha_belvedere",
+"text": "CUTSCENE.AGATHA.N2",
+"when": "agatha_nova"
+}, {
+"do": "say",
+"who": &"agatha_belvedere",
+"text": "CUTSCENE.AGATHA.N3",
+"when": "agatha_nova"
+}, {
+"do": "say",
+"who": &"agatha_belvedere",
+"text": "CUTSCENE.AGATHA.N4",
+"when": "agatha_nova"
+}, {
+"do": "say",
+"who": &"agatha_belvedere",
+"text": "CUTSCENE.AGATHA.O1",
+"when": "agatha_ouvida"
+}, {
+"do": "decide",
+"who": &"agatha_belvedere",
+"text": "CUTSCENE.AGATHA.ESC",
+"options": [{
+"text": "CUTSCENE.AGATHA.ESC_ACEITAR",
+"id": &"aceitar",
+"reply": [{
+"do": "say",
+"who": &"agatha_belvedere",
+"text": "CUTSCENE.AGATHA.SIM"
+}]
+}, {
+"text": "CUTSCENE.AGATHA.ESC_DEPOIS",
+"id": &"depois",
+"reply": [{
+"do": "say",
+"who": &"agatha_belvedere",
+"text": "CUTSCENE.AGATHA.DEP"
+}]
+}],
+"when": "!agatha_ativa !agatha_pronta"
+}, {
+"do": "say",
+"who": &"agatha_belvedere",
+"text": "CUTSCENE.AGATHA.A1",
+"when": "agatha_ativa"
+}, {
+"do": "say",
+"who": &"agatha_belvedere",
+"text": "CUTSCENE.AGATHA.A2",
+"when": "agatha_ativa"
+}, {
+"do": "say",
+"who": &"agatha_belvedere",
+"text": "CUTSCENE.AGATHA.P1",
+"when": "agatha_pronta"
+}, {
+"do": "say",
+"who": &"agatha_belvedere",
+"text": "CUTSCENE.AGATHA.P2",
+"when": "agatha_pronta"
+}, {
+"do": "face",
+"who": &"agatha_belvedere",
+"face": "right"
+}, {
+"do": "wait",
+"seconds": 0.5
+}, {
+"do": "fade",
+"to": 1.0
+}])

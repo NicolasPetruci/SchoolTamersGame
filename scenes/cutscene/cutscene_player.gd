@@ -47,6 +47,8 @@ const FOCUS_HEIGHT := 0.4
 const SWALLOWED: Array[StringName] = [&"ui_accept", &"interact", &"toggle_bag", &"open_notebook",
 		&"debug_day_next", &"debug_period_next", &"debug_give_egg", &"debug_give_adornment"]
 
+## Os ids escolhidos nos passos "decide": quem abriu a cena aplica no fim.
+var decisions: Array[StringName] = []
 var fast := false:
 	set(value):
 		fast = value
@@ -80,7 +82,8 @@ var _speaking: Actor
 
 
 ## Cria o executor como filho de `parent` e começa a cena `id` do ContentDB.
-## `context`: {"student": StudentData, "criatura": String, "tint": Color}.
+## `context`: {"student": StudentData, "criatura": String, "tint": Color,
+## "flags": Array (CutsceneRules.FLAGS)}.
 ## Null se a cena não existe (o jogo segue sem ela).
 static func start(parent: Node, id: StringName, context: Dictionary = {}) -> Node:
 	if not ContentDB.has_cutscene(id):
@@ -107,12 +110,15 @@ func play(data: CutsceneData, context: Dictionary = {}) -> void:
 	for group in GROUPS:
 		add_to_group(group)
 	_build()
+	## A vila é visitada em qualquer período: a luz é a de agora.
+	if context.has("period"):
+		_stage.modulate = Stage.stage_light(context["period"])
 	_focus = _cell_position(data.camera_cell)
 	_zoom = data.camera_zoom
 	_apply_camera()
 	if data.music != &"":
 		MusicDirector.hold(data.music, self)
-	_track = {"steps": data.steps.duplicate(), "index": 0, "task": {}}
+	_track = {"steps": CutsceneRules.filtered(data.steps, context.get("flags", [])), "index": 0, "task": {}}
 	_advance(0.0)
 
 
@@ -148,7 +154,8 @@ func skip() -> void:
 	_track["task"] = {}
 	while _track["index"] < _track["steps"].size():
 		var step: Dictionary = _track["steps"][_track["index"]]
-		if step["do"] == "request":
+		## O que o jogador precisa responder não se pula.
+		if step["do"] == "request" or step["do"] == "decide":
 			_advance(0.0)
 			return
 		_apply_end(step)
@@ -259,11 +266,11 @@ func _begin(step: Dictionary) -> Dictionary:
 	var op: String = step["do"]
 	var task := {"op": op, "step": step, "t": 0.0, "seconds": 0.0, "done": true}
 	match op:
-		"say", "choice":
+		"say", "choice", "decide":
 			task["done"] = false
 			var who := StringName(step.get("who", ""))
 			var options := PackedStringArray()
-			if op == "choice":
+			if op != "say":
 				for option: Dictionary in step["options"]:
 					options.append(_text(option["text"]))
 			_set_speaker(_actors.get(who))
@@ -399,12 +406,17 @@ func _on_line_done() -> void:
 	_advance(0.0)
 
 
-## A resposta não muda o rumo nem vale pontos: só entram as falas da reação.
+## Na "choice" a resposta não muda o rumo nem vale pontos; no "decide" ela fica
+## anotada. Nos dois entram as falas da reação.
 func _on_option_chosen(index: int) -> void:
 	var task: Dictionary = _track.get("task", {})
-	if task.get("op", "") != "choice":
+	var op: String = task.get("op", "")
+	if op != "choice" and op != "decide":
 		return
-	var reply: Array = task["step"]["options"][index].get("reply", [])
+	var option: Dictionary = task["step"]["options"][index]
+	if op == "decide":
+		decisions.append(StringName(option["id"]))
+	var reply: Array = option.get("reply", [])
 	for i in reply.size():
 		_track["steps"].insert(_track["index"] + 1 + i, reply[i])
 	task["done"] = true
@@ -428,6 +440,7 @@ func _text(key: String) -> String:
 		"nome": "", "raca": "", "classe": "",
 		"criatura": str(_context.get("criatura", "")),
 		"limite": BalanceConfig.current().warnings_limit,
+		"preco_mapa": BalanceConfig.current().shop_prices.get(&"mapa_vila_allegria", 0),
 	}
 	if student != null:
 		values["nome"] = student.student_name

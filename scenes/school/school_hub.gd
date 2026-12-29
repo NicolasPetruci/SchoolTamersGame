@@ -877,7 +877,9 @@ func _show_next_beat() -> void:
 		## Story 10.1: a cena vale o mesmo que o aviso (ver ou pular marca o beat).
 		var scene := CutscenePlayer.start(self, beat.cutscene_id, _cutscene_context())
 		if scene != null:
-			scene.finished.connect(func(_skipped: bool) -> void: _on_beat_dialog_chosen(0))
+			scene.finished.connect(func(_skipped: bool) -> void:
+				_apply_scene_effects(beat.cutscene_id, scene.decisions)
+				_on_beat_dialog_chosen(0))
 			scene.aborted.connect(func() -> void:
 				_beat_showing_id = &""
 				_beat_dialog = null)
@@ -913,7 +915,38 @@ func _show_next_event() -> void:
 ## ainda está saindo da árvore, então o próximo item da fila abre no fim do quadro.
 func _cutscene_context() -> Dictionary:
 	var data := GameState.player
-	return {"student": data.student if data != null else null}
+	return {"student": data.student if data != null else null, "flags": _story_flags(data)}
+
+
+## A situação do jogador, para as falas que mudam (Story 10.2).
+static func _story_flags(data: PlayerData) -> Array[StringName]:
+	var flags: Array[StringName] = []
+	if data == null or data.calendar == null:
+		return flags
+	if AreaMap.is_revealed(data, ExplorationScript.DESTINATION) \
+			or (data.inventory != null and data.inventory.count_of(ContentDB.item(&"mapa_vila_allegria")) > 0):
+		flags.append(&"tem_mapa")
+	if data.calendar.last_exploration_day > 0:
+		flags.append(&"ja_saiu")
+	var entry := Quests.entry_of(StoryRules.SECOND_EGG_QUEST, data)
+	if entry != null and entry.state == QuestState.State.ACTIVE:
+		var quest := ContentDB.quest(StoryRules.SECOND_EGG_QUEST)
+		flags.append(&"agatha_pronta" if QuestRules.is_ready(quest, entry) else &"agatha_ativa")
+	else:
+		flags.append(&"agatha_ouvida" if entry != null and entry.heard > 0 else &"agatha_nova")
+	return flags
+
+
+## O que uma cena de beat muda no jogo, uma vez só, no fim (vista ou pulada).
+func _apply_scene_effects(scene_id: StringName, decisions: Array[StringName]) -> void:
+	if scene_id != &"pedido_agatha":
+		return
+	## A oferta foi ouvida (entra no Caderno); aceitar é o mesmo da conversa.
+	Quests.mark_heard(StoryRules.SECOND_EGG_QUEST)
+	if decisions.has(&"aceitar"):
+		Quests.accept(StoryRules.SECOND_EGG_QUEST)
+	if _talk_flow != null:
+		_talk_flow.refresh()
 
 
 ## Beat 5: o primeiro nascimento na incubadora ganha a cena antes da rachadura.
@@ -930,19 +963,17 @@ func _birth_scene(egg: EggState, resume: Callable) -> bool:
 	return true
 
 
-## Depois do nome, as boas-vindas; só aqui o nascimento conta como visto.
+## Depois do nome, as boas-vindas.
 func _birth_welcome(egg: EggState, creature: CreatureData) -> void:
 	if not StoryRules.birth_scene_due(GameState.player):
 		return
 	var context := _cutscene_context()
 	context["tint"] = _shell_color(egg.species_id)
 	context["criatura"] = creature.creature_name
-	var data := GameState.player
-	var scene := CutscenePlayer.start(self, &"nascimento_boas_vindas", context)
-	if scene == null:
-		StoryDirector.mark_scene_seen(data, StoryRules.BIRTH)
-		return
-	scene.finished.connect(func(_skipped: bool) -> void: StoryDirector.mark_scene_seen(data, StoryRules.BIRTH))
+	## Conta já no nome: o ovo se foi e as duas partes não repetem, mesmo que as
+	## boas-vindas sejam interrompidas.
+	StoryDirector.mark_scene_seen(GameState.player, StoryRules.BIRTH)
+	CutscenePlayer.start(self, &"nascimento_boas_vindas", context)
 
 
 ## A cor da casca da espécie: a média do miolo do desenho do ovo (sem o contorno).

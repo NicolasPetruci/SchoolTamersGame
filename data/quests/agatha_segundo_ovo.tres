@@ -11,6 +11,7 @@ kind = 6
 offer_from_day = 8
 reward_coins = 210
 reward_egg = &"litoral_qualquer_1"
+reward_egg_story_id = &"segundo_ovo"
 talk_targets = Array[StringName]([&"fisher", &"resident", &"tobias_brisamar"])
 talk_line_keys = Array[String](["QUEST.AGATHA_OVO.LINE_FISHER", "QUEST.AGATHA_OVO.LINE_RESIDENT", "QUEST.AGATHA_OVO.LINE_TOBIAS"])
 title_key = "QUEST.AGATHA_OVO.TITLE"

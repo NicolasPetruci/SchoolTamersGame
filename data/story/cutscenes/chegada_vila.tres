@@ -1,0 +1,102 @@
+[gd_resource type="Resource" script_class="CutsceneData" format=3]
+
+[ext_resource type="Script" path="res://resources/story/cutscene_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"chegada_vila"
+ground = "litoral_areia"
+ground_size = 16
+patches = Array[Dictionary]([{
+"tile": "litoral_mar",
+"from": Vector2i(0, 13),
+"to": Vector2i(15, 15)
+}, {
+"tile": "litoral_mar",
+"from": Vector2i(14, 0),
+"to": Vector2i(15, 15)
+}, {
+"tile": "litoral_grama",
+"from": Vector2i(0, 0),
+"to": Vector2i(13, 3)
+}, {
+"tile": "litoral_caminho",
+"from": Vector2i(6, 4),
+"to": Vector2i(7, 12)
+}])
+props = Array[Dictionary]([{
+"prop": "vila_casa_1",
+"cell": Vector2i(10, 7)
+}, {
+"prop": "vila_barraca",
+"cell": Vector2i(6, 9)
+}])
+sky = false
+period = 0
+camera_cell = Vector2i(8, 8)
+cast = Array[StringName]([&"aluno", &"tobias_brisamar"])
+steps = Array[Dictionary]([{
+"do": "fade",
+"to": 1.0,
+"seconds": 0.01
+}, {
+"do": "enter",
+"who": &"aluno",
+"cell": Vector2i(7, 11),
+"face": "right"
+}, {
+"do": "fade",
+"to": 0.0
+}, {
+"do": "say",
+"text": "CUTSCENE.VILA.N1"
+}, {
+"do": "together",
+"steps": [{
+"do": "move",
+"who": &"aluno",
+"cell": Vector2i(7, 9),
+"seconds": 1.6
+}, {
+"do": "camera",
+"cell": Vector2i(7, 7),
+"zoom": 2,
+"seconds": 1.6
+}]
+}, {
+"do": "say",
+"text": "CUTSCENE.VILA.N2"
+}, {
+"do": "enter",
+"who": &"tobias_brisamar",
+"cell": Vector2i(12, 4),
+"face": "left"
+}, {
+"do": "sound",
+"event": &"periodo"
+}, {
+"do": "move",
+"who": &"tobias_brisamar",
+"cell": Vector2i(8, 8),
+"seconds": 1.8
+}, {
+"do": "say",
+"who": &"tobias_brisamar",
+"text": "CUTSCENE.VILA.X1"
+}, {
+"do": "say",
+"who": &"tobias_brisamar",
+"text": "CUTSCENE.VILA.X2"
+}, {
+"do": "say",
+"who": &"tobias_brisamar",
+"text": "CUTSCENE.VILA.X3"
+}, {
+"do": "move",
+"who": &"tobias_brisamar",
+"cell": Vector2i(12, 4),
+"seconds": 1.8
+}, {
+"do": "fade",
+"to": 1.0
+}])

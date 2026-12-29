@@ -12,7 +12,8 @@ const ArtCanvas := preload("res://tools/art/art_canvas.gd")
 const DIR := "res://assets/art/npcs/"
 ## Quem anda numa cena ganha também a folha de andar (Story 10.1).
 const WALKERS: Array[String] = ["liriel", "nyx", "mae", "aurelio_montclair", "tessalia_ceres",
-		"cassio_valmont", "guto_pedreira", "dabih"]
+		"cassio_valmont", "guto_pedreira", "dabih",
+		"teo_malaquias", "tobias_brisamar", "agatha_belvedere", "sadal"]
 const COMPANION_QUEST := "res://data/quests/moradora_passeio.tres"
 
 

@@ -114,6 +114,8 @@ const MAX_ATTACKS := 6
 ## id: o de skill devolve a habilidade especial no load (SaveSerializer).
 ## Vazio = nasceu sem adorno ou veio de fora da chocadeira.
 @export var birth_adornment_id: StringName = &""
+## Marca do ovo da história de onde ela nasceu (Story 10.2); vazio = nenhuma.
+@export var story_id: StringName = &""
 
 ## Preenchido durante o ultimo add_xp()/level_up() com os rotulos dos estagios
 ## de evolucao alcancados (o chamador usa isso pra logar). Efemero.
