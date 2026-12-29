@@ -1,12 +1,13 @@
 extends Control
 
-## Tela de opcoes bem simples de proposito (nao e' o foco do pedido) — so'
+## Tela de opções do menu principal: os volumes (Story 9.7, os mesmos da aba do
+## Caderno, gravados no settings.cfg) e tela cheia, ainda sem gravar.
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
-## volume master e tela cheia, sem persistir a escolha entre sessoes ainda.
-var _master_bus_index: int = AudioServer.get_bus_index("Master")
+const AudioOptions := preload("res://scenes/ui/audio_options.gd")
 
 func _ready() -> void:
+	MusicDirector.play_menu()
 	anchor_right = 1.0
 	anchor_bottom = 1.0
 	_build_ui()
@@ -19,7 +20,7 @@ func _build_ui() -> void:
 	add_child(background)
 
 	var panel := VBoxContainer.new()
-	panel.position = Vector2(48, 40)
+	panel.position = Vector2(48, 16)
 	panel.custom_minimum_size = Vector2(320, 0)
 	add_child(panel)
 
@@ -27,19 +28,9 @@ func _build_ui() -> void:
 	title.text = tr("MENU.OPTIONS")
 	title.theme_type_variation = UiTheme.LABEL_TITLE
 	panel.add_child(title)
-	panel.add_child(Label.new())
 
-	var volume_label := Label.new()
-	volume_label.text = tr("OPTIONS.VOLUME")
-	panel.add_child(volume_label)
-
-	var volume_slider := HSlider.new()
-	volume_slider.min_value = 0.0
-	volume_slider.max_value = 1.0
-	volume_slider.step = 0.01
-	volume_slider.value = db_to_linear(AudioServer.get_bus_volume_db(_master_bus_index))
-	volume_slider.value_changed.connect(_on_volume_changed)
-	panel.add_child(volume_slider)
+	var audio := AudioOptions.new()
+	panel.add_child(audio)
 
 	panel.add_child(Label.new())
 
@@ -58,9 +49,8 @@ func _build_ui() -> void:
 	back_btn.text = tr("COMMON.BACK")
 	back_btn.pressed.connect(_on_back_pressed)
 	panel.add_child(back_btn)
-
-func _on_volume_changed(value: float) -> void:
-	AudioServer.set_bus_volume_db(_master_bus_index, linear_to_db(maxf(value, 0.0001)))
+	## Teclado e controle entram pelo primeiro volume.
+	audio.sliders[0].grab_focus.call_deferred()
 
 func _on_back_pressed() -> void:
 	get_tree().change_scene_to_file("res://scenes/main_menu/main_menu.tscn")

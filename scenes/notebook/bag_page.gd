@@ -792,6 +792,7 @@ func _on_target_pressed(creature: CreatureData) -> void:
 	var result := ItemUse.use_on(data, stack, creature, Dice.world)
 	if not result["used"]:
 		return
+	Sfx.play(&"cura")
 	var healed_key: String = ["BAG_PAGE.HEALED", "BAG_PAGE.HEALED_VIGOR", "BAG_PAGE.HEALED_ENERGY"][ItemUse.target_of(stack.item)]
 	_result = tr(healed_key).format({"name": creature.creature_name, "n": result["healed"]})
 	_choice_stack = null

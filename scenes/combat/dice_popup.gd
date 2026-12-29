@@ -24,6 +24,9 @@ const FADE_SECONDS := 0.3
 const POPUP_WIDTH := 232
 
 signal history_changed
+## O dado pediu um som (Story 9.7). Sinal, e não a chamada direta, porque uma
+## fumaça compila este arquivo antes de os autoloads existirem; quem ouve é o Sfx.
+signal sound_requested(event: StringName)
 
 var history: Array[String] = []
 
@@ -42,6 +45,8 @@ var _dice_row: HBoxContainer
 var _last_flash_msec := -Timing.FLASH_MIN_INTERVAL_MSEC
 ## A luta acabou (release): some de vez quando o popup terminar de mostrar.
 var _released := false
+## A rolagem na tela, para o som do resultado sair quando o dado assenta.
+var _roll: Dictionary = {}
 
 
 func _init() -> void:
@@ -139,6 +144,8 @@ func show_roll(roll: Dictionary, seconds: float = SHOW_SECONDS) -> void:
 	if percent:
 		color = COLOR_NATURAL_20 if roll.get("outcome") in [&"egg", &"scroll"] else COLOR_TEXT
 	_die_attacker.setup(natural, color)
+	_roll = roll
+	sound_requested.emit(&"dado")
 	var against: Dictionary = roll.get("against", {})
 	var opposed: bool = kind == &"opposed"
 	_die_defender.visible = opposed
@@ -190,6 +197,31 @@ func _spin(time: float) -> void:
 func _settle() -> void:
 	_die_attacker.settle()
 	_die_defender.settle()
+	var event := result_sound(_roll)
+	if event != &"":
+		sound_requested.emit(event)
+
+
+## O som do resultado (Story 9.7): o natural 20 e o 1 falam mais alto que o
+## acerto e o erro; iniciativa e fuga só têm o dado.
+static func result_sound(roll: Dictionary) -> StringName:
+	var natural: int = roll.get("natural", 0)
+	var kind: StringName = roll.get("kind", &"")
+	if not kind in [&"egg_drop", &"scroll_drop", &"trial_points"]:
+		if CombatRules.is_critical(natural):
+			return &"critico"
+		if CombatRules.is_fumble(natural):
+			return &"falha_critica"
+	match roll.get("outcome", &""):
+		&"hit", &"no_dodges", &"auto_hit", &"defense_fumble", &"egg", &"scroll":
+			return &"acerto"
+		&"critical":
+			return &"critico"
+		&"fumble":
+			return &"falha_critica"
+		&"miss", &"perfect_block", &"nullified":
+			return &"erro"
+	return &""
 
 
 ## Flash curto e único (nunca em sequência) e, no 20, um tremor leve do popup.
