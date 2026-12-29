@@ -90,11 +90,11 @@ func set_value(label_text: String, current: int, maximum: int, snap: bool = fals
 		## Perda: o preenchido cai na hora e o rastro escorre até ele.
 		_ghost = maxf(_ghost, _fill)
 		_fill = target
-		_tween.tween_method(_set_ghost, _ghost, target, Timing.BAR_SECONDS)
+		_tween.tween_method(_set_ghost, _ghost, target, Timing.bar_seconds())
 	else:
 		## Ganho: o rastro marca o destino e o preenchido sobe.
 		_ghost = target
-		_tween.tween_method(_set_fill, _fill, target, Timing.BAR_SECONDS)
+		_tween.tween_method(_set_fill, _fill, target, Timing.bar_seconds())
 	_track.queue_redraw()
 
 

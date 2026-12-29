@@ -98,10 +98,6 @@ const SYNERGY_MAX := 3
 @export var charm_dc_base: int = 12
 @export var charm_dc_per_level: float = 0.5
 
-## Pausa (s) antes de cada passo da IA quando há aluno na luta (Story 2.4),
-## para o jogador poder Intervir no turno inimigo. Sem aluno a IA não espera.
-@export var enemy_step_delay_sec: float = 0.6
-
 @export_group("Aulas")
 ## XP por comparecer à aula de XP, qualquer que seja o resultado (Story 4.5).
 @export var lesson_xp_attend: int = 10

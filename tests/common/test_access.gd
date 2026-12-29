@@ -36,7 +36,7 @@ func _stored(key: String) -> Variant:
 
 func _assert_defaults() -> void:
 	for key: StringName in Access.CHOICES:
-		assert_int(Access.value(key)).is_equal(0)
+		assert_int(Access.value(key)).is_equal(Access.DEFAULTS.get(key, 0))
 	for key: StringName in Access.TOGGLES:
 		assert_bool(Access.value(key)).is_false()
 

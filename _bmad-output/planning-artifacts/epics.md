@@ -1601,6 +1601,20 @@ So that eu transforme o que não uso em moedas.
 
 ---
 
+### Story 9.12: Ritmo da luta
+
+As a jogador,
+I want escolher se a luta anda devagar, em ritmo médio ou rápido,
+So that eu consiga ler os textos, os números e os resultados.
+
+**Acceptance Criteria:**
+
+**Given** uma luta
+**When** alguém age
+**Then** o resultado fica na tela o tempo de ler, conforme o ritmo (Lento, Médio ou Rápido), e a próxima ação espera
+**And** o número do dano aparece sobre a criatura
+**And** o jogador pode pular a espera. (Pedido de Nicolas, 2026-12-29.)
+
 ## Epic 10: O primeiro mês e o lançamento da v1.0
 
 O jogador vive a história do primeiro mês, do embarque ao confronto, e a v1.0 sai pelo Steam.

@@ -17,6 +17,8 @@ signal request_received(raw: Variant)
 signal state_received(snapshot: Dictionary)
 ## Só no cliente: uma rolagem, com índices no lugar das unidades.
 signal roll_received(data: Dictionary)
+## Só no cliente: o golpe ou o erro a mostrar sobre a criatura (Story 9.12).
+signal mark_received(data: Dictionary)
 
 ## Comandos da criatura da vez que o cliente pode pedir; "pass" é interno. Os do
 ## aluno e a troca obrigatória têm saneamento próprio.
@@ -55,6 +57,11 @@ func send_roll(data: Dictionary) -> void:
 		rpc_roll.rpc_id(remote_peer_id, data)
 
 
+func send_mark(data: Dictionary) -> void:
+	if _can_send():
+		rpc_mark.rpc_id(remote_peer_id, data)
+
+
 ## Sem conexão (o outro lado caiu) a mensagem some em silêncio; quem trata a
 ## queda é a cena da partida.
 func _can_send() -> bool:
@@ -78,6 +85,11 @@ func rpc_state(snapshot: Dictionary) -> void:
 @rpc("authority", "call_remote", "reliable")
 func rpc_roll(data: Dictionary) -> void:
 	roll_received.emit(data)
+
+
+@rpc("authority", "call_remote", "reliable")
+func rpc_mark(data: Dictionary) -> void:
+	mark_received.emit(data)
 
 
 # --- Pedido do cliente ---

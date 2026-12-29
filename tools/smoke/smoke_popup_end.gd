@@ -20,6 +20,9 @@ func _popups() -> int:
 func _process(_d: float) -> bool:
 	_frames += 1
 	if _frames == 30:
+		## Ritmo Rápido (Story 9.12), só na memória: o popup fica o tempo que
+		## cabe nos 3 s desta fumaça, sem tocar no settings.cfg.
+		load("res://common/access_state.gd").rhythm = 2
 		Dice.world.seed = 777
 		_main._start_debug_combat()
 		_started = true

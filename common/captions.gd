@@ -6,6 +6,7 @@ extends CanvasLayer
 const State := preload("res://common/access_state.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
+const Timing := preload("res://scenes/combat/hud/hud_timing.gd")
 
 const LAYER := 29
 const SECONDS := 1.8
@@ -99,7 +100,7 @@ func _next() -> void:
 		clear()
 		return
 	_key = _queue.pop_front()
-	_left = SECONDS
+	_left = Timing.caption_seconds(SECONDS)
 	_label.text = tr(_key)
 	_box.visible = true
 	_place()

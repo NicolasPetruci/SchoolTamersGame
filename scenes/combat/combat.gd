@@ -24,6 +24,10 @@ const AccessState := preload("res://common/access_state.gd")
 const GridCursor := preload("res://scenes/combat/grid_cursor.gd")
 const DetailsPanel := preload("res://scenes/combat/details_panel.gd")
 const Rumble := preload("res://common/rumble.gd")
+const Timing := preload("res://scenes/combat/hud/hud_timing.gd")
+const FloatingMarks := preload("res://scenes/combat/floating_marks.gd")
+## Do centro da célula até acima da cabeça da criatura.
+const HEAD_LIFT := 26.0
 ## Camada do prompt de reação (project-context: combate 20, prompt 22, dado 23).
 const REACTION_PROMPT_LAYER := 22
 ## HUD escurecida 30% com a janela de reação aberta (a grade não: UX-DR8).
@@ -36,6 +40,8 @@ signal net_state_synced(snapshot: Dictionary)
 ## A luta se decidiu (Outcome), antes do XP, do banner e do finished: é quando
 ## se ouve a vitória ou a derrota (Story 9.7).
 signal resolved(result: int)
+## O que estava na tela (rolagem, número, deslize) acabou de ser mostrado.
+signal presentation_ended
 
 ## Resultado detalhado da luta, setado ANTES de emitir finished. O sinal
 ## continua so' com o bool, mas o solo precisa
@@ -386,9 +392,25 @@ var wild_fight := false
 var _student_panel: Node
 ## Menu do Intervir (Story 2.4), ao lado do painel; só existe com aluno.
 var _student_menu: Node
-## Ritmo da IA com aluno (Story 2.4): cada passo da IA espera um pouco para
-## dar tempo de intervir; o token descarta o timer de um passo que ficou velho.
+## Ritmo da IA com aluno (Story 2.4 e 9.12): cada passo da IA espera o
+## resultado anterior ser lido, para dar tempo de entender e de intervir; o token
+## descarta um passo que ficou velho.
 var _ai_step_token := 0
+var _ai_pending := false
+var _ai_wait_left := 0.0
+## Fim de luta à espera da última ação ser lida (Story 9.12).
+var _end_action := Callable()
+var _end_wait_left := 0.0
+var _presenting := false
+## Números sobre as criaturas e a Vida que a tela já mostrou de cada uma
+## (unidade -> [criatura, vida]): cura, veneno e outros sem golpe saem daqui.
+var _marks: FloatingMarks
+var _hp_seen := {}
+var _crit_next := {}
+## Deslize na grade: unidade -> célula desenhada e o caminho em andamento
+## ({points, time, duration}). A regra já está na célula nova.
+var _shown_cells := {}
+var _walks := {}
 ## O passo da IA chegou com o menu do aluno aberto: volta quando ele fechar.
 var _ai_waiting_for_menu := false
 ## Bolsa voluntária do combate aberta: o Intervir espera ela fechar.
@@ -435,6 +457,12 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 		var combat_seed := Dice.begin_combat(forced_seed)
 		Log.info("combat", "Combate iniciado (seed %d, modo %s)" % [combat_seed, network_mode])
 	units.clear()
+	_hp_seen.clear()
+	_crit_next.clear()
+	_shown_cells.clear()
+	_walks.clear()
+	_end_action = Callable()
+	_ai_pending = false
 	log_lines.clear()
 	_shared_log.clear()
 	_net_over = false
@@ -522,6 +550,8 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 				_hud_tracked_unit = u
 		_setup_net()
 
+	## A Vida de partida de cada um, para os números mostrarem só o que mudar.
+	_flush_hp()
 	## De novo, agora com as unidades em campo: o quadro inicial mostra a luta.
 	_apply_fit_zoom()
 	_apply_camera_offset()
@@ -590,6 +620,7 @@ func _setup_net() -> void:
 		events.state_changed.connect(_push_state)
 	else:
 		net_bridge.state_received.connect(_on_net_state)
+		net_bridge.mark_received.connect(_apply_mark)
 		net_bridge.roll_received.connect(func(data: Dictionary) -> void: events.roll_made.emit(NetBridgeScript.unpack_roll(data, state)))
 
 static func _first_living_creature(creatures: Array[CreatureData]) -> CreatureData:
@@ -651,6 +682,7 @@ func _build_ui() -> void:
 	grid_viewport.custom_minimum_size = _viewport_size
 	grid_viewport.clip_contents = true
 	grid_viewport.z_index = -1
+	grid_viewport.gui_input.connect(_on_free_click)
 	add_child(grid_viewport)
 
 	grid_container = Control.new()
@@ -736,6 +768,13 @@ func _build_ui() -> void:
 	_focus_mark.z_index = 2
 	_focus_mark.visible = false
 	grid_container.add_child(_focus_mark)
+
+	## Antes da HUD e acima das unidades.
+	_marks = FloatingMarks.new()
+	_marks.z_index = 2
+	_marks.locate = _mark_anchor
+	_marks.blocked = func() -> Array: return _popup_zones({})["hud"]
+	add_child(_marks)
 
 	_build_hud(screen_size)
 
@@ -1118,6 +1157,7 @@ func _student_cost_text(skill: StudentSkillData) -> String:
 func _on_student_action_chosen(option: Dictionary, target: int) -> void:
 	if network_mode != "local" and _net_over:
 		return
+	_hurry_presentation()
 	var extra := {}
 	if option.has("skill_id"):
 		extra["skill_id"] = option.skill_id
@@ -1152,6 +1192,8 @@ func _reaction_prompt_open() -> bool:
 ## turn_ready da continuação) e o prompt mostra as opções. Em rede o dono é
 ## quem vê o prompt; o outro só espera.
 func _on_reaction_window_opened(ctx: Dictionary) -> void:
+	_flush_hp()
+	_dice_popup.jump_to_latest()
 	if network_mode != "local":
 		_apply_net_flow(NetBridgeScript.flow_of(controller, local_side))
 		_push_state()
@@ -1210,6 +1252,7 @@ func _close_reaction_prompt() -> void:
 ## fechou): aceitar recusado vira recusa; se nem a recusa vale, a janela já não
 ## está aberta e a HUD volta ao normal.
 func _on_reaction_accepted(skill_id: StringName) -> void:
+	_hurry_presentation()
 	if network_mode != "local":
 		_answer_net_reaction(skill_id, true)
 	elif not controller.submit(CombatController.reaction_command(TEAM_PLAYER, skill_id, true)):
@@ -1217,6 +1260,7 @@ func _on_reaction_accepted(skill_id: StringName) -> void:
 
 
 func _on_reaction_declined() -> void:
+	_hurry_presentation()
 	if network_mode != "local":
 		_answer_net_reaction(&"", false)
 	elif not controller.submit(CombatController.reaction_command(TEAM_PLAYER, &"", false)):
@@ -1289,6 +1333,7 @@ func _apply_net_flow(flow: Dictionary) -> bool:
 			_show_waiting(tr("PVP.WAITING"))
 		elif _reaction_prompt != null and window.id != _answered_window:
 			if not _reaction_prompt_open() or window.id != _shown_window:
+				_dice_popup.jump_to_latest()
 				_shown_window = window.id
 				_set_hud_dimmed(true)
 				_reaction_prompt.open(_reaction_prompt_options(window.options, window.triggers))
@@ -1344,6 +1389,7 @@ func _on_net_swap_chosen(creature: CreatureData) -> void:
 	var index := state.side_state(local_side).bench.find(creature)
 	if _net_over or index < 0 or not state.is_eligible_substitute(creature, local_side):
 		return
+	_hurry_presentation()
 	_close_forced_bag()
 	if network_mode == "client":
 		_show_waiting(tr("PVP.WAITING"))
@@ -1400,6 +1446,25 @@ func _input(event: InputEvent) -> void:
 		_wants_focus = false
 	elif event is InputEventJoypadMotion and absf(event.axis_value) >= Controls.STICK_THRESHOLD:
 		_wants_focus = true
+	## Confirmar adianta a espera (Story 9.12) e morre aqui: o mesmo toque não
+	## aperta o menu que aparecer depois. Com um botão em foco, o cursor ligado ou
+	## outra tela aberta, o confirmar é deles.
+	if (event is InputEventKey or event is InputEventJoypadButton) and event.is_action_pressed("ui_accept") \
+			and not event.is_echo() and not cursor_blocked() and not (cursor != null and cursor.active) \
+			and not _button_has_focus() and skip_wait():
+		get_viewport().set_input_as_handled()
+
+
+func _button_has_focus() -> bool:
+	var owner_focus := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	return owner_focus is BaseButton and not owner_focus is IsoCellButton and owner_focus.is_visible_in_tree()
+
+
+## Clique em área livre do tabuleiro (ou na tela do fim da luta).
+func _on_free_click(event: InputEvent) -> void:
+	var click := event as InputEventMouseButton
+	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+		skip_wait()
 
 
 ## Intervir (ação student_intervene) só repassa ao painel, que só avisa com a
@@ -1643,6 +1708,7 @@ func _is_local_player_turn() -> bool:
 ## também as setas; gatilhos (ou + e -) andam um nível de zoom. Não depende de
 ## turno. O arrasto do mouse (ver _on_cell_raw_input) faz a mesma coisa.
 func _process(delta: float) -> void:
+	_tick_presentation(delta)
 	## O relógio da reação é do host e não para com menu aberto nem com o aviso
 	## do controle (Story 8.5).
 	if network_mode == "host" and not _net_over:
@@ -1858,6 +1924,9 @@ func _on_cell_raw_input(event: InputEvent, pos: Vector2i) -> void:
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:
+				## Sem mira aberta o clique na grade só olha: adianta a espera.
+				if pending_mode == "":
+					skip_wait()
 				_start_press(pos)
 			else:
 				_finish_press()
@@ -2126,6 +2195,7 @@ func _turn_gate() -> StringName:
 ## ou espera). Depois de uma ação que não encerra o turno, só a IA continua.
 ## No host, todo pedido de comando também leva o estado ao cliente.
 func _on_turn_ready(unit: CombatUnit, first: bool) -> void:
+	_flush_hp()
 	if network_mode != "local" and not _is_own(unit):
 		_close_combat_bag()
 	if not first:
@@ -2195,7 +2265,13 @@ func _connect_controller() -> void:
 	_dice_popup = DicePopup.new()
 	get_tree().root.add_child(_dice_popup)
 	_dice_popup.avoid = _popup_zones
+	_dice_popup.catch_up = network_mode != "local"
 	events.roll_made.connect(_dice_popup.show_roll)
+	## Depois do popup: a marca espera o dado desta rolagem.
+	events.roll_made.connect(_on_roll_for_marks)
+	events.hit_landed.connect(_on_hit_landed)
+	events.attack_missed.connect(_on_attack_missed)
+	events.command_resolved.connect(func(_cmd: Dictionary) -> void: _flush_hp())
 	events.roll_made.connect(_on_roll_for_hud)
 	events.roll_made.connect(func(roll: Dictionary) -> void: rumble.on_roll(roll, local_side))
 	_dice_popup.history_changed.connect(_on_roll_history_changed)
@@ -2240,6 +2316,7 @@ func _request(type: StringName, extra: Dictionary = {}) -> void:
 		return
 	if _notice_text != "" and inspect_label.text == _notice_text:
 		inspect_label.text = _idle_hint()
+	_hurry_presentation()
 	if network_mode == "client":
 		var action := {"type": String(type)}
 		if extra.has("cell"):
@@ -2353,6 +2430,9 @@ func _on_net_state(snapshot: Dictionary) -> void:
 		_answered_window = -1
 		_show_notice(notice[0], notice[1])
 	_refresh_grid_ui()
+	## Estado do meio de uma resolução não conta: o golpe ainda vai chegar.
+	if snapshot.awaiting or blocked:
+		_flush_hp()
 	if winner >= 0:
 		_end_net_match(winner)
 	elif _apply_net_flow({"swap": _net_swap, "window": _net_window}) or transient:
@@ -2414,6 +2494,7 @@ func _check_victory() -> bool:
 		return _check_net_victory()
 	if _victory_resolved:
 		return true
+	_flush_hp()
 	var result := state.battle_outcome()
 	if result == &"victory":
 		_victory_resolved = true
@@ -2441,7 +2522,8 @@ func _check_victory() -> bool:
 		_log("Voce saiu da luta." if fled else "Voce perdeu a luta...")
 		for child in action_panel.get_children():
 			child.queue_free()
-		finished.emit(false)
+		_victory_resolved = true
+		_after_presentation(finished.emit.bind(false))
 		return true
 
 	return false
@@ -2454,6 +2536,7 @@ func _check_net_victory() -> bool:
 	var winner := NetBridgeScript.winner_side(state)
 	if winner < 0:
 		return false
+	_flush_hp()
 	for u in units:
 		if u.team == winner:
 			_log(tr("PVP.LOG_WIN").format({"name": u.creature.creature_name}))
@@ -2476,9 +2559,9 @@ func _finish_victory() -> void:
 	## Subiu ou evoluiu (Story 3.5): o banner segura o fim da luta até o jogador
 	## fechar.
 	if not _level_up_events.is_empty():
-		_show_level_up_banner()
+		_after_presentation(_show_level_up_banner)
 	else:
-		finished.emit(true)
+		_after_presentation(finished.emit.bind(true))
 
 
 ## Fêmeas inimigas que caíram (a que fugiu não conta), na ordem do time. O sexo
@@ -2509,10 +2592,13 @@ func _block_input() -> void:
 	pending_mode = ""
 	for child in main_action_menu.get_children():
 		child.queue_free()
+	if has_node("VictoryBlocker"):
+		return
 	var blocker := Control.new()
 	blocker.name = "VictoryBlocker"
 	blocker.set_anchors_preset(Control.PRESET_FULL_RECT)
 	blocker.mouse_filter = Control.MOUSE_FILTER_STOP
+	blocker.gui_input.connect(_on_free_click)
 	add_child(blocker)
 	if is_inside_tree():
 		get_viewport().gui_release_focus()
@@ -2682,6 +2768,10 @@ func _popup_zones(roll: Dictionary) -> Dictionary:
 		for pos in cells:
 			var at := grid_viewport.position + grid_container.position + _iso_cell_center(pos) * zoom
 			focus.append(Rect2(at - Vector2(18, 30) * zoom, Vector2(36, 40) * zoom))
+	## Os números também não ficam embaixo do popup. Sem rolagem (as próprias
+	## marcas perguntando pela HUD) eles ficam de fora.
+	if _marks != null and not roll.is_empty():
+		focus.append_array(_marks.rects())
 	var hud: Array[Rect2] = []
 	for part: Variant in [_initiative_bar, turn_label, _player_panel, _enemy_panel, _student_panel,
 			_log_box, _actions.context if _actions != null else null, _actions.options if _actions != null else null,
@@ -2789,7 +2879,9 @@ func _refresh_grid_ui() -> void:
 
 		var center := _iso_cell_center(pos)
 		polygon.position = center
-		marker.position = center
+		if occupant != null:
+			_track_walk(occupant)
+		marker.position = _drawn_point(occupant) if occupant != null else center
 		button.position = center - Vector2(ISO_TILE_W / 2.0, ISO_TILE_H / 2.0)
 
 		## Nome/vida/descricao completos ficam no tooltip (hover) e em
@@ -2840,6 +2932,9 @@ func _refresh_grid_ui() -> void:
 		_mark_cell(polygon, highlight)
 		_mark_team(marker, occupant)
 		_refresh_unit_art(marker, occupant, vision_factor)
+		## Andando, passa por cima de quem está no caminho.
+		if occupant != null and _walks.has(occupant):
+			marker.z_index = 2
 
 	for hole: Vector2i in scenery.hole_shades:
 		(scenery.hole_shades[hole] as Polygon2D).color = _shaded(Color(0, 0, 0, 0),
@@ -3420,28 +3515,236 @@ func _cancel_area_attack() -> void:
 
 ## IA dos inimigos (Story 1.9): a decisão mora no CombatAI; a cena só manda o
 ## comando pelo mesmo submit() do jogador.
-## Story 2.4: com aluno na luta, cada passo da IA espera
-## BalanceConfig.enemy_step_delay_sec (e o menu do aluno fechar), para dar para
-## intervir no turno inimigo. Sem aluno continua síncrono (luta igual, mesmo
-## hash das fumaças).
+## Story 2.4 e 9.12: com aluno na luta, cada passo da IA espera o resultado
+## anterior ser lido no ritmo escolhido (e o menu do aluno fechar), para dar para
+## entender e intervir no turno inimigo. Sem aluno continua síncrono (luta
+## igual, mesmo hash das fumaças).
 func _run_ai_turn() -> void:
 	if not state.has_student():
 		controller.submit(controller.ai.next_command(current_unit))
 		return
 	_ai_step_token += 1
-	var token := _ai_step_token
-	get_tree().create_timer(BalanceConfig.current().enemy_step_delay_sec).timeout.connect(_on_ai_step_timeout.bind(token))
+	_ai_pending = true
+	_ai_wait_left = Timing.step_pause()
 
 
 func _on_ai_step_timeout(token: int) -> void:
 	if token != _ai_step_token or not is_inside_tree():
 		return
+	_ai_pending = false
 	if _student_menu != null and _student_menu.is_open():
 		_ai_waiting_for_menu = true
 		return
 	if controller.phase() != CombatController.Phase.AWAITING_COMMAND or current_unit == null or not _is_ai_controlled(current_unit):
 		return
 	controller.submit(controller.ai.next_command(current_unit))
+
+
+# --- Ritmo da luta (Story 9.12) ---
+
+## Há algo que o jogador ainda está vendo: rolagem, deslize ou número.
+func is_presenting() -> bool:
+	return (_dice_popup != null and is_instance_valid(_dice_popup) and _dice_popup.is_busy()) \
+			or not _walks.is_empty() or (_marks != null and _marks.is_busy())
+
+
+## Um quadro da apresentação. Só o que se vê anda aqui; a regra já resolveu.
+func _tick_presentation(delta: float) -> void:
+	if _marks == null or _dice_popup == null:
+		return
+	for unit: CombatUnit in _walks.keys():
+		var walk: Dictionary = _walks[unit]
+		walk.time += delta
+		if walk.time >= walk.duration:
+			_walks.erase(unit)
+		_place_walker(unit)
+	_marks.tick(delta, _dice_popup.settled_seq)
+	## A pausa da IA começa depois do deslize e corre junto com a leitura do dado:
+	## com rolagem vale o tempo da leitura; sem rolagem, a pausa menor.
+	if _ai_pending and _walks.is_empty():
+		_ai_wait_left -= delta
+		if _ai_wait_left <= 0.0 and not _dice_popup.is_busy():
+			_on_ai_step_timeout(_ai_step_token)
+	if _end_action.is_valid() and not is_presenting():
+		_end_wait_left -= delta
+		if _end_wait_left <= 0.0:
+			var action := _end_action
+			_end_action = Callable()
+			action.call()
+	var presenting := is_presenting()
+	if _presenting and not presenting:
+		presentation_ended.emit()
+	_presenting = presenting
+
+
+## Fim de luta solo com aluno: a última ação é lida antes. Sem aluno é na hora,
+## como sempre; no PvP quem espera é a tela do resultado, nunca a rede.
+func _after_presentation(action: Callable) -> void:
+	if not state.has_student() or network_mode != "local":
+		action.call()
+		return
+	_block_input()
+	_end_action = action
+	_end_wait_left = Timing.step_pause()
+
+
+## Adianta a espera de agora. Devolve false se não havia nenhuma.
+func skip_wait() -> bool:
+	if _dice_popup == null or not (_ai_pending or _end_action.is_valid() or is_presenting()):
+		return false
+	_dice_popup.skip()
+	_finish_walks()
+	_marks.finish()
+	_ai_wait_left = 0.0
+	_end_wait_left = 0.0
+	return true
+
+
+## O jogador agiu: o que estava na tela já foi visto, e o que ele fizer aparece
+## na hora.
+func _hurry_presentation() -> void:
+	if _dice_popup != null:
+		_dice_popup.hurry()
+	_finish_walks()
+
+
+func _finish_walks() -> void:
+	for unit: CombatUnit in _walks.keys():
+		_walks.erase(unit)
+		_place_walker(unit)
+
+
+## Põe o ícone de quem anda onde o deslize está. Ao chegar, ele volta à altura
+## de sempre (a mesma conta do _refresh_grid_ui).
+func _place_walker(unit: CombatUnit) -> void:
+	if not cell_markers.has(unit.grid_pos) or _unit_at(unit.grid_pos) != unit:
+		return
+	var marker: Polygon2D = cell_markers[unit.grid_pos]
+	marker.position = _drawn_point(unit)
+	if not _walks.has(unit):
+		var raised := unit.creature.is_alpha or unit.creature.sex != CreatureData.Sex.NONE \
+				or (marker.get_node_or_null("Art") != null and marker.self_modulate.a < 1.0)
+		marker.z_index = 1 if raised else 0
+
+
+## A unidade mudou de célula: o desenho desliza de uma em uma, com teto.
+func _track_walk(unit: CombatUnit) -> void:
+	var to := unit.grid_pos
+	var from: Vector2i = _shown_cells.get(unit, to)
+	_shown_cells[unit] = to
+	if from == to:
+		return
+	var points := PackedVector2Array([_drawn_point(unit) if _walks.has(unit) else _iso_cell_center(from)])
+	var cell := from
+	while cell != to:
+		cell += (to - cell).sign()
+		points.append(_iso_cell_center(cell))
+	_walks[unit] = {"points": points, "time": 0.0, "duration": Timing.walk_seconds(points.size() - 1)}
+
+
+## Onde a unidade está desenhada agora, em coordenadas do tabuleiro.
+func _drawn_point(unit: CombatUnit) -> Vector2:
+	if not _walks.has(unit):
+		return _iso_cell_center(unit.grid_pos)
+	var walk: Dictionary = _walks[unit]
+	var points: PackedVector2Array = walk.points
+	var along: float = clampf(walk.time / walk.duration, 0.0, 1.0) * (points.size() - 1)
+	var index := mini(int(along), points.size() - 2)
+	return points[index].lerp(points[index + 1], along - index)
+
+
+# --- Números sobre a criatura (Story 9.12) ---
+
+func _mark_anchor(unit: CombatUnit) -> Vector2:
+	var zoom: float = grid_container.scale.x
+	return grid_viewport.position + grid_container.position + (_drawn_point(unit) - Vector2(0, HEAD_LIFT)) * zoom
+
+
+## A rolagem que a marca espera: a última recebida.
+func _mark_gate() -> int:
+	return _dice_popup.latest_seq
+
+
+func _on_hit_landed(ctx: Dictionary) -> void:
+	var target: CombatUnit = ctx.target
+	var damage: int = ctx.damage
+	_emit_mark({"kind": "hit", "target": state.index_of(target), "damage": damage, "critical": ctx.critical,
+			"height": ctx.kind != &"tree_fall" and damage > 0 and state.has_height_advantage(ctx.attacker, target),
+			"escaped": damage == 0 and target.has_fled})
+
+
+func _on_attack_missed(ctx: Dictionary) -> void:
+	var reason := "block" if ctx.get("blocked", false) else ("fumble" if CombatRules.is_fumble(ctx.natural) else "dodge")
+	_emit_mark({"kind": "miss", "target": state.index_of(ctx.target), "reason": reason})
+
+
+## O cliente não recebe os eventos do golpe: o host manda a marca pronta.
+func _emit_mark(data: Dictionary) -> void:
+	if network_mode == "host" and net_bridge != null:
+		net_bridge.send_mark(data)
+	_apply_mark(data)
+
+
+func _apply_mark(data: Dictionary) -> void:
+	var index: Variant = data.get("target")
+	if _marks == null or not index is int or index < 0 or index >= units.size():
+		return
+	var unit: CombatUnit = units[index]
+	if data.get("kind") == "miss":
+		var reason := String(data.get("reason", "dodge"))
+		var key := "COMBAT.MARK.BLOCK" if reason == "block" else ("COMBAT.MARK.MISS" if reason == "fumble" else "COMBAT.MARK.DODGE")
+		_marks.add(unit, "", tr(key), PackedStringArray(), AccessState.color(&"fumble") if reason == "fumble" else T.TEXT_LIGHT, _mark_gate())
+		return
+	var damage := int(data.get("damage", 0))
+	## O que já foi mostrado não reaparece na conta da Vida.
+	if _hp_seen.has(unit):
+		_hp_seen[unit][1] -= damage
+	var tags := PackedStringArray()
+	if data.get("critical", false):
+		tags.append(tr("COMBAT.MARK.CRIT"))
+	if data.get("height", false):
+		tags.append(tr("COMBAT.MARK.HEIGHT"))
+	if damage <= 0:
+		_marks.add(unit, "", tr("COMBAT.MARK.ESCAPE" if data.get("escaped", false) else "COMBAT.MARK.IMMUNE"),
+				PackedStringArray(), T.TEXT_LIGHT, _mark_gate())
+		return
+	var color := AccessState.color(&"crit" if data.get("critical", false) else &"health_low")
+	_marks.add(unit, tr("COMBAT.MARK.DAMAGE").format({"n": damage}), "", tags, color, _mark_gate())
+
+
+## O golpe do aluno (Story 2.4) não passa pelos eventos de golpe: o erro e o
+## crítico saem da própria rolagem, que chega nos dois lados.
+func _on_roll_for_marks(roll: Dictionary) -> void:
+	var target := roll.get("target") as CombatUnit
+	if roll.get("actor") != null or target == null or _marks == null:
+		return
+	match roll.get("outcome", &""):
+		&"miss", &"fumble", &"perfect_block":
+			var fumble: bool = roll.get("outcome") == &"fumble"
+			_marks.add(target, "", tr("COMBAT.MARK.MISS" if fumble else "COMBAT.MARK.DODGE"), PackedStringArray(),
+					AccessState.color(&"fumble") if fumble else T.TEXT_LIGHT, _mark_gate())
+		&"critical":
+			_crit_next[target] = true
+
+
+## Mostra o que a Vida mudou sem golpe anunciado: cura, veneno, regeneração, o
+## ataque do aluno.
+func _flush_hp() -> void:
+	for unit: CombatUnit in units:
+		var now: int = unit.creature.vida.current_value
+		var seen: Array = _hp_seen.get(unit, [])
+		_hp_seen[unit] = [unit.creature, now]
+		if seen.is_empty() or seen[0] != unit.creature or seen[1] == now or _marks == null:
+			continue
+		var delta: int = now - seen[1]
+		if delta > 0:
+			_marks.add(unit, tr("COMBAT.MARK.HEAL").format({"n": delta}), "", PackedStringArray(), AccessState.color(&"health"), _mark_gate())
+			continue
+		var critical: bool = _crit_next.has(unit)
+		_marks.add(unit, tr("COMBAT.MARK.DAMAGE").format({"n": -delta}), "",
+				PackedStringArray([tr("COMBAT.MARK.CRIT")]) if critical else PackedStringArray(),
+				AccessState.color(&"crit" if critical else &"health_low"), _mark_gate())
+	_crit_next.clear()
 
 func _grid_distance(a: Vector2i, b: Vector2i) -> int:
 	return CombatState.grid_distance(a, b)

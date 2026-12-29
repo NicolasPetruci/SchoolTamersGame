@@ -1,6 +1,8 @@
 extends GdUnitTestSuite
 ## Banner "NOVA SEMANA" (Story 4.2, T6): transitório, não modal, some sozinho.
 
+const AccessState := preload("res://common/access_state.gd")
+
 var _finished := false
 
 
@@ -30,10 +32,15 @@ func test_all_controls_ignore_mouse_and_focus() -> void:
 
 func test_banner_leaves_tree_by_itself() -> void:
 	_finished = false
+	## Ritmo Rápido (Story 9.12): a faixa com a duração de base, sem a suíte
+	## esperar mais.
+	var previous := AccessState.rhythm
+	AccessState.rhythm = AccessState.Rhythm.FAST
 	var banner := WeekBanner.new()
 	add_child(banner)
 	banner.finished.connect(_on_finished)
 	banner.setup(3)
+	AccessState.rhythm = previous
 	await get_tree().create_timer(WeekBanner.DURATION + 0.3).timeout
 	assert_bool(_finished).is_true()
 	## Se o tween não terminou, o teste não deixa o nó órfão.

@@ -51,6 +51,7 @@ func test_natural_20_and_1_differ_by_shape_and_text_not_only_color() -> void:
 	await _settled()
 	assert_bool(popup._die_attacker.has_stars()).is_true()
 	assert_str(popup._tag.text).is_equal("CRÍTICO!")
+	popup.skip()
 	popup.show_roll(_roll(1))
 	await _settled()
 	assert_bool(popup._die_attacker.is_tilted()).is_true()
@@ -84,12 +85,14 @@ func test_flash_happens_once_for_rolls_in_a_row() -> void:
 	await get_tree().create_timer(Timing.FLASH_SECONDS).timeout
 	assert_bool(popup._flash.visible).is_false()
 	popup._last_flash_msec = Time.get_ticks_msec()
+	popup.skip()
 	popup.show_roll(_roll(20))
 	await _settled()
 	assert_bool(popup._flash.visible).is_false()
 
 
-func test_a_new_roll_replaces_the_current_one_and_history_grows() -> void:
+## Story 9.12: a rolagem nova espera a atual ser lida.
+func test_a_new_roll_waits_for_the_current_one_and_history_grows() -> void:
 	var popup := _popup()
 	var heard: Array = []
 	popup.history_changed.connect(func() -> void: heard.append(true))
@@ -97,6 +100,9 @@ func test_a_new_roll_replaces_the_current_one_and_history_grows() -> void:
 	popup.show_roll(_roll(9))
 	assert_int(popup.history.size()).is_equal(2)
 	assert_int(heard.size()).is_equal(2)
+	await _settled()
+	assert_str(popup._die_attacker.number.text).is_equal("5")
+	popup._process(popup.time_left() + 0.01)
 	await _settled()
 	assert_str(popup._die_attacker.number.text).is_equal("9")
 
