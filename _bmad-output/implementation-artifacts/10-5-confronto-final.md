@@ -4,7 +4,7 @@ baseline_commit: 9d206fa
 
 # Story 10.5: O confronto final da v1.0
 
-Status: in-progress
+Status: done
 
 ## Story
 
@@ -25,11 +25,11 @@ so that o mês termine num clímax.
 
 ## Tasks / Subtasks
 
-- [ ] **T1. Expressões nos retratos** (AC: 6)
-- [ ] **T2. Cena de antes e combate** (AC: 1, 4)
-- [ ] **T3. Derrota e nova tentativa** (AC: 3)
-- [ ] **T4. Cena final, ovo de volta e fecho** (AC: 2, 5, 7)
-- [ ] **T5. Testes e fechamento** (AC: 8)
+- [x] **T1. Expressões nos retratos** (AC: 6)
+- [x] **T2. Cena de antes e combate** (AC: 1, 4)
+- [x] **T3. Derrota e nova tentativa** (AC: 3)
+- [x] **T4. Cena final, ovo de volta e fecho** (AC: 2, 5, 7)
+- [x] **T5. Testes e fechamento** (AC: 8)
 
 ## Dev Notes
 
@@ -53,8 +53,21 @@ Planejamento e conferência na sessão principal; implementação pelo dev-medio
 
 ### Completion Notes List
 
+- Suíte, já com a main: 2759 casos, 0 falhas. Fumaças do solo com o mesmo hash; smoke_pvp OK.
+- Versão do jogo: 0.10.0 (o balanceamento mudou; o PvP exige a mesma versão).
+- Vitória simulada (1000 lutas por perfil, sem ações do aluno nem itens): 27% com uma criatura Nv 1, 55% a 69% com time médio, 86% com time Nv 11 a 12.
+- Falas para revisão de Nicolas em `10-5-falas.md`.
+- Beats com `retry_next_day` atrasados agora tocam na próxima noite.
+- `test_region_eggs.gd` falhou uma vez por sorte (crítico do selvagem na abertura); a criatura do teste ganhou Vida de sobra.
+- Não testado: jogo manual, controle físico e a tela de espaços aberta pelo cartão do fim.
+
 ### File List
+
+- _bmad-output/implementation-artifacts/10-5-confronto-final.md
+- _bmad-output/implementation-artifacts/deferred-work.md
+- _bmad-output/implementation-artifacts/sprint-status.yaml
 
 ### Change Log
 
 - 2026-12-29: Story criada.
+- 2026-12-29: Implementada, testada e concluída (code review dispensado a pedido).

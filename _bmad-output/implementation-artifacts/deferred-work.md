@@ -435,3 +435,9 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 - Conferir na build exportada (10.10) se `lit_precompile.cfg` entra e se a primeira abertura segue rápida.
 - Medir na máquina de referência (GTX 660): teste manual em `10-8-medicoes.md`.
 - Juntar os redesenhos da grade no mesmo quadro (cerca de 4,5 ms por redesenho): só se a máquina de referência engasgar.
+
+## Deferred from: Story 10.5 (2026-12-29)
+
+- A abertura da tela de espaços pelo cartão do fim (save sem espaço livre) não tem teste: cobrir na 10.9.
+- As falas do confronto (chaves `CUTSCENE.CONFRONTO`, `CUTSCENE.DESFECHO`, `CONFRONT`, `ENDING`, `SAVE.CONCLUDED`, `STORY.CONFRONTO_FINAL`) precisam de EN e IT na 10.7.
+- Decisão de Nicolas: um selvagem Nv 5 do litoral, com iniciativa e crítico, derruba a criatura inicial Nv 1 (28 de dano contra 22 de Vida) antes do primeiro turno. Raro, mas possível.
