@@ -1,0 +1,128 @@
+[gd_resource type="Resource" script_class="CutsceneData" format=3]
+
+[ext_resource type="Script" path="res://resources/story/cutscene_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"pista_guto"
+ground = "escola_pedra"
+patches = Array[Dictionary]([{
+"tile": "escola_madeira",
+"from": Vector2i(3, 4),
+"to": Vector2i(8, 9)
+}])
+props = Array[Dictionary]([{
+"prop": "escola_cantina",
+"cell": Vector2i(4, 3)
+}])
+sky = true
+period = 0
+camera_cell = Vector2i(5, 5)
+music = &"manha"
+cast = Array[StringName]([&"aluno", &"guto_pedreira", &"liriel", &"cassio_valmont"])
+steps = Array[Dictionary]([{
+"do": "enter",
+"who": &"aluno",
+"cell": Vector2i(4, 8),
+"face": "right"
+}, {
+"do": "enter",
+"who": &"guto_pedreira",
+"cell": Vector2i(6, 5),
+"face": "left"
+}, {
+"do": "sound",
+"event": &"periodo"
+}, {
+"do": "move",
+"who": &"aluno",
+"cell": Vector2i(5, 7),
+"seconds": 1.0
+}, {
+"do": "say",
+"who": &"guto_pedreira",
+"text": "CUTSCENE.GUTO.G1"
+}, {
+"do": "say",
+"who": &"guto_pedreira",
+"text": "CUTSCENE.GUTO.G2"
+}, {
+"do": "say",
+"who": &"guto_pedreira",
+"text": "CUTSCENE.GUTO.G3"
+}, {
+"do": "say",
+"who": &"guto_pedreira",
+"text": "CUTSCENE.GUTO.G4"
+}, {
+"do": "enter",
+"who": &"liriel",
+"cell": Vector2i(8, 4),
+"face": "left"
+}, {
+"do": "enter",
+"who": &"cassio_valmont",
+"cell": Vector2i(9, 4),
+"face": "left"
+}, {
+"do": "together",
+"steps": [{
+"do": "move",
+"who": &"liriel",
+"cell": Vector2i(6, 3),
+"seconds": 1.6
+}, {
+"do": "move",
+"who": &"cassio_valmont",
+"cell": Vector2i(7, 3),
+"seconds": 1.6
+}]
+}, {
+"do": "say",
+"who": &"liriel",
+"text": "CUTSCENE.GUTO.L1"
+}, {
+"do": "say",
+"who": &"cassio_valmont",
+"text": "CUTSCENE.GUTO.C1"
+}, {
+"do": "together",
+"steps": [{
+"do": "move",
+"who": &"liriel",
+"cell": Vector2i(3, 3),
+"seconds": 1.6
+}, {
+"do": "move",
+"who": &"cassio_valmont",
+"cell": Vector2i(4, 3),
+"seconds": 1.6
+}]
+}, {
+"do": "exit",
+"who": &"liriel"
+}, {
+"do": "exit",
+"who": &"cassio_valmont"
+}, {
+"do": "say",
+"who": &"guto_pedreira",
+"text": "CUTSCENE.GUTO.G5"
+}, {
+"do": "say",
+"who": &"guto_pedreira",
+"text": "CUTSCENE.GUTO.G6"
+}, {
+"do": "say",
+"who": &"guto_pedreira",
+"text": "CUTSCENE.GUTO.G7",
+"when": "ovo_proprio"
+}, {
+"do": "say",
+"who": &"guto_pedreira",
+"text": "CUTSCENE.GUTO.G8",
+"when": "ovo_agatha"
+}, {
+"do": "wait",
+"seconds": 0.5
+}])

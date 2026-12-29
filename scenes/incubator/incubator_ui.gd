@@ -514,6 +514,13 @@ func _build_list() -> void:
 	var eggs: Array[EggState] = _data.hatchery.eggs if _data != null else ([] as Array[EggState])
 	if eggs.is_empty() and _message.text == "":
 		_message.text = tr("INCUBATOR.NO_EGGS")
+	## Story 10.4: enquanto o ovo está fora, a lista diz por quê.
+	var missing := EggTheft.note(_data)
+	if missing != "":
+		var note := _label(missing)
+		note.name = "Missing"
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_rows_box.add_child(note)
 	for egg in eggs:
 		var row := _button(_egg_text(egg), func() -> void: select_egg(egg))
 		ItemIcon.apply(row, ItemIcon.egg(egg.species_id))

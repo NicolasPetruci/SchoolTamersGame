@@ -997,7 +997,12 @@ func _show_next_event() -> void:
 ## ainda está saindo da árvore, então o próximo item da fila abre no fim do quadro.
 func _cutscene_context() -> Dictionary:
 	var data := GameState.player
-	return {"student": data.student if data != null else null, "flags": _story_flags(data)}
+	var context := {"student": data.student if data != null else null, "flags": _story_flags(data)}
+	## Story 10.4: depois do arrombamento as cenas sabem que ovo sumiu.
+	if EggTheft.happened(data):
+		context["especie"] = EggTheft.species_name(data)
+		context["tint"] = _shell_color(data.hatchery.theft_species)
+	return context
 
 
 ## A situação do jogador, para as falas que mudam (Story 10.2).
@@ -1010,6 +1015,8 @@ static func _story_flags(data: PlayerData) -> Array[StringName]:
 		flags.append(&"tem_mapa")
 	if data.calendar.last_exploration_day > 0:
 		flags.append(&"ja_saiu")
+	if EggTheft.happened(data):
+		flags.append(&"ovo_proprio" if data.hatchery.theft == EggTheft.OWN else &"ovo_agatha")
 	var entry := Quests.entry_of(StoryRules.SECOND_EGG_QUEST, data)
 	if entry != null and entry.state == QuestState.State.ACTIVE:
 		var quest := ContentDB.quest(StoryRules.SECOND_EGG_QUEST)

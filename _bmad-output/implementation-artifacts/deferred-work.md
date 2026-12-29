@@ -424,3 +424,8 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 ## Deferred from: Story 10.6 (2026-12-29)
 
 - Log `Error calling deferred method: 'GDScript::fit'`: `BigText.fit` adiado roda com a tela já liberada. Não falha teste; corrigir na 10.8.
+
+## Deferred from: Story 10.4 (2026-12-29)
+
+- Os retratos sorriem em cena triste: a 10.5 cria expressões.
+- O nome da espécie do segundo ovo ainda é provisório ("Provisória do Litoral"): muda no bestiário do litoral.

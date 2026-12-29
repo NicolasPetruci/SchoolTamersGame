@@ -23,7 +23,8 @@ func _init() -> void:
 
 
 ## Mostra `content`; `who` nulo = o caderno narra (sem retrato nem nome).
-func present(who: NpcData, content: String, options: PackedStringArray = PackedStringArray()) -> void:
+func present(who: NpcData, content: String, options: PackedStringArray = PackedStringArray(),
+		highlight: bool = false) -> void:
 	_speaker = who
 	_npc = who if who != null else _narrator
 	if not is_open():
@@ -35,6 +36,11 @@ func present(who: NpcData, content: String, options: PackedStringArray = PackedS
 		_portrait.setup(who)
 		Sfx.voice(who.id)
 	_clear_responses()
+	## O que está escrito num bilhete sai na cor de vilão do tema (Story 10.4).
+	if highlight:
+		_text.add_theme_color_override("font_color", T.SERPENT_RED)
+	else:
+		_text.remove_theme_color_override("font_color")
 	_options = options
 	_pages = _paginate(content)
 	_page = 0
