@@ -441,3 +441,9 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 - A abertura da tela de espaços pelo cartão do fim (save sem espaço livre) não tem teste: cobrir na 10.9.
 - As falas do confronto (chaves `CUTSCENE.CONFRONTO`, `CUTSCENE.DESFECHO`, `CONFRONT`, `ENDING`, `SAVE.CONCLUDED`, `STORY.CONFRONTO_FINAL`) precisam de EN e IT na 10.7.
 - Decisão de Nicolas: um selvagem Nv 5 do litoral, com iniciativa e crítico, derruba a criatura inicial Nv 1 (28 de dano contra 22 de Vida) antes do primeiro turno. Raro, mas possível.
+
+## Deferred from: Story 10.7 (2026-12-29)
+
+- Revisão de falantes nativos de EN e IT antes de vender nesses idiomas.
+- PvP entre idiomas diferentes: o log da luta aparece no idioma do host.
+- As criaturas do bestiário do litoral, quando descritas, precisam de EN e IT.

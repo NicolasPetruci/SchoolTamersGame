@@ -4,7 +4,7 @@ baseline_commit: d9fe2be
 
 # Story 10.7: Traduções em inglês e italiano
 
-Status: in-progress
+Status: done
 
 ## Story
 
@@ -24,11 +24,11 @@ so that mais pessoas joguem.
 
 ## Tasks / Subtasks
 
-- [ ] **T1. Escolha de idioma e glossário** (AC: 1, 3, 4)
-- [ ] **T2. Traduzir a interface e as cenas** (AC: 2)
-- [ ] **T3. Traduzir os diálogos** (AC: 2)
-- [ ] **T4. Textos que não cabem** (AC: 5)
-- [ ] **T5. Testes e fechamento** (AC: 6, 7)
+- [x] **T1. Escolha de idioma e glossário** (AC: 1, 3, 4)
+- [x] **T2. Traduzir a interface e as cenas** (AC: 2)
+- [x] **T3. Traduzir os diálogos** (AC: 2)
+- [x] **T4. Textos que não cabem** (AC: 5)
+- [x] **T5. Testes e fechamento** (AC: 6, 7)
 
 ## Dev Notes
 
@@ -51,8 +51,19 @@ Planejamento e conferência na sessão principal; implementação pelo dev-medio
 
 ### Completion Notes List
 
+- Suíte, já com o confronto: 2770 casos, 0 falhas. Fumaças do solo com o mesmo hash; smoke_pvp OK.
+- `common/loc.gd` traduz na exibição o texto que vive em dados e código; o save segue em português.
+- Texto novo entra com EN e IT: `test_translations.gd` falha se faltar tradução, variável ou marcação.
+- Glossário em `10-7-glossario.md`; o confronto nas três línguas em `10-7-confronto-traduzido.md`.
+- Não testado: jogo manual nos outros idiomas e PvP entre dois idiomas.
+
 ### File List
+
+- _bmad-output/implementation-artifacts/10-7-traducoes.md
+- _bmad-output/implementation-artifacts/deferred-work.md
+- _bmad-output/implementation-artifacts/sprint-status.yaml
 
 ### Change Log
 
 - 2026-12-29: Story criada.
+- 2026-12-29: Implementada, testada e concluída (code review dispensado a pedido).
