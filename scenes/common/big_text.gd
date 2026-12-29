@@ -24,20 +24,24 @@ static func wrap(root: Node) -> void:
 
 ## A altura da rolagem é a do conteúdo, até o que sobra da janela descontado o
 ## resto do painel; o item com foco volta para a vista.
-static func fit(scroll: ScrollContainer, content: Control, panel: Control) -> void:
-	if not scroll.is_inside_tree():
+## Os parâmetros não têm tipo porque as duas funções também são chamadas de
+## forma adiada: a tela pode ser liberada antes, e um argumento tipado com um nó
+## liberado vira erro no log antes de a função rodar (Story 10.8).
+static func fit(scroll: Variant, content: Variant, panel: Variant) -> void:
+	if not is_instance_valid(scroll) or not is_instance_valid(content) or not is_instance_valid(panel) \
+			or not scroll.is_inside_tree():
 		return
-	var chrome := panel.get_combined_minimum_size().y - scroll.get_combined_minimum_size().y
-	var limit := scroll.get_viewport_rect().size.y - chrome - MARGIN
+	var chrome: float = panel.get_combined_minimum_size().y - scroll.get_combined_minimum_size().y
+	var limit: float = scroll.get_viewport_rect().size.y - chrome - MARGIN
 	var height := floorf(maxf(0.0, minf(content.get_combined_minimum_size().y, limit)))
 	if scroll.custom_minimum_size.y != height:
 		scroll.custom_minimum_size.y = height
 	reveal_focus.bind(scroll).call_deferred()
 
 
-static func reveal_focus(scroll: ScrollContainer) -> void:
+static func reveal_focus(scroll: Variant) -> void:
 	if not is_instance_valid(scroll) or not scroll.is_inside_tree():
 		return
-	var focused := scroll.get_viewport().gui_get_focus_owner()
+	var focused: Control = scroll.get_viewport().gui_get_focus_owner()
 	if focused != null and scroll.is_ancestor_of(focused):
 		scroll.ensure_control_visible(focused)

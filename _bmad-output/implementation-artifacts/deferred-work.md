@@ -429,3 +429,9 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 
 - Os retratos sorriem em cena triste: a 10.5 cria expressões.
 - O nome da espécie do segundo ovo ainda é provisório ("Provisória do Litoral"): muda no bestiário do litoral.
+
+## Deferred from: Story 10.8 (2026-12-29)
+
+- Conferir na build exportada (10.10) se `lit_precompile.cfg` entra e se a primeira abertura segue rápida.
+- Medir na máquina de referência (GTX 660): teste manual em `10-8-medicoes.md`.
+- Juntar os redesenhos da grade no mesmo quadro (cerca de 4,5 ms por redesenho): só se a máquina de referência engasgar.

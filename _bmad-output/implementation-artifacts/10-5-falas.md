@@ -67,7 +67,7 @@ Gerado a partir das cenas. Edite os textos em `data/localization/ui.csv` (coluna
 ## Textos fora das cenas
 
 - Luzes no cais  `STORY.CONFRONTO_FINAL_TITLE`
-- É noite do Dia 28. Há vozes no cais, e uma delas você conhece.  `STORY.CONFRONTO_FINAL_TEXT`
+- A noite caiu. Há vozes no cais, e uma delas você conhece.  `STORY.CONFRONTO_FINAL_TEXT`
 - Confronto  `CONFRONT.BANNER`
 - Os três herdeiros  `CONFRONT.BANNER_SUB`
 - Maré do Cássio  `CONFRONT.CREATURE_CASSIO`
