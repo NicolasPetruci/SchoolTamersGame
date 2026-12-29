@@ -5,6 +5,7 @@ const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 var save_slots_scene: PackedScene = preload("res://scenes/save_slots/save_slots.tscn")
 
 func _ready() -> void:
+	MusicDirector.play_menu()
 	anchor_right = 1.0
 	anchor_bottom = 1.0
 	_build_ui()

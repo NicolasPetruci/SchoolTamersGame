@@ -121,6 +121,8 @@ func confirm() -> void:
 	else:
 		problem = TrialPoints.buy_skill(_data, _entries[index])
 		done = "TRIAL.SHOP.DONE_SKILL"
+	if problem == "":
+		Sfx.play(&"compra")
 	_show_list(index, _reason(problem) if problem != "" else tr(done).format({"name": name_text}))
 
 

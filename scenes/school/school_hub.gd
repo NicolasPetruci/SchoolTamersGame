@@ -144,6 +144,8 @@ func _ready() -> void:
 	_place_player(SaveManager.pending_load_data != null, arrival)
 	## Só agora o jogador (ou o save carregado) está registrado.
 	_talk_flow.refresh()
+	## O load não emite period_changed: a música sai do calendário carregado.
+	MusicDirector.sync_period()
 	GameState.travel_arrival = TravelArrivalScript.NONE
 	LessonService.ensure_schedule(GameState.player)
 	bag_ui = BAG_UI_SCENE.instantiate()

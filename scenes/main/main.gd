@@ -99,6 +99,8 @@ func _ready() -> void:
 	_build_ground()
 
 	_place_player()
+	## O load não emite period_changed: a música sai do calendário carregado.
+	MusicDirector.sync_period()
 
 	_setup_bag_ui()
 	## A região nunca é a escola: sem isso um at_school velho liberaria o

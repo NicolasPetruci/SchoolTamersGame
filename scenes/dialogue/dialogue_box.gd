@@ -285,6 +285,8 @@ func _fetch(key: String) -> void:
 		close()
 		return
 	_line = line
+	## Um som curto do personagem por fala, não por página (NFR10).
+	Sfx.voice(_npc.id)
 	_pages = _paginate(_translated(line.text, line.static_id))
 	_page = 0
 	_show_page()

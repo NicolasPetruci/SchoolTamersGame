@@ -61,6 +61,10 @@ func setup(events: Array) -> void:
 	column.add_theme_constant_override("separation", T.SPACE_3)
 	panel.add_child(column)
 	column.add_child(_make_label(tr("COMBAT.LEVEL_UP_TITLE"), UiTheme.LABEL_TITLE))
+	## Um pouco depois, para não encavalar com a fanfarra da vitória.
+	var evolved := events.any(func(event: Dictionary) -> bool: return not (event.get("evolutions", []) as Array).is_empty())
+	if is_inside_tree():
+		Sfx.play(&"evolucao" if evolved else &"nivel", 1.2)
 	_label = _make_label("\n".join(lines(events)), &"")
 	## Muitas subidas de uma vez rolam em vez de passar da tela.
 	var scroll := ScrollContainer.new()
