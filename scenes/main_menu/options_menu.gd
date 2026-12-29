@@ -5,6 +5,7 @@ extends Control
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const OptionsPanel := preload("res://scenes/ui/options_panel.gd")
+const Loc := preload("res://common/loc.gd")
 const MAX_WIDTH := 460.0
 
 var panel: OptionsPanel
@@ -19,6 +20,7 @@ func _ready() -> void:
 	_build_ui()
 	resized.connect(_layout)
 	Access.changed.connect(_on_access_changed)
+	Settings.language_changed.connect(_on_access_changed)
 	_layout()
 
 
@@ -30,7 +32,7 @@ func _build_ui() -> void:
 	add_child(background)
 
 	_title = Label.new()
-	_title.text = tr("MENU.OPTIONS")
+	Loc.bind(_title, "MENU.OPTIONS")
 	_title.theme_type_variation = UiTheme.LABEL_TITLE
 	add_child(_title)
 
@@ -38,7 +40,7 @@ func _build_ui() -> void:
 	add_child(panel)
 
 	_back = Button.new()
-	_back.text = tr("COMMON.BACK")
+	Loc.bind(_back, "COMMON.BACK")
 	_back.pressed.connect(_on_back_pressed)
 	add_child(_back)
 	panel.link([_back])

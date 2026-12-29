@@ -12,6 +12,7 @@ extends CanvasLayer
 
 enum Step { LIST, CREATURE }
 
+const Loc := preload("res://common/loc.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const ArtLibrary := preload("res://common/art_library.gd")
@@ -172,7 +173,7 @@ func swap_chosen_with(team_creature: CreatureData) -> void:
 		return
 	var creature := _chosen
 	var problem := Stable.swap(_data.inventory, team_creature, creature)
-	_finish(creature, problem, "STABLE.DONE_SWAP", {"other": team_creature.creature_name if team_creature != null else ""})
+	_finish(creature, problem, "STABLE.DONE_SWAP", {"other": Loc.t(team_creature.creature_name) if team_creature != null else ""})
 
 
 ## A tela de resgate, por cima desta. Nula antes do primeiro uso.
@@ -232,7 +233,7 @@ func _finish(creature: CreatureData, problem: String, done_key: String, extra: D
 	if problem != "":
 		_message.text = tr(problem)
 	else:
-		var values := {"name": creature.creature_name}
+		var values := {"name": Loc.t(creature.creature_name)}
 		values.merge(extra)
 		_message.text = tr(done_key).format(values)
 	_chosen = null
@@ -280,6 +281,8 @@ func _build_list() -> void:
 		var text := tr("STABLE.TEAM_ROW").format({"pos": i + 1, "text": _creature_text(creature)})
 		var row := _button(text, func() -> void: select_creature(creature))
 		row.icon = ArtLibrary.creature_icon(creature)
+		## A linha quebra em vez de empurrar a tela (Story 10.7: texto mais longo).
+		row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_rows_box.add_child(row)
 	## Time vazio com criaturas confiscadas (Story 4.6): diz onde elas estão, em vez de
 	## deixar a seção vazia sem explicação.
@@ -295,6 +298,8 @@ func _build_list() -> void:
 	for creature in stored:
 		var row := _button(_creature_text(creature), func() -> void: select_creature(creature))
 		row.icon = ArtLibrary.creature_icon(creature)
+		## A linha quebra em vez de empurrar a tela (Story 10.7: texto mais longo).
+		row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_rows_box.add_child(row)
 	## Confiscadas (Story 4.6): resgate por pontos de Provação (7.2). Durante a
 	## punição das advertências fica só o rótulo.
@@ -304,6 +309,7 @@ func _build_list() -> void:
 			_rows_box.add_child(_muted_label(tr("STABLE.SEIZED").format(values)))
 		else:
 			_ransom = _button(tr("STABLE.SEIZED_RANSOM").format(values), open_ransom)
+			_ransom.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			_rows_box.add_child(_ransom)
 
 
@@ -320,16 +326,17 @@ func _build_actions() -> void:
 		_rows_box.add_child(_button(tr("STABLE.TAKE"), take_chosen))
 	else:
 		for member in team:
-			var swap := _button(tr("STABLE.SWAP").format({"name": member.creature_name}), func() -> void: swap_chosen_with(member))
+			var swap := _button(tr("STABLE.SWAP").format({"name": Loc.t(member.creature_name)}), func() -> void: swap_chosen_with(member))
 			## Trocar a última de pé por uma caída é recusado (revisão da 3.4).
 			swap.disabled = Stable.swap_error(_data.inventory, member, _chosen) != ""
+			swap.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			_rows_box.add_child(swap)
 
 
 ## "Nome — Espécie · Nv N · Vida a/b" (+ "· caída" sem vida).
 func _creature_text(creature: CreatureData) -> String:
 	var text := tr("STABLE.ROW").format({
-		"name": creature.creature_name,
+		"name": Loc.t(creature.creature_name),
 		"species": _species_name(creature),
 		"level": creature.level,
 		"vida": creature.vida.current_value,
@@ -346,7 +353,7 @@ func _species_name(creature: CreatureData) -> String:
 		var text := tr(key)
 		if text != key:
 			return text
-	return creature.species
+	return Loc.t(creature.species)
 
 
 ## Índice da criatura na lista (time, depois as guardadas), para o foco.
@@ -461,7 +468,8 @@ func _build_ui() -> void:
 
 	var nav := HBoxContainer.new()
 	column.add_child(nav)
-	_back = _button(tr("STABLE.BACK"), go_back)
+	_back = _button("", go_back)
+	Loc.bind(_back, "STABLE.BACK")
 	nav.add_child(_back)
 
 

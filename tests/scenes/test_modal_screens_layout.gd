@@ -7,6 +7,7 @@ extends GdUnitTestSuite
 const States := preload("res://tests/fixtures/modal_screen_states.gd")
 const BannerScript := preload("res://scenes/common/diagonal_banner.gd")
 const StickScroll := preload("res://scenes/ui/stick_scroll.gd")
+const Pseudo := preload("res://tests/fixtures/pseudo_locale.gd")
 const SIZES: Array[Vector2i] = [Vector2i(640, 360), Vector2i(680, 384), Vector2i(683, 384)]
 
 var _previous_path := ""
@@ -151,8 +152,12 @@ func _scrolls_by_keys(screen: Node, scroll: ScrollContainer) -> bool:
 
 func _check_group(group: StringName) -> void:
 	var problems: Array[String] = []
-	for level in 3:
-		Access.set_value(&"text_size", level)
+	## A última passada (Story 10.7) é o texto normal com 30% a mais de largura.
+	var pseudo: Translation = null
+	for level: int in [0, 1, 2, -1]:
+		Access.set_value(&"text_size", maxi(level, 0))
+		if level < 0:
+			pseudo = Pseudo.install()
 		for size in SIZES:
 			for state: Array in States.states(group):
 				var viewport := SubViewport.new()
@@ -165,6 +170,7 @@ func _check_group(group: StringName) -> void:
 				problems.append_array(await _walk(screen, size, where))
 				remove_child(viewport)
 				viewport.free()
+	TranslationServer.remove_translation(pseudo)
 	assert_int(States.states(group).size()).is_greater(2)
 	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()
 

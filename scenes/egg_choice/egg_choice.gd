@@ -317,12 +317,26 @@ func _show_step(card_focus: StringName) -> void:
 		_name_edit.text = creature_name
 	_refresh_validation()
 	_link_focus()
+	_title.visible = true
+	_fit_title()
 	var target: Control = _name_edit
 	if not naming:
 		var index := StarterEggs.EGG_SPECIES.find(card_focus)
 		target = _cards[index if index >= 0 else 0]
 	if target.is_inside_tree():
 		target.grab_focus()
+
+
+## Texto mais longo que o português (Story 10.7): se os cartões não couberem
+## com a linha do nome aberta, o título da tela dá o lugar.
+func _fit_title() -> void:
+	if not is_inside_tree():
+		return
+	## Os contêineres só têm o tamanho novo no quadro seguinte.
+	await get_tree().process_frame
+	var scroll := _cards_box.get_parent() as ScrollContainer
+	if step == Step.NAME and _cards_box.get_combined_minimum_size().y > scroll.size.y + 0.5:
+		_title.visible = false
 
 
 func _refresh_validation() -> void:

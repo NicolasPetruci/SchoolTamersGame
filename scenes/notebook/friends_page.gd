@@ -7,6 +7,7 @@ extends Control
 ## `layout(left_rect, right_rect)`, `first_focus()`, `handle_left()`,
 ## `handle_back()`. A direita entra no texto, onde cima e baixo rolam.
 
+const Loc := preload("res://common/loc.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const PageStyle := preload("res://scenes/notebook/page_style.gd")
@@ -325,7 +326,7 @@ func _unlocked_text(npc: NpcData, level: int) -> String:
 	var state: NpcFriendshipState = _data.friendship.npcs[npc.id]
 	var kept: Array[String] = []
 	for id: StringName in state.pending_items:
-		kept.append(tr("FRIEND.ITEM").format({"amount": state.pending_items[id], "item": ContentDB.item(id).item_name}))
+		kept.append(tr("FRIEND.ITEM").format({"amount": state.pending_items[id], "item": Loc.t(ContentDB.item(id).item_name)}))
 	for id in state.pending_skills:
 		kept.append(tr("FRIEND.SKILL").format({"skill": tr(ContentDB.student_skill(id).name_key)}))
 	if not kept.is_empty():

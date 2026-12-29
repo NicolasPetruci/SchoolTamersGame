@@ -5,6 +5,7 @@ extends GdUnitTestSuite
 ## no passo Raça só apareciam 5 das 8 raças e os seletores saíam da tela.
 
 const A := CombatAttributes.AttributeType
+const Pseudo := preload("res://tests/fixtures/pseudo_locale.gd")
 const Creation := preload("res://scenes/character_creation/character_creation.tscn")
 const EggChoice := preload("res://scenes/egg_choice/egg_choice.tscn")
 const MainMenu := preload("res://scenes/main_menu/main_menu.tscn")
@@ -325,3 +326,16 @@ func test_start_screens_work_at_every_text_size() -> void:
 	DirAccess.remove_absolute(Settings.path)
 	Settings.path = previous_path
 	Settings.load_file()
+
+
+## Story 10.7: as mesmas telas com 30% a mais de texto.
+func test_start_screens_fit_with_longer_text() -> void:
+	var previous := TranslationServer.get_locale()
+	var pseudo := Pseudo.install()
+	await test_name_and_race_steps_fit()
+	await test_class_attributes_ambition_and_confirm_fit()
+	await test_main_menu_fits()
+	await test_options_menu_scrolls_to_every_item_and_keeps_back_in_sight()
+	await test_egg_choice_fits()
+	TranslationServer.remove_translation(pseudo)
+	TranslationServer.set_locale(previous)

@@ -7,6 +7,7 @@ extends "res://scenes/common/modal_screen.gd"
 enum Mode { CREATURES, SKILLS }
 enum Step { LIST, CONFIRM }
 
+const Loc := preload("res://common/loc.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 ## Acima do estábulo (12), abaixo do diálogo (15).
@@ -235,7 +236,7 @@ func _price() -> int:
 
 func _entry_name(index: int) -> String:
 	if mode == Mode.CREATURES:
-		return (_entries[index] as CreatureData).creature_name
+		return Loc.t((_entries[index] as CreatureData).creature_name)
 	var id: StringName = _entries[index]
 	return tr(ContentDB.student_skill(id).name_key) if ContentDB.has_student_skill(id) else String(id)
 
@@ -244,7 +245,7 @@ func _entry_name(index: int) -> String:
 func _row_text(index: int) -> String:
 	if mode == Mode.CREATURES:
 		var creature: CreatureData = _entries[index]
-		return tr("DETENTION.CHOICE_ROW").format({"name": creature.creature_name,
+		return tr("DETENTION.CHOICE_ROW").format({"name": Loc.t(creature.creature_name),
 				"species": _species_name(creature), "level": creature.level})
 	var id: StringName = _entries[index]
 	if not ContentDB.has_student_skill(id):
@@ -260,7 +261,7 @@ func _species_name(creature: CreatureData) -> String:
 		var text := tr(key)
 		if text != key:
 			return text
-	return creature.species
+	return Loc.t(creature.species)
 
 
 ## Adiado um quadro para o texto que quebra já ter largura.

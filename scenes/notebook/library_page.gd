@@ -42,6 +42,9 @@ var _documents: Array[DocumentScript] = []
 ## Quantos dos 10 já se tem (as cartas contam aqui).
 var _found := 0
 var _count: Label
+## Guardadas para reencaixar quando o texto da contagem muda de altura.
+var _left_rect := Rect2()
+var _right_rect := Rect2()
 var _rows: Array[Button] = []
 var _list_scroll: ScrollContainer
 var _list: VBoxContainer
@@ -98,6 +101,8 @@ func refresh(data: PlayerData) -> void:
 		if doc.source == DocumentScript.Source.PLACE or doc.source == DocumentScript.Source.STORY:
 			_documents.append(doc)
 	_count.text = tr("DOCS.COUNT").format({"n": _found, "total": LoreDocuments.total()})
+	if _left_rect.has_area():
+		layout(_left_rect, _right_rect)
 	_build_rows()
 	var has_rows := not _rows.is_empty()
 	_text_scroll.visible = has_rows
@@ -110,8 +115,12 @@ func refresh(data: PlayerData) -> void:
 
 ## Encaixa a página esquerda e a direita (coordenadas do pai).
 func layout(left_rect: Rect2, right_rect: Rect2) -> void:
+	_left_rect = left_rect
+	_right_rect = right_rect
 	## A contagem fica fixa em cima: rolar a lista não a tira da vista.
-	var head := ceilf(_count.get_theme_font("font").get_height(T.FONT_BODY)) + T.SPACE_2
+	## Em idioma mais longo ela ocupa duas linhas, e a lista começa abaixo.
+	var head := ceilf(_count.get_theme_font("font").get_multiline_string_size(_count.text,
+			HORIZONTAL_ALIGNMENT_LEFT, left_rect.size.x, _count.get_theme_font_size("font_size")).y) + T.SPACE_2
 	_count.position = left_rect.position
 	_count.size = Vector2(left_rect.size.x, head - T.SPACE_2)
 	_list_scroll.position = left_rect.position + Vector2(0, head)

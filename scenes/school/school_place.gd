@@ -58,6 +58,14 @@ func _ready() -> void:
 	queue_redraw()
 
 
+## O nome da placa é guardado: a troca de idioma o refaz (Story 10.7).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and _overlay != null:
+		_name_text = tr(_name_key())
+		queue_redraw()
+		_overlay.queue_redraw()
+
+
 ## A chave do nome na placa; os moradores da região a trocam (Story 5.1).
 func _name_key() -> String:
 	return name_key(place_id)

@@ -22,6 +22,7 @@ extends Control
 ## Story 5.1: no bolso Chave, um mapa (KeyItemData.reveals_area) abre os detalhes com
 ## "Usar o mapa" (regra do `AreaMap`).
 
+const Loc := preload("res://common/loc.gd")
 const StickScroll := preload("res://scenes/ui/stick_scroll.gd")
 const RepertoireUI := preload("res://scenes/repertoire/repertoire_ui.gd")
 const CreatureSheet := preload("res://scenes/bag_ui/creature_sheet.gd")
@@ -419,7 +420,8 @@ func _rebuild_left() -> void:
 		button.focus_entered.connect(_on_pocket_focus_entered.bind(i))
 		_pockets_box.add_child(button)
 		_pocket_buttons.append(button)
-	_repertoire_button = _make_button(tr("REPERTOIRE.OPEN"), true)
+	_repertoire_button = _make_button("", true)
+	Loc.bind(_repertoire_button, "REPERTOIRE.OPEN")
 	_repertoire_button.name = "RepertoireButton"
 	_repertoire_button.pressed.connect(open_repertoire)
 	_pockets_box.add_child(_repertoire_button)
@@ -539,7 +541,7 @@ func _build_creatures(inventory: InventoryData) -> void:
 		if creature.pending_attribute_points > 0:
 			points = tr("BAG_PAGE.POINTS").format({"n": creature.pending_attribute_points})
 		var text := tr("BAG_PAGE.CREATURE_ROW").format({
-			"name": creature.creature_name, "level": creature.level,
+			"name": Loc.t(creature.creature_name), "level": creature.level,
 			"max": CreatureData.MAX_LEVEL, "points": points})
 		text += "\n" + tr("BACKPACK.LIFE").format({"cur": creature.vida.current_value, "max": creature.vida.max_value})
 		var row := _row_button(text)
@@ -647,15 +649,15 @@ func _on_action_gui_input(event: InputEvent) -> void:
 ## motivo no texto; o "Voltar" sempre existe, para o foco nunca ficar sem destino.
 func _build_choice(inventory: InventoryData) -> void:
 	var item := _choice_stack.item
-	_content.add_child(_titled(item, tr("BAG_PAGE.CHOOSE").format({"item": item.item_name})))
+	_content.add_child(_titled(item, tr("BAG_PAGE.CHOOSE").format({"item": Loc.t(item.item_name)})))
 	if not item.description.is_empty():
-		_content.add_child(_label(item.description, UiTheme.LABEL_MUTED))
+		_content.add_child(_label(Loc.t(item.description), UiTheme.LABEL_MUTED))
 	var target := ItemUse.target_of(item)
 	var row_key: String = ["BAG_PAGE.LIFE_ROW", "BAG_PAGE.VIGOR_ROW", "BAG_PAGE.ENERGY_ROW"][target]
 	var full_key: String = ["BAG_PAGE.FULL", "BAG_PAGE.FULL_VIGOR", "BAG_PAGE.FULL_ENERGY"][target]
 	for creature in inventory.tamed_creatures:
 		var text := tr(row_key).format({
-			"name": creature.creature_name, "cur": ItemUse.current_total(creature, target),
+			"name": Loc.t(creature.creature_name), "cur": ItemUse.current_total(creature, target),
 			"max": ItemUse.max_total(creature, target)})
 		var error := ItemUse.target_error(item, creature)
 		if error == ItemUse.ERROR_FAINTED:
@@ -663,7 +665,7 @@ func _build_choice(inventory: InventoryData) -> void:
 		elif error == ItemUse.ERROR_FULL:
 			text += " · " + tr(full_key)
 		elif error == ItemUse.ERROR_NO_ENERGY:
-			text = "%s · %s" % [creature.creature_name, tr("BAG_PAGE.NO_ENERGY")]
+			text = "%s · %s" % [Loc.t(creature.creature_name), tr("BAG_PAGE.NO_ENERGY")]
 		var row := _row_button(text)
 		row.disabled = error != &""
 		row.pressed.connect(_on_target_pressed.bind(creature))
@@ -682,9 +684,9 @@ func _build_choice(inventory: InventoryData) -> void:
 ## "Voltar" sempre existe, para o foco nunca ficar sem destino.
 func _build_map() -> void:
 	var item := _map_stack.item
-	_content.add_child(_titled(item, item.item_name))
+	_content.add_child(_titled(item, Loc.t(item.item_name)))
 	if not item.description.is_empty():
-		_content.add_child(_label(item.description, UiTheme.LABEL_MUTED))
+		_content.add_child(_label(Loc.t(item.description), UiTheme.LABEL_MUTED))
 	var data := _data if _data != null else GameState.player
 	if AreaMap.is_revealed(data, AreaMap.area_of(item)):
 		_content.add_child(_label(tr("BAG_PAGE.MAP_USED")))
@@ -754,7 +756,7 @@ func _on_item_pressed(stack: ItemStackData) -> void:
 		_focus_first_choice()
 		return
 	## Sem efeito fora do combate (buff, geral, chave): os detalhes já mostram.
-	_info = stack.item.detail_text() if not stack.item.description.is_empty() else stack.item.item_name
+	_info = stack.item.detail_text() if not stack.item.description.is_empty() else Loc.t(stack.item.item_name)
 	if stack.item is EquipmentScript:
 		_info += "\n" + tr("EQUIP.BAG_HINT")
 	var index := _pocket_stacks(_pocket).find(stack)
@@ -796,7 +798,7 @@ func _on_target_pressed(creature: CreatureData) -> void:
 		return
 	Sfx.play(&"cura")
 	var healed_key: String = ["BAG_PAGE.HEALED", "BAG_PAGE.HEALED_VIGOR", "BAG_PAGE.HEALED_ENERGY"][ItemUse.target_of(stack.item)]
-	_result = tr(healed_key).format({"name": creature.creature_name, "n": result["healed"]})
+	_result = tr(healed_key).format({"name": Loc.t(creature.creature_name), "n": result["healed"]})
 	_choice_stack = null
 	_style_pockets()
 	_rebuild_right()

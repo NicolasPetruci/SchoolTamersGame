@@ -442,6 +442,7 @@ func _render() -> void:
 		Step.ATTRIBUTES: default_focus = _render_attributes()
 		Step.AMBITION: default_focus = _render_ambition()
 		Step.CONFIRM: default_focus = _render_confirm()
+	_fit_width()
 	_refresh_validation()
 	## Depois de uma escolha, o foco volta ao controle usado e a rolagem fica
 	## onde estava; ao entrar no passo, foco no padrão e rolagem no topo.
@@ -455,6 +456,15 @@ func _render() -> void:
 		_restore_scroll(scroll_before)
 	if target != null:
 		_focus_later(target)
+
+
+## Texto mais longo que o português (Story 10.7): se as colunas passarem da
+## largura, as grades viram uma coluna só, e o passo rola na altura.
+func _fit_width() -> void:
+	if _body.get_combined_minimum_size().x <= get_viewport_rect().size.x - 2 * T.SAFE_MARGIN:
+		return
+	for grid: GridContainer in _body.find_children("*", "GridContainer", true, false):
+		grid.columns = 1
 
 
 func _refresh_validation() -> void:

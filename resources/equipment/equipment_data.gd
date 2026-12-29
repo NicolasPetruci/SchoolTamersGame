@@ -43,4 +43,4 @@ func bonus_text() -> String:
 
 
 func detail_text() -> String:
-	return "%s\n%s" % [description, summary()]
+	return "%s\n%s" % [Loc.t(description), summary()]

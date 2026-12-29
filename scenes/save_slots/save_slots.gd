@@ -1,6 +1,7 @@
 class_name SaveSlotsUI
 extends CanvasLayer
 
+const Loc := preload("res://common/loc.gd")
 const LoadTimer := preload("res://common/load_timer.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
@@ -118,7 +119,7 @@ func _build_ui() -> void:
 		row.add_child(btn)
 		_slot_buttons[slot] = btn
 		var backup := Button.new()
-		backup.text = tr("SAVE.USE_BACKUP")
+		Loc.bind(backup, "SAVE.USE_BACKUP")
 		backup.visible = false
 		backup.pressed.connect(_on_backup_pressed.bind(slot))
 		row.add_child(backup)
@@ -128,7 +129,7 @@ func _build_ui() -> void:
 	panel.add_child(_status_label)
 
 	_back_button = Button.new()
-	_back_button.text = tr("SAVE.BACK")
+	Loc.bind(_back_button, "SAVE.BACK")
 	_back_button.pressed.connect(_on_back_pressed)
 	panel.add_child(_back_button)
 

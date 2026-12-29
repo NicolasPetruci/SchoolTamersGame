@@ -19,6 +19,7 @@ extends Node2D
 ## Story 6.1: os NPCs do mapa (NpcData) ficam no hub e conversam; com a caixa
 ## aberta a fila, os lugares e o Caderno esperam, como em qualquer diálogo.
 
+const Loc := preload("res://common/loc.gd")
 const SchoolGroundScript := preload("res://scenes/school/school_ground.gd")
 const IncubatorStationScript := preload("res://scenes/main/incubator_station.gd")
 const StableStationScript := preload("res://scenes/main/stable_station.gd")
@@ -920,7 +921,7 @@ func _on_creature_choice_chosen(creature: CreatureData) -> void:
 	## Recusada (a criatura não está entre as confiscadas): nada voltou, então não há o
 	## que anunciar; a fila segue e reabre a escolha se ela ainda estiver pendente.
 	if WarningServiceScript.choose_creature(GameState.player, creature):
-		_pending_ended_text = tr("DETENTION.ENDED").format({"name": creature.creature_name})
+		_pending_ended_text = tr("DETENTION.ENDED").format({"name": Loc.t(creature.creature_name)})
 	## A tela de escolha ainda está saindo da árvore dentro do `chosen`.
 	_advance_queue.call_deferred()
 

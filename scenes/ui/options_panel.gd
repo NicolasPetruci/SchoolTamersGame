@@ -9,6 +9,7 @@ const T := preload("res://resources/ui/ui_tokens.gd")
 const AudioOptions := preload("res://scenes/ui/audio_options.gd")
 const ControlOptions := preload("res://scenes/ui/control_options.gd")
 const StickScroll := preload("res://scenes/ui/stick_scroll.gd")
+const Loc := preload("res://common/loc.gd")
 ## Caixas de ligar e desligar da seção Acessibilidade.
 const TOGGLES: Array[StringName] = [&"reduce_effects", &"captions", &"hold_toggle", &"auto_dialogue"]
 ## As escolhas, na ordem da tela.
@@ -16,6 +17,8 @@ const CHOICES: Array[StringName] = [&"rhythm", &"reaction_time", &"text_size", &
 
 var audio: AudioOptions
 var controls: ControlOptions
+## O idioma do jogo (Story 10.7).
+var language: Button
 ## chave -> Button (escolhas) ou CheckBox (caixas).
 var choices := {}
 var toggles := {}
@@ -78,11 +81,23 @@ func link(extra: Array[Control] = []) -> void:
 ## Os valores de agora, sem som nem gravação.
 func refresh() -> void:
 	audio.refresh()
+	language.text = language_text()
 	for key: StringName in choices:
 		var button: Button = choices[key]
 		button.text = choice_text(key)
 	for key: StringName in toggles:
 		(toggles[key] as CheckBox).set_pressed_no_signal(Access.value(key))
+
+
+func language_text() -> String:
+	return tr("OPTIONS.CHOICE").format({"name": tr("OPTIONS.LANGUAGE"),
+			"value": Settings.LANGUAGE_NAMES[Settings.language()]})
+
+
+## Anda nos idiomas, dando a volta.
+func cycle_language(step: int) -> void:
+	var at := Settings.LOCALES.find(Settings.language())
+	Settings.set_language(Settings.LOCALES[posmod(at + step, Settings.LOCALES.size())])
 
 
 func choice_text(key: StringName) -> String:
@@ -99,11 +114,25 @@ func cycle(key: StringName, step: int) -> void:
 
 func _ready() -> void:
 	Access.changed.connect(_on_access_changed)
+	Settings.language_changed.connect(_on_language_changed)
 	refresh()
 
 
 func _on_access_changed(_key: StringName) -> void:
 	refresh()
+
+
+func _on_language_changed(_locale: String) -> void:
+	refresh()
+
+
+func _on_language_input(event: InputEvent) -> void:
+	for entry: Array in [[&"ui_left", -1], [&"ui_right", 1]]:
+		if event.is_action(entry[0]):
+			language.accept_event()
+			if event.is_action_pressed(entry[0]):
+				cycle_language(entry[1])
+			return
 
 
 func _build(left: VBoxContainer, right: VBoxContainer) -> void:
@@ -121,6 +150,14 @@ func _build(left: VBoxContainer, right: VBoxContainer) -> void:
 	_header(left, "OPTIONS.GROUP.CONTROLS")
 	_move(controls.remap, left, "OPTIONS.CONTROLS_HINT")
 	_move(controls.vibration, left, "OPTIONS.VIBRATION_HINT")
+	_header(left, "OPTIONS.GROUP.LANGUAGE")
+	language = Button.new()
+	language.name = "Language"
+	language.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	language.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	language.pressed.connect(cycle_language.bind(1))
+	language.gui_input.connect(_on_language_input)
+	_row(left, language, "OPTIONS.LANGUAGE_HINT")
 	_header(right, "OPTIONS.GROUP.ACCESS")
 	for key in CHOICES:
 		var button := Button.new()
@@ -134,7 +171,7 @@ func _build(left: VBoxContainer, right: VBoxContainer) -> void:
 	for key in TOGGLES:
 		var box := CheckBox.new()
 		box.name = "Toggle" + String(key).to_pascal_case()
-		box.text = tr("OPTIONS." + String(key).to_upper())
+		Loc.bind(box, "OPTIONS." + String(key).to_upper())
 		box.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.toggled.connect(func(on: bool) -> void: Access.set_value(key, on))
 		toggles[key] = box
@@ -154,7 +191,7 @@ func _on_choice_input(event: InputEvent, key: StringName, button: Button) -> voi
 func _header(list: VBoxContainer, key: String, hint_key: String = "") -> void:
 	var title := Label.new()
 	title.theme_type_variation = UiTheme.LABEL_ACCENT
-	title.text = tr(key).to_upper()
+	Loc.bind(title, key, true)
 	list.add_child(title)
 	list.add_child(HSeparator.new())
 	if hint_key != "":
@@ -165,7 +202,7 @@ func _hint(key: String) -> Label:
 	var label := Label.new()
 	label.theme_type_variation = UiTheme.LABEL_MUTED
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.text = tr(key)
+	Loc.bind(label, key)
 	return label
 
 

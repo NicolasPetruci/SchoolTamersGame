@@ -3,6 +3,7 @@ extends RefCounted
 ## casa da grade, os detalhes do item em foco e o foco em grade. O desenho vem
 ## sempre do item_icon. Só static; entra por preload.
 
+const Loc := preload("res://common/loc.gd")
 const ItemIcon := preload("res://common/item_icon.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 
@@ -66,12 +67,12 @@ static func build_detail(parent: VBoxContainer, item: ItemData, quantity: int) -
 	var icon := ItemIcon.rect(ItemIcon.of(item))
 	icon.name = "DetailIcon"
 	header.add_child(icon)
-	var title := _line(_t("BAG_PAGE.ITEM_ROW").format({"name": item.item_name, "n": quantity}), UiTheme.LABEL_ACCENT)
+	var title := _line(_t("BAG_PAGE.ITEM_ROW").format({"name": Loc.t(item.item_name), "n": quantity}), UiTheme.LABEL_ACCENT)
 	title.name = "DetailName"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 	if not item.description.is_empty():
-		parent.add_child(_line(item.description, &""))
+		parent.add_child(_line(Loc.t(item.description), &""))
 	var effect := effect_text(item)
 	if effect != "":
 		parent.add_child(_line(effect, UiTheme.LABEL_MUTED))

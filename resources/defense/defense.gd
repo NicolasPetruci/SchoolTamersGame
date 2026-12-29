@@ -11,6 +11,7 @@ enum Kind {
 	MAGICA,      ## Resiste a Danos Magicos (reduz pela metade), imune aos efeitos deles.
 }
 
+const Loc := preload("res://common/loc.gd")
 const MAX_ESPECIAL_EFFECTS := 6
 const MAX_ESPECIFICA_TYPES := 3
 
@@ -26,9 +27,9 @@ const MAX_ESPECIFICA_TYPES := 3
 
 static func kind_name(kind: Kind) -> String:
 	match kind:
-		Kind.ESPECIAL: return "Defesa Especial"
-		Kind.ESPECIFICA: return "Defesa Especifica"
-		Kind.ARCANA: return "Defesa Arcana"
-		Kind.FISICA: return "Defesa Fisica"
-		Kind.MAGICA: return "Defesa Magica"
+		Kind.ESPECIAL: return Loc.t("Defesa Especial")
+		Kind.ESPECIFICA: return Loc.t("Defesa Especifica")
+		Kind.ARCANA: return Loc.t("Defesa Arcana")
+		Kind.FISICA: return Loc.t("Defesa Fisica")
+		Kind.MAGICA: return Loc.t("Defesa Magica")
 		_: return "?"

@@ -6,6 +6,7 @@ extends RefCounted
 ##
 ## Formato do épico: "d20 (14) + Combate 3 = 17 vs CE 15: acerto!".
 
+const Loc := preload("res://common/loc.gd")
 ## Quantas rolagens o log guarda.
 const HISTORY_LIMIT := 20
 
@@ -126,7 +127,7 @@ static func _result_text(outcome: StringName) -> String:
 static func _name_of(unit) -> String:
 	if unit == null:
 		return ""
-	return unit.creature.creature_name
+	return Loc.t(unit.creature.creature_name)
 
 
 static func _t(key: String) -> String:

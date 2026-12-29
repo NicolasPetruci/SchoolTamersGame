@@ -9,6 +9,7 @@ signal learned(message: String)
 
 enum Step { CREATURE, ATTACK, FORGET, CONFIRM }
 
+const Loc := preload("res://common/loc.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const ItemIcon := preload("res://common/item_icon.gd")
@@ -111,7 +112,7 @@ func confirm() -> void:
 		_show(Step.CREATURE)
 		_say(tr(problem))
 		return
-	learned.emit(tr("SCROLL.DONE").format({"name": _creature.creature_name, "attack": attack_name}))
+	learned.emit(tr("SCROLL.DONE").format({"name": Loc.t(_creature.creature_name), "attack": attack_name}))
 	close()
 
 
@@ -169,23 +170,23 @@ func _show(next: Step, focus_index: int = 0) -> void:
 	_item_icon.visible = step == Step.CREATURE or step == Step.CONFIRM
 	match step:
 		Step.CREATURE:
-			_title.text = tr("SCROLL.TITLE_CREATURE").format({"item": _item.item_name})
-			_detail.text = _item.description
+			_title.text = tr("SCROLL.TITLE_CREATURE").format({"item": Loc.t(_item.item_name)})
+			_detail.text = Loc.t(_item.description)
 			_build_creatures()
 		Step.ATTACK:
-			_title.text = tr("SCROLL.TITLE_ATTACK").format({"name": _creature.creature_name})
+			_title.text = tr("SCROLL.TITLE_ATTACK").format({"name": Loc.t(_creature.creature_name)})
 			_build_attacks()
 		Step.FORGET:
-			_title.text = tr("SCROLL.TITLE_FORGET").format({"name": _creature.creature_name, "max": CreatureData.MAX_ATTACKS})
+			_title.text = tr("SCROLL.TITLE_FORGET").format({"name": Loc.t(_creature.creature_name), "max": CreatureData.MAX_ATTACKS})
 			_forget = -1
 			for attack in _creature.attacks:
 				_add_row(_attack_text(attack, false), false)
 		Step.CONFIRM:
-			_title.text = _item.item_name
+			_title.text = Loc.t(_item.item_name)
 			var attack := ScrollLearning.attacks_of(_item)[_attack]
 			var key := "SCROLL.CONFIRM_LEARN" if _forget < 0 else "SCROLL.CONFIRM_FORGET"
-			_say(tr(key).format({"name": _creature.creature_name, "attack": attack.attack_name,
-					"old": "" if _forget < 0 else _creature.attacks[_forget].attack_name}))
+			_say(tr(key).format({"name": Loc.t(_creature.creature_name), "attack": Loc.t(attack.attack_name),
+					"old": "" if _forget < 0 else Loc.t(_creature.attacks[_forget].attack_name)}))
 	_detail.visible = _detail.text != ""
 	_scroll.visible = step != Step.CONFIRM
 	_scroll.scroll_vertical = 0
@@ -215,7 +216,7 @@ func _build_creatures() -> void:
 		_say(tr("BAG_PAGE.NO_TEAM"))
 		return
 	for creature in _data.inventory.tamed_creatures:
-		var text := tr("SCROLL.CREATURE_ROW").format({"name": creature.creature_name,
+		var text := tr("SCROLL.CREATURE_ROW").format({"name": Loc.t(creature.creature_name),
 				"level": creature.level, "n": creature.attacks.size(), "max": CreatureData.MAX_ATTACKS})
 		var problem := ScrollLearning.creature_error(_item, creature)
 		if problem != "":
@@ -239,11 +240,11 @@ func _attack_text(attack: AttackData, described: bool) -> String:
 	var cost := CreatureSheet.cost_name(attack.cost_type)
 	if attack.cost_type != AttackData.CostType.NENHUM:
 		cost = tr("SCROLL.COST").format({"amount": attack.cost_amount, "resource": cost})
-	var text := tr("SCROLL.ATTACK_ROW").format({"name": attack.attack_name, "cost": cost,
+	var text := tr("SCROLL.ATTACK_ROW").format({"name": Loc.t(attack.attack_name), "cost": cost,
 			"die": attack.damage_dice, "attribute": CreatureSheet.attribute_name(attack.attribute_used),
 			"range": attack.range_squares, "area": tr("SCROLL.AREA") if attack.is_area_effect else ""})
 	if described and attack.description != "":
-		text += "\n" + attack.description
+		text += "\n" + Loc.t(attack.description)
 	return text
 
 
