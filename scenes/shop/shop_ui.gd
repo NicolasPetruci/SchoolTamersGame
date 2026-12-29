@@ -228,10 +228,12 @@ func _on_row_pressed(id: StringName) -> void:
 	if error != "":
 		var missing := Shop.missing_egg_coins(_data, id, _stock) if egg else Shop.missing_coins(_data, id, _stock)
 		_message.text = tr(error).format({"n": missing})
-	elif egg:
-		_message.text = tr("SHOP.BOUGHT_EGG").format({"name": _egg_name(id)})
 	else:
-		_message.text = tr("SHOP.BOUGHT").format({"name": ContentDB.item(id).item_name})
+		Sfx.play(&"compra")
+		if egg:
+			_message.text = tr("SHOP.BOUGHT_EGG").format({"name": _egg_name(id)})
+		else:
+			_message.text = tr("SHOP.BOUGHT").format({"name": ContentDB.item(id).item_name})
 	_refresh()
 
 

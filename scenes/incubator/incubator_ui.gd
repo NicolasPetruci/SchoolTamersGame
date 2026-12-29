@@ -405,6 +405,7 @@ func _show_banner() -> void:
 	if not _open:
 		return
 	_banner_shown = true
+	Sfx.play(&"nascimento")
 	_banner.visible = true
 	if not is_inside_tree():
 		return

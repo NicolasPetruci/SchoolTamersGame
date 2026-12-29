@@ -7,6 +7,7 @@ const StudentPanel := preload("res://scenes/combat/student_panel.gd")
 const StudentActionMenu := preload("res://scenes/combat/student_action_menu.gd")
 const ReactionPrompt := preload("res://scenes/combat/reaction_prompt.gd")
 const NetBridgeScript := preload("res://systems/net/combat_net_bridge.gd")
+const CombatSoundsScript := preload("res://scenes/combat/combat_sounds.gd")
 const ItemIcon := preload("res://common/item_icon.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
 const ArenaScenery := preload("res://scenes/combat/arena_scenery.gd")
@@ -26,6 +27,9 @@ signal finished(victory: bool)
 ## PvP: um estado saiu (host) ou foi aplicado (cliente). A fumaça de dois
 ## processos compara os dois lados por aqui.
 signal net_state_synced(snapshot: Dictionary)
+## A luta se decidiu (Outcome), antes do XP, do banner e do finished: é quando
+## se ouve a vitória ou a derrota (Story 9.7).
+signal resolved(result: int)
 
 ## Resultado detalhado da luta, setado ANTES de emitir finished. O sinal
 ## continua so' com o bool, mas o solo precisa
@@ -168,6 +172,8 @@ var _player_creatures_used: Dictionary:
 var _level_up_events: Array = []
 ## Banner aberto no fim da vitória (null sem subida/evolução).
 var level_up_banner: LevelUpBanner
+## Os sons do estado da luta (Story 9.7); a referência os mantém vivos.
+var _sounds: RefCounted
 ## Ovos que as fêmeas derrotadas deixaram nesta vitória (Story 5.3): só os ids
 ## das espécies; quem mexe no PlayerData é a região, no fim da luta.
 var egg_drops: Array[StringName] = []
@@ -401,6 +407,11 @@ func _exit_tree() -> void:
 
 func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[CreatureData]) -> void:
 	_connect_controller()
+	## A música da luta vale enquanto o combate estiver na árvore.
+	if is_inside_tree():
+		MusicDirector.hold(music_context(), self)
+	_sounds = CombatSoundsScript.new()
+	_sounds.watch(self)
 	## Seed antes de qualquer rolagem (arena, terreno, iniciativa): com o seed
 	## do log (via forced_seed) dá para repetir a mesma luta. O cliente não
 	## rola nada, então não sorteia seed: o que vale é o do log do host.
@@ -521,6 +532,13 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 	## Story 5.4: a rival muda de lado antes do primeiro turno.
 	controller.apply_rivalry()
 	controller.start_next_turn()
+
+
+## PvP e Provação têm música própria; o resto é a de combate.
+func music_context() -> StringName:
+	if network_mode != "local":
+		return &"pvp"
+	return &"provacao" if arena_place == &"provacao" else &"combate"
 
 
 func _add_unit(creature: CreatureData, team: int, pos: Vector2i) -> void:
@@ -2157,6 +2175,7 @@ func _end_net_match(winner: int) -> void:
 	var won := winner == local_side
 	var fled := units.any(func(u: CombatUnit) -> bool: return _is_own(u) and u.has_fled)
 	outcome = Outcome.VITORIA if won else (Outcome.FUGA if fled else Outcome.DERROTA)
+	resolved.emit(outcome)
 	finished.emit(won)
 
 
@@ -2201,6 +2220,7 @@ func _check_victory() -> bool:
 		## Inimigo fugindo (Portal do Fim do selvagem) tambem cai aqui: conta
 		## como vitoria com XP, como sempre foi.
 		outcome = Outcome.VITORIA
+		resolved.emit(outcome)
 		_log("Vitoria!")
 		## Story 5.4: a ajudante vai embora; nada dela fica com o jogador.
 		for unit in state.units:
@@ -2217,6 +2237,7 @@ func _check_victory() -> bool:
 		## caiu -> DERROTA.
 		var fled := result == &"fled"
 		outcome = Outcome.FUGA if fled else Outcome.DERROTA
+		resolved.emit(outcome)
 		_log("Voce saiu da luta." if fled else "Voce perdeu a luta...")
 		for child in action_panel.get_children():
 			child.queue_free()

@@ -380,3 +380,9 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 - O papel de detalhes da mochila não rola pelo controle: tratar na 9.8.
 - Em itens de cura, a linha de efeito repete a descrição.
 - Vender itens não existe: decidir com Nicolas se entra no jogo.
+
+## Deferred from: Story 9.7 (2026-12-28)
+
+- Nicolas precisa ouvir e aprovar as músicas e os efeitos.
+- O controle deslizante de volume usa o desenho padrão do Godot, com pouco realce no papel: dar estilo na 9.9.
+- Falas em ChoiceDialog não têm voz; alugar incubadora não toca som de compra.
