@@ -31,3 +31,6 @@ extends Resource
 @export var trials: TrialState = TrialState.new()
 ## Ranking do PvP (Story 8.2). Save antigo abre em Ferro, 0 e 0.
 @export var ranked: RankedState = RankedState.new()
+## Documentos de lore achados (Story 10.6): id -> dia em que achou. O bilhete e a
+## carta dos pais valem pela caixa de cartas e não entram aqui.
+@export var documents: Dictionary = {}

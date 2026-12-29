@@ -39,6 +39,9 @@ var _list: VBoxContainer
 var _description: Label
 var _message: Label
 var _exit: Button
+## Uma escolha a mais, dada por quem abre (o manual no balcão do Teo, Story 10.6).
+var _extra: Button
+var _extra_action := Callable()
 var _rows: Array[Button] = []
 var _row_ids: Array[StringName] = []
 ## Na venda, a linha de peça vestida (que não sai) em vez de item da bolsa.
@@ -71,6 +74,31 @@ func _enter_tree() -> void:
 func _exit_tree() -> void:
 	if GameEvents.coins_changed.is_connected(_on_game_events_coins_changed):
 		GameEvents.coins_changed.disconnect(_on_game_events_coins_changed)
+
+
+## Mostra um botão a mais, acima do Sair; vale até ser apertado ou até a próxima
+## chamada. Texto vazio tira o botão. Chamar antes do `open_for`.
+func set_extra(text: String, action: Callable = Callable()) -> void:
+	_ensure_built()
+	_extra.text = text
+	_extra.visible = text != ""
+	_extra_action = action
+
+
+func extra_button() -> Button:
+	return _extra
+
+
+## Some antes de agir, com o foco já num lugar que continua na tela: quem a ação
+## abrir devolve o foco a ele.
+func _on_extra_pressed() -> void:
+	var action := _extra_action
+	set_extra("")
+	_rebuild()
+	if is_inside_tree():
+		_first_focus().grab_focus()
+	if action.is_valid():
+		action.call()
 
 
 ## Abre a loja para o jogador `data`, com o estoque `stock` (nulo: a do Teo).
@@ -242,6 +270,10 @@ func _build_content() -> void:
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_message.max_lines_visible = 2
 	column.add_child(_message)
+	_extra = make_button("")
+	_extra.visible = false
+	_extra.pressed.connect(_on_extra_pressed)
+	column.add_child(_extra)
 	_exit = make_button(tr("SHOP.EXIT"))
 	_exit.pressed.connect(close)
 	column.add_child(_exit)
@@ -331,6 +363,7 @@ func _first_focus() -> Control:
 func _rebuild() -> void:
 	_confirm_box.visible = false
 	_exit.visible = true
+	_extra.visible = _extra.text != ""
 	_message.visible = true
 	_buy_tab.theme_type_variation = UiTheme.BUTTON_TAB_ACTIVE if mode == Mode.BUY else UiTheme.BUTTON_TAB
 	_sell_tab.theme_type_variation = UiTheme.BUTTON_TAB_ACTIVE if mode == Mode.SELL else UiTheme.BUTTON_TAB
@@ -344,6 +377,8 @@ func _rebuild() -> void:
 	_fit()
 	var ring: Array[Control] = [_buy_tab, _sell_tab]
 	ring.append_array(_rows)
+	if _extra.visible:
+		ring.append(_extra)
 	ring.append(_exit)
 	link_focus(ring)
 
@@ -370,6 +405,7 @@ func _ask_quantity(id: StringName, row: int) -> void:
 	_description.visible = false
 	_message.visible = false
 	_exit.visible = false
+	_extra.visible = false
 	_confirm_box.visible = true
 	_confirm_icon.texture = ItemIcon.of_id(id)
 	_confirm_name.text = tr("SHOP.SELL_ASK").format({"name": ContentDB.item(id).item_name, "price": Shop.sell_price(_data, id)})

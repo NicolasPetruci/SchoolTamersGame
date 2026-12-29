@@ -22,6 +22,7 @@ extends Node
 ##     ficam em res://data/dialogue/npcs/<id>.dialogue)
 ##   missões (Story 6.4):           res://data/quests/   → QuestData
 ##   Provações (Story 7.1):        res://data/trials/   → TrialData
+##   documentos (Story 10.6):      res://data/documents/ → LoreDocumentData
 ##
 ## Sem class_name de propósito: o nome do autoload já é global.
 
@@ -33,6 +34,10 @@ const SchoolLayout := preload("res://resources/school/school_layout.gd")
 const TrialScript := preload("res://resources/trial/trial_data.gd")
 const ScrollScript := preload("res://resources/knowledge_scroll/knowledge_scroll_data.gd")
 const MissionScript := preload("res://resources/npc/grade_mission_data.gd")
+const DocumentScript := preload("res://resources/document/lore_document_data.gd")
+const DOCUMENTS_DIR := "res://data/documents/"
+## A tabela "Found Documents" da narrativa.
+const DOCUMENT_COUNT := 10
 const SPECIES_DIR := "res://data/species/"
 const REGIONS_DIR := "res://data/regions/"
 ## Chocagem de 1 a 10 dias (FR28); 0 = espécie sem ovo.
@@ -76,6 +81,9 @@ var _regions: Dictionary = {}  ## StringName -> RegionMapData
 var _npcs: Dictionary = {}  ## StringName -> NpcData
 var _quests: Dictionary = {}  ## StringName -> QuestData
 var _trials: Dictionary = {}  ## StringName -> TrialData
+var _documents: Dictionary = {}  ## StringName -> LoreDocumentData
+## Os documentos na ordem da tabela (o hub e a Biblioteca consultam).
+var _document_list: Array[DocumentScript] = []
 var _cutscenes: Dictionary = {}  ## StringName -> CutsceneData
 var _cutscene_characters: Dictionary = {}  ## StringName -> NpcData (sem lugar no mapa)
 ## As Provações em ordem de id (consultadas a cada conversa).
@@ -118,6 +126,11 @@ func load_all() -> void:
 	_trial_list = []
 	for id in _sorted_ids(_trials):
 		_trial_list.append(_trials[id])
+	_documents = _load_kind(DOCUMENTS_DIR, "LoreDocumentData")
+	_document_list = []
+	for id in _sorted_ids(_documents):
+		_document_list.append(_documents[id])
+	_document_list.sort_custom(func(a: DocumentScript, b: DocumentScript) -> bool: return a.number < b.number)
 	_region_list = []
 	for id in _sorted_ids(_regions):
 		_region_list.append(_regions[id])
@@ -127,6 +140,59 @@ func load_all() -> void:
 ## CreatureData fica de fora (o validador acusa).
 func load_species(dir: String) -> void:
 	_species = _load_kind(dir, "CreatureData")
+
+
+# --- Documentos de lore (Story 10.6) ---
+
+func lore_document(id: StringName) -> DocumentScript:
+	return _lookup(_documents, id, "Documento")
+
+
+func has_lore_document(id: StringName) -> bool:
+	return _documents.has(id)
+
+
+## Os documentos na ordem da tabela. A lista é do registro: não alterar.
+func lore_documents() -> Array[DocumentScript]:
+	return _document_list
+
+
+## Os 10 números da tabela, sem repetir; lugar que existe (só nos de lugar) e
+## todo texto no ui.csv.
+func validate_documents(dir: String) -> PackedStringArray:
+	var errors := validate_kind(dir, "LoreDocumentData")
+	var table := TranslationServer.get_translation_object("pt_BR")
+	var numbers := {}
+	for path in _resource_paths(dir):
+		var res := load(path)
+		if not res is DocumentScript:
+			continue
+		var doc := res as DocumentScript
+		var where := "documento '%s'" % _id_of(path)
+		if doc.number < 1 or doc.number > DOCUMENT_COUNT or numbers.has(doc.number):
+			errors.append("%s: numero %d repetido ou fora de 1..%d" % [where, doc.number, DOCUMENT_COUNT])
+		numbers[doc.number] = true
+		if not DocumentScript.Style.values().has(doc.style) or not DocumentScript.Source.values().has(doc.source):
+			errors.append("%s: aparencia ou origem desconhecida" % where)
+		var keys: Array[String] = []
+		var at_place := doc.source == DocumentScript.Source.PLACE
+		if at_place:
+			if not SchoolLayout.PLACES.has(doc.place):
+				errors.append("%s: lugar '%s' nao existe" % [where, doc.place])
+			keys.append_array([doc.title_key, doc.text_key, doc.action_key])
+			## Loja e salas têm tela própria; nos outros a frase apresenta o achado.
+			if doc.place != &"shop" and doc.place != &"classrooms":
+				keys.append(doc.offer_key)
+		elif doc.place != &"":
+			errors.append("%s: lugar so' vale para quem se acha num lugar" % where)
+		if doc.source == DocumentScript.Source.STORY:
+			keys.append_array([doc.title_key, doc.text_key])
+		for key in keys:
+			if key == "" or table == null or table.get_message(key) == &"":
+				errors.append("%s: texto '%s' nao existe no ui.csv" % [where, key])
+	if numbers.size() != DOCUMENT_COUNT:
+		errors.append("documentos: %d numeros (use %d)" % [numbers.size(), DOCUMENT_COUNT])
+	return errors
 
 
 # --- Cenas (Story 10.1) ---
@@ -413,6 +479,7 @@ func validate(dir: String = "") -> PackedStringArray:
 	errors.append_array(validate_quests(QUESTS_DIR))
 	errors.append_array(validate_alpha_attacks(SPECIES_DIR))
 	errors.append_array(validate_trials(TRIALS_DIR))
+	errors.append_array(validate_documents(DOCUMENTS_DIR))
 	errors.append_array(validate_friendship(BalanceConfig.current()))
 	return errors
 
@@ -1080,7 +1147,7 @@ func validate_kind(dir: String, type_name: String) -> PackedStringArray:
 		if not _is_type(res, type_name):
 			errors.append("'%s' nao e' %s (%s)" % [path, _kind_label(type_name), type_name])
 			continue
-		if (res is RaceData or res is StudentClassData or res is StudentSkillData or res is ItemData or res is StoryBeatData or res is LessonData or res is SchoolEventData or res is NpcData or res is QuestData or res is TrialScript or res is CutsceneData) and res.id != StringName(id):
+		if (res is RaceData or res is StudentClassData or res is StudentSkillData or res is ItemData or res is StoryBeatData or res is LessonData or res is SchoolEventData or res is NpcData or res is QuestData or res is TrialScript or res is CutsceneData or res is DocumentScript) and res.id != StringName(id):
 			errors.append("'%s' tem id '%s' diferente do nome do arquivo" % [path, res.id])
 		if res is CreatureData and (res.hatch_days < 0 or res.hatch_days > MAX_HATCH_DAYS):
 			errors.append("especie '%s' com hatch_days %d fora de 0..%d" % [id, res.hatch_days, MAX_HATCH_DAYS])
@@ -1368,6 +1435,7 @@ static func _is_type(res: Resource, type_name: String) -> bool:
 		"QuestData": return res is QuestData
 		"TrialData": return res is TrialScript
 		"CutsceneData": return res is CutsceneData
+		"LoreDocumentData": return res is DocumentScript
 	return false
 
 
@@ -1386,6 +1454,7 @@ static func _kind_label(type_name: String) -> String:
 		"QuestData": return "uma missao"
 		"TrialData": return "uma Provacao"
 		"CutsceneData": return "uma cena"
+		"LoreDocumentData": return "um documento"
 	return "do tipo esperado"
 
 
