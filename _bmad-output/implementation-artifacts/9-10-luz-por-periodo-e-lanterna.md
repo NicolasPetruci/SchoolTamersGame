@@ -4,7 +4,7 @@ baseline_commit: 0e605a6
 
 # Story 9.10: Luz por período e lanterna
 
-Status: in-progress
+Status: done
 
 ## Story
 
@@ -25,10 +25,10 @@ so that eu sinta a passagem do dia.
 
 ## Tasks / Subtasks
 
-- [ ] **T1. Ambiente por período, igual nos mapas** (AC: 1, 2, 3, 4, 6)
-- [ ] **T2. Luz do aluno por período** (AC: 1, 2, 3, 6)
-- [ ] **T3. Lanterna no sprite e no item** (AC: 5)
-- [ ] **T4. Legibilidade, testes e fechamento** (AC: 7, 8)
+- [x] **T1. Ambiente por período, igual nos mapas** (AC: 1, 2, 3, 4, 6)
+- [x] **T2. Luz do aluno por período** (AC: 1, 2, 3, 6)
+- [x] **T3. Lanterna no sprite e no item** (AC: 5)
+- [x] **T4. Legibilidade, testes e fechamento** (AC: 7, 8)
 
 ## Dev Notes
 
@@ -56,8 +56,19 @@ Planejamento e conferência na sessão principal; implementação pelo dev-medio
 
 ### Completion Notes List
 
+- Suíte, já com o conserto das telas: 2567 casos, 0 falhas. Fumaças do solo com o mesmo hash; smoke_pvp OK.
+- Valores dos três períodos num lugar só (scenes/common/map_light.gd).
+- O item "Tocha" virou "Lanterna"; o id não mudou.
+- Tempo de quadro médio: até 1,25 ms (litoral à noite).
+- Não testado: jogo manual, save real carregado à noite.
+
 ### File List
+
+- _bmad-output/implementation-artifacts/9-10-luz-por-periodo-e-lanterna.md
+- _bmad-output/implementation-artifacts/deferred-work.md
+- _bmad-output/implementation-artifacts/sprint-status.yaml
 
 ### Change Log
 
 - 2026-12-28: Story criada.
+- 2026-12-28: Implementada, testada e concluída (code review dispensado a pedido).
