@@ -12,7 +12,9 @@ const Captions := preload("res://common/captions.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const SECTION := "accessibility"
 ## As que têm mais de dois valores, com a quantidade deles.
-const CHOICES := {&"colorblind": 4, &"text_size": 3, &"dice_speed": 3}
+const CHOICES := {&"colorblind": 4, &"text_size": 3, &"dice_speed": 3, &"rhythm": 3}
+## Padrão das escolhas que não começam na primeira.
+const DEFAULTS := {&"rhythm": State.Rhythm.MEDIUM}
 const TOGGLES: Array[StringName] = [&"reduce_effects", &"captions", &"hold_toggle", &"auto_dialogue"]
 ## As fontes de texto: o tema, as placas e os desenhos leem estes mesmos
 ## recursos, então mudá-los muda o jogo inteiro. Título (22) e número do dado
@@ -67,6 +69,7 @@ func reload() -> void:
 	State.colorblind = _read_choice(&"colorblind") as State.Colorblind
 	State.text_size = _read_choice(&"text_size") as State.TextSize
 	State.dice_speed = _read_choice(&"dice_speed") as State.DiceSpeed
+	State.rhythm = _read_choice(&"rhythm") as State.Rhythm
 	State.reduce_effects = _read_toggle(&"reduce_effects")
 	State.captions = _read_toggle(&"captions")
 	State.hold_toggle = _read_toggle(&"hold_toggle")
@@ -100,6 +103,8 @@ func set_value(key: StringName, new_value: Variant) -> void:
 			_apply_text()
 		&"dice_speed":
 			State.dice_speed = new_value as State.DiceSpeed
+		&"rhythm":
+			State.rhythm = new_value as State.Rhythm
 		&"reduce_effects":
 			State.reduce_effects = new_value
 		&"captions":
@@ -121,6 +126,8 @@ func _current(key: StringName) -> Variant:
 			return State.text_size
 		&"dice_speed":
 			return State.dice_speed
+		&"rhythm":
+			return State.rhythm
 		&"reduce_effects":
 			return State.reduce_effects
 		&"captions":
@@ -133,8 +140,9 @@ func _current(key: StringName) -> Variant:
 
 
 func _read_choice(key: StringName) -> int:
-	var raw: Variant = Settings.get_value(SECTION, String(key), 0)
-	return raw if raw is int and raw >= 0 and raw < CHOICES[key] else 0
+	var fallback: int = DEFAULTS.get(key, 0)
+	var raw: Variant = Settings.get_value(SECTION, String(key), fallback)
+	return raw if raw is int and raw >= 0 and raw < CHOICES[key] else fallback
 
 
 func _read_toggle(key: StringName) -> bool:

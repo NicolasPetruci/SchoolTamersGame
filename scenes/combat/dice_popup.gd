@@ -4,8 +4,9 @@ extends CanvasLayer
 ##
 ## Camada 23 (UI Layer Map da arquitetura). Montado em código, como o resto da
 ## HUD do combate. O d20 gira, assenta e mostra a conta; o popup não pausa o
-## combate: uma rolagem nova substitui a atual, e o histórico guarda as
-## últimas 20 (quem as mostra é o log do combate).
+## combate: a rolagem nova espera na fila até a atual ser lida pelo tempo do
+## ritmo (Story 9.12), e o histórico guarda as últimas 20 (quem as mostra é o
+## log do combate).
 
 const LAYER := 23
 const T := preload("res://resources/ui/ui_tokens.gd")
@@ -19,8 +20,14 @@ const State := preload("res://common/access_state.gd")
 const COLOR_TEXT := T.TEXT_LIGHT
 const COLOR_NATURAL_20 := T.CRIT_SUCCESS
 const COLOR_NATURAL_1 := T.CRIT_FAIL
-## Quanto tempo o popup fica na tela antes de sumir (o giro está dentro).
+## Quanto a luta espera por rolagem de ovo sem aluno (o popup segue o ritmo).
 const SHOW_SECONDS := 1.5
+## Teto da fila: cabe a área contra o time todo; acima disso a mais antiga fica
+## só no histórico.
+const MAX_QUEUE := 12
+## Sozinho, a fila só acelera quando passa disto (a área contra o time todo
+## ainda é lida no tempo inteiro).
+const BACKLOG := 6
 const FADE_SECONDS := 0.3
 ## Cabe entre os painéis das laterais na base 640x360.
 const POPUP_WIDTH := 232
@@ -37,6 +44,17 @@ signal history_changed
 signal sound_requested(event: StringName)
 
 var history: Array[String] = []
+## Número da última rolagem recebida e da última cujo dado já assentou: os
+## números sobre a criatura esperam o dado da rolagem deles.
+var latest_seq := 0
+var settled_seq := 0
+## PvP: a apresentação acelera para alcançar o que o host já resolveu.
+var catch_up := false
+var _queue: Array[Dictionary] = []
+var _holding := false
+var _hold_left := 0.0
+var _spin_left := 0.0
+var _seq := 0
 
 var _popup: PanelContainer
 var _die_attacker: DiceFace
@@ -268,11 +286,22 @@ func _popup_height() -> float:
 	return frame + (maxf(dice, math) if _strip else dice + _column.get_theme_constant("separation") + math)
 
 
-## A câmera anda e a altura da conta só se sabe depois do arranjo: se o popup
-## passar a cobrir alguém, ou ficar mais alto, procura outro lugar.
-func _process(_delta: float) -> void:
-	if not _popup.visible or not avoid.is_valid():
+## Conta o tempo de leitura. A câmera anda e a altura da conta só se sabe depois
+## do arranjo: se o popup passar a cobrir alguém, ou ficar mais alto, procura
+## outro lugar.
+func _process(delta: float) -> void:
+	if _holding:
+		## Quem espera o dado não depende da animação: conta o mesmo tempo dela.
+		_spin_left -= delta
+		if _spin_left <= 0.0:
+			settled_seq = maxi(settled_seq, _seq)
+		_hold_left -= delta
+		if _hold_left <= 0.0:
+			_advance()
+	if not _popup.visible:
 		set_process(false)
+		return
+	if not avoid.is_valid():
 		return
 	var zones: Dictionary = avoid.call(_roll)
 	var current := Rect2(Vector2(get_viewport().get_visible_rect().size.x / 2.0, 0) + _spot, Vector2(_width, _popup_height()))
@@ -295,12 +324,84 @@ func set_compact(compact: bool) -> void:
 	relocate()
 
 
-## Mostra uma rolagem: o d20 (os dois no teste oposto), a conta e a marca do
-## natural. Guarda o texto no histórico.
-func show_roll(roll: Dictionary, seconds: float = SHOW_SECONDS) -> void:
-	seconds *= State.dice_factor()
+## Recebe uma rolagem: vai para o histórico na hora e para a tela quando a
+## anterior tiver sido lida. `seconds` negativo = giro do dado + leitura do
+## ritmo; senão é o tempo total.
+func show_roll(roll: Dictionary, seconds: float = -1.0) -> void:
+	RollText.push_history(history, RollText.format(roll))
+	history_changed.emit()
+	latest_seq += 1
+	var entry := {"roll": roll, "seconds": seconds, "seq": latest_seq}
+	if not _holding:
+		_present(entry)
+		return
+	_queue.append(entry)
+	if _queue.size() > MAX_QUEUE:
+		_queue.pop_front()
+	if _backlogged():
+		## O dado da tela ainda assenta antes de sair.
+		_hold_left = minf(_hold_left, maxf(0.0, _spin_left) + Timing.read_seconds() * Timing.CATCH_UP_FACTOR)
+
+
+func _backlogged() -> bool:
+	return _queue.size() > (1 if catch_up else BACKLOG)
+
+
+## Há uma rolagem sendo lida (ou na fila).
+func is_busy() -> bool:
+	return _holding
+
+
+## Quanto falta para a rolagem da tela acabar de ser lida.
+func time_left() -> float:
+	return _hold_left if _holding else 0.0
+
+
+## Confirmar ou clicar: o dado assenta e a fila anda uma rolagem.
+func skip() -> void:
+	if not _holding:
+		return
+	if settled_seq < _seq:
+		_kill(_tween)
+		_settle()
+	_advance()
+
+
+## O jogador agiu: o que estava para ser visto já foi (fica no log).
+func hurry() -> void:
+	_queue.clear()
+	skip()
+	settled_seq = latest_seq
+
+
+## A janela de reação abre com a rolagem mais nova, nunca com uma antiga.
+func jump_to_latest() -> void:
+	if _queue.is_empty():
+		return
+	var last: Dictionary = _queue.pop_back()
+	_queue.clear()
+	settled_seq = last.seq - 1
+	_present(last)
+
+
+func _advance() -> void:
+	settled_seq = maxi(settled_seq, _seq)
+	_holding = false
+	if not _queue.is_empty():
+		_present(_queue.pop_front())
+		return
+	_kill(_tween)
+	_tween = create_tween()
+	_tween.tween_property(_popup, "modulate:a", 0.0, FADE_SECONDS)
+	_tween.tween_callback(_on_faded)
+
+
+## Mostra a rolagem: o d20 (os dois no teste oposto), a conta e a marca do
+## natural.
+func _present(entry: Dictionary) -> void:
+	var roll: Dictionary = entry.roll
+	_seq = entry.seq
 	var text := RollText.format(roll)
-	RollText.push_history(history, text)
 
 	var natural: int = roll.get("natural", 0)
 	var kind: StringName = roll.get("kind", &"")
@@ -326,13 +427,27 @@ func show_roll(roll: Dictionary, seconds: float = SHOW_SECONDS) -> void:
 	_popup.modulate.a = 1.0
 	_popup.reset_size()
 	relocate()
-	set_process(avoid.is_valid())
 	_kill(_tween)
 	_kill(_effect_tween)
 	_flash.visible = false
-	var spin := minf(Timing.DIE_SPIN_SECONDS * State.dice_factor(), seconds * 0.6)
+	var spin := Timing.DIE_SPIN_SECONDS * State.dice_factor()
 	if State.dice_speed == State.DiceSpeed.INSTANT:
 		spin = 0.0
+	var seconds: float = entry.seconds
+	if seconds < 0.0:
+		var read := Timing.read_seconds()
+		if kind == &"initiative":
+			read *= Timing.INITIATIVE_READ_FACTOR
+		if _backlogged():
+			read *= Timing.CATCH_UP_FACTOR
+		seconds = spin + read
+	else:
+		seconds *= State.dice_factor()
+		spin = minf(spin, seconds * 0.6)
+	_holding = true
+	_hold_left = seconds
+	_spin_left = spin
+	set_process(true)
 	_tween = create_tween()
 	if spin > 0.0:
 		_spin(0.0)
@@ -345,10 +460,8 @@ func show_roll(roll: Dictionary, seconds: float = SHOW_SECONDS) -> void:
 		if CombatRules.is_critical(natural):
 			_tween.tween_interval(Timing.CRIT_STOP_SECONDS)
 		_tween.tween_callback(_punch.bind(natural))
-	_tween.tween_interval(maxf(0.0, seconds - spin))
-	_tween.tween_property(_popup, "modulate:a", 0.0, FADE_SECONDS)
-	_tween.tween_callback(_on_faded)
-	history_changed.emit()
+	## Tween sem passo nenhum é erro do motor (dado instantâneo e sem natural).
+	_tween.tween_interval(0.01)
 
 
 ## O natural também por escrito, além da cor e da forma do dado.
@@ -370,6 +483,7 @@ func _spin(time: float) -> void:
 
 
 func _settle() -> void:
+	settled_seq = maxi(settled_seq, _seq)
 	_die_attacker.settle()
 	_die_defender.settle()
 	var event := result_sound(_roll)
@@ -432,9 +546,11 @@ func _on_faded() -> void:
 
 
 ## A luta acabou: o popup termina de mostrar a última rolagem antes de sair da
-## árvore.
+## árvore. Com fila (luta sem aluno, que resolve o turno inimigo de uma vez), vai
+## direto à decisiva; com aluno a fila já passou antes do fim.
 func release() -> void:
 	_released = true
+	jump_to_latest()
 	if not _popup.visible:
 		queue_free()
 

@@ -414,6 +414,25 @@ func _apply_result(rolls: Array[int], side: int) -> void:
 	result_screen.leave_requested.connect(leave)
 	add_child(result_screen)
 	result_screen.show_result(ranked_result, "" if student == null else student.student_name)
+	_hold_result_screen()
+
+
+## A conta já está gravada e a tela montada; ela só aparece (e aceita comando)
+## depois de a última ação ser lida, sem segurar nada do outro lado (Story 9.12).
+func _hold_result_screen() -> void:
+	if combat == null or not combat.has_method(&"is_presenting") or not combat.is_presenting():
+		return
+	var screen := result_screen
+	screen.hide()
+	screen.process_mode = Node.PROCESS_MODE_DISABLED
+	await combat.presentation_ended
+	if not is_instance_valid(screen):
+		return
+	screen.process_mode = Node.PROCESS_MODE_INHERIT
+	screen.show()
+	var back: Control = screen._first_focus()
+	if back != null:
+		back.grab_focus()
 
 
 ## O outro lado sumiu. Numa queda cada lado vê o outro sumir: quem está sem o

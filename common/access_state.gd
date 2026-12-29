@@ -10,6 +10,8 @@ const Palettes := preload("res://resources/ui/access_palettes.gd")
 enum Colorblind { OFF, PROTANOPIA, DEUTERANOPIA, TRITANOPIA }
 enum TextSize { NORMAL, MEDIUM, LARGE }
 enum DiceSpeed { NORMAL, FAST, INSTANT }
+## Ritmo da luta (Story 9.12): os tempos de cada um ficam no hud_timing.gd.
+enum Rhythm { SLOW, MEDIUM, FAST }
 
 ## Quanto cada velocidade encurta a apresentação do dado. Só o que se vê: a
 ## rolagem, a ordem e o RNG são os mesmos.
@@ -19,6 +21,7 @@ static var colorblind := Colorblind.OFF
 static var text_size := TextSize.NORMAL
 static var reduce_effects := false
 static var dice_speed := DiceSpeed.NORMAL
+static var rhythm := Rhythm.MEDIUM
 static var captions := false
 static var hold_toggle := false
 static var auto_dialogue := false
