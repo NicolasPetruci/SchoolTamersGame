@@ -11,6 +11,7 @@ enum Step { CREATURE, ATTACK, FORGET, CONFIRM }
 
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
+const ItemIcon := preload("res://common/item_icon.gd")
 const CreatureSheet := preload("res://scenes/bag_ui/creature_sheet.gd")
 
 ## Acima do Caderno (12), abaixo do diálogo (15).
@@ -31,6 +32,8 @@ var _attack := -1
 var _forget := -1
 var _column: VBoxContainer
 var _title: Label
+## O desenho do pergaminho (Story 9.6).
+var _item_icon: TextureRect
 var _detail: Label
 var _scroll: ScrollContainer
 var _rows_box: VBoxContainer
@@ -162,6 +165,8 @@ func _show(next: Step, focus_index: int = 0) -> void:
 		child.queue_free()
 	_detail.text = ""
 	_say("")
+	_item_icon.texture = ItemIcon.of(_item)
+	_item_icon.visible = step == Step.CREATURE or step == Step.CONFIRM
 	match step:
 		Step.CREATURE:
 			_title.text = tr("SCROLL.TITLE_CREATURE").format({"item": _item.item_name})
@@ -304,6 +309,9 @@ func _build_content() -> void:
 	panel.add_child(_column)
 	_title = _make_label(UiTheme.LABEL_ACCENT)
 	_column.add_child(_title)
+	_item_icon = ItemIcon.rect(null)
+	_item_icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_column.add_child(_item_icon)
 	_detail = _make_label(UiTheme.LABEL_MUTED)
 	_column.add_child(_detail)
 	_scroll = ScrollContainer.new()

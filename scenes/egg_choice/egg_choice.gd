@@ -13,6 +13,7 @@ enum Step { CARDS, NAME }
 
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
+const ItemIcon := preload("res://common/item_icon.gd")
 const ArtLibrary := preload("res://common/art_library.gd")
 const TravelArrivalScript := preload("res://systems/exploration/travel_arrival.gd")
 
@@ -264,8 +265,14 @@ func _build_card(species_id: StringName) -> Control:
 	lines.append(tr("EGG.FOCUS_CLASS").format({"class": _class_name(focus_class)}))
 	var template: CreatureData = ContentDB.species(species_id)
 	lines.append(hatch_text(template.hatch_days if template != null else 0))
-	for text in lines:
-		box.add_child(_wrapped(text))
+	box.add_child(_wrapped(lines[0]))
+	## O ovo, o mesmo desenho da loja e da incubadora, ao lado do tempo de chocar.
+	var egg_line := HBoxContainer.new()
+	egg_line.add_child(ItemIcon.rect(ItemIcon.egg(species_id)))
+	var hatch := _wrapped(lines[1])
+	hatch.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	egg_line.add_child(hatch)
+	box.add_child(egg_line)
 	for class_id in CLASS_IDS:
 		var mine := class_id == student_class
 		var text := "%s%s %s" % ["▶ " if mine else "", _class_name(class_id), StarterEggs.star_text(StarterEggs.stars(species_id, class_id))]

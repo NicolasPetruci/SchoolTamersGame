@@ -11,6 +11,7 @@ signal finished
 const NpcActorScript := preload("res://scenes/common/npc_actor.gd")
 const MissionObjectScript := preload("res://scenes/common/mission_object.gd")
 const DialogueBoxScript := preload("res://scenes/dialogue/dialogue_box.gd")
+const ItemIcon := preload("res://common/item_icon.gd")
 const OverworldUiScript := preload("res://scenes/common/overworld_ui.gd")
 const TrainingFightScript := preload("res://scenes/common/training_fight.gd")
 const LessonFlowScript := preload("res://scenes/school/lesson_flow.gd")
@@ -89,7 +90,8 @@ func talk(id: StringName) -> void:
 	var got := Friendship.deliver_pending(npc)
 	var list := _reward_list(got["items"], got["skills"])
 	if list != "":
-		_notice(tr("FRIEND.DELIVERED").format({"name": tr(npc.name_key), "list": list}), _offer_trial.bind(npc))
+		_notice(tr("FRIEND.DELIVERED").format({"name": tr(npc.name_key), "list": list}), _offer_trial.bind(npc),
+				ItemIcon.of_ids(got["items"].keys()))
 	else:
 		_offer_trial(npc)
 
@@ -254,7 +256,11 @@ func _show_level_up(npc: NpcData, result: Dictionary) -> void:
 	var kept := _reward_list(pending["items"], pending["skills"])
 	if kept != "":
 		lines.append(tr("FRIEND.PENDING").format({"name": tr(npc.name_key), "list": kept}))
-	_notice("\n".join(lines), _end)
+	var won: Array = reward.items.keys() if reward != null else []
+	for id: StringName in pending["items"]:
+		if not won.has(id):
+			won.append(id)
+	_notice("\n".join(lines), _end, ItemIcon.of_ids(won))
 
 
 ## "2 x Poção de Cura, habilidade Cura Rápida"; "" sem nada.
@@ -336,8 +342,8 @@ func _answer_npc(id: StringName, tone: StringName) -> int:
 	return signi(Friendship.answer(ContentDB.npc(id), tone))
 
 
-func _notice(text: String, after: Callable) -> void:
-	OverworldUiScript.open_choice(_host, text, [tr("COMMON.OK")], _on_notice_chosen.bind(after))
+func _notice(text: String, after: Callable, icons: Array[Texture2D] = []) -> void:
+	OverworldUiScript.open_choice(_host, text, [tr("COMMON.OK")], _on_notice_chosen.bind(after)).show_icons(icons)
 
 
 func _on_notice_chosen(_index: int, after: Callable) -> void:

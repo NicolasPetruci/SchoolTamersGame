@@ -78,3 +78,8 @@ func test_hatch_error_explains_every_refusal() -> void:
 	assert_str(StarterEggs.hatch_error(&"lobo_negro_do_mar", "Breu")).is_empty()
 	assert_str(StarterEggs.hatch_error(&"slime", "Gota")).is_equal(StarterEggs.ERR_NO_EGG)
 	assert_str(StarterEggs.hatch_error(&"lobo_negro_do_mar", " ")).is_equal(StarterEggs.ERR_NAME_EMPTY)
+
+
+func test_every_default_name_can_be_confirmed() -> void:
+	for id: StringName in ContentDB.species_ids():
+		assert_str(StarterEggs.name_error(StarterEggs.default_name(id))).override_failure_message(String(id)).is_empty()

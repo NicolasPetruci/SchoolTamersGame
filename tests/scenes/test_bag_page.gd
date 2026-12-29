@@ -113,11 +113,11 @@ func test_keyboard_focus_on_a_pocket_selects_it() -> void:
 func test_empty_pocket_says_so() -> void:
 	var page := _open_page()
 	page.select_pocket(1)
-	assert_str(page.empty_text()).is_equal("Bolso vazio.")
+	assert_str(page.empty_text()).is_equal("Nada de comida ou poção aqui. Preciso passar na loja.")
 	page.select_pocket(2)
-	assert_str(page.empty_text()).is_equal("Bolso vazio.")
+	assert_str(page.empty_text()).is_equal("Este bolso está vazio. Ainda não juntei nada para ele.")
 	page.select_pocket(3)
-	assert_str(page.empty_text()).is_equal("Bolso vazio.")
+	assert_str(page.empty_text()).is_equal("Nenhuma chave nem mapa comigo, por enquanto.")
 
 
 func test_each_pocket_keeps_its_own_cursor() -> void:
@@ -180,7 +180,7 @@ func test_using_the_last_one_empties_the_pocket_and_keeps_the_result() -> void:
 	page.select_pocket(1)
 	page.content_buttons()[0].pressed.emit()
 	page.choice_rows()[0].pressed.emit()
-	assert_str(page.empty_text()).is_equal("Bolso vazio.")
+	assert_str(page.empty_text()).is_equal("Nada de comida ou poção aqui. Preciso passar na loja.")
 	assert_str(page.result_text()).is_equal("Fagulha recuperou 12 de vida.")
 
 
@@ -465,7 +465,7 @@ func test_confirming_teaches_spends_and_reports_on_the_page() -> void:
 	assert_bool(ui.is_open()).is_false()
 	assert_str(_page.result_text()).is_equal("Fagulha aprendeu Mandíbula Abissal.")
 	assert_int(_data.inventory.count_of(ContentDB.item(SCROLL))).is_equal(0)
-	assert_str(_page.empty_text()).is_equal("Bolso vazio.")
+	assert_str(_page.empty_text()).is_equal("Este bolso está vazio. Ainda não juntei nada para ele.")
 	assert_bool(_page.pocket_buttons()[2].has_focus()).is_true()
 
 

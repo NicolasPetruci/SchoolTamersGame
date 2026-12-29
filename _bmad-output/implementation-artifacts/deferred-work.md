@@ -374,3 +374,9 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 - O painel do inimigo no PvP mostra as energias dele: confirmar com Nicolas se é desejado.
 - A lista completa de efeitos (além de 2) só aparece pelo mouse: rever na 9.8.
 - A dica "Passe o mouse ou clique numa célula" ocupa espaço o tempo todo: rever com os glifos da 9.8.
+
+## Deferred from: Story 9.6 (2026-12-28)
+
+- O papel de detalhes da mochila não rola pelo controle: tratar na 9.8.
+- Em itens de cura, a linha de efeito repete a descrição.
+- Vender itens não existe: decidir com Nicolas se entra no jogo.

@@ -13,6 +13,7 @@ extends CanvasLayer
 
 enum Step { LIST, INCUBATOR, HATCHING, NAME, ADORNMENT }
 
+const ItemIcon := preload("res://common/item_icon.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const WarningServiceScript := preload("res://systems/calendar/warning_service.gd")
@@ -23,6 +24,8 @@ const LAYER := 12
 const BANNER_LAYER := 28
 const BANNER_SECONDS := 1.2
 const CRACK_STEPS := 3
+## Altura da janela que sobra para o título, a mensagem e os botões de baixo.
+const LIST_REST := 76.0
 const CRACK_SECONDS := 0.35
 const COLOR_BACKGROUND := T.NIGHT_900
 const COLOR_TEXT := T.TEXT_LIGHT
@@ -70,6 +73,12 @@ var _banner_tween: Tween
 
 ## A casca desenhada (sem arte ainda): um ovo com 0 a 3 rachaduras.
 class EggArt extends Control:
+	## Ampliação inteira do ícone do ovo (Story 9.6).
+	const SCALE := 3
+	var texture: Texture2D:
+		set(value):
+			texture = value
+			queue_redraw()
 	var cracks := 0:
 		set(value):
 			cracks = value
@@ -77,11 +86,9 @@ class EggArt extends Control:
 
 	func _draw() -> void:
 		var c := size * 0.5
-		var points := PackedVector2Array()
-		for i in 32:
-			var a := TAU * i / 32.0
-			points.append(c + Vector2(cos(a) * 26.0, sin(a) * 34.0 - (6.0 if sin(a) < 0 else 0.0)))
-		draw_colored_polygon(points, T.PAPER)
+		if texture != null:
+			var side := texture.get_size() * SCALE
+			draw_texture_rect(texture, Rect2((c - side * 0.5).floor(), side), false)
 		var lines := [
 			[Vector2(-14, -6), Vector2(-4, 2), Vector2(4, -6)],
 			[Vector2(4, -6), Vector2(12, 4), Vector2(20, -2)],
@@ -91,7 +98,9 @@ class EggArt extends Control:
 			var line := PackedVector2Array()
 			for p in lines[i]:
 				line.append(c + p)
-			draw_polyline(line, T.INK, 2.0)
+			## Traço escuro com o miolo claro: a rachadura aparece em casca de qualquer cor.
+			draw_polyline(line, T.INK, 3.0)
+			draw_polyline(line, T.TEXT_LIGHT, 1.0)
 
 
 func _ready() -> void:
@@ -424,6 +433,8 @@ func _go(next: Step, focus_index: int = 0) -> void:
 	step = next
 	_clear_rows()
 	_egg_art.visible = step == Step.HATCHING or step == Step.NAME
+	if _egg != null:
+		_egg_art.texture = ItemIcon.egg(_egg.species_id)
 	_name_box.visible = step == Step.NAME
 	_confirm.visible = step == Step.NAME
 	_remove.visible = step == Step.INCUBATOR and _egg != null and _egg.incubator_type != EggState.NO_INCUBATOR
@@ -452,11 +463,20 @@ func _build_list() -> void:
 		_message.text = tr("INCUBATOR.NO_EGGS")
 	for egg in eggs:
 		var row := _button(_egg_text(egg), func() -> void: select_egg(egg))
+		ItemIcon.apply(row, ItemIcon.egg(egg.species_id))
 		_rows_box.add_child(row)
 
 
 func _build_incubators() -> void:
-	_rows_box.add_child(_label(tr("INCUBATOR.CHOOSE").format({"species": _species_name(_egg.species_id)})))
+	## O desenho vai uma vez só, no título: nas 11 linhas a lista não caberia em 640x360.
+	var header := HBoxContainer.new()
+	var icon := ItemIcon.rect(ItemIcon.incubator())
+	## Sem reduzir: as bordas vazias do desenho passam do espaço, e a linha não cresce.
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	icon.custom_minimum_size.y = 16
+	header.add_child(icon)
+	header.add_child(_label(tr("INCUBATOR.CHOOSE").format({"species": _species_name(_egg.species_id)})))
+	_rows_box.add_child(header)
 	for type in CreatureType.Type.values():
 		var row := _button(_incubator_text(type), func() -> void: choose_incubator(type))
 		_rows_box.add_child(row)
@@ -471,7 +491,9 @@ func _build_adornments() -> void:
 			"count": _data.inventory.count_of(adornment),
 			"effect": _adornment_effect(adornment),
 		})
-		_rows_box.add_child(_button(text, func() -> void: choose_adornment(adornment)))
+		var row := _button(text, func() -> void: choose_adornment(adornment))
+		ItemIcon.apply(row, ItemIcon.of(adornment))
+		_rows_box.add_child(row)
 	_rows_box.add_child(_button(tr("INCUBATOR.ADORN_NONE"), skip_adornment))
 
 
@@ -623,11 +645,20 @@ func _build_ui() -> void:
 	_title.theme_type_variation = UiTheme.LABEL_ACCENT
 	column.add_child(_title)
 	_egg_art = EggArt.new()
-	_egg_art.custom_minimum_size = Vector2(64, 76)
+	_egg_art.custom_minimum_size = Vector2(72, 76)
 	_egg_art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(_egg_art)
+	## Muitos ovos, com o desenho em cada linha, passam da janela: a lista rola.
+	var scroll := ScrollContainer.new()
+	scroll.follow_focus = true
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	column.add_child(scroll)
 	_rows_box = VBoxContainer.new()
-	column.add_child(_rows_box)
+	_rows_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rows_box.minimum_size_changed.connect(func() -> void:
+		var limit := get_viewport().get_visible_rect().size.y - LIST_REST if is_inside_tree() else INF
+		scroll.custom_minimum_size.y = minf(_rows_box.get_combined_minimum_size().y, limit))
+	scroll.add_child(_rows_box)
 
 	_name_box = VBoxContainer.new()
 	column.add_child(_name_box)

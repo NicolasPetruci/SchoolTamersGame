@@ -521,6 +521,13 @@ func _answer() -> bool:
 		return true
 	var bag: Variant = _combat._forced_bag
 	if is_instance_valid(bag) and not bag.is_queued_for_deletion():
+		## Um tempo de gente para escolher: na hora, o outro lado pode não ter nem um
+		## quadro com o aviso de espera na tela.
+		if _swap_bag != bag:
+			_swap_bag = bag
+			_swap_bag_at = Time.get_ticks_msec()
+		if Time.get_ticks_msec() - _swap_bag_at < SWAP_MSEC:
+			return true
 		_last_action = Time.get_ticks_msec()
 		for creature: Resource in bag.bench_creatures:
 			if _combat.state.is_eligible_substitute(creature, _combat.local_side):
@@ -539,6 +546,9 @@ func _answer() -> bool:
 	return stage != ""
 
 
+const SWAP_MSEC := 500
+var _swap_bag: Variant = null
+var _swap_bag_at := 0
 var _counted := {}
 
 
@@ -558,8 +568,10 @@ func _drive() -> void:
 	if Time.get_ticks_msec() - _last_action < ACTION_MSEC:
 		return
 	if not _combat._is_local_player_turn():
-		## Pedido fora da vez: o host tem de ignorar e devolver o estado.
-		if _role == "client" and not _sent_out_of_turn and _combat.current_unit != null:
+		## Pedido fora da vez: o host tem de ignorar e devolver o estado. Só na vez
+		## do outro: na minha, esperando resposta, o host aceitaria a defesa.
+		if _role == "client" and not _sent_out_of_turn and _combat.current_unit != null \
+				and _combat.current_unit.team != _combat.local_side:
 			_sent_out_of_turn = true
 			_last_action = Time.get_ticks_msec()
 			_combat.net_bridge.send_request({"type": "defend"})

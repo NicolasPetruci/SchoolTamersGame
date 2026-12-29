@@ -13,6 +13,7 @@ em código: o jogo procura os arquivos pelo **nome**.
 | Aluno inteiro (opcional) | `assets/art/students/` | `<raca>_<classe>_idle.png` e `<raca>_<classe>_walk.png` |
 | NPCs e moradores | `assets/art/npcs/` | `<id>_idle.png` e, se andar, `<id>_walk.png` |
 | Chão | `assets/art/tiles/` | `<lugar>_<nome>.png` (exemplo: `litoral_areia.png`) |
+| Itens (bolsa, loja, prêmios) | `assets/art/items/` | `<id_do_item>.png`; veja "Desenhos dos itens" |
 | Objetos do cenário | `assets/art/props/` | `<lugar>_<nome>.png` (exemplo: `vila_casa_1.png`) |
 | Interface | `assets/art/ui/` | `dado_d20.png`: o d20 do combate, quadros de 32 x 32 lado a lado (o primeiro é o dado parado) |
 
@@ -135,11 +136,34 @@ distinguir só pela cor.
 A paleta do cenário fica em `tools/art/art_canvas.gd`: poucas cores, luz de cima
 à esquerda e contorno escuro.
 
+## Desenhos dos itens
+
+Cada item, adorno e ovo tem um PNG só, de **24 x 24**, em `assets/art/items/`.
+O mesmo desenho aparece na bolsa, na loja, no equipamento, nos prêmios, na
+incubadora e no combate.
+
+- **Item ou adorno:** o nome do arquivo em `data/items/` ou `data/adornments/`
+  sem o `.tres` (exemplo: `pocao_pequena.png`).
+- **Ovo:** `ovo_<especie>.png` (exemplo: `ovo_lobo_negro_do_mar.png`). Espécie
+  sem casca própria usa o `ovo.png`.
+- **Outros:** `moedas.png`, `incubadora.png` e `reserva.png`.
+
+Item novo sem PNG aparece com a `reserva.png` (a trouxa com "?"), sem erro, mas
+os testes reprovam até ele ganhar o desenho. Eles também reprovam tamanho errado
+e dois itens com o desenho igual.
+
+Cada item tem de ser reconhecido **pela forma**, sem ler o nome. Não mude só a
+cor: as três poções, por exemplo, têm frascos diferentes (redondo, em cone e
+comprido). Deixe 1 pixel livre em volta para o contorno.
+
+Os de hoje saem de `tools/art/build_items.gd` (desenhos em `item_drawings.gd`).
+**Rodar o script grava por cima** do PNG editado à mão.
+
 ## Como trocar um desenho
 
 1. Abra o PNG em um editor de pixel art (Aseprite, LibreSprite, Piskel...).
 2. Mude o desenho **sem mudar o tamanho** (ou acrescente quadros para o lado, em
-   passos de 16).
+   passos de 16). Os itens são sempre 24 x 24.
 3. Salve por cima, com o mesmo nome.
 4. Abra o projeto no Godot (ele reimporta sozinho) e rode o jogo.
 
@@ -170,6 +194,7 @@ Os desenhos de hoje são provisórios e saem de scripts em `tools/art/`:
 | `build_npcs.gd` | NPCs e moradores | `npc_drawings.gd` |
 | `build_art.gd` | areia | o próprio |
 | `build_ui_art.gd` | o d20 da HUD | o próprio |
+| `build_items.gd` | itens, ovos, moedas | `item_drawings.gd` |
 
 **Se você editar um PNG à mão, não rode o script dele de novo:** ele grava por
 cima. Para uma criatura nova, faça cada espécie com uma forma própria: pintada

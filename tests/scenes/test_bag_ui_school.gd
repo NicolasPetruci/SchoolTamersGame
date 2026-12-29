@@ -69,6 +69,6 @@ func test_bag_strikes_and_disables_items_when_the_fight_forbids_them() -> void:
 	var rule := bag.find_child("NoItemsLabel", true, false) as Label
 	assert_str(rule.text).is_equal(tr("BAG.NO_ITEMS"))
 	var rows := bag.find_children("*", "Button", true, false).filter(
-			func(b: Button) -> bool: return b.text.contains(stack.item.item_name))
+			func(b: Button) -> bool: return b.get_meta(&"item_id", &"") == stack.item.id)
 	assert_int(rows.size()).is_equal(1)
 	assert_bool((rows[0] as Button).disabled).is_true()

@@ -8,6 +8,7 @@ extends PanelContainer
 ## habilitado ao abrir), setas/D-pad navegam, ui_accept escolhe e ui_cancel
 ## volta dos alvos para as opções ou fecha. Entra por preload (sem class_name).
 
+const ItemIcon := preload("res://common/item_icon.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const MIN_WIDTH := 200.0
@@ -134,6 +135,9 @@ func _show_options(focus_index: int = -1) -> void:
 	for option: Dictionary in _options:
 		var button := _add_button(option.get("text", ""), not option.get("enabled", false))
 		button.pressed.connect(_on_option_pressed.bind(option))
+		## Story 9.6: a opção de item leva o desenho dele.
+		if option.has("icon"):
+			ItemIcon.apply(button, option["icon"])
 	var cancel := _add_button(tr("COMBAT.STUDENT.CANCEL"), false)
 	cancel.pressed.connect(close)
 	_link_focus()

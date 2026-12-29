@@ -7,6 +7,7 @@ extends Node
 const OverworldUiScript := preload("res://scenes/common/overworld_ui.gd")
 const TrainingFightScript := preload("res://scenes/common/training_fight.gd")
 const BannerScript := preload("res://scenes/common/diagonal_banner.gd")
+const ItemIcon := preload("res://common/item_icon.gd")
 const DicePopupScript := preload("res://scenes/combat/dice_popup.gd")
 const TrialServiceScript := preload("res://systems/trials/trial_service.gd")
 const TrialScript := preload("res://resources/trial/trial_data.gd")
@@ -146,7 +147,9 @@ func _on_fight_ended(won: bool) -> void:
 	if not rolls.is_empty():
 		text += "\n\n" + "\n".join(prizes)
 		_show_rolls(rolls)
-	OverworldUiScript.open_choice(_host, text, [tr("COMMON.OK")], _on_result_chosen)
+	var dialog := OverworldUiScript.open_choice(_host, text, [tr("COMMON.OK")], _on_result_chosen)
+	if not scroll.is_empty() and scroll["won"]:
+		dialog.show_icons([ItemIcon.of(TrialServiceScript.scroll_of(_trial))])
 
 
 ## O mesmo dado do combate, sem o log de rolagens. Uma rolagem de cada vez, para

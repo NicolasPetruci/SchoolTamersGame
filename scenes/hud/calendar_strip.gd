@@ -19,6 +19,7 @@ extends CanvasLayer
 ## e `detention_ended`.
 ## Story 4.9: o saldo vem do `Economy` e segue o `coins_changed`.
 
+const ItemIcon := preload("res://common/item_icon.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 
@@ -38,7 +39,7 @@ const COLOR_MUTED := T.MUTED
 ## vermelho do vilão (serpent-red) não entra aqui.
 const COLOR_WARNING_MID := T.VIGOR
 const COLOR_WARNING_HIGH := T.HEALTH_LOW
-const COINS_SIZE := Vector2(96, 18)
+const COINS_SIZE := Vector2(108, 18)
 const WARNINGS_SIZE := Vector2(132, 18)
 const PENDING_SIZE := Vector2(172, 18)
 ## Folga entre o aviso de beat pendente e o fundo das moedas.
@@ -379,7 +380,12 @@ func _build_ui() -> void:
 	_coins_background.position = Vector2(PANEL_SIZE.x - COINS_SIZE.x, PANEL_SIZE.y)
 	_coins_background.size = COINS_SIZE
 	panel.add_child(_coins_background)
-	_coins_label = _make_label("", UiTheme.LABEL_ACCENT, Vector2(8, 1))
+	## O desenho das moedas (Story 9.6) é mais alto que o fundo só nas bordas vazias.
+	var coin := ItemIcon.rect(ItemIcon.coins())
+	coin.position = Vector2(1, -4)
+	coin.size = Vector2(ItemIcon.SIZE, ItemIcon.SIZE)
+	_coins_background.add_child(coin)
+	_coins_label = _make_label("", UiTheme.LABEL_ACCENT, Vector2(25, 1))
 	_coins_background.add_child(_coins_label)
 
 	## Beat pendente: no mesmo nível das moedas, à esquerda delas e sem sobrepor.

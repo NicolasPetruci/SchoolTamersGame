@@ -1,8 +1,10 @@
 extends Control
 ## Página Bolsa do Caderno (Story 4.8, T3, FR55), aba 1: a mochila de couro com 4 bolsos
-## (Criaturas, Cura, Gerais, Chave). O bolso escolhido fica na página esquerda e o
-## conteúdo dele na direita. Construída em código; o Caderno a hospeda (como a
-## CalendarPage). API:
+## (Criaturas, Cura, Gerais, Chave). Os bolsos ficam no corpo de couro da página
+## esquerda; na direita, o bolso aberto (grade de objetos, ou as criaturas) e, nos
+## bolsos de item, o papel com os detalhes do item em foco e o que dá para fazer com
+## ele (Story 9.6). Construída em código; o Caderno a hospeda (como a CalendarPage).
+## O Q/E e o LB/RB aqui são das abas do Caderno, então os bolsos trocam por foco. API:
 ## - `setup(button_factory)`: o Caderno passa o `make_button` dele (anel de foco star-gold e
 ##   clique direito cancelando). Sem isso, um botão comum com o mesmo anel.
 ## - `refresh(data)`: relê o PlayerData e refaz as duas páginas, guardando o foco.
@@ -16,6 +18,7 @@ extends Control
 ## inteiras): "bag_pocket" (o bolso aberto) e "bag_cursor_N" (a linha do bolso N).
 ## Usar item fora do combate é a regra do `ItemUse` (sem cena); aqui só se lê e se chama.
 ## Story 7.4: o Pergaminho de Conhecimento abre a tela de ensinar (ScrollTeachUi).
+## Story 9.6: apertar a casa do item age como antes; o botão dos detalhes faz o mesmo.
 ## Story 5.1: no bolso Chave, um mapa (KeyItemData.reveals_area) abre os detalhes com
 ## "Usar o mapa" (regra do `AreaMap`).
 
@@ -25,6 +28,10 @@ const ArtLibrary := preload("res://common/art_library.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
 const PageStyle := preload("res://scenes/notebook/page_style.gd")
+const LeatherPanel := preload("res://scenes/common/leather_panel.gd")
+const ItemViews := preload("res://scenes/common/item_views.gd")
+const ItemIcon := preload("res://common/item_icon.gd")
+const PAPER_THEME := preload(UiTheme.PAPER_PATH)
 const EquipmentScript := preload("res://resources/equipment/equipment_data.gd")
 const ScrollScript := preload("res://resources/knowledge_scroll/knowledge_scroll_data.gd")
 const ScrollTeachUi := preload("res://scenes/notebook/scroll_teach_ui.gd")
@@ -35,6 +42,11 @@ const POCKET_COUNT := 4
 const ACTIVE_MARK := PageStyle.ACTIVE_MARK
 const CURSOR_POCKET_KEY := "bag_pocket"
 const CURSOR_ROW_KEY := "bag_cursor_%d"
+## Altura dos detalhes: esta parte da página, entre estes limites (o texto de uma
+## peça de equipamento tem de caber sem rolar, que o controle não rola o papel).
+const DETAIL_FRACTION := 0.6
+const DETAIL_MIN_HEIGHT := 124.0
+const DETAIL_MAX_HEIGHT := 190.0
 
 var _button_factory := Callable()
 var _data: PlayerData
@@ -48,8 +60,17 @@ var _map_stack: ItemStackData
 var _use_map_button: Button
 var _result := ""
 var _info := ""
-var _left: VBoxContainer
+var _left: PanelContainer
+var _pockets_box: VBoxContainer
 var _right: Control
+## Os detalhes do item em foco (só nos bolsos de item com algo dentro).
+var _detail: PanelContainer
+var _detail_scroll: ScrollContainer
+var _detail_box: VBoxContainer
+var _action_button: Button
+var _detail_stack: ItemStackData
+## Colunas da grade do bolso aberto (1 nas listas).
+var _columns := 1
 var _scroll: ScrollContainer
 var _content: VBoxContainer
 var _result_label: Label
@@ -76,10 +97,13 @@ var _right_content := Rect2()
 func _init() -> void:
 	name = "BagPage"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_left = VBoxContainer.new()
+	_left = LeatherPanel.new(true)
 	_left.name = "Left"
 	_left.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_left)
+	_pockets_box = VBoxContainer.new()
+	_pockets_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_left.add_child(_pockets_box)
 	_right = Control.new()
 	_right.name = "Right"
 	_right.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -98,6 +122,30 @@ func _init() -> void:
 	_result_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_result_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_right.add_child(_result_label)
+	_detail = PanelContainer.new()
+	_detail.name = "Detail"
+	_detail.theme = PAPER_THEME
+	_detail.theme_type_variation = UiTheme.PANEL_PAPER
+	_detail.mouse_filter = Control.MOUSE_FILTER_PASS
+	_right.add_child(_detail)
+	var detail_column := VBoxContainer.new()
+	detail_column.mouse_filter = Control.MOUSE_FILTER_PASS
+	_detail.add_child(detail_column)
+	_detail_scroll = ScrollContainer.new()
+	_detail_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_detail_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_detail_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	detail_column.add_child(_detail_scroll)
+	_detail_box = VBoxContainer.new()
+	_detail_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_detail_scroll.add_child(_detail_box)
+	_action_button = Button.new()
+	_action_button.name = "Action"
+	_action_button.focus_mode = Control.FOCUS_ALL
+	_action_button.mouse_entered.connect(_action_button.grab_focus)
+	_action_button.pressed.connect(_on_action_pressed)
+	_action_button.gui_input.connect(_on_action_gui_input)
+	detail_column.add_child(_action_button)
 	_pocket = clampi(int(GameState.notebook_cursors.get(CURSOR_POCKET_KEY, 0)), 0, POCKET_COUNT - 1)
 
 
@@ -263,6 +311,14 @@ func handle_left() -> bool:
 	var owner := get_viewport().gui_get_focus_owner()
 	if _pocket_buttons.has(owner) or owner == _repertoire_button:
 		return false
+	## Na grade, a esquerda anda uma casa antes de voltar ao bolso.
+	var cell := _right_buttons.find(owner)
+	if cell >= 0 and cell < _row_count and cell % _columns > 0:
+		_right_buttons[cell - 1].grab_focus()
+		return true
+	if owner == _action_button and _row_count > 0:
+		_right_buttons[clampi(cursor_of_pocket(_pocket), 0, _row_count - 1)].grab_focus()
+		return true
 	var target := first_focus()
 	if target == null:
 		return false
@@ -281,6 +337,20 @@ func handle_back() -> bool:
 	_rebuild_right()
 	_focus_row_of(stack)
 	return true
+
+
+## O botão dos detalhes ("Usar", "Ensinar", "Abrir o mapa"); nulo sem ação.
+func action_button() -> Button:
+	return _action_button if _detail.visible and _action_button.visible else null
+
+
+## O texto dos detalhes do item em foco (vazio sem detalhes).
+func detail_text() -> String:
+	if not _detail.visible:
+		return ""
+	var parts: Array[String] = []
+	_collect_text(_detail_box, parts)
+	return "\n".join(parts)
 
 
 ## O retângulo realmente ocupado pelo conteúdo da direita.
@@ -331,10 +401,13 @@ func _pocket_count(pocket: int) -> int:
 
 func _rebuild_left() -> void:
 	_left.position = _left_rect.position
-	_left.size = _left_rect.size
-	for child in _left.get_children():
-		_left.remove_child(child)
+	for child in _pockets_box.get_children():
+		_pockets_box.remove_child(child)
 		child.queue_free()
+	var buckle_room := Control.new()
+	buckle_room.custom_minimum_size.y = LeatherPanel.ROOM
+	buckle_room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pockets_box.add_child(buckle_room)
 	_pocket_buttons.clear()
 	_repertoire_button = null
 	for i in POCKET_COUNT:
@@ -342,13 +415,14 @@ func _rebuild_left() -> void:
 		button.name = "Pocket%d" % i
 		button.pressed.connect(select_pocket.bind(i))
 		button.focus_entered.connect(_on_pocket_focus_entered.bind(i))
-		_left.add_child(button)
+		_pockets_box.add_child(button)
 		_pocket_buttons.append(button)
 	_repertoire_button = _make_button(tr("REPERTOIRE.OPEN"), true)
 	_repertoire_button.name = "RepertoireButton"
 	_repertoire_button.pressed.connect(open_repertoire)
-	_left.add_child(_repertoire_button)
+	_pockets_box.add_child(_repertoire_button)
 	_style_pockets()
+	_left.size = _left_rect.size
 
 
 ## Texto, destaque e vizinhos dos botões da esquerda (o bolso aberto fica dourado).
@@ -360,7 +434,7 @@ func _style_pockets() -> void:
 		var name := tr("BAG_PAGE.POCKET_%d" % i)
 		var text := tr("BAG_PAGE.POCKET_ROW").format({"name": name, "n": _pocket_count(i)})
 		button.text = (ACTIVE_MARK + text) if i == _pocket else text
-		_skin(button, i == _pocket)
+		button.theme_type_variation = UiTheme.BUTTON_POCKET_ACTIVE if i == _pocket else UiTheme.BUTTON_POCKET
 	var show_repertoire := _pocket == Pocket.CREATURES and _can_open_repertoire()
 	_repertoire_button.visible = show_repertoire
 	_skin(_repertoire_button, false)
@@ -404,6 +478,9 @@ func _rebuild_right() -> void:
 	_use_map_button = null
 	_empty_label = null
 	_info_label = null
+	_columns = 1
+	_detail_stack = null
+	_detail.visible = false
 	_sheet_box = null
 	_points_box = null
 	var inventory := _inventory()
@@ -428,13 +505,22 @@ func _rebuild_right() -> void:
 		_result_label.size = Vector2(_right_rect.size.x, 0.0)
 		result_h = _result_label.get_combined_minimum_size().y
 	var scroll_h := maxf(_right_rect.size.y - result_h - (4.0 if result_h > 0.0 else 0.0), 0.0)
+	var detail_h := 0.0
+	if _detail_stack != null:
+		detail_h = minf(clampf(floorf(_right_rect.size.y * DETAIL_FRACTION), DETAIL_MIN_HEIGHT, DETAIL_MAX_HEIGHT), scroll_h)
+		scroll_h = maxf(scroll_h - detail_h - 4.0, 0.0)
+		_detail.position = Vector2(0.0, scroll_h + 4.0)
+		_detail.visible = true
+		_show_detail(_detail_stack)
+		_detail.size = Vector2(_right_rect.size.x, detail_h)
+		detail_h += 4.0
 	_scroll.position = Vector2.ZERO
 	_scroll.size = Vector2(_right_rect.size.x, scroll_h)
 	_content.custom_minimum_size.x = maxf(_right_rect.size.x - 10.0, 0.0)
-	_result_label.position = Vector2(0.0, scroll_h + 4.0)
+	_result_label.position = Vector2(0.0, scroll_h + detail_h + 4.0)
 	_result_label.size = Vector2(_right_rect.size.x, result_h)
 	_link_right_buttons()
-	_right_content = Rect2(_right_rect.position, Vector2(_right_rect.size.x, scroll_h + result_h + (4.0 if result_h > 0.0 else 0.0)))
+	_right_content = Rect2(_right_rect.position, Vector2(_right_rect.size.x, scroll_h + detail_h + result_h + (4.0 if result_h > 0.0 else 0.0)))
 
 
 func _build_creatures(inventory: InventoryData) -> void:
@@ -445,6 +531,7 @@ func _build_creatures(inventory: InventoryData) -> void:
 		_empty_label = _label(tr("BAG_PAGE.NO_TEAM"))
 		_content.add_child(_empty_label)
 		return
+	var pouch := _pouch()
 	for creature in inventory.tamed_creatures:
 		var points := ""
 		if creature.pending_attribute_points > 0:
@@ -452,10 +539,11 @@ func _build_creatures(inventory: InventoryData) -> void:
 		var text := tr("BAG_PAGE.CREATURE_ROW").format({
 			"name": creature.creature_name, "level": creature.level,
 			"max": CreatureData.MAX_LEVEL, "points": points})
+		text += "\n" + tr("BACKPACK.LIFE").format({"cur": creature.vida.current_value, "max": creature.vida.max_value})
 		var row := _row_button(text)
-		row.icon = ArtLibrary.creature_icon(creature)
+		row.icon = ArtLibrary.creature_icon(creature, CreatureSheet.PORTRAIT_SCALE - 1)
 		row.pressed.connect(_on_creature_pressed.bind(creature))
-		_content.add_child(row)
+		pouch.add_child(row)
 		_right_buttons.append(row)
 	_row_count = _right_buttons.size()
 	if _selected_creature != null and inventory.tamed_creatures.has(_selected_creature):
@@ -470,28 +558,94 @@ func _build_creatures(inventory: InventoryData) -> void:
 			_right_buttons.append(button)
 
 
+## O forro de couro onde o conteúdo do bolso aberto fica.
+func _pouch() -> VBoxContainer:
+	var panel := LeatherPanel.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_PASS
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_content.add_child(panel)
+	var box := VBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_PASS
+	panel.add_child(box)
+	return box
+
+
 func _build_items(stacks: Array[ItemStackData]) -> void:
+	var pouch := _pouch()
 	if stacks.is_empty():
-		_empty_label = _label(tr("BAG_PAGE.EMPTY"))
-		_content.add_child(_empty_label)
+		var key: String = ["BACKPACK.EMPTY_HEALING", "BACKPACK.EMPTY_GENERAL", "BACKPACK.EMPTY_KEY"][_pocket - 1]
+		_empty_label = _label(tr(key))
+		_empty_label.add_theme_color_override("font_color", T.TEXT_LIGHT)
+		pouch.add_child(_empty_label)
 		return
+	## 10 px são da barra de rolagem e 16 das margens do couro.
+	_columns = ItemViews.columns_for(_right_rect.size.x - 10.0 - 2.0 * T.SPACE_3)
+	var cells := ItemViews.grid(_columns)
+	pouch.add_child(cells)
 	for stack in stacks:
-		var text := tr("BAG_PAGE.ITEM_ROW").format({"name": stack.item.item_name, "n": stack.quantity})
-		var row := _row_button(text)
-		row.pressed.connect(_on_item_pressed.bind(stack))
-		_content.add_child(row)
-		_right_buttons.append(row)
+		var cell := _make_button("", true)
+		ItemViews.make_cell(cell, stack.item, stack.quantity)
+		cell.pressed.connect(_on_item_pressed.bind(stack))
+		cell.focus_entered.connect(_show_detail.bind(stack))
+		cells.add_child(cell)
+		_right_buttons.append(cell)
 	_row_count = _right_buttons.size()
-	if not _info.is_empty():
-		_info_label = _label(_info, UiTheme.LABEL_MUTED)
-		_content.add_child(_info_label)
+	_detail_stack = stacks[clampi(cursor_of_pocket(_pocket), 0, stacks.size() - 1)]
+
+
+## Os detalhes do item e o botão do que dá para fazer com ele agora.
+func _show_detail(stack: ItemStackData) -> void:
+	if not _detail.visible or stack == null or stack.item == null:
+		return
+	_detail_stack = stack
+	for child in _detail_box.get_children():
+		_detail_box.remove_child(child)
+		child.queue_free()
+	ItemViews.build_detail(_detail_box, stack.item, stack.quantity)
+	## Story 5.6: a Bolsa só mostra a peça; vestir é na outra aba.
+	if stack.item is EquipmentScript:
+		_info_label = _label(tr("EQUIP.BAG_HINT"), UiTheme.LABEL_MUTED)
+		_detail_box.add_child(_info_label)
+	var key := _action_key(stack)
+	_action_button.visible = key != ""
+	if key != "":
+		_action_button.text = tr(key)
+	_link_cells()
+
+
+## A grade, com o botão dos detalhes embaixo quando o item em foco tem ação.
+func _link_cells() -> void:
+	if _detail_stack == null or _right_buttons.is_empty():
+		return
+	var below: Control = _action_button if _action_key(_detail_stack) != "" else null
+	ItemViews.link_grid(_right_buttons, _columns, null, below)
+
+
+func _action_key(stack: ItemStackData) -> String:
+	if ItemUse.can_use_outside_combat(stack.item):
+		return "BACKPACK.USE"
+	if stack.item is ScrollScript:
+		return "BACKPACK.TEACH"
+	return "BACKPACK.OPEN_MAP" if AreaMap.area_of(stack.item) != &"" else ""
+
+
+func _on_action_pressed() -> void:
+	if _detail_stack != null:
+		_on_item_pressed(_detail_stack)
+
+
+## Do botão dos detalhes, cima volta à casa do cursor.
+func _on_action_gui_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"ui_up") and _row_count > 0:
+		_action_button.accept_event()
+		_right_buttons[clampi(cursor_of_pocket(_pocket), 0, _row_count - 1)].grab_focus()
 
 
 ## O segundo nível: a criatura que recebe o item. As recusadas ficam desabilitadas com o
 ## motivo no texto; o "Voltar" sempre existe, para o foco nunca ficar sem destino.
 func _build_choice(inventory: InventoryData) -> void:
 	var item := _choice_stack.item
-	_content.add_child(_label(tr("BAG_PAGE.CHOOSE").format({"item": item.item_name})))
+	_content.add_child(_titled(item, tr("BAG_PAGE.CHOOSE").format({"item": item.item_name})))
 	if not item.description.is_empty():
 		_content.add_child(_label(item.description, UiTheme.LABEL_MUTED))
 	var target := ItemUse.target_of(item)
@@ -526,7 +680,7 @@ func _build_choice(inventory: InventoryData) -> void:
 ## "Voltar" sempre existe, para o foco nunca ficar sem destino.
 func _build_map() -> void:
 	var item := _map_stack.item
-	_content.add_child(_label(item.item_name))
+	_content.add_child(_titled(item, item.item_name))
 	if not item.description.is_empty():
 		_content.add_child(_label(item.description, UiTheme.LABEL_MUTED))
 	var data := _data if _data != null else GameState.player
@@ -542,6 +696,17 @@ func _build_map() -> void:
 	_content.add_child(_back_button)
 	_right_buttons.append(_back_button)
 	_row_count = 0
+
+
+## O desenho do item ao lado do título do segundo nível.
+func _titled(item: ItemData, text: String) -> Control:
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(ItemIcon.rect(ItemIcon.of(item)))
+	var label := _label(text)
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(label)
+	return row
 
 
 # --- Ações ---
@@ -586,9 +751,8 @@ func _on_item_pressed(stack: ItemStackData) -> void:
 		_rebuild_right()
 		_focus_first_choice()
 		return
-	## Sem efeito fora do combate (buff, geral, chave): só mostra a descrição.
+	## Sem efeito fora do combate (buff, geral, chave): os detalhes já mostram.
 	_info = stack.item.detail_text() if not stack.item.description.is_empty() else stack.item.item_name
-	## Story 5.6: a Bolsa só mostra a peça; vestir é na outra aba.
 	if stack.item is EquipmentScript:
 		_info += "\n" + tr("EQUIP.BAG_HINT")
 	var index := _pocket_stacks(_pocket).find(stack)
@@ -667,6 +831,8 @@ func _capture_focus() -> Dictionary:
 		return {"zone": "left", "index": left_index}
 	if owner == _repertoire_button:
 		return {"zone": "left", "index": POCKET_COUNT}
+	if owner == _action_button:
+		return {"zone": "right", "index": maxi(_pocket_stacks(_pocket).find(_detail_stack), 0)}
 	var right_index := _right_buttons.find(owner)
 	if right_index >= 0:
 		return {"zone": "right", "index": right_index}
@@ -708,6 +874,13 @@ func _focus_row_of(stack: ItemStackData) -> void:
 
 func _link_right_buttons() -> void:
 	PageStyle.link_vertical(_right_buttons)
+	if _detail_stack != null:
+		_link_cells()
+		## A ação muda com o item em foco; o botão volta sempre pela grade.
+		var self_path := _action_button.get_path_to(_action_button)
+		for side: String in ["focus_neighbor_left", "focus_neighbor_right", "focus_neighbor_bottom",
+				"focus_neighbor_top", "focus_next", "focus_previous"]:
+			_action_button.set(side, self_path)
 	## A direita dos bolsos entra na linha do cursor (ou no primeiro botão do conteúdo).
 	var target: Button = null
 	if not _right_buttons.is_empty():

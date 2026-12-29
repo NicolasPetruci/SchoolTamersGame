@@ -7,10 +7,13 @@ extends Node
 signal finished
 
 const OverworldUiScript := preload("res://scenes/common/overworld_ui.gd")
+const ItemIcon := preload("res://common/item_icon.gd")
 const QuestText := preload("res://scenes/common/quest_text.gd")
 
 var _host: Node
 var _busy := false
+## Os desenhos dos itens guardados que acabam de ser entregues.
+var _pending_icons: Array[Texture2D] = []
 ## O botão a mais de quem também faz outra coisa (a barraca) e o que vem depois.
 var _extra_label := ""
 var _extra := Callable()
@@ -50,7 +53,7 @@ func talk(person_id: StringName, after: Callable = Callable(), extra_label: Stri
 		return true
 	var kept := _collect_pending(person_id)
 	if kept != "":
-		_open(kept, [tr("COMMON.OK")], _on_ok_chosen)
+		_open(kept, [tr("COMMON.OK")], _on_ok_chosen).show_icons(_pending_icons)
 		return true
 	var found := Quests.interaction(person_id)
 	var quest: QuestData = found["quest"]
@@ -85,7 +88,8 @@ func show_next_notice() -> bool:
 func _offer(quest: QuestData) -> void:
 	Quests.mark_heard(quest.id)
 	var text := "%s\n\n%s\n\n%s" % [QuestText.person_name(quest.giver_id), tr(quest.offer_key), QuestText.terms(quest)]
-	_open(text, [tr("QUEST.BUTTON.ACCEPT"), tr("QUEST.BUTTON.NOT_NOW")], _on_offer_chosen.bind(quest.id))
+	_open(text, [tr("QUEST.BUTTON.ACCEPT"), tr("QUEST.BUTTON.NOT_NOW")], _on_offer_chosen.bind(quest.id)) \
+			.show_icons(_reward_icons(quest))
 
 
 func _on_offer_chosen(index: int, id: StringName) -> void:
@@ -108,7 +112,8 @@ func _ready_to_end(quest: QuestData) -> void:
 		QuestData.Kind.DELIVER:
 			var text := tr("QUEST.CONFIRM.DELIVER").format({"name": name, "amount": quest.needed(),
 					"item": ContentDB.item(quest.item_id).item_name})
-			_open(text, [tr("QUEST.BUTTON.DELIVER"), tr("QUEST.BUTTON.NOT_NOW")], _on_deliver_chosen.bind(quest))
+			_open(text, [tr("QUEST.BUTTON.DELIVER"), tr("QUEST.BUTTON.NOT_NOW")], _on_deliver_chosen.bind(quest)) \
+					.show_icons([ItemIcon.of_id(quest.item_id)])
 		QuestData.Kind.QUIZ:
 			var text := "%s\n\n%s\n\n%s" % [name, tr(quest.reminder_key),
 					tr("QUEST.QUIZ_TERMS").format({"min": quest.min_correct, "total": quest.questions.size(), "n": quest.indemnity})]
@@ -173,7 +178,20 @@ func _result(quest: QuestData, prefix: String = "") -> void:
 	var text := QuestText.notice(quest)
 	if prefix != "":
 		text = "%s\n\n%s" % [prefix, text]
-	_open(text, [tr("COMMON.OK")], _on_result_chosen.bind(quest.id))
+	var dialog := _open(text, [tr("COMMON.OK")], _on_result_chosen.bind(quest.id))
+	if Quests.state_of(quest.id) == QuestState.State.COMPLETED:
+		dialog.show_icons(_reward_icons(quest))
+
+
+## Moedas, itens e ovo da recompensa, com o desenho de cada um.
+func _reward_icons(quest: QuestData) -> Array[Texture2D]:
+	var result: Array[Texture2D] = []
+	if quest.reward_coins > 0:
+		result.append(ItemIcon.coins())
+	result.append_array(ItemIcon.of_ids(quest.reward_items.keys()))
+	if quest.reward_egg != &"":
+		result.append(ItemIcon.egg(quest.reward_egg))
+	return result
 
 
 func _on_result_chosen(index: int, id: StringName) -> void:
@@ -185,20 +203,22 @@ func _on_result_chosen(index: int, id: StringName) -> void:
 ## Os itens que não couberam na conclusão e que quem deu ainda guarda.
 func _collect_pending(person_id: StringName) -> String:
 	var got := {}
+	_pending_icons = []
 	for quest in ContentDB.quests():
 		if quest.giver_id == person_id:
 			got.merge(Quests.deliver_pending(quest.id))
 	if got.is_empty():
 		return ""
+	_pending_icons = ItemIcon.of_ids(got.keys())
 	return tr("FRIEND.DELIVERED").format({"name": QuestText.person_name(person_id), "list": QuestText.item_list(got)})
 
 
 ## Abre um diálogo desta conversa; o botão a mais (se houver) vai por último.
-func _open(text: String, options: Array[String], on_chosen: Callable) -> void:
+func _open(text: String, options: Array[String], on_chosen: Callable) -> ChoiceDialog:
 	_busy = true
 	if _extra_label != "":
 		options.append(_extra_label)
-	OverworldUiScript.open_choice(_host, text, options, on_chosen)
+	return OverworldUiScript.open_choice(_host, text, options, on_chosen)
 
 
 func _on_ok_chosen(index: int) -> void:
