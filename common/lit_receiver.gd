@@ -14,6 +14,12 @@ extends RefCounted
 ## occluders/self-shadow, entao nao ha estado por-no pra divergir.
 static var _shared: ShaderMaterial = null
 
+## O brilho especular (branco somado perto de uma luz): os mapas o desligam
+## (Story 9.10) e o combate segue com o padrão do shader.
+static func set_specular(enabled: bool) -> void:
+	shared_material().set_shader_parameter(&"specular_strength", null if enabled else 0.0)
+
+
 static func shared_material() -> ShaderMaterial:
 	if _shared == null:
 		_shared = ShaderMaterial.new()

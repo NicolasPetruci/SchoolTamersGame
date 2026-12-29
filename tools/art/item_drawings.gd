@@ -31,7 +31,7 @@ static func all() -> Dictionary:
 		"cajado_de_coral": cajado_de_coral, "colar_de_buzios": colar_de_buzios,
 		"colete_de_couro_de_arraia": colete_de_couro_de_arraia, "garras_de_coral": garras_de_coral,
 		"guizo_de_concha": guizo_de_concha, "peitoral_de_escamas": peitoral_de_escamas,
-		"item_generico": item_generico, "tocha": tocha, "chave_antiga": chave_antiga,
+		"item_generico": item_generico, "tocha": lanterna, "chave_antiga": chave_antiga,
 		"mapa_vila_allegria": mapa_vila_allegria, "pergaminho_tubarao_alfa": pergaminho_tubarao_alfa,
 		"pena_espiritual": pena_espiritual, "amuleto_draconico": amuleto_draconico,
 		"entalhe_de_bestas": entalhe_de_bestas, "ninho_de_palha_de_golens": ninho_de_palha_de_golens,
@@ -385,15 +385,22 @@ static func item_generico() -> ArtCanvas:
 	return _done(c)
 
 
-static func tocha() -> ArtCanvas:
+## O id do item segue `tocha` (saves antigos); o desenho é a lanterna.
+static func lanterna() -> ArtCanvas:
 	var c := _new()
-	_thick(c, 9, 22, 11, 12, "v", "W")
-	c.line(10, 22, 12, 12, "W")
-	c.rect(8, 11, 8, 3, "2")
-	c.poly([Vector2(8, 11), Vector2(6, 7), Vector2(9, 7), Vector2(11, 1), Vector2(15, 6), Vector2(18, 4),
-			Vector2(16, 11)], "R")
-	c.poly([Vector2(9, 11), Vector2(9, 8), Vector2(12, 4), Vector2(15, 11)], "O")
-	c.poly([Vector2(11, 11), Vector2(12, 7), Vector2(14, 11)], "Y")
+	## Alça.
+	c.ellipse(12, 5, 4.5, 4.0, "t")
+	c.ellipse(12, 5.5, 2.5, 2.2, ".")
+	## Tampa e base de latão.
+	c.poly([Vector2(8, 7), Vector2(16, 7), Vector2(19, 10), Vector2(5, 10)], "t")
+	c.rect(6, 19, 12, 3, "E")
+	c.line(6, 19, 17, 19, "t")
+	## Vidro aceso entre duas hastes.
+	c.rect(7, 10, 10, 9, "y")
+	c.rect(8, 11, 4, 7, "Y")
+	c.poly([Vector2(10, 17), Vector2(12, 12), Vector2(14, 17)], "O")
+	c.rect(6, 10, 1, 9, "E")
+	c.rect(17, 10, 1, 9, "E")
 	return _done(c)
 
 

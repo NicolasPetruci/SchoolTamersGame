@@ -45,14 +45,13 @@ const QuestText := preload("res://scenes/common/quest_text.gd")
 const TrialServiceScript := preload("res://systems/trials/trial_service.gd")
 const TrialScript := preload("res://resources/trial/trial_data.gd")
 const SchoolLayout := preload("res://resources/school/school_layout.gd")
+const MapLightScript := preload("res://scenes/common/map_light.gd")
 
 ## Grade e células dos lugares (SchoolLayout, que o validador também lê).
 const GRID_SIZE := SchoolLayout.GRID_SIZE
 const PLACES := SchoolLayout.PLACES
 ## Onde o aluno aparece em relação à porta do lugar: uma célula à frente.
 const SPAWN_OFFSET := Vector2i(0, 1)
-
-const AMBIENT_COLOR := Color(0.55, 0.55, 0.62)
 
 var bag_ui: CanvasLayer
 ## O Caderno do Aluno (Story 4.7): o menu do jogo, aberto por `open_notebook`.
@@ -81,8 +80,8 @@ var _beat_showing_id: StringName = &""
 var _arrival_done := false
 ## As aulas e o evento da semana (nó filho criado no _ready).
 var _lesson_flow: LessonFlowScript
-## Luz do hub: reaplicada quando a luta de treino acaba (o combate tem a dele).
-var _lit_ambient: LitCanvasModulate
+## A luz do mapa por período (Story 9.10).
+var _lit_ambient: MapLightScript
 ## Ids das opções do dormitório, paralelos aos botões: o "Descansar" some à noite.
 var _dorm_options: Array[StringName] = []
 ## Chave do aviso do dormitório que ainda espera para abrir (banner de semana nova,
@@ -144,8 +143,9 @@ func _ready() -> void:
 	_place_player(SaveManager.pending_load_data != null, arrival)
 	## Só agora o jogador (ou o save carregado) está registrado.
 	_talk_flow.refresh()
-	## O load não emite period_changed: a música sai do calendário carregado.
+	## O load não emite period_changed: a música e a luz saem do calendário carregado.
 	MusicDirector.sync_period()
+	_lit_ambient.sync()
 	GameState.travel_arrival = TravelArrivalScript.NONE
 	LessonService.ensure_schedule(GameState.player)
 	bag_ui = BAG_UI_SCENE.instantiate()
@@ -928,11 +928,9 @@ func _answer_trial_call() -> void:
 
 # --- Cenário ---
 
-## Ambiente de luz do Lit (um por mapa), mais claro que o da região: dia na escola.
+## A luz do mapa (addon Lit), a mesma nos três mapas (ver map_light.gd).
 func _setup_lighting() -> void:
-	_lit_ambient = LitCanvasModulate.new()
-	_lit_ambient.color = AMBIENT_COLOR
-	_lit_ambient.ambient_energy = 1.0
+	_lit_ambient = MapLightScript.new()
 	add_child(_lit_ambient)
 
 
@@ -943,26 +941,19 @@ func _build_ground() -> void:
 # --- Luta de treino ---
 
 ## Preparo para a luta por cima do hub, como o main.gd: diálogos fora da frente,
-## faixa escondida, bolsa fechada, avatar parado e tochas apagadas (a luz do Lit é
-## global e vazaria para a tela do combate).
+## faixa escondida, bolsa fechada, avatar parado e luz do aluno apagada (a luz do
+## Lit é global e vazaria para a tela do combate).
 func _enter_combat() -> void:
 	OverworldUiScript.cancel_dialogs(get_tree())
 	_overworld_ui.enter_combat()
 	bag_ui.close()
 	player.set_physics_process(false)
-	_set_torches_enabled(false)
+	_lit_ambient.suspend()
 
 
-## A luta saiu: o combate tem o ambiente dele (mais escuro) e ninguém reaplica o do
-## hub sozinho, então ele é reaplicado aqui.
+## A luta saiu: o combate tem o ambiente dele e ninguém reaplica o do hub
+## sozinho.
 func _exit_combat() -> void:
-	_lit_ambient.color = _lit_ambient.color
-	_set_torches_enabled(true)
+	_lit_ambient.resume()
 	player.set_physics_process(true)
 	_overworld_ui.exit_combat()
-
-
-func _set_torches_enabled(value: bool) -> void:
-	for player_node in get_tree().get_nodes_in_group("player"):
-		if player_node.has_method("set_torch_enabled"):
-			player_node.set_torch_enabled(value)

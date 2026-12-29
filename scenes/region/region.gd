@@ -433,8 +433,7 @@ func _spawn_npcs() -> void:
 
 ## A volta de uma luta com NPC: o mapa como estava, sem desmaio nem drop.
 func _exit_npc_combat() -> void:
-	_restore_overworld_ambient()
-	_set_all_torches_enabled(true)
+	lit_ambient.resume()
 	player.set_physics_process(true)
 	in_combat = false
 	if _overworld_ui != null:
@@ -531,6 +530,8 @@ func _build_fog() -> void:
 	## A névoa não é do mundo: nem colide nem recebe a luz.
 	fog.collision_enabled = false
 	fog.material = null
+	## Sem o Lit, a névoa escurece pelo tom do ambiente.
+	lit_ambient.add_tinted(fog)
 	if AreaMapScript.is_revealed(GameState.player, map.reveal_area):
 		return
 	for cell in _drawn_cells():

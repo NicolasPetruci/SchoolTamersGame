@@ -19,6 +19,7 @@ const TravelTransitionScript := preload("res://scenes/common/travel_transition.g
 const TravelArrivalScript := preload("res://systems/exploration/travel_arrival.gd")
 const ExplorationScript := preload("res://systems/exploration/exploration.gd")
 const TravelRulesScript := preload("res://systems/exploration/travel_rules.gd")
+const MapLightScript := preload("res://scenes/common/map_light.gd")
 const HUB_SCENE := "res://scenes/school/school_hub.tscn"
 
 ## Células reservadas da região (Story 4.3). O cenário e os selvagens as evitam.
@@ -60,12 +61,8 @@ const MIN_SPAWN_DISTANCE_FROM_PLAYER := 96.0
 ## que continua sendo sempre 1 CharacterBody2D ate' esbarrar no jogador.
 ## A chance de ninhada, o teto e o grupo misto vivem no BalanceConfig.
 
-## Ambiente de luz (addon Lit, ver addons/lit) — um so por overworld, guardado
-## aqui pra' poder ser "reaplicado" depois que um combate acaba (o combate tem
-## seu proprio LitCanvasModulate mais escuro pra' clima de batalha, e o Lit so'
-## restaura o global shader param no _enter_tree do seu proprio no; quando o
-## combate e' liberado ninguem reaplica o nosso automaticamente).
-var lit_ambient: LitCanvasModulate
+## A luz do mapa por período (Story 9.10): ambiente e luz do aluno.
+var lit_ambient: MapLightScript
 
 var bag_ui: CanvasLayer
 ## O Caderno do Aluno (Story 4.7).
@@ -99,8 +96,9 @@ func _ready() -> void:
 	_build_ground()
 
 	_place_player()
-	## O load não emite period_changed: a música sai do calendário carregado.
+	## O load não emite period_changed: a música e a luz saem do calendário carregado.
 	MusicDirector.sync_period()
+	lit_ambient.sync()
 
 	_setup_bag_ui()
 	## A região nunca é a escola: sem isso um at_school velho liberaria o
@@ -411,7 +409,8 @@ func _enter_combat() -> void:
 		_overworld_ui.enter_combat()
 	_close_bag_for_combat()
 	player.set_physics_process(false)
-	_set_all_torches_enabled(false)
+	## O Lit é global: a luz do aluno vazaria para a tela do combate.
+	lit_ambient.suspend()
 	for monster in wild_monsters:
 		if is_instance_valid(monster):
 			monster.set_physics_process(false)
@@ -425,15 +424,6 @@ func _close_bag_for_combat() -> void:
 	if bag_ui != null:
 		bag_ui.close()
 
-## A luz do addon Lit e' global (nao respeita CanvasLayer — ver
-## light_packer.gd), entao a tocha do avatar continuaria vazando pra' tela do
-## combate se nao fosse desligada explicitamente. Religada no fim do combate
-## (ver _on_combat_finished).
-func _set_all_torches_enabled(value: bool) -> void:
-	for player_node in get_tree().get_nodes_in_group("player"):
-		if player_node.has_method("set_torch_enabled"):
-			player_node.set_torch_enabled(value)
-
 ## wild_monster e' null no combate de debug e no encontro escondido (nenhum dos
 ## dois existe no mapa); o desmaio do encontro e' da regiao (region.gd).
 ## O monstro so' sai do mapa na VITORIA; fuga/derrota deixam ele com recarga.
@@ -441,8 +431,7 @@ func _set_all_torches_enabled(value: bool) -> void:
 func _on_combat_finished(_victory: bool, combat: CanvasLayer, wild_monster: CharacterBody2D) -> void:
 	var outcome: int = combat.outcome
 	combat.queue_free()
-	_restore_overworld_ambient()
-	_set_all_torches_enabled(true)
+	lit_ambient.resume()
 
 	player.set_physics_process(true)
 	for monster in wild_monsters:
@@ -466,14 +455,6 @@ func _on_combat_finished(_victory: bool, combat: CanvasLayer, wild_monster: Char
 	wild_monster.start_cooldown(MONSTER_COOLDOWN_SECONDS)
 	if outcome == CombatScript.Outcome.DERROTA:
 		_faint()
-
-## O combate tem seu proprio LitCanvasModulate (mais escuro); ao ser liberado
-## ninguem reaplica o nosso automaticamente (Lit so' publica o global shader
-## param no _enter_tree/em mudanca de propriedade), entao a escuridao do
-## combate ficaria "grudada" no overworld sem isso.
-func _restore_overworld_ambient() -> void:
-	if lit_ambient != null:
-		lit_ambient.color = lit_ambient.color
 
 func _setup_wild_spawn_timer() -> void:
 	wild_spawn_timer = Timer.new()
@@ -564,14 +545,9 @@ func _place_scenery_prop(kind: int, cell: Vector2i) -> void:
 	prop.z_index = int(prop.position.y)
 	add_child(prop)
 
-## Fonte de escuridao ambiente do overworld — o addon Lit substitui o
-## CanvasModulate nativo por isso (ver addons/lit/nodes/lit_canvas_modulate.gd).
-## Tom de anoitecer discreto: da' pra' ver o mapa inteiro sem luz nenhuma, mas
-## a luz do jogador (ver player.gd) se destaca de verdade contra o fundo.
+## A luz do mapa (addon Lit), a mesma nos três mapas (ver map_light.gd).
 func _setup_lighting() -> void:
-	lit_ambient = LitCanvasModulate.new()
-	lit_ambient.color = Color(0.34, 0.34, 0.42)
-	lit_ambient.ambient_energy = 1.0
+	lit_ambient = MapLightScript.new()
 	add_child(lit_ambient)
 
 func _build_ground() -> void:

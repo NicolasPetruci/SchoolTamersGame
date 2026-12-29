@@ -61,6 +61,9 @@ func _is_layer_name(entity: String) -> bool:
 			return ContentDB.student_class_ids().has(id)
 		"equip":
 			return _student_items().has(id)
+		## A lanterna do mapa (Story 9.10): só as duas versões.
+		"lanterna":
+			return id == &"acesa" or id == &"apagada"
 	return false
 
 

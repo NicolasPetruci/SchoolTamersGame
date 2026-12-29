@@ -65,6 +65,31 @@ costas). Regras das camadas:
 - **Desenho inteiro:** se existir `students/<raca>_<classe>_idle.png`, ele vence
   as camadas (mas não mostra equipamento nem cor de aparência).
 
+## A lanterna do aluno
+
+No mapa, quem tem o item Lanterna (id `tocha`) a leva no cinto. Ela é uma camada
+própria, desenhada **por cima** do aluno já montado, para nenhum escudo, asa ou
+roupa a esconder:
+
+| Arquivo (em `student_layers/`) | Quando aparece |
+|---|---|
+| `lanterna_apagada_idle` e `_walk` | de manhã |
+| `lanterna_acesa_idle` e `_walk` | à tarde e à noite |
+
+Mesmo formato das camadas (16 x 16 por quadro, frente em cima e costas embaixo,
+2 quadros parada e 4 andando), com uma diferença: a lanterna **já leva o
+contorno** no PNG. De frente ela fica à esquerda e de costas à direita (a mão
+livre). O brilho da luz sai do meio do vidro (`LANTERN_GLASS` no
+`scenes/player/player.gd`): se mudar o lugar do vidro, mude lá também. Ela não
+aparece no retrato nem no combate. Saem de `tools/art/build_lantern.gd`.
+
+## A luz do mapa
+
+A cor de cada período (manhã, tarde, noite), a força da luz do aluno e o tom do
+aluno ficam numa tabela só: `PROFILES`, em `scenes/common/map_light.gd`. Manhã é
+branca, ou seja, os desenhos aparecem como foram pintados. Placas, balões e
+marcas de missão não escurecem.
+
 ## Tamanhos e quadros
 
 Cada desenho da animação (quadro) das criaturas, alunos e NPCs tem **16 x 16**
@@ -191,6 +216,7 @@ Os desenhos de hoje são provisórios e saem de scripts em `tools/art/`:
 |---|---|---|
 | `build_creatures.gd` | criaturas | `creature_starters.gd`, `creature_common.gd`, `creature_coast.gd` |
 | `build_students.gd` | camadas do aluno | `student_races.gd`, `student_gear.gd` |
+| `build_lantern.gd` | a lanterna do aluno | o próprio |
 | `build_npcs.gd` | NPCs e moradores | `npc_drawings.gd` |
 | `build_art.gd` | areia | o próprio |
 | `build_ui_art.gd` | o d20 da HUD | o próprio |

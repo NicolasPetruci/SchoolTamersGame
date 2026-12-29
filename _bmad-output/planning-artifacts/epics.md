@@ -1561,6 +1561,44 @@ So that todo mundo consiga jogar.
 **Then** oferece modos de daltonismo (3), tamanho de texto (3 níveis), reduzir efeitos (zera tremor, flash e parada), velocidade do dado (normal, rápida, instantânea), legendas de sons importantes, segurar ou alternar e avanço do diálogo manual ou automático (UX-DR20)
 **And** as preferências ficam em `user://settings.cfg`
 
+### Story 9.10: Luz por período e lanterna
+
+_Pedida por Nicolas em 2026-12-28. Feita antes da 9.8._
+
+As a jogador,
+I want que a luz mude com o período e que meu aluno leve uma lanterna,
+So that eu sinta a passagem do dia.
+
+**Acceptance Criteria:**
+
+**Given** a escola e a região
+**When** é manhã
+**Then** o mapa fica claro e o aluno não emite luz
+
+**Given** a tarde
+**When** o jogador anda
+**Then** o mapa fica dourado e um pouco mais escuro, com uma luz fraca em volta do aluno
+
+**Given** a noite
+**When** o jogador anda
+**Then** o mapa fica escuro e a luz em volta do aluno é forte
+**And** o aluno mostra uma lanterninha que o acompanha ao andar, apagada de manhã e acesa à tarde e à noite
+
+### Story 9.11: Vender itens
+
+_Pedida por Nicolas em 2026-12-28. Feita depois da 9.10._
+
+As a jogador,
+I want vender itens nas lojas,
+So that eu transforme o que não uso em moedas.
+
+**Acceptance Criteria:**
+
+**Given** uma loja aberta
+**When** o jogador escolhe Vender
+**Then** vê os itens que pode vender com o preço de venda (metade do preço de compra) e confirma a venda
+**And** itens-chave e itens equipados não podem ser vendidos, com o motivo na tela
+
 ---
 
 ## Epic 10: O primeiro mês e o lançamento da v1.0
