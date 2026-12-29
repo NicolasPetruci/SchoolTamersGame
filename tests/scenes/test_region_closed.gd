@@ -24,10 +24,12 @@ func before_test() -> void:
 	_previous_peer = get_tree().get_multiplayer().multiplayer_peer
 	get_tree().get_multiplayer().multiplayer_peer = null
 	var config := BalanceConfig.current()
-	for key: String in ["encounter_chance_per_cell", "encounter_grace_cells"]:
+	for key: String in ["encounter_chance_per_cell", "encounter_grace_cells", "mixed_group_chance"]:
 		_previous[key] = config.get(key)
 	config.encounter_chance_per_cell = 1.0
 	config.encounter_grace_cells = 0
+	## Sem grupo misto: rivais podem acabar a luta na abertura (Story 10.9).
+	config.mixed_group_chance = 0.0
 	_calls = []
 	_player = PlayerData.new()
 	_player.inventory.tamed_creatures.append(CreatureFactory.from_species(&"lobo_negro_do_mar"))

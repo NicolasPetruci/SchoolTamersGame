@@ -33,6 +33,9 @@ func before_test() -> void:
 		_previous[key] = config.get(key)
 	config.encounter_chance_per_cell = 1.0
 	config.encounter_grace_cells = 0
+	## Sem grupo misto: entre rivais, um vira ajudante e pode vencer o outro antes
+	## do 1º turno do jogador, e a luta acaba na própria abertura (Story 10.9).
+	config.mixed_group_chance = 0.0
 	_calls = []
 	_next = 0
 	_player = PlayerData.new()
