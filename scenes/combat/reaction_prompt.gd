@@ -18,6 +18,9 @@ const COLOR_GLOW := T.REACTION
 const CARD_WIDTH := 180.0
 const RING_SIZE := 24.0
 const RING_WIDTH := 3.0
+## Abaixo disso o texto não cabe no cartão: efeito e motivo vão para uma linha
+## comum embaixo, a do cartão em foco.
+const CARD_FULL_WIDTH := 150.0
 
 ## O jogador aceitou a reação `skill_id`.
 signal accepted(skill_id: StringName)
@@ -35,6 +38,10 @@ var _previous_focus: Control
 var _ring: Control
 var _seconds_left := 0.0
 var _seconds_total := 0.0
+## Largura livre no miolo da tela.
+var max_width := 400.0
+var _card_width := CARD_WIDTH
+var _detail: Label
 
 
 func _ready() -> void:
@@ -175,10 +182,17 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _show_options() -> void:
 	_clear_cards()
+	## Os cartões ficam lado a lado, estreitando para caber no miolo.
+	var count := maxi(_options.size(), 1)
+	_card_width = minf(floorf((max_width - 16.0) / count) - T.SPACE_2, CARD_WIDTH)
+	_detail.visible = _card_width < CARD_FULL_WIDTH
+	_detail.custom_minimum_size = Vector2(max_width - 24.0, 0)
 	_title.text = tr("COMBAT.REACTION.TITLE")
 	_decline.text = tr("COMBAT.REACTION.DECLINE")
 	for option: Dictionary in _options:
 		_cards.add_child(_make_card(option))
+	if not _options.is_empty():
+		_show_detail(_options[0])
 	_link_focus()
 	if is_inside_tree():
 		var buttons := option_buttons()
@@ -186,18 +200,37 @@ func _show_options() -> void:
 			buttons[0].grab_focus()
 
 
+## O conteúdo muda de altura a cada janela: o prompt volta a encolher na âncora.
+func _tighten() -> void:
+	offset_top = offset_bottom
+	offset_left = 0.0
+	offset_right = 0.0
+
+
+## Cartões estreitos: o efeito e o motivo do cartão em foco, na largura toda.
+func _show_detail(option: Dictionary) -> void:
+	_detail.text = "%s\n%s" % [option.get("effect", ""), option.get("reason", "")]
+
+
 func _make_card(option: Dictionary) -> Control:
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(CARD_WIDTH, 0)
+	card.custom_minimum_size = Vector2(_card_width, 0)
 	var column := VBoxContainer.new()
+	if _detail.visible:
+		card.theme_type_variation = UiTheme.PANEL_HUD
+		column.add_theme_constant_override("separation", T.SPACE_1 / 2)
 	card.add_child(column)
 
 	column.add_child(_make_label(tr("COMBAT.REACTION.OPTION").format({"name": option.get("name", ""), "cost": option.get("cost", "")}), UiTheme.LABEL_ACCENT))
-	column.add_child(_make_label(String(option.get("effect", "")), &""))
-	column.add_child(_make_label(String(option.get("reason", "")), UiTheme.LABEL_HINT))
+	for body: Label in [_make_label(String(option.get("effect", "")), &""), _make_label(String(option.get("reason", "")), UiTheme.LABEL_HINT)]:
+		body.visible = not _detail.visible
+		column.add_child(body)
 	## Um botão aceita (UX-DR8): o verbo fica no botão, a skill no cartão.
 	var accept := _make_button(tr("COMBAT.REACTION.ACCEPT"))
 	accept.name = "Accept"
+	accept.focus_entered.connect(_show_detail.bind(option))
+	## Cartão estreito: passar o mouse mostra o texto dele.
+	card.mouse_entered.connect(_show_detail.bind(option))
 	accept.pressed.connect(_on_accepted.bind(StringName(option.get("skill_id", &""))))
 	column.add_child(accept)
 	return card
@@ -214,7 +247,7 @@ func _make_label(text: String, variation: StringName) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.custom_minimum_size = Vector2(CARD_WIDTH - 2.0 * T.SPACE_3, 0)
+	label.custom_minimum_size = Vector2(_card_width - 2.0 * T.SPACE_3, 0)
 	label.theme_type_variation = variation
 	return label
 
@@ -280,6 +313,12 @@ func _build_ui() -> void:
 	_cards = HBoxContainer.new()
 	_cards.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_child(_cards)
+	_detail = Label.new()
+	_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_detail.visible = false
+	column.add_child(_detail)
+	minimum_size_changed.connect(_tighten)
 
 	_decline = _make_button(tr("COMBAT.REACTION.DECLINE"))
 	_decline.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

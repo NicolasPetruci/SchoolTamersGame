@@ -130,7 +130,7 @@ func test_client_item_and_swap_go_as_id_and_index_and_show_on_both() -> void:
 	host._on_net_request({"type": "swap", "bench_index": 0})
 	_sync(host, client)
 	assert_str(client.units[1].creature.creature_name).is_equal("ClienteReserva")
-	assert_str(client.hp_bar_label.text).contains("ClienteReserva")
+	assert_str(client._player_panel.name_text()).is_equal("ClienteReserva")
 	assert_int(client.state.side_state(1).bag.size()).is_equal(1)
 	var left := BalanceConfig.current().bonus_actions_per_combat - 2
 	assert_int(client.state.side_state(1).bonus_actions).is_equal(left)

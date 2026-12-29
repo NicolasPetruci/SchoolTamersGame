@@ -15,12 +15,15 @@ const COLOR_ACTION_READY := T.REACTION
 const COLOR_ACTION_SPENT := T.NIGHT_500
 
 const ArtLibrary := preload("res://common/art_library.gd")
+const HudBar := preload("res://scenes/combat/hud/hud_bar.gd")
+const HudLayout := preload("res://scenes/combat/hud/hud_layout.gd")
 
 ## Retrato de 16×16 (resolução base) mostrado em escala inteira.
 const PORTRAIT_SIZE := 16
 const PORTRAIT_SCALE := 2
 const GEM_SIZE := 8
-const BAR_WIDTH := 120.0
+## Moldura da cor de aparência em volta do retrato.
+const FRAME_WIDTH := 3
 
 ## O jogador pediu a ação do aluno (botão ou ação `student_intervene`) com a
 ## ação livre. O combate abre o menu de skills e itens (Story 2.4).
@@ -36,8 +39,10 @@ var _built := false
 
 var _portrait: ColorRect
 var _art: TextureRect
+## Fundo neutro atrás do sprite: a roupa tem a cor de aparência e sumiria nela.
+var _backdrop: ColorRect
 var _name_label: Label
-## &"vida" | &"vigor" | &"energia" -> {bar: ProgressBar, label: Label}
+## &"vida" | &"vigor" | &"energia" -> HudBar
 var _bars: Dictionary = {}
 var _gem: Panel
 var _gem_style: StyleBoxFlat
@@ -60,8 +65,10 @@ func refresh(action_available: bool) -> void:
 		return
 	_name_label.text = _student.student_name
 	_portrait.color = StudentLook.appearance_color(_student.appearance_index)
-	## Com arte, o sprite vai por cima; a cor do preset fica de fundo (Story 9.2).
+	## Com arte, o sprite vai sobre um fundo neutro e a cor do preset vira a
+	## moldura (Story 9.5); sem arte, a cor enche o quadro.
 	_art.texture = ArtLibrary.student_icon(_student, PORTRAIT_SCALE)
+	_backdrop.visible = _art.texture != null
 	_set_bar(&"vida", tr("RESOURCE.VIDA"), _student.vida)
 	_set_bar(&"vigor", tr("RESOURCE.VIGOR"), _student.vigor)
 	_set_bar(&"energia", tr(_student.energy_resource_key) if _student.energy_resource_key != "" else tr("RESOURCE.ENERGY"), _student.energia)
@@ -107,12 +114,11 @@ func intervene_button() -> Button:
 
 ## (atual, máximo) mostrados na barra.
 func bar_values(key: StringName) -> Vector2i:
-	var bar: ProgressBar = _bars[key].bar
-	return Vector2i(int(bar.value), int(bar.max_value))
+	return (_bars[key] as HudBar).value()
 
 
 func bar_text(key: StringName) -> String:
-	return _bars[key].label.text
+	return (_bars[key] as HudBar).text()
 
 
 # --- Construção ---
@@ -122,9 +128,11 @@ func _build_ui() -> void:
 	## O painel fica por cima da grade (que ocupa a tela toda): só o botão pega
 	## o mouse; o resto deixa clique, mira, zoom e arrasto passarem às células.
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	custom_minimum_size = Vector2(HudLayout.SIDE_WIDTH, 0)
 
+	theme_type_variation = UiTheme.PANEL_HUD
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", T.SPACE_1)
+	column.add_theme_constant_override("separation", T.SPACE_1 / 2)
 	add_child(column)
 
 	## Topo: retrato, nome e a gema com o texto da ação (não só cor).
@@ -132,8 +140,14 @@ func _build_ui() -> void:
 	column.add_child(header)
 
 	_portrait = ColorRect.new()
-	_portrait.custom_minimum_size = Vector2.ONE * PORTRAIT_SIZE * PORTRAIT_SCALE
+	_portrait.custom_minimum_size = Vector2.ONE * (PORTRAIT_SIZE * PORTRAIT_SCALE + 2 * FRAME_WIDTH)
+	_portrait.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	header.add_child(_portrait)
+
+	_backdrop = ColorRect.new()
+	_backdrop.color = T.NIGHT_900
+	_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, FRAME_WIDTH)
+	_portrait.add_child(_backdrop)
 
 	_art = TextureRect.new()
 	_art.name = "Art"
@@ -146,6 +160,8 @@ func _build_ui() -> void:
 	header.add_child(name_column)
 
 	_name_label = Label.new()
+	_name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_name_label.custom_minimum_size = Vector2(HudLayout.SIDE_WIDTH - 72.0, 0)
 	name_column.add_child(_name_label)
 
 	var action_row := HBoxContainer.new()
@@ -171,6 +187,7 @@ func _build_ui() -> void:
 	_add_bar(column, &"energia", UiTheme.BAR_ENERGY)
 
 	_intervene_btn = Button.new()
+	_intervene_btn.theme_type_variation = UiTheme.BUTTON_SMALL
 	_intervene_btn.text = tr("COMBAT.INTERVENE")
 	## Sem foco: no controle o Intervir é o Y (ação student_intervene), e um
 	## botão focado roubaria o Espaço/A (ui_accept) da bolsa e do menu de ação.
@@ -189,21 +206,10 @@ func _ignore_mouse_except_button(node: Node) -> void:
 
 
 func _add_bar(parent: Control, key: StringName, variation: StringName) -> void:
-	var label := Label.new()
-	label.theme_type_variation = UiTheme.LABEL_HINT
-	parent.add_child(label)
-
-	var bar := ProgressBar.new()
-	bar.theme_type_variation = variation
-	bar.custom_minimum_size = Vector2(BAR_WIDTH, 5)
-	bar.show_percentage = false
+	var bar := HudBar.new(variation)
 	parent.add_child(bar)
-	_bars[key] = {"bar": bar, "label": label}
+	_bars[key] = bar
 
 
 func _set_bar(key: StringName, label_text: String, stat: Stat) -> void:
-	var entry: Dictionary = _bars[key]
-	var bar: ProgressBar = entry.bar
-	bar.max_value = maxi(stat.max_value, 1)
-	bar.value = stat.current_value
-	entry.label.text = tr("COMBAT.STUDENT_BAR").format({"label": label_text, "current": stat.current_value, "max": stat.max_value})
+	(_bars[key] as HudBar).set_value(label_text, stat.current_value, stat.max_value)

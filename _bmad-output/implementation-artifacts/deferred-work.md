@@ -367,3 +367,10 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 - As 16 espécies do litoral são provisórias nos dados e na arte: o bestiário é decisão de Nicolas.
 - Pouco contraste entre a roupa do aluno e o fundo do retrato no painel do combate: resolver na 9.5.
 - Criaturas não têm folha de andar própria.
+
+## Deferred from: Story 9.5 (2026-12-28)
+
+- Andar pela grade e mirar ataque em área só funcionam com o mouse: tratar na 9.8.
+- O painel do inimigo no PvP mostra as energias dele: confirmar com Nicolas se é desejado.
+- A lista completa de efeitos (além de 2) só aparece pelo mouse: rever na 9.8.
+- A dica "Passe o mouse ou clique numa célula" ocupa espaço o tempo todo: rever com os glifos da 9.8.

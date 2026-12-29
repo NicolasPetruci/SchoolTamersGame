@@ -88,6 +88,11 @@ func _problem(path: String, size: Vector2i) -> String:
 		if size.x % 2 != 0 or size.y % 2 != 0:
 			return "objeto com largura ou altura ímpar"
 		return "" if file.to_snake_case() == file else "nome fora do snake_case"
+	## Interface: quadros quadrados lado a lado.
+	if folder == ArtLibrary.UI_DIR:
+		if size.y <= 0 or size.x % size.y != 0:
+			return "folha de interface precisa de quadros quadrados"
+		return "" if file == file.to_lower() and not file.contains(" ") and not file.contains("-") else "nome fora do snake_case"
 	var sheets := [ArtLibrary.CREATURES_DIR, ArtLibrary.STUDENTS_DIR, ArtLibrary.LAYERS_DIR, ArtLibrary.NPCS_DIR]
 	if not sheets.has(folder):
 		return "pasta sem padrão definido"
@@ -143,6 +148,8 @@ func test_the_pattern_check_refuses_bad_files() -> void:
 	assert_str(_problem(ArtLibrary.LAYERS_DIR + "corpo_gnomo_idle.png", sheet)).is_not_empty()
 	assert_str(_problem(ArtLibrary.NPCS_DIR + "fisher_idle.png", Vector2i(32, 16))).is_empty()
 	assert_str(_problem(ArtLibrary.NPCS_DIR + "ninguem_idle.png", sheet)).is_not_empty()
+	assert_str(_problem(ArtLibrary.UI_DIR + "dado_d20.png", Vector2i(192, 32))).is_empty()
+	assert_str(_problem(ArtLibrary.UI_DIR + "dado_d20.png", Vector2i(100, 32))).is_not_empty()
 
 
 ## Espécie, estágio, raça, classe, peça ou NPC novo nos dados sem desenho

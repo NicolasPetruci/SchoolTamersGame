@@ -11,8 +11,6 @@ extends PanelContainer
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const MIN_WIDTH := 200.0
-## Altura máxima da lista: passou disso, rola seguindo o foco.
-const LIST_MAX_HEIGHT := 250.0
 
 ## Escolha feita. `option` é o Dictionary passado em open(); `target` é o
 ## valor do alvo escolhido (índice da unidade) ou -1 sem alvo.
@@ -30,6 +28,8 @@ var _title: Label
 var _list: VBoxContainer
 ## Quem tinha o foco antes de abrir: volta para ele ao fechar.
 var _previous_focus: Control
+## Altura máxima da lista: passou disso, rola seguindo o foco.
+var list_max_height := 250.0
 
 
 func _ready() -> void:
@@ -176,6 +176,8 @@ func _add_button(text: String, disabled: bool) -> Button:
 	button.text = text
 	button.disabled = disabled
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	## Nome, custo e motivo inteiros: quebram a linha em vez de sair do menu.
+	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button.focus_mode = Control.FOCUS_ALL
 	button.theme_type_variation = UiTheme.BUTTON_ROW
 	_list.add_child(button)
@@ -256,5 +258,5 @@ func _build_ui() -> void:
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.minimum_size_changed.connect(func() -> void:
-		scroll.custom_minimum_size.y = minf(_list.get_combined_minimum_size().y, LIST_MAX_HEIGHT))
+		scroll.custom_minimum_size.y = minf(_list.get_combined_minimum_size().y, list_max_height))
 	scroll.add_child(_list)

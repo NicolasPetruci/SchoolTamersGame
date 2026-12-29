@@ -1,25 +1,111 @@
 extends GdUnitTestSuite
-## DicePopup: o botão do log de rolagens abre e FECHA o log (o painel aberto
-## não pode cobrir o botão).
+## DicePopup (Story 9.5): o d20 gira e assenta, o natural se lê pela cor, pela
+## forma e por escrito, e o histórico guarda as contas. O log que as mostra é do
+## combate (test_combat_log).
+
+const Timing := preload("res://scenes/combat/hud/hud_timing.gd")
+
+var _previous_locale := ""
 
 
-func test_log_toggle_opens_and_closes() -> void:
+func before_test() -> void:
+	_previous_locale = TranslationServer.get_locale()
+	TranslationServer.set_locale("pt_BR")
+
+
+func after_test() -> void:
+	TranslationServer.set_locale(_previous_locale)
+
+
+func _popup() -> DicePopup:
 	var popup: DicePopup = auto_free(DicePopup.new())
 	add_child(popup)
-	assert_bool(popup._log_panel.visible).is_false()
-	popup.toggle_log()
-	assert_bool(popup._log_panel.visible).is_true()
-	popup.toggle_log()
-	assert_bool(popup._log_panel.visible).is_false()
+	return popup
 
 
-func test_open_log_does_not_cover_the_toggle() -> void:
-	var popup: DicePopup = auto_free(DicePopup.new())
+func _roll(natural: int, kind: StringName = &"hit", against: Dictionary = {}) -> Dictionary:
+	return {"kind": kind, "actor": null, "actor_name": "Lia", "target": null, "natural": natural, "terms": [],
+			"total": natural, "against": against, "outcome": &"hit"}
+
+
+func _settled() -> void:
+	await get_tree().create_timer(Timing.DIE_SPIN_SECONDS + 0.2).timeout
+
+
+func test_the_die_settles_on_the_natural_and_keeps_the_math() -> void:
+	var popup := _popup()
+	popup.show_roll(_roll(14, &"hit", {"value": 12}))
+	assert_bool(popup.is_showing()).is_true()
+	assert_str(popup._math.text).is_equal(popup.history[0])
+	await _settled()
+	assert_str(popup._die_attacker.number.text).is_equal("14")
+	assert_bool(popup._die_attacker.has_stars()).is_false()
+	assert_bool(popup._die_attacker.is_tilted()).is_false()
+	assert_bool(popup._tag.visible).is_false()
+	assert_bool(popup._die_defender.visible).is_false()
+
+
+func test_natural_20_and_1_differ_by_shape_and_text_not_only_color() -> void:
+	var popup := _popup()
+	popup.show_roll(_roll(20))
+	await _settled()
+	assert_bool(popup._die_attacker.has_stars()).is_true()
+	assert_str(popup._tag.text).is_equal("CRÍTICO!")
+	popup.show_roll(_roll(1))
+	await _settled()
+	assert_bool(popup._die_attacker.is_tilted()).is_true()
+	assert_str(popup._tag.text).is_equal("FALHA CRÍTICA")
+
+
+func test_opposed_roll_shows_two_dice() -> void:
+	var popup := _popup()
+	popup.show_roll(_roll(17, &"opposed", {"actor": null, "actor_name": "Bia", "natural": 11, "terms": [], "total": 11}))
+	await _settled()
+	assert_bool(popup._die_defender.visible).is_true()
+	assert_str(popup._die_attacker.number.text).is_equal("17")
+	assert_str(popup._die_defender.number.text).is_equal("11")
+
+
+## O 1d100 do ovo não tem crítico: nem flash, nem estrela, nem aviso.
+func test_percent_rolls_have_no_critical_marks() -> void:
+	var popup := _popup()
+	popup.show_roll(_roll(20, &"egg_drop", {"value": 10}))
+	await _settled()
+	assert_bool(popup._tag.visible).is_false()
+	assert_bool(popup._flash.visible).is_false()
+
+
+## Um flash só, curto: rolagens seguidas não piscam a tela.
+func test_flash_happens_once_for_rolls_in_a_row() -> void:
+	var popup := _popup()
+	popup.show_roll(_roll(20))
+	await _settled()
+	assert_bool(popup._flash.visible).is_true()
+	await get_tree().create_timer(Timing.FLASH_SECONDS).timeout
+	assert_bool(popup._flash.visible).is_false()
+	popup._last_flash_msec = Time.get_ticks_msec()
+	popup.show_roll(_roll(20))
+	await _settled()
+	assert_bool(popup._flash.visible).is_false()
+
+
+func test_a_new_roll_replaces_the_current_one_and_history_grows() -> void:
+	var popup := _popup()
+	var heard: Array = []
+	popup.history_changed.connect(func() -> void: heard.append(true))
+	popup.show_roll(_roll(5))
+	popup.show_roll(_roll(9))
+	assert_int(popup.history.size()).is_equal(2)
+	assert_int(heard.size()).is_equal(2)
+	await _settled()
+	assert_str(popup._die_attacker.number.text).is_equal("9")
+
+
+func test_release_waits_for_the_last_roll() -> void:
+	var popup: DicePopup = DicePopup.new()
 	add_child(popup)
-	popup.toggle_log()
-	await get_tree().process_frame
-	var panel_rect: Rect2 = popup._log_panel.get_global_rect()
-	var toggle_rect: Rect2 = popup._toggle.get_global_rect()
-	assert_bool(panel_rect.intersects(toggle_rect)).is_false()
-	# o botão vem depois do painel: desenhado e clicado por cima
-	assert_int(popup._toggle.get_index()).is_greater(popup._log_panel.get_index())
+	popup.show_roll(_roll(5), 0.1)
+	popup.release()
+	assert_bool(popup.is_queued_for_deletion()).is_false()
+	await get_tree().create_timer(0.1 + DicePopup.FADE_SECONDS + 0.2).timeout
+	assert_bool(is_instance_valid(popup)).is_false()

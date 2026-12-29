@@ -10,6 +10,12 @@ const NetBridgeScript := preload("res://systems/net/combat_net_bridge.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
 const ArenaScenery := preload("res://scenes/combat/arena_scenery.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
+## Peças da HUD (Story 9.5): só mostram o estado; quem manda é este arquivo.
+const HudLayout := preload("res://scenes/combat/hud/hud_layout.gd")
+const CreaturePanel := preload("res://scenes/combat/hud/creature_panel.gd")
+const InitiativeBar := preload("res://scenes/combat/hud/initiative_bar.gd")
+const CombatLog := preload("res://scenes/combat/hud/combat_log.gd")
+const ActionMenu := preload("res://scenes/combat/hud/action_menu.gd")
 ## Camada do prompt de reação (project-context: combate 20, prompt 22, dado 23).
 const REACTION_PROMPT_LAYER := 22
 ## HUD escurecida 30% com a janela de reação aberta (a grade não: UX-DR8).
@@ -76,20 +82,11 @@ var valid_cells: Dictionary:
 	get: return state.valid_cells
 	set(value): state.valid_cells = value
 
-## --- Layout do HUD (tabuleiro centralizado, resto flutua ao redor — ver _build_ui) ---
-## Medidas na base 640x360 (Story 9.1); o que sobra em telas maiores fica para a grade.
+## --- Layout do HUD (tabuleiro na tela toda, o resto flutua ao redor) ---
+## As âncoras ficam no HudLayout; o que sobra em telas maiores fica para a grade.
 const PANEL_WIDTH := 180.0
-const LOG_WIDTH := 196.0
-const INSPECT_WIDTH := 220.0
-const HP_BAR_SIZE := Vector2(120, 6)
-## Linhas do log visíveis: as mais antigas saem de vista para o log não alcançar o
-## painel do aluno.
-const LOG_VISIBLE_LINES := 11
-## Altura da barra escura de ação no rodapé com uma fileira de botões; com mais de
-## uma (muitos Pergaminhos, nomes longos) ela cresce junto com o menu.
-const ACTION_BAR_HEIGHT := 36.0
-## Folga lateral do menu de ações: o botão "Rolagens" mora no canto esquerdo.
-const ACTION_MENU_SIDE := 84.0
+## Linhas de texto da inspeção de célula.
+const INSPECT_LINES := 4
 ## Quantos slots fixos aparecem no submenu de Tecnica/Magica (vazios ficam
 ## desabilitados — ver _show_attack_slot_menu). Criaturas podem ter ate 6
 ## ataques no total (ver CreatureData.MAX_ATTACKS) misturando os dois tipos.
@@ -123,11 +120,11 @@ static func clamp_zoom(value: float) -> float:
 const ARENA_AMBIENT := Color(0.92, 0.90, 0.98)
 ## Folga em volta das unidades para elas contarem como visíveis (base 640x360).
 const FIGHT_MARGIN := Vector2(128, 112)
-## A luta fica um pouco abaixo do meio: em cima estão o turno e a vida.
-const FIGHT_HUD_SHIFT := Vector2(0, 20)
 ## Quanto a câmera passa da beirada do tabuleiro na vertical, para a unidade da
 ## ponta não ficar atrás do HUD.
 const CAMERA_SLACK_Y := 64.0
+## Quanto a névoa escurece, no máximo, a unidade e o anel do time.
+const UNIT_MAX_DARK := 0.4
 ## Opacidade da cor do time na célula ocupada.
 const TEAM_CELL_ALPHA := 0.42
 ## Abaixo disso (em pixels) um clique na grade conta como toque simples, nao
@@ -253,17 +250,29 @@ var _grid_origin: Vector2 = Vector2.ZERO
 
 var action_panel: VBoxContainer
 var log_label: Label
-## Fica sempre visivel (mesmo com o log minimizado) pra' poder reabrir — ver
-## _toggle_log_minimized.
+## Abre e recolhe o log (também L e Select).
 var log_minimize_btn: Button
-var _log_minimized: bool = false
 var turn_label: Label
-## Barra de vida logo abaixo do turno (ver _build_ui/_refresh_grid_ui) — segue
-## a ultima unidade NOSSA que teve turno (ver _hud_tracked_unit), entao
-## continua visivel mesmo durante o turno do inimigo em vez de sumir.
-var hp_bar: ProgressBar
-var hp_bar_label: Label
+## A última unidade NOSSA que teve turno: é a do painel de baixo, também no turno
+## do inimigo.
 var _hud_tracked_unit: CombatUnit
+## Peças da HUD (Story 9.5).
+var _player_panel: CreaturePanel
+var _enemy_panel: CreaturePanel
+var _initiative_bar: InitiativeBar
+var _log_box: CombatLog
+var _actions: ActionMenu
+## Inimigo que o jogador está olhando (mira, mouse, iniciativa, golpe); null =
+## o da vez.
+var _enemy_focus: CombatUnit
+## Contorno que mostra na arena a unidade em foco na HUD.
+var _focus_mark: Line2D
+## O que o Esc/B faz no menu aberto (inválido = menu principal).
+var _menu_back := Callable()
+## Câmera de antes da janela de reação (null = fechada).
+var _pan_before_reaction: Variant = null
+## O último comando veio de teclado ou controle: os menus abrem com foco.
+var _wants_focus := false
 ## Mostra a descricao da ultima celula clicada (ver _cell_description) —
 ## unico jeito de "fixar" a info na tela, ja' que o tooltip nativo some
 ## quando o mouse sai de cima. Funciona em qualquer turno (so' leitura).
@@ -281,8 +290,8 @@ var player_bonus_actions_remaining: int:
 var _awaiting_forced_swap: bool = false
 
 ## Menu principal de acao (Ataque/Defesa/Bolsa/Fugir + submenus — ver
-## _show_main_action_menu), na barra escura centralizada no rodape do HUD.
-var main_action_menu: HFlowContainer
+## _show_main_action_menu), no miolo de baixo, entre os dois painéis.
+var main_action_menu: GridContainer
 const bag_ui_scene := preload("res://scenes/bag_ui/bag_ui.tscn")
 const ArtLibrary := preload("res://common/art_library.gd")
 const ArtSprite := preload("res://scenes/common/art_sprite.gd")
@@ -365,8 +374,6 @@ var _ai_waiting_for_menu := false
 var _combat_bag_open := false
 ## Prompt de reação (Story 2.5), numa CanvasLayer própria; só existe com aluno.
 var _reaction_prompt: Node
-## Fundo da barra de ações (escurece com a janela de reação).
-var _action_bar_bg: ColorRect
 ## modulate de cada nó da HUD antes de escurecer (devolvido ao clarear).
 var _hud_modulate_before_dim: Dictionary = {}
 ## Falso na Provação (Story 7.1): quem monta a luta desliga antes do
@@ -682,147 +689,54 @@ func _build_ui() -> void:
 		for state in ["normal", "hover", "pressed", "focus", "disabled"]:
 			button.add_theme_stylebox_override(state, empty_style)
 		button.on_raw_input = _on_cell_raw_input.bind(pos)
+		button.mouse_entered.connect(_on_cell_hovered.bind(pos))
 		grid_container.add_child(button)
 		cell_buttons[pos] = button
 
-	## --- Topo-esquerda: turno, barra de vida da nossa criatura, e
-	## (condicional) desfazer movimentacao ---
-	turn_label = Label.new()
-	turn_label.theme_type_variation = UiTheme.LABEL_HUD
-	turn_label.position = Vector2(T.SAFE_MARGIN, T.SAFE_MARGIN)
-	add_child(turn_label)
+	_focus_mark = Line2D.new()
+	_focus_mark.name = "FocusMark"
+	var outline := _diamond_points(ISO_TILE_W / 2.0, ISO_TILE_H / 2.0)
+	outline.append(outline[0])
+	_focus_mark.points = outline
+	_focus_mark.width = 2.0
+	_focus_mark.default_color = T.STAR_GOLD
+	_focus_mark.z_index = 2
+	_focus_mark.visible = false
+	grid_container.add_child(_focus_mark)
 
-	hp_bar_label = Label.new()
-	hp_bar_label.theme_type_variation = UiTheme.LABEL_HUD_HINT
-	hp_bar_label.position = Vector2(T.SAFE_MARGIN, 36)
-	add_child(hp_bar_label)
+	_build_hud(screen_size)
 
-	hp_bar = ProgressBar.new()
-	hp_bar.theme_type_variation = UiTheme.BAR_HEALTH
-	hp_bar.position = Vector2(T.SAFE_MARGIN, 54)
-	hp_bar.custom_minimum_size = HP_BAR_SIZE
-	hp_bar.show_percentage = false
-	add_child(hp_bar)
-
-	action_panel = VBoxContainer.new()
-	action_panel.position = Vector2(T.SAFE_MARGIN, 64)
-	action_panel.custom_minimum_size = Vector2(PANEL_WIDTH, 0)
-	add_child(action_panel)
-
-	## Em rede: quantas criaturas o adversário ainda tem, abaixo do painel.
-	_reserve_label = null
-	if network_mode != "local":
-		_reserve_label = Label.new()
-		_reserve_label.name = "RivalReserves"
-		_reserve_label.theme_type_variation = UiTheme.LABEL_HUD_HINT
-		_reserve_label.position = Vector2(T.SAFE_MARGIN, 112)
-		add_child(_reserve_label)
-
-	## --- Canto inferior-esquerdo, flutuando por cima do tabuleiro, logo
-	## acima da barra de acao: linha de inspecao (cresce para cima) ---
-	inspect_label = Label.new()
-	inspect_label.theme_type_variation = UiTheme.LABEL_HUD_HINT
-	inspect_label.anchor_top = 1.0
-	inspect_label.anchor_bottom = 1.0
-	inspect_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	inspect_label.offset_left = T.SAFE_MARGIN
-	inspect_label.offset_right = T.SAFE_MARGIN + INSPECT_WIDTH
-	inspect_label.offset_top = -(ACTION_BAR_HEIGHT + T.SPACE_2)
-	inspect_label.offset_bottom = -(ACTION_BAR_HEIGHT + T.SPACE_2)
-	inspect_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	inspect_label.text = tr("COMBAT.HUD.INSPECT_HINT")
-	add_child(inspect_label)
-
-	## --- Topo-direita: log de combate (minimizavel) ---
-	log_label = Label.new()
-	log_label.theme_type_variation = UiTheme.LABEL_HUD_HINT
-	log_label.position = Vector2(screen_size.x - LOG_WIDTH - T.SAFE_MARGIN, T.SAFE_MARGIN)
-	log_label.custom_minimum_size = Vector2(LOG_WIDTH, 0)
-	log_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	add_child(log_label)
-	log_label.visible = not _log_minimized
-
-	## Fica no canto superior direito do proprio log, por cima dele — sempre
-	## visivel (mesmo minimizado), ja que e' o unico jeito de reabrir. Fica na
-	## margem de cima, fora do texto.
-	log_minimize_btn = Button.new()
-	log_minimize_btn.theme_type_variation = UiTheme.BUTTON_SMALL
-	log_minimize_btn.custom_minimum_size = Vector2(16, 14)
-	log_minimize_btn.position = Vector2(screen_size.x - T.SAFE_MARGIN - 16, T.SPACE_1)
-	log_minimize_btn.pressed.connect(_toggle_log_minimized)
-	add_child(log_minimize_btn)
-	_update_log_minimize_button()
-
-	## --- Barra de acao inferior: Ataque/Defesa/Bolsa/Fugir (+ submenus) ---
-	## Fundo escuro atras dela pra destacar da arena clara; o menu fica
-	## centralizado dentro da barra (ver BoxContainer.ALIGNMENT_CENTER),
-	## qualquer que seja o numero de botoes (4 no repouso, ate 5 nos submenus).
-	var action_bar_bg := ColorRect.new()
-	action_bar_bg.color = Color(T.NIGHT_900, 0.9)
-	action_bar_bg.anchor_left = 0.0
-	action_bar_bg.anchor_right = 1.0
-	action_bar_bg.anchor_top = 1.0
-	action_bar_bg.anchor_bottom = 1.0
-	action_bar_bg.offset_top = -ACTION_BAR_HEIGHT
-	action_bar_bg.offset_bottom = 0.0
-	add_child(action_bar_bg)
-	_action_bar_bg = action_bar_bg
-
-	## HFlow e não HBox: com muitos ataques os botões quebram de fileira em vez de
-	## sair da tela ou cortar o nome.
-	main_action_menu = HFlowContainer.new()
-	main_action_menu.alignment = FlowContainer.ALIGNMENT_CENTER
-	main_action_menu.anchor_right = 1.0
-	main_action_menu.anchor_top = 1.0
-	main_action_menu.anchor_bottom = 1.0
-	main_action_menu.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	main_action_menu.offset_left = ACTION_MENU_SIDE
-	main_action_menu.offset_right = -ACTION_MENU_SIDE
-	main_action_menu.offset_top = -(ACTION_BAR_HEIGHT - T.SPACE_3)
-	main_action_menu.offset_bottom = -T.SPACE_3
-	add_child(main_action_menu)
-	main_action_menu.resized.connect(_fit_action_bar)
-
-	## --- Canto inferior-direito, acima da barra de acao: painel do aluno
-	## (Story 2.3, UX-DR7). Ancorado no canto e crescendo para cima/esquerda,
-	## para seguir o tamanho da tela; o log fica no alto, a inspecao a esquerda.
+	## --- Canto inferior-direito: painel do aluno (Story 2.3, UX-DR7).
 	_student_panel = null
 	if _my_student() != null:
 		_student_panel = StudentPanel.new()
-		_student_panel.anchor_left = 1.0
-		_student_panel.anchor_right = 1.0
-		_student_panel.anchor_top = 1.0
-		_student_panel.anchor_bottom = 1.0
-		_student_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-		_student_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		_anchor(_student_panel, 1.0, 1.0)
 		_student_panel.offset_left = -T.SAFE_MARGIN
 		_student_panel.offset_right = -T.SAFE_MARGIN
-		_student_panel.offset_top = -(ACTION_BAR_HEIGHT + T.SPACE_2)
-		_student_panel.offset_bottom = -(ACTION_BAR_HEIGHT + T.SPACE_2)
+		_student_panel.offset_top = -T.SAFE_MARGIN
+		_student_panel.offset_bottom = -T.SAFE_MARGIN
 		_student_panel.can_intervene = _intervene_open
 		add_child(_student_panel)
+		_keep_tight(_student_panel)
 		_student_panel.bind(_my_student())
 		_student_panel.intervene_requested.connect(_open_student_menu)
 
-		## Menu do Intervir: mesmo canto, à esquerda do painel (posição exata
-		## no _open_student_menu, quando o painel já tem tamanho).
+		## Menu do Intervir: no miolo de baixo, no lugar do menu de ações.
 		_student_menu = StudentActionMenu.new()
-		_student_menu.anchor_left = 1.0
-		_student_menu.anchor_right = 1.0
-		_student_menu.anchor_top = 1.0
-		_student_menu.anchor_bottom = 1.0
-		_student_menu.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-		_student_menu.grow_vertical = Control.GROW_DIRECTION_BEGIN
-		_student_menu.offset_top = -(ACTION_BAR_HEIGHT + T.SPACE_2)
-		_student_menu.offset_bottom = -(ACTION_BAR_HEIGHT + T.SPACE_2)
+		_student_menu.list_max_height = HudLayout.STUDENT_MENU_LIST_HEIGHT
+		_anchor(_student_menu, 0.0, 1.0)
+		_student_menu.offset_left = HudLayout.center_left()
+		_student_menu.offset_right = HudLayout.center_left() + HudLayout.center_width(screen_size)
+		_student_menu.offset_top = -T.SAFE_MARGIN
+		_student_menu.offset_bottom = -T.SAFE_MARGIN
 		add_child(_student_menu)
+		_keep_tight(_student_menu)
 		_student_menu.action_chosen.connect(_on_student_action_chosen)
 		_student_menu.closed.connect(_on_student_menu_closed)
 
-		## Prompt de reação (Story 2.5): embaixo, centralizado pela viewport,
-		## logo acima da barra de ações (vazia com a janela aberta), longe do
-		## popup do dado, que fica no alto (revisão da 2.5). Camada 22: acima
-		## da HUD, abaixo do popup do dado.
+		## Prompt de reação (Story 2.5): embaixo, no miolo (o menu de ações sai
+		## com a janela aberta), sem cobrir os painéis nem escurecer a grade.
+		## Camada 22: acima da HUD, abaixo do popup do dado.
 		var reaction_layer := CanvasLayer.new()
 		reaction_layer.layer = REACTION_PROMPT_LAYER
 		add_child(reaction_layer)
@@ -833,12 +747,131 @@ func _build_ui() -> void:
 		_reaction_prompt.anchor_bottom = 1.0
 		_reaction_prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
 		_reaction_prompt.grow_vertical = Control.GROW_DIRECTION_BEGIN
-		_reaction_prompt.offset_top = -ACTION_BAR_HEIGHT
-		_reaction_prompt.offset_bottom = -ACTION_BAR_HEIGHT
+		_reaction_prompt.offset_top = -T.SAFE_MARGIN
+		_reaction_prompt.offset_bottom = -T.SAFE_MARGIN
+		_reaction_prompt.max_width = HudLayout.center_width(screen_size)
 		reaction_layer.add_child(_reaction_prompt)
+		_reaction_prompt.visibility_changed.connect(_on_reaction_visibility)
 		_reaction_prompt.accepted.connect(_on_reaction_accepted)
 		_reaction_prompt.declined.connect(_on_reaction_declined)
 		_refresh_student_panel()
+
+## As peças da HUD nas suas âncoras (UX-DR3): iniciativa e turno no alto ao
+## centro, a minha criatura embaixo à esquerda, o inimigo no alto à direita, o
+## menu no miolo de baixo e o log à esquerda.
+func _build_hud(screen_size: Vector2) -> void:
+	var m := float(T.SAFE_MARGIN)
+	_wants_focus = _wants_focus or not Input.get_connected_joypads().is_empty()
+
+	_initiative_bar = InitiativeBar.new()
+	_initiative_bar.max_width = HudLayout.center_width(screen_size)
+	_anchor(_initiative_bar, 0.5, 0.0)
+	_initiative_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_initiative_bar.offset_top = m
+	_initiative_bar.offset_bottom = m
+	add_child(_initiative_bar)
+	_initiative_bar.unit_focused.connect(_focus_unit)
+	_initiative_bar.unit_unfocused.connect(_unfocus_unit)
+
+	turn_label = Label.new()
+	turn_label.theme_type_variation = UiTheme.LABEL_HUD
+	turn_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	turn_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	turn_label.visible = false
+	turn_label.position = Vector2(HudLayout.center_left(), HudLayout.TURN_TOP)
+	turn_label.size = Vector2(HudLayout.center_width(screen_size), 0)
+	add_child(turn_label)
+
+	_player_panel = CreaturePanel.new()
+	_player_panel.name = "PlayerPanel"
+	_anchor(_player_panel, 0.0, 1.0)
+	_player_panel.offset_left = m
+	_player_panel.offset_right = m
+	_player_panel.offset_top = -m
+	_player_panel.offset_bottom = -m
+	_player_panel.visible = false
+	add_child(_player_panel)
+	_keep_tight(_player_panel)
+
+	_enemy_panel = CreaturePanel.new()
+	_enemy_panel.name = "EnemyPanel"
+	_anchor(_enemy_panel, 1.0, 0.0)
+	_enemy_panel.offset_left = -m
+	_enemy_panel.offset_right = -m
+	_enemy_panel.offset_top = m
+	_enemy_panel.offset_bottom = m
+	_enemy_panel.visible = false
+	add_child(_enemy_panel)
+	_keep_tight(_enemy_panel)
+
+	## Em rede: quantas criaturas o adversário ainda tem, no pé do painel dele.
+	_reserve_label = null
+	if network_mode != "local":
+		_reserve_label = _enemy_panel.footer
+		_reserve_label.name = "RivalReserves"
+		_reserve_label.visible = true
+
+	## Linha de inspeção, logo acima do painel da minha criatura (cresce para cima).
+	inspect_label = Label.new()
+	inspect_label.theme_type_variation = UiTheme.LABEL_HUD_HINT
+	_anchor(inspect_label, 0.0, 1.0)
+	inspect_label.offset_left = m
+	inspect_label.offset_right = m + HudLayout.SIDE_WIDTH
+	inspect_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	inspect_label.max_lines_visible = INSPECT_LINES
+	inspect_label.text = tr("COMBAT.HUD.INSPECT_HINT")
+	add_child(inspect_label)
+	_keep_tight(inspect_label)
+	_player_panel.resized.connect(_place_inspect)
+	_player_panel.visibility_changed.connect(_place_inspect)
+	_place_inspect()
+
+	_log_box = CombatLog.new()
+	_log_box.position = Vector2(m, m)
+	add_child(_log_box)
+	log_label = _log_box.messages
+	log_minimize_btn = _log_box.toggle
+	log_minimize_btn.pressed.connect(_toggle_log)
+	_log_box.show_rolls(_dice_popup.history)
+
+	_actions = ActionMenu.new()
+	_actions.name = "Actions"
+	add_child(_actions)
+	_actions.place(HudLayout.center_left(), HudLayout.center_width(screen_size))
+	action_panel = _actions.context
+	main_action_menu = _actions.options
+
+
+static func _anchor(node: Control, x: float, y: float) -> void:
+	node.anchor_left = x
+	node.anchor_right = x
+	node.anchor_top = y
+	node.anchor_bottom = y
+	if x == 1.0:
+		node.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	if y == 1.0:
+		node.grow_vertical = Control.GROW_DIRECTION_BEGIN
+
+
+## Um Control não encolhe sozinho quando o conteúdo diminui: volta a altura a
+## zero para o mínimo crescer de novo a partir da âncora.
+func _keep_tight(node: Control) -> void:
+	var tighten := func() -> void:
+		if node.anchor_top == 1.0:
+			node.offset_top = node.offset_bottom
+		else:
+			node.offset_bottom = node.offset_top
+	node.minimum_size_changed.connect(tighten)
+	tighten.call()
+
+
+func _place_inspect() -> void:
+	var above := float(T.SAFE_MARGIN)
+	if _player_panel.visible:
+		above += _player_panel.size.y + T.SPACE_2
+	inspect_label.offset_bottom = -above
+	inspect_label.offset_top = -above
+
 
 ## O aluno de quem joga nesta máquina (null sem aluno).
 func _my_student() -> StudentData:
@@ -888,8 +921,7 @@ func _open_student_menu() -> void:
 	if _student_menu == null or not _can_open_student_menu():
 		return
 	_cancel_pending_for_student_menu()
-	_student_menu.offset_right = -(T.SAFE_MARGIN + _student_panel.size.x + T.SPACE_2)
-	_student_menu.offset_left = _student_menu.offset_right
+	_actions.set_covered(true)
 	_student_menu.open(_student_menu_options())
 
 
@@ -1055,6 +1087,24 @@ func _on_reaction_window_opened(ctx: Dictionary) -> void:
 	_set_hud_dimmed(true)
 	_reaction_prompt.open(_reaction_prompt_options(ctx.options, ctx.triggers.map(NetBridgeScript.trigger_data)))
 	_refresh_student_panel()
+
+
+## Com os cartões na tela o dado vai para o alto, no lugar da linha do turno.
+func _on_reaction_visibility() -> void:
+	var open := _reaction_prompt_open()
+	if _dice_popup != null:
+		_dice_popup.set_compact(open)
+	turn_label.visible = not open and current_unit != null
+	## A criatura da vez sobe para o vão entre o dado e os cartões, e volta.
+	if open and current_unit != null:
+		if _pan_before_reaction == null:
+			_pan_before_reaction = _pan_exact
+		var zoom: float = grid_container.scale.x
+		var at := grid_viewport.position + grid_container.position + _iso_cell_center(current_unit.grid_pos) * zoom
+		_place_board(_pan_exact + (Vector2(_viewport_size.x / 2.0, HudLayout.REACTION_FOCUS_Y) - at))
+	elif not open and _pan_before_reaction != null:
+		_place_board(_pan_before_reaction)
+		_pan_before_reaction = null
 
 
 ## Com a janela aberta saem o menu do Intervir, a mira e a barra de ações.
@@ -1234,7 +1284,7 @@ func _close_forced_bag() -> void:
 ## HUD que escurece com a janela aberta; a grade (grid_viewport) fica de fora.
 func _reaction_dimmed_nodes() -> Array[CanvasItem]:
 	var nodes: Array[CanvasItem] = []
-	for node: CanvasItem in [turn_label, hp_bar_label, hp_bar, action_panel, inspect_label, log_label, log_minimize_btn, _action_bar_bg, main_action_menu, _student_panel]:
+	for node: CanvasItem in [turn_label, _initiative_bar, _player_panel, _enemy_panel, inspect_label, log_label, log_minimize_btn, _actions, _student_panel]:
 		if node != null:
 			nodes.append(node)
 	return nodes
@@ -1256,51 +1306,146 @@ func _set_hud_dimmed(dimmed: bool) -> void:
 
 ## O passo da IA que chegou com o menu aberto (turno inimigo) volta agora.
 func _on_student_menu_closed() -> void:
+	_actions.set_covered(false)
 	if not _ai_waiting_for_menu:
 		return
 	_ai_waiting_for_menu = false
 	if controller.phase() == CombatController.Phase.AWAITING_COMMAND and current_unit != null and _is_ai_controlled(current_unit):
 		_run_ai_turn()
 
-## Tecla/botão do controle do Intervir (ação student_intervene). Só repassa ao
-## painel, que só avisa com a ação livre e com _intervene_open(); o aviso abre
-## o menu do aluno (Story 2.4).
+## Guarda se o jogador está no teclado/controle ou no mouse (foco dos menus).
+func _input(event: InputEvent) -> void:
+	if (event is InputEventKey or event is InputEventJoypadButton) and event.is_pressed():
+		_wants_focus = true
+	elif event is InputEventMouseButton and event.is_pressed():
+		_wants_focus = false
+
+
+## Intervir (ação student_intervene) só repassa ao painel, que só avisa com a
+## ação livre e com _intervene_open(). Log (combat_log), voltar do menu e levar o
+## foco ao menu de ações (Tab ou A, sem nada em foco).
 func _unhandled_input(event: InputEvent) -> void:
-	if _student_panel == null or _reaction_prompt_open() or not event.is_action_pressed("student_intervene"):
+	if _reaction_prompt_open() or _actions == null:
 		return
-	_student_panel.request_intervene()
+	if event.is_action_pressed("student_intervene"):
+		if _student_panel == null:
+			return
+		_student_panel.request_intervene()
+	elif event.is_action_pressed("combat_log"):
+		if _combat_bag_open:
+			return
+		_toggle_log()
+	elif event.is_action_pressed("ui_cancel"):
+		if _log_box.is_open():
+			_toggle_log()
+		elif _menu_back.is_valid() and not _actions.buttons().is_empty():
+			_menu_back.call()
+		elif _hud_has_focus():
+			get_viewport().gui_release_focus()
+		else:
+			return
+	elif (event.is_action_pressed("ui_focus_next") or (event is InputEventJoypadButton and event.is_action_pressed("ui_accept"))) \
+			and not _hud_has_focus() and not _actions.buttons().is_empty():
+		_actions.focus_first()
+	else:
+		return
 	get_viewport().set_input_as_handled()
+
+
+func _hud_has_focus() -> bool:
+	if not is_inside_tree():
+		return false
+	var owner_focus := get_viewport().gui_get_focus_owner()
+	if owner_focus == null or _actions == null:
+		return false
+	for part: Control in [_actions, _initiative_bar, _log_box]:
+		if part.is_ancestor_of(owner_focus):
+			return true
+	return false
+
 
 ## Desloca grid_container dentro de grid_viewport (janela fixa, clip_contents
 ## ligado) pra manter _camera_focus_pos centralizado — a "camera" do
 ## tabuleiro quando ele e' maior que a janela visivel (ate' 20x20, ver
 ## BalanceConfig.arena_max_width/height). Chamada no fim de start_combat(), quando ja'
 ## sabemos onde a unidade do jogador nasceu.
-## Mostra o fim do log: com nomes longos as linhas quebram, e sem pular as mais
-## antigas o bloco cresceria por cima do painel do aluno.
+## Repassa as mensagens ao log; recolhido ele mostra só o fim delas.
 func _show_log_text() -> void:
-	log_label.lines_skipped = 0
-	log_label.text = "\n".join(log_lines)
-	log_label.lines_skipped = maxi(log_label.get_line_count() - LOG_VISIBLE_LINES, 0)
+	if _log_box != null:
+		_log_box.show_messages(log_lines)
 
-## A barra acompanha o menu: mais de uma fileira empurra o fundo, a inspeção e o
-## painel do aluno para cima, para um não cobrir o outro.
-func _fit_action_bar() -> void:
-	var height := maxf(ACTION_BAR_HEIGHT, main_action_menu.size.y + 2.0 * T.SPACE_3)
-	_action_bar_bg.offset_top = -height
-	for node: Control in [inspect_label, _student_panel, _student_menu]:
-		if node != null and is_instance_valid(node):
-			node.offset_bottom = -(height + T.SPACE_2)
-			node.offset_top = node.offset_bottom
 
-func _toggle_log_minimized() -> void:
-	_log_minimized = not _log_minimized
-	log_label.visible = not _log_minimized
-	_update_log_minimize_button()
+## Aberto, o log desce até o painel da minha criatura e cobre a inspeção.
+func _toggle_log() -> void:
+	var open := not _log_box.is_open()
+	if open:
+		var bottom := float(T.SAFE_MARGIN) + (_player_panel.size.y if _player_panel.visible else 0.0)
+		_log_box.open_height = maxf(60.0, get_viewport().get_visible_rect().size.y - bottom - T.SAFE_MARGIN - 36.0)
+	_log_box.set_open(open)
+	inspect_label.visible = not open
+	_show_log_text()
 
-func _update_log_minimize_button() -> void:
-	log_minimize_btn.text = "+" if _log_minimized else "-"
-	log_minimize_btn.tooltip_text = tr("COMBAT.HUD.LOG_SHOW") if _log_minimized else tr("COMBAT.HUD.LOG_HIDE")
+
+## Mira, mouse, iniciativa ou golpe num inimigo: o painel do alto passa a ser o
+## dele e a célula ganha o contorno.
+func _focus_unit(unit: CombatUnit) -> void:
+	if unit == null:
+		return
+	if unit.team != local_side:
+		_enemy_focus = unit
+		_refresh_enemy_panel()
+	_focus_mark.position = _iso_cell_center(unit.grid_pos)
+	_focus_mark.visible = true
+
+
+func _unfocus_unit() -> void:
+	_focus_mark.visible = false
+
+
+func _on_cell_hovered(pos: Vector2i) -> void:
+	var unit := _unit_at(pos)
+	if unit != null and unit.team != local_side:
+		_enemy_focus = unit
+		_refresh_enemy_panel()
+
+
+## [ASSUMPTION da 9.5] Com vários inimigos o painel mostra o que está em foco,
+## senão o da vez, senão o primeiro de pé.
+func _shown_enemy() -> CombatUnit:
+	if _enemy_focus != null and state.units.has(_enemy_focus) and _enemy_focus.team != local_side:
+		return _enemy_focus
+	if current_unit != null and current_unit.team != local_side:
+		return current_unit
+	var fallen: CombatUnit = null
+	for unit in state.units:
+		if unit.team == local_side:
+			continue
+		if unit.is_alive():
+			return unit
+		fallen = unit
+	return fallen
+
+
+func _refresh_enemy_panel() -> void:
+	_enemy_panel.show_unit(_shown_enemy())
+
+
+## Só lê o estado. O cliente não recebe a ordem de iniciativa: mostra quem joga
+## primeiro na frente.
+func _refresh_hud() -> void:
+	if _actions == null:
+		return
+	var order: Array[CombatUnit] = turn_order.duplicate()
+	if order.is_empty():
+		if current_unit != null:
+			order.append(current_unit)
+		for unit in units:
+			if unit != current_unit:
+				order.append(unit)
+	_initiative_bar.show_units(order, current_unit, local_side)
+	_player_panel.show_unit(_hud_tracked_unit)
+	_refresh_enemy_panel()
+
 
 ## Zoom inicial de cada combate: encaixa o tabuleiro inteiro na janela (que
 ## agora e' sempre a tela cheia — ver _build_ui) e aproxima mais um pouco (90%
@@ -1359,11 +1504,26 @@ func _apply_camera_offset() -> void:
 		focus_center = _fight_rect().get_center() * zoom
 	var raw := _viewport_size / 2.0 - focus_center
 	if _fight_fits(zoom):
-		raw += FIGHT_HUD_SHIFT
+		raw += HudLayout.FOCUS_SHIFT
 	_place_board(Vector2(
 		_axis_offset(raw.x, _viewport_size.x, _iso_grid_width * zoom),
 		_axis_offset(raw.y, _viewport_size.y, _iso_grid_height * zoom, CAMERA_SLACK_Y),
 	))
+	_keep_clear_of_hud(_camera_focus_pos)
+
+
+## Se a criatura da célula ficaria embaixo de um painel, traz o tabuleiro para
+## ela cair no miolo livre (mesmo passando da folga da beirada).
+func _keep_clear_of_hud(pos: Vector2i) -> void:
+	if _actions == null or _unit_at(pos) == null:
+		return
+	var zoom: float = grid_container.scale.x
+	var at := grid_viewport.position + grid_container.position + _iso_cell_center(pos) * zoom
+	var body := Rect2(at - Vector2(16, 24) * zoom, Vector2(32, 32) * zoom)
+	for zone in HudLayout.obstacles(_viewport_size, _my_student() != null):
+		if zone.intersects(body):
+			_place_board(_pan_exact + (_viewport_size / 2.0 + HudLayout.FOCUS_SHIFT - at))
+			return
 
 
 ## A câmera só anda em pixel inteiro; a posição exata fica guardada para o
@@ -1406,6 +1566,9 @@ func _process(delta: float) -> void:
 		return
 	## Story 2.5: o direcional escolhe a reação, não move a câmera.
 	if _reaction_prompt_open():
+		return
+	## Story 9.5: com o foco na HUD (menu, iniciativa, log), idem.
+	if _hud_has_focus():
 		return
 	var pan := Vector2.ZERO
 	if Input.is_action_pressed("ui_left"):
@@ -1697,6 +1860,9 @@ func _cell_description(pos: Vector2i) -> String:
 		var lines: Array[String] = []
 		lines.append("%s (%s)" % [occupant.creature.creature_name, _side_name(occupant)])
 		lines.append(tr("COMBAT.CELL.HP").format({"current": occupant.creature.vida.current_value, "max": occupant.creature.vida.max_value}))
+		var effects := CreaturePanel.effect_texts(occupant)
+		if not effects.is_empty():
+			lines.append(", ".join(effects))
 		var height := _get_height(pos)
 		if height > 0:
 			lines.append(tr("COMBAT.CELL.HEIGHT").format({"n": height}))
@@ -1760,6 +1926,8 @@ func _on_turn_ready(unit: CombatUnit, first: bool) -> void:
 		return
 
 	pending_mode = ""
+	_enemy_focus = null
+	_unfocus_unit()
 	## Camera re-centraliza em quem esta comecando o turno agora (protagonista
 	## incluido) — so' nesse momento, nao a cada refresh, pra' nao brigar com
 	## o pan manual do jogador durante o proprio turno dele (ver _process).
@@ -1807,6 +1975,8 @@ func _connect_controller() -> void:
 	_dice_popup = DicePopup.new()
 	get_tree().root.add_child(_dice_popup)
 	events.roll_made.connect(_dice_popup.show_roll)
+	events.roll_made.connect(_on_roll_for_hud)
+	_dice_popup.history_changed.connect(_on_roll_history_changed)
 	tree_exiting.connect(_dice_popup.release)
 	events.state_changed.connect(_refresh_grid_ui)
 	controller.turn_ready.connect(_on_turn_ready)
@@ -1818,6 +1988,18 @@ func _connect_controller() -> void:
 	controller.reaction_window_opened.connect(_on_reaction_window_opened)
 	controller.reaction_window_closed.connect(_on_reaction_window_closed)
 	controller.forced_swap_needed.connect(_on_forced_swap_needed)
+
+## Quem levou o golpe aparece no painel do alto, para a barra ser vista andando.
+func _on_roll_for_hud(roll: Dictionary) -> void:
+	var target := roll.get("target") as CombatUnit
+	if _actions != null and target != null and target.team != local_side:
+		_enemy_focus = target
+
+
+func _on_roll_history_changed() -> void:
+	if _log_box != null:
+		_log_box.show_rolls(_dice_popup.history)
+
 
 ## Pilha de item vazia sai do inventário (o controlador só desconta). No PvP a
 ## bolsa é cópia: nada volta para o save.
@@ -1876,6 +2058,7 @@ func _show_waiting(text: String) -> void:
 	lbl.theme_type_variation = UiTheme.LABEL_HUD_HINT
 	lbl.custom_minimum_size = Vector2(PANEL_WIDTH, 0)
 	action_panel.add_child(lbl)
+	_menu_back = Callable()
 
 
 ## Host: pedido do cliente. Só vale na vez dele e passa pelo MESMO controlador
@@ -2325,8 +2508,10 @@ func _refresh_grid_ui() -> void:
 		## visual — nao esconde nada da logica do jogo.
 		var vision_factor := CombatArena.vision_factor(state, pos, local_side)
 		polygon.color = _shaded(_apply_highlight_tint(overlay, highlight), vision_factor)
+		## Na névoa a silhueta e o anel do time continuam legíveis (Story 9.5):
+		## escurecem menos que o chão. Quem a regra mostra já era mostrado.
 		if vision_factor < 1.0 and marker.visible:
-			marker.color = marker.color.darkened(1.0 - vision_factor)
+			marker.color = marker.color.darkened(minf(1.0 - vision_factor, UNIT_MAX_DARK))
 			## A base escurece só pela metade: no escuro ela ainda muda a silhueta.
 			ally_base.color = ally_base.color.darkened((1.0 - vision_factor) * 0.5)
 		scenery.set_obstacle(pos, terrain_obstacles.get(pos, ""), trees.has(pos) and trees[pos].fallen,
@@ -2339,6 +2524,7 @@ func _refresh_grid_ui() -> void:
 
 	if current_unit != null:
 		turn_label.text = tr("COMBAT.HUD.TURN").format({"name": current_unit.creature.creature_name, "side": _side_name(current_unit)})
+		turn_label.visible = not _reaction_prompt_open()
 		if _is_own(current_unit):
 			_hud_tracked_unit = current_unit
 
@@ -2348,7 +2534,7 @@ func _refresh_grid_ui() -> void:
 		if state.has_student(1 - local_side):
 			var key := "PVP.RIVAL_STUDENT_READY" if state.student_action_ready(1 - local_side) else "PVP.RIVAL_STUDENT_SPENT"
 			_reserve_label.text += "\n" + tr(key).format({"name": state.side_state(1 - local_side).student.student_name})
-	_refresh_hp_bar()
+	_refresh_hud()
 	_refresh_student_panel()
 
 ## Troca o quadrado pelo sprite quando a espécie tem arte (Story 9.2). O
@@ -2374,30 +2560,7 @@ func _refresh_unit_art(marker: Polygon2D, occupant: CombatUnit, vision_factor: f
 		art.scale = Vector2.ONE * (ALPHA_ART_SCALE / ALPHA_MARKER_SCALE)
 	## Os desenhos olham para a direita; o outro time olha para a esquerda.
 	art.show_art(texture, ArtLibrary.row_for_sex(occupant.creature.sex), occupant.team != local_side,
-			marker.color, clampf(vision_factor, 0.0, 1.0))
-
-
-## Barra de vida (com numero exato ao lado — a barra sozinha so' daria a
-## fracao) de _hud_tracked_unit, logo abaixo do turno. So' fica escondida se
-## nenhuma unidade nossa teve turno ainda (nunca deveria acontecer depois do
-## primeiro _refresh_grid_ui, mas e' defensivo pro instante entre
-## start_combat() e o primeiro turno).
-func _refresh_hp_bar() -> void:
-	if hp_bar == null:
-		return
-	if _hud_tracked_unit == null:
-		hp_bar.visible = false
-		hp_bar_label.visible = false
-		return
-	var vida := _hud_tracked_unit.creature.vida
-	hp_bar.visible = true
-	hp_bar_label.visible = true
-	hp_bar.max_value = maxi(vida.max_value, 1)
-	hp_bar.value = vida.current_value
-	## Abaixo de 25% a barra muda de cor (o número ao lado diz o mesmo sem a cor).
-	hp_bar.theme_type_variation = UiTheme.BAR_HEALTH_LOW if vida.current_value * 4 < vida.max_value else UiTheme.BAR_HEALTH
-	hp_bar_label.text = tr("COMBAT.HUD.HP").format({"name": _hud_tracked_unit.creature.creature_name,
-		"current": vida.current_value, "max": vida.max_value})
+			marker.color, clampf(vision_factor, 1.0 - UNIT_MAX_DARK, 1.0))
 
 
 ## "Jogador", "Aliado" ou "Inimigo", como a HUD e a inspeção chamam o lado da unidade.
@@ -2407,7 +2570,7 @@ func _side_name(unit: CombatUnit) -> String:
 	return tr("COMBAT.HUD.SIDE_PLAYER") if unit.team == local_side else tr("COMBAT.HUD.SIDE_ENEMY")
 
 
-## Painel do topo-esquerda, logo abaixo de turn_label: agora so' mostra
+## Acima do menu principal: agora so' mostra
 ## "Desfazer Movimentacao" (e so' quando ha' algo pra desfazer). Mover virou
 ## clicar-e-arrastar a propria unidade na grade (ver _on_cell_raw_input/
 ## _start_press) — sem botao dedicado. "Passar Turno" foi removido; Defesa
@@ -2434,8 +2597,10 @@ func _show_main_action_menu() -> void:
 		return
 	for child in main_action_menu.get_children():
 		child.queue_free()
+	_menu_back = Callable()
 	if current_unit == null or not _is_own(current_unit) or _awaiting_forced_swap:
 		return
+	main_action_menu.columns = 2
 
 	var attack_btn := Button.new()
 	attack_btn.text = tr("COMBAT.HUD.ATTACK")
@@ -2458,6 +2623,21 @@ func _show_main_action_menu() -> void:
 	flee_btn.text = tr("COMBAT.HUD.FLEE")
 	flee_btn.pressed.connect(_request.bind(&"flee", {}))
 	main_action_menu.add_child(flee_btn)
+	if bag_btn.disabled and state.items_allowed:
+		bag_btn.tooltip_text = tr("COMBAT.HUD.REASON_NO_BONUS")
+	_finish_menu(Callable())
+
+
+## Liga o anel do foco, guarda o "voltar" e, no teclado/controle, foca o
+## primeiro botão.
+func _finish_menu(back: Callable) -> void:
+	_menu_back = back
+	_actions.link()
+	if not _wants_focus or _combat_bag_open or _reaction_prompt_open() or not is_inside_tree():
+		return
+	if _student_menu != null and _student_menu.is_open():
+		return
+	_actions.focus_first()
 
 ## Submenu do botao "Ataque": Basico, Tecnica (AttackData.AttackKind.TECNICA),
 ## Magica (AttackKind.MAGIA) e a Habilidade Especial, se a criatura tiver uma.
@@ -2468,6 +2648,7 @@ func _show_attack_type_menu() -> void:
 	## Mudez/Inutilizacao: silenciado nao consegue usar tecnicas/magias com
 	## custo nem a habilidade especial — so ataque basico, defender e fugir.
 	var silenced := CombatController.is_silenced(current_unit)
+	main_action_menu.columns = 2
 
 	var basic_btn := Button.new()
 	basic_btn.text = tr("COMBAT.HUD.BASIC_ATTACK")
@@ -2498,6 +2679,10 @@ func _show_attack_type_menu() -> void:
 	back_btn.text = tr("COMMON.BACK")
 	back_btn.pressed.connect(_show_main_action_menu)
 	main_action_menu.add_child(back_btn)
+	if silenced:
+		for button: Button in [tech_btn, magic_btn]:
+			button.text = tr("COMBAT.HUD.SLOT_REASON").format({"slot": button.text, "reason": tr("COMBAT.HUD.REASON_SILENCED")})
+	_finish_menu(_show_main_action_menu)
 
 ## 4 slots fixos (ver ATTACK_SLOT_COUNT) com os ataques de creature.attacks
 ## que casam com "kind" — slots sem ataque correspondente ficam vazios/
@@ -2514,6 +2699,7 @@ func _show_attack_slot_menu(kind: AttackData.AttackKind) -> void:
 		if attack.kind == kind:
 			matching.append(attack)
 
+	main_action_menu.columns = 1
 	## Com Pergaminho (Story 7.4) um tipo pode passar dos 4 slots: nenhum ataque
 	## fica de fora.
 	for i in maxi(ATTACK_SLOT_COUNT, matching.size()):
@@ -2523,7 +2709,15 @@ func _show_attack_slot_menu(kind: AttackData.AttackKind) -> void:
 			slot_btn.text = tr("COMBAT.HUD.SLOT").format({"name": attack.attack_name,
 				"cost": CreatureSheet.cost_name(attack.cost_type), "amount": attack.cost_amount})
 			slot_btn.tooltip_text = _attack_tooltip(attack)
-			slot_btn.disabled = silenced or not CombatController.has_enough_resource(current_unit, attack.cost_type, attack.cost_amount)
+			var poor := not CombatController.has_enough_resource(current_unit, attack.cost_type, attack.cost_amount)
+			slot_btn.disabled = silenced or poor
+			slot_btn.text = tr("COMBAT.HUD.SLOT_AREA" if attack.is_area_effect else "COMBAT.HUD.SLOT_RANGE").format(
+					{"slot": slot_btn.text, "n": attack.range_squares})
+			## O motivo vai escrito no botão: sem depender de passar o mouse.
+			if slot_btn.disabled:
+				var reason := tr("COMBAT.HUD.REASON_SILENCED") if silenced else \
+						tr("COMBAT.HUD.REASON_NO_RESOURCE").format({"resource": CreatureSheet.cost_name(attack.cost_type)})
+				slot_btn.text = tr("COMBAT.HUD.SLOT_REASON").format({"slot": slot_btn.text, "reason": reason})
 			if attack.is_area_effect:
 				## Ataque de area nao precisa de celula-alvo, mas ainda pede
 				## confirmacao — ver _enter_area_preview.
@@ -2539,6 +2733,7 @@ func _show_attack_slot_menu(kind: AttackData.AttackKind) -> void:
 	back_btn.text = tr("COMMON.BACK")
 	back_btn.pressed.connect(_show_attack_type_menu)
 	main_action_menu.add_child(back_btn)
+	_finish_menu(_show_attack_type_menu)
 
 ## Tooltip (hover) de um slot de Tecnica/Magica: gasto, dano base +
 ## modificador = total (media, ja' que o dado e' aleatorio na hora de usar),
@@ -2694,12 +2889,67 @@ func _enter_target_mode(attack: AttackData) -> void:
 	pending_attack = attack
 	_hint("Selecione um alvo.")
 	_refresh_grid_ui()
+	_show_target_menu(attack.range_squares if attack != null else 1)
 
 func _enter_ability_target_mode() -> void:
 	pending_mode = "target_ability"
 	pending_ability = current_unit.creature.special_ability
 	_hint("Selecione um alvo para %s." % pending_ability.ability_name)
 	_refresh_grid_ui()
+	_show_target_menu(pending_ability.range_squares)
+
+
+## Os alvos em lista, ao lado do clique na grade: é como se mira pelo teclado e
+## pelo controle. Escolher aqui é o mesmo que clicar na célula.
+func _show_target_menu(reach: int) -> void:
+	for child in main_action_menu.get_children():
+		child.queue_free()
+	main_action_menu.columns = 1
+	var found: Array[CombatUnit] = []
+	for unit in units:
+		if not unit.is_alive() or (unit == current_unit and pending_mode != "target_ability"):
+			continue
+		if pending_mode == "target_attack" and CombatController.is_helper_friendly_fire(current_unit, unit):
+			continue
+		found.append(unit)
+	## Os adversários primeiro, do mais perto ao mais longe.
+	var order := func(unit: CombatUnit) -> int:
+		return (0 if unit.team != current_unit.team else 1000) + _grid_distance(current_unit.grid_pos, unit.grid_pos)
+	found.sort_custom(func(a: CombatUnit, b: CombatUnit) -> bool: return order.call(a) < order.call(b))
+	for unit in found:
+		var distance := _grid_distance(current_unit.grid_pos, unit.grid_pos)
+		var button := _target_button(tr("COMBAT.HUD.TARGET").format({"name": unit.creature.creature_name, "n": distance}),
+				distance <= reach, unit.grid_pos)
+		button.focus_entered.connect(_focus_unit.bind(unit))
+		button.focus_exited.connect(_unfocus_unit)
+	## Só o ataque básico derruba árvore, e de perto.
+	if pending_mode == "target_attack" and pending_attack == null:
+		for pos: Vector2i in trees:
+			if _is_standing_tree(pos) and _grid_distance(current_unit.grid_pos, pos) <= 1:
+				_target_button(tr("COMBAT.HUD.TARGET_TREE").format({"n": 1}), true, pos)
+	var back_btn := Button.new()
+	back_btn.text = tr("COMMON.BACK")
+	back_btn.pressed.connect(_cancel_targeting)
+	main_action_menu.add_child(back_btn)
+	_finish_menu(_cancel_targeting)
+
+
+func _target_button(text: String, in_reach: bool, pos: Vector2i) -> Button:
+	var button := Button.new()
+	button.text = text if in_reach else tr("COMBAT.HUD.SLOT_REASON").format({"slot": text, "reason": tr("COMBAT.HUD.REASON_FAR")})
+	button.disabled = not in_reach
+	button.pressed.connect(_on_cell_pressed.bind(pos))
+	main_action_menu.add_child(button)
+	return button
+
+
+func _cancel_targeting() -> void:
+	pending_mode = ""
+	pending_attack = null
+	pending_ability = null
+	_unfocus_unit()
+	_refresh_grid_ui()
+	_show_action_menu()
 
 ## Fora de uma acao pendente (mover/atacar/habilidade), clicar numa celula
 ## so' inspeciona — nao depende de turno/dono, ja' que e' so' leitura (o
@@ -2825,6 +3075,7 @@ func _show_area_attack_confirmation(attack: AttackData) -> void:
 	cancel_btn.text = tr("COMMON.CANCEL")
 	cancel_btn.pressed.connect(_cancel_area_attack)
 	action_panel.add_child(cancel_btn)
+	_finish_menu(_cancel_area_attack)
 
 func _confirm_area_attack(attack: AttackData) -> void:
 	pending_mode = ""

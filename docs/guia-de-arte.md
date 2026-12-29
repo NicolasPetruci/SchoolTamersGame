@@ -14,6 +14,7 @@ em código: o jogo procura os arquivos pelo **nome**.
 | NPCs e moradores | `assets/art/npcs/` | `<id>_idle.png` e, se andar, `<id>_walk.png` |
 | Chão | `assets/art/tiles/` | `<lugar>_<nome>.png` (exemplo: `litoral_areia.png`) |
 | Objetos do cenário | `assets/art/props/` | `<lugar>_<nome>.png` (exemplo: `vila_casa_1.png`) |
+| Interface | `assets/art/ui/` | `dado_d20.png`: o d20 do combate, quadros de 32 x 32 lado a lado (o primeiro é o dado parado) |
 
 `idle` é parado; `walk` é andando. Sem o `walk`, o jogo usa o `idle` também para
 andar. Quem não tem arquivo continua com o desenho simples de antes.
@@ -168,6 +169,7 @@ Os desenhos de hoje são provisórios e saem de scripts em `tools/art/`:
 | `build_students.gd` | camadas do aluno | `student_races.gd`, `student_gear.gd` |
 | `build_npcs.gd` | NPCs e moradores | `npc_drawings.gd` |
 | `build_art.gd` | areia | o próprio |
+| `build_ui_art.gd` | o d20 da HUD | o próprio |
 
 **Se você editar um PNG à mão, não rode o script dele de novo:** ele grava por
 cima. Para uma criatura nova, faça cada espécie com uma forma própria: pintada
