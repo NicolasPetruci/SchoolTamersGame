@@ -2,10 +2,12 @@ extends "res://scenes/school/school_place.gd"
 ## Morador, barraca ou ponte da vila (Story 5.1): parado, com o nome na placa.
 ## Abre como os lugares da escola (clique de perto ou `interact`, respeitando o
 ## `can_open`); quem decide o que falar é a região. A barraca e a ponte são
-## objetos em pixel art; as pessoas ganham sprite na 9.4.
+## objetos em pixel art; as pessoas têm sprite (Story 9.4) e o boneco por código
+## só sem o PNG.
 
 const NpcFigure := preload("res://scenes/common/npc_figure.gd")
 const QuestMark := preload("res://scenes/common/quest_mark.gd")
+const PersonSprite := preload("res://scenes/common/person_sprite.gd")
 
 ## Chave do nome de cada um.
 const NAME_KEYS := {
@@ -32,6 +34,9 @@ const OBJECT_ART := {&"stall": &"vila_barraca", &"bridge": &"vila_barreira"}
 
 ## Marca de missão (Story 6.4): Quests.Interaction, atualizada pelos sinais.
 var _mark := 0
+## Quadro da respiração mostrado agora.
+var _frame := 0
+var _time := 0.0
 
 
 func _ready() -> void:
@@ -82,12 +87,27 @@ func art_name() -> StringName:
 	return OBJECT_ART.get(place_id, &"")
 
 
+## Só redesenha quando o quadro muda.
+func _process(delta: float) -> void:
+	_time += delta
+	var texture := null if OBJECT_ART.has(place_id) else ArtLibrary.npc(place_id)
+	if texture == null:
+		return
+	var frame := ArtLibrary.frame_at(texture, _time, ArtLibrary.IDLE)
+	if frame != _frame:
+		_frame = frame
+		queue_redraw()
+
+
 func _draw() -> void:
 	var top := -58.0 if place_id != &"boy" else -50.0
 	if OBJECT_ART.has(place_id):
 		var texture := ArtLibrary.prop(art_name())
 		ArtLibrary.draw_prop(self, texture, FOOT)
 		top = -86.0 if place_id == &"stall" else -52.0
+	elif ArtLibrary.npc(place_id) != null:
+		PersonSprite.draw(self, ArtLibrary.npc(place_id), _frame)
+		top = PersonSprite.PLAQUE_TOP
 	else:
 		_draw_person()
 	_draw_plaque(top)

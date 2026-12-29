@@ -1,0 +1,301 @@
+extends RefCounted
+## As 16 espécies provisórias do litoral (Story 9.4): cada uma segue o nome
+## (slime, fera ou lobo), o tipo e o período dos dados, com forma própria.
+## Manhã clara, tarde alaranjada, noite azulada.
+
+const ART := {
+	## --- Manhã ---
+	## Broto: gota baixa com duas folhas.
+	"litoral_manha_1": {"glow": ["Y", "h"], "cut": 12, "m": [
+		"...LL.....LL....",
+		"....LLl..lLL....",
+		"......ll.l......",
+		".......l........",
+		"....GllllllG....",
+		"...GlYlllollG...",
+		"..GllllllllllG..",
+		"..GGllllllllGG..",
+		"...gGGGGGGGGg...",
+	], "f": {
+		4: "....II..........", 5: "...IYYI.........", 6: "....IIl..lLL....",
+		7: "......ll.l......",
+	}},
+	## Fera-lebre: em pé nas patas de trás, orelhas compridas.
+	"litoral_manha_2": {"glow": ["y", "Y"], "cut": 12, "m": [
+		"......rR...rR...",
+		"......rR...rR...",
+		"......rRR..rR...",
+		".......rR.rR....",
+		".......RRRRR....",
+		"......RRRRyoR...",
+		"......RRRRRRRr..",
+		".......RROOR....",
+		"..OO..RROOORRr..",
+		".OOOORRROOOR....",
+		"..OO.RRRRRRR....",
+		"......RRRRR.....",
+		"......rR.rR.....",
+		"......rrr.rrr...",
+	], "f": {
+		1: "................", 2: "................", 3: ".....rR.....Rr..",
+		4: "......rRR..RRr..", 5: ".......rRRRRr...",
+	}},
+	## Orvalho: gota alta e fina.
+	"litoral_manha_3": {"glow": ["C", "h"], "cut": 12, "m": [
+		"........X.......",
+		"........X.......",
+		".......XX.......",
+		".......XXX......",
+		"......XChXX.....",
+		"......XCXXX.....",
+		".....XXCXXXX....",
+		".....XCXXoXoX...",
+		"....XXXXXXXXX...",
+		"....XXXXXXXXX...",
+		"....XXXXXXXXX...",
+		".....xXXXXXx....",
+		"......xxxxx.....",
+	], "f": {
+		2: ".......XX.XX....", 3: "........XXX.....", 4: "........XX......",
+		13: "...X.XXXXXXX.X..", 14: "..XX..xxxxx..XX.",
+	}},
+	## Raposa sombria da manhã: cauda enorme em pé.
+	"litoral_manha_4": {"glow": ["y", "Y"], "cut": 11, "m": [
+		"..PP............",
+		".PyyP...........",
+		".PPPPP..........",
+		".PPPPP....N...N.",
+		"..PPPP....NN.NN.",
+		"..NNNN....NNNNN.",
+		"...NNN....NNyoNN",
+		"...NNN....NNNNNN",
+		"....NNNNNNNNhh..",
+		".....NNNNNNNh...",
+		".....NNNNNNN....",
+		".....N.N..N.N...",
+		".....N.N..N.N...",
+	], "f": {
+		2: "................", 3: "................", 4: ".PP.......N...N.",
+		5: "PyyP......NN.NN.", 6: "PPPPP.....NNNNN.", 7: ".PPPPP....NNyoNN",
+		8: "..PPPPP...NNNNNN",
+	}},
+	## --- Noite ---
+	## Lobo sentado, uivando para cima.
+	"litoral_noite_1": {"glow": ["c", "C"], "cut": 9, "m": [
+		"...........nn...",
+		"..........nnN...",
+		"........n.nNN...",
+		"........nnNNN...",
+		".........NNNcN..",
+		"........NNNNNN..",
+		".......NNNNhh...",
+		"......NNNNNhh...",
+		".....NNNNNNh....",
+		"....NNNNNNNN....",
+		"....NNNNN.NN....",
+		"..N.NNNNN.NN....",
+		"..NNNNNNN.NN....",
+		"...NNNNNncnnc...",
+	], "f": {
+		2: "................", 3: ".............n..", 4: "...........nnNn.",
+		5: "........n.nNNN..", 6: "........nnNNcN..", 7: ".........NNNN...",
+		13: ".NN.NNNNN.NN....", 14: "NNNNNNNNncnnc...",
+	}},
+	## Slime lunar: poça larga e baixa com um quarto crescente.
+	"litoral_noite_2": {"glow": ["Y", "y"], "cut": 13, "m": [
+		".....YY.........",
+		"....YY..........",
+		"....YY..........",
+		"....YYY.........",
+		".....YYYY.......",
+		"................",
+		"....xxxxxxxx....",
+		"..xxXXXXXXXXxx..",
+		".xXXCXXXXXoXoXx.",
+		"xXXXXXXXXXXXXXXx",
+		"xxxxxxxxxxxxxxxx",
+	], "f": {
+		4: ".....YYY........", 5: "....Y...Y.......", 6: "....Y...Y.......",
+		7: "....Y...Y.......", 8: ".....YYY........",
+	}},
+	## Lobo fantasma: flutua, o corpo vira um rastro.
+	"litoral_noite_3": {"glow": ["C", "h"], "cut": 13, "m": [
+		".........k...k..",
+		"........kKk.kKk.",
+		"........KKKKKKK.",
+		"........KKKKCoKK",
+		"........KKKKKKKK",
+		".......KKKKhh...",
+		"......KKKKKK....",
+		".....KKKKKKKk...",
+		"...kKKKKKK.KK...",
+		"..kKKKK.........",
+		".kKKk...........",
+		"kk..............",
+		"k...............",
+		"................",
+	], "f": {
+		7: "..k....KKKKhh...", 8: ".kk...KKKKKK....", 9: "kK...KKKKKKKk...",
+		10: "kKkkKKKKKK.KK...", 11: ".kKKKKK.........", 12: "..kKKk..........",
+		13: "................",
+	}},
+	## Fera morcego: asas abertas, fora do chão.
+	"litoral_noite_4": {"glow": ["y", "Y"], "cut": 13, "m": [
+		"r..............r",
+		"rr....r..r....rr",
+		"rrr...rrrr...rrr",
+		"rRRr.rRRRRr.rRRr",
+		"rRRRrRyoRyoRRRRr",
+		"rRRRRRRRRRRRRRRr",
+		"r.RrRRRhRhRRrR.r",
+		"...r.RRRRRR.r...",
+		"......RRRR......",
+		"......r..r......",
+		"................",
+		"................",
+	], "f": {
+		3: "......r..r......", 4: "......rrrr......", 5: "rr...rRRRRr...rr",
+		6: "rRRrrRyoRyorrRRr", 7: "rRRRRRRRRRRRRRRr", 8: "rRRRRRRhRhRRRRRr",
+		9: "r.r.rRRRRRRr.r.r",
+	}},
+	## --- Qualquer hora ---
+	## Slime ermitão: concha em espiral nas costas.
+	"litoral_qualquer_1": {"glow": ["Y", "h"], "cut": 12, "m": [
+		"....tttt........",
+		"..ttTTTTt.......",
+		".tTTttttTt......",
+		".tTtTTTtTt......",
+		"tTTtTttTTtllG...",
+		"tTTtTTTTTtlllG..",
+		"tTTTttttTTllolG.",
+		".tTTTTTTTtlllllG",
+		"GGtttttttGGllllG",
+		".gGGGGGGGGGGGGg.",
+	], "f": {
+		3: "....t...........", 4: "....tt..........", 5: "...tTTt.........",
+		6: "..tTTTTt........", 7: ".tTtttTTt..G.G..",
+		8: "tTTtTtTTTtllG...",
+	}},
+	## Lobo de chifres enrolados.
+	"litoral_qualquer_2": {"glow": ["y", "Y"], "cut": 11, "m": [
+		".........TTTT...",
+		"........TT..TT..",
+		"........T.TT.T..",
+		"........TT..NNN.",
+		".........TTNNyoN",
+		"..N......NNNNNNN",
+		"..NN....NNNNhh..",
+		"...NNNNNNNNN....",
+		"...NNNNNNNNN....",
+		"...NNNNNNNN.....",
+		"...NN..N..NN....",
+		"...N...N...N....",
+		"...T...T...T....",
+	], "f": {
+		2: "................", 3: "................", 4: ".........TTT....",
+		5: "........TT..NNN.", 6: "........T..NNyoN", 7: "NN......TTNNNNNN",
+		8: ".NN.....NNNNhh..",
+	}},
+	## Fera lagarto: rasteira, crista e rabo comprido.
+	"litoral_qualquer_3": {"glow": ["y", "Y"], "cut": 13, "m": [
+		".....O.O.O......",
+		"....OOOOOOO.RRR.",
+		"...RRRRRRRRRRyoR",
+		"..RRRRRRRRRRRRRR",
+		".RRTTTTTTTRRRhh.",
+		"RR.RR....RR.....",
+		"R..r......r.....",
+		"r..rr.....rr....",
+	], "f": {
+		5: "rr..............", 6: "R.r.............", 7: "R..r.......RRR..",
+		8: "R...........RyoR", 9: ".R.RRRRRRRRRRRRR",
+	}},
+	## Slime em dois andares.
+	"litoral_qualquer_4": {"glow": ["L", "h"], "cut": 12, "m": [
+		"......GGGG......",
+		".....GLlllG.....",
+		"....GlLlollG....",
+		"....GllllllG....",
+		".....GllllG.....",
+		"......gggg......",
+		"....GGllllGG....",
+		"...GlLllllllG...",
+		"..GlLllllllllG..",
+		"..GllllllllllG..",
+		"..GGllllllllGG..",
+		"...gGGGGGGGGg...",
+	], "f": {
+		1: ".....II..II.....", 2: ".....IIIIII.....", 3: "......GIIG......",
+		4: ".....GLlllG.....", 5: "....GlLlollG....", 6: "....GllllllG....",
+		7: ".....GllllG.....",
+	}},
+	## --- Tarde ---
+	## Javali: baixo e maciço, presas e cerdas.
+	"litoral_tarde_1": {"glow": ["y", "Y"], "cut": 12, "m": [
+		"....e.e.e.......",
+		"...eeeeeee..r...",
+		"..RRRRRRRRRrRr..",
+		".RRRRRRRRRRRRR..",
+		"rRRRRRRRRRRyoRR.",
+		".RRRRRRRRRRRRRII",
+		".RRRRRRRRRhRRhII",
+		".RRRRRRRRRhhhh..",
+		"..RRRRRRRR......",
+		"..ee....ee......",
+		"..ee....ee......",
+	], "f": {
+		4: "................", 5: "...........r.r..", 6: "....ee.....rRr..",
+		10: ".RRRRRRRRRRRRRI.", 11: ".RRRRRRRRRRR....",
+	}},
+	## Lobo corredor: esticado, rente ao chão.
+	"litoral_tarde_2": {"glow": ["y", "Y"], "cut": 12, "m": [
+		"............N.N.",
+		"...........NNNN.",
+		"OO........NNNyoN",
+		".OONNNNNNNNNNNNN",
+		"..OONNNNNNNNNhh.",
+		"....NNOOONNNN...",
+		"...NN.....NNN...",
+		"..NN........NN..",
+		".NN..........NN.",
+	], "f": {
+		6: ".............N..", 7: "O..........NNNN.", 8: "OO........NNNyoN",
+		9: "OOONNNNNNNNNNNNN", 10: "OOOONNNNNNNNNhh.",
+	}},
+	## Fera caranguejo: duas garras levantadas.
+	"litoral_tarde_3": {"glow": ["y", "Y"], "cut": 12, "m": [
+		".RR..........RR.",
+		"RR.R........R.RR",
+		"RRRR........RRRR",
+		".RR...o..o...RR.",
+		"..r...r..r...r..",
+		"..rr.OOOOOO.rr..",
+		"...rRRRRRRRRr...",
+		"..RRRRRRRRRRRR..",
+		"..RRhRhRhRhRRR..",
+		"...rRRRRRRRRr...",
+		"..r.r......r.r..",
+		".r..r......r..r.",
+	], "f": {
+		3: "................", 4: "................", 5: "RR.R........R.RR",
+		6: ".RR...o..o...RR.", 7: "..r...r..r...r..",
+		8: "..rr.yOyyOy.rr..",
+	}},
+	## Slime de coral: galhos no alto.
+	"litoral_tarde_4": {"glow": ["O", "y"], "cut": 12, "m": [
+		"...R........R...",
+		"...R.R....R.R...",
+		"...RRR..R.RRR...",
+		".....R..R.R.....",
+		".....RR.RRR.....",
+		"....GGRRRRGG....",
+		"...GlLllllllG...",
+		"..GllllllolloG..",
+		".GllllllllllllG.",
+		".GGllllllllllGG.",
+		"..gGGGGGGGGGGg..",
+	], "f": {
+		4: "................", 5: "..OOO......OOO..", 6: "..OYO......OYO..",
+		7: "..OOO..OO..OOO..", 8: "....OOOOOOOO....",
+	}},
+}

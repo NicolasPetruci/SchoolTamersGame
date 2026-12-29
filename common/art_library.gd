@@ -7,15 +7,23 @@ extends RefCounted
 ##
 ## Convenção (a mesma do docs/guia-de-arte.md):
 ##   res://assets/art/creatures/<especie>_<idle|walk>.png   linha 0 macho (e sem
-##     sexo), linha 1 fêmea
-##   res://assets/art/students/<raca>_<classe>_<idle|walk>.png   linha 0 de
-##     frente, linha 1 de costas; o outro lado sai espelhado
+##     sexo), linha 1 fêmea; `<especie>_<estagio>_<idle|walk>.png` para os
+##     estágios de evolução (1 em diante; o 0 não leva número)
+##   res://assets/art/student_layers/   o aluno em camadas (student_art.gd);
+##     res://assets/art/students/<raca>_<classe>_<idle|walk>.png, se existir,
+##     vence as camadas. Linha 0 de frente, linha 1 de costas
+##   res://assets/art/npcs/<id>_<idle|walk>.png   NPCs e moradores: linha 0 de
+##     frente e, se houver, linha 1 de costas
 ## Colunas são quadros de 16x16; a quantidade sai da largura. Os desenhos olham
 ## para a direita.
+
+const StudentArt := preload("res://common/student_art.gd")
 
 const ROOT := "res://assets/art/"
 const CREATURES_DIR := ROOT + "creatures/"
 const STUDENTS_DIR := ROOT + "students/"
+const LAYERS_DIR := StudentArt.DIR
+const NPCS_DIR := ROOT + "npcs/"
 const TILES_DIR := ROOT + "tiles/"
 ## Objetos do cenário (Story 9.3): `<lugar>_<nome>.png`, um desenho só.
 const PROPS_DIR := ROOT + "props/"
@@ -76,15 +84,33 @@ static func creature(species_id: StringName, state: StringName = IDLE) -> Textur
 	return _load_state(CREATURES_DIR + String(species_id), state)
 
 
+## O desenho do estágio em que a criatura está; estágio sem arte própria (ou
+## desconhecido, vindo da rede) usa o do anterior até chegar na espécie.
 static func of_creature(data: CreatureData, state: StringName = IDLE) -> Texture2D:
-	return null if data == null else creature(data.species_id, state)
+	if data == null or data.species_id == &"":
+		return null
+	var stages := 0 if data.evolution_line == null else data.evolution_line.stages.size()
+	for stage in range(mini(data.evolution_stage_index, stages - 1), 0, -1):
+		var texture := _load_state("%s%s_%d" % [CREATURES_DIR, data.species_id, stage], state)
+		if texture != null:
+			return texture
+	return creature(data.species_id, state)
 
 
-## Folha do aluno pela raça e classe; null se falta a arte (ou o aluno).
+## Folha do aluno: o PNG inteiro de raça e classe, se houver, ou a montagem em
+## camadas com o equipamento e a cor de aparência; null se falta a arte.
 static func student(data: StudentData, state: StringName = IDLE) -> Texture2D:
 	if data == null or data.race_id == &"" or data.student_class_id == &"":
 		return null
-	return _load_state("%s%s_%s" % [STUDENTS_DIR, data.race_id, data.student_class_id], state)
+	var whole := _load_state("%s%s_%s" % [STUDENTS_DIR, data.race_id, data.student_class_id], state)
+	return whole if whole != null else StudentArt.compose(data, state)
+
+
+## Folha de um NPC ou morador; null sem arte.
+static func npc(id: StringName, state: StringName = IDLE) -> Texture2D:
+	if id == &"":
+		return null
+	return _load_state(NPCS_DIR + String(id), state)
 
 
 static func _load_state(base: String, state: StringName) -> Texture2D:

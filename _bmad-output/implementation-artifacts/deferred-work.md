@@ -361,3 +361,9 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 - De manhã, à tarde e à noite o mapa tem a mesma luz escura; só o ícone do período muda. Sugerir a Nicolas uma luz por período.
 - Unidades longe continuam escuras no combate, pela névoa de visão: rever a leitura na 9.5.
 - Arenas grandes abrem em 0,5×, com sprites pequenos.
+
+## Deferred from: Story 9.4 (2026-12-28)
+
+- As 16 espécies do litoral são provisórias nos dados e na arte: o bestiário é decisão de Nicolas.
+- Pouco contraste entre a roupa do aluno e o fundo do retrato no painel do combate: resolver na 9.5.
+- Criaturas não têm folha de andar própria.

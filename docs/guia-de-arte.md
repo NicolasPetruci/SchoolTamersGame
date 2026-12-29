@@ -8,7 +8,10 @@ em código: o jogo procura os arquivos pelo **nome**.
 | O quê | Pasta | Nome do arquivo |
 |---|---|---|
 | Criaturas | `assets/art/creatures/` | `<especie>_idle.png` e, se quiser, `<especie>_walk.png` |
-| Alunos | `assets/art/students/` | `<raca>_<classe>_idle.png` e `<raca>_<classe>_walk.png` |
+| Criaturas evoluídas | `assets/art/creatures/` | `<especie>_1_idle.png`, `<especie>_2_idle.png` |
+| Alunos (peças) | `assets/art/student_layers/` | veja "O aluno em camadas" |
+| Aluno inteiro (opcional) | `assets/art/students/` | `<raca>_<classe>_idle.png` e `<raca>_<classe>_walk.png` |
+| NPCs e moradores | `assets/art/npcs/` | `<id>_idle.png` e, se andar, `<id>_walk.png` |
 | Chão | `assets/art/tiles/` | `<lugar>_<nome>.png` (exemplo: `litoral_areia.png`) |
 | Objetos do cenário | `assets/art/props/` | `<lugar>_<nome>.png` (exemplo: `vila_casa_1.png`) |
 
@@ -25,19 +28,54 @@ Os nomes são sempre minúsculos, sem acento e sem espaço. Use exatamente estes
   `amaldicoado`, `semi_criatura`.
 - **Classes:** `espadachim`, `mago`, `curandeiro`, `defensor`.
 
-Exemplo de aluno: `elfo_mago_walk.png`.
+- **Evolução:** o número é o estágio. `lobo_negro_do_mar` é o filhote,
+  `lobo_negro_do_mar_1` o desenvolvido e `lobo_negro_do_mar_2` o alfa. O jogo
+  troca o desenho sozinho quando a criatura evolui.
+- **NPCs:** o nome do arquivo em `data/npcs/` (exemplo: `teo_malaquias`). Os
+  moradores sem ficha são `fisher`, `resident` e `boy`. Quem é acompanhado numa
+  escolta usa o id da missão (`moradora_passeio`, a Vó Nina). A barraca é um
+  objeto (`vila_barraca`, em `props/`).
+
+## O aluno em camadas
+
+São 8 raças e 4 classes, com equipamento. Em vez de desenhar cada combinação, o
+jogo empilha peças, nesta ordem:
+
+| Arquivo | O que é |
+|---|---|
+| `corpo_<raca>` | o corpo, com a altura da raça e o que fica atrás (asas, rabo) |
+| `roupa_<classe>` | a roupa |
+| `equip_<id do item>` | armadura e acessório vestidos |
+| `tracos_<raca>` | o que passa por cima da roupa: orelhas, chifres, barba, presas |
+| `arma_<classe>` ou `equip_<arma>` | a arma; a arma equipada troca a da classe |
+| `mao2_<classe>` ou `equip_<escudo>` | a outra mão (só o defensor tem de fábrica) |
+
+Todos com `_idle` (2 quadros) e `_walk` (4 quadros), em 2 linhas (frente,
+costas). Regras das camadas:
+
+- **Sem contorno.** O jogo põe o contorno escuro em volta do conjunto.
+- **Cor de aparência:** pinte de magenta `#ff00ff` (e a sombra de `#aa00aa`) o
+  que deve ficar na cor escolhida na criação do aluno.
+- **Raça baixa ou alta:** desenhe a roupa e o equipamento no corpo do humano. O
+  jogo encurta (anão, goblinoide, fada) ou estica (orc) na hora. O corpo e os
+  traços dessas raças já são gravados cortados.
+- **Item novo para o aluno:** crie `equip_<id>_idle.png` e `equip_<id>_walk.png`.
+- **Desenho inteiro:** se existir `students/<raca>_<classe>_idle.png`, ele vence
+  as camadas (mas não mostra equipamento nem cor de aparência).
 
 ## Tamanhos e quadros
 
-Cada desenho da animação (quadro) das criaturas e alunos tem **16 x 16** pixels.
+Cada desenho da animação (quadro) das criaturas, alunos e NPCs tem **16 x 16**
+pixels.
 Um arquivo é uma **folha** com os quadros lado a lado, em **2 linhas**:
 
 | | Linha de cima | Linha de baixo |
 |---|---|---|
 | Criatura | macho (e a domada, sem sexo) | fêmea |
 | Aluno | de frente | de costas |
+| NPC | de frente | de costas (só quem anda) |
 
-- A altura é sempre **32**.
+- A altura é **32**. NPC parado pode ter só a linha de cima (altura **16**).
 - A largura é `16 x número de quadros`: 2 quadros = 32, 4 quadros = 64. O jogo
   conta os quadros pela largura.
 - Desenhe tudo **olhando para a direita**. O jogo espelha para a esquerda.
@@ -122,16 +160,26 @@ que o jogo espera, e o filtro "nearest" (pixel sem borrão) já é do projeto.
 - **No jogo:** a criatura aparece no combate, na Bolsa, no Caderno, no estábulo e
   nas escolhas; o aluno aparece andando no mapa e no painel do combate.
 
-O dragão (`dragao_do_fim_filhote`), o aluno `humano_espadachim` e a areia são
-desenhos de exemplo, feitos por `tools/art/build_art.gd`. **Se você editar um
-deles à mão, não rode esse script de novo:** ele grava por cima.
+Os desenhos de hoje são provisórios e saem de scripts em `tools/art/`:
+
+| Script | O que grava | Onde mexer |
+|---|---|---|
+| `build_creatures.gd` | criaturas | `creature_starters.gd`, `creature_common.gd`, `creature_coast.gd` |
+| `build_students.gd` | camadas do aluno | `student_races.gd`, `student_gear.gd` |
+| `build_npcs.gd` | NPCs e moradores | `npc_drawings.gd` |
+| `build_art.gd` | areia | o próprio |
+
+**Se você editar um PNG à mão, não rode o script dele de novo:** ele grava por
+cima. Para uma criatura nova, faça cada espécie com uma forma própria: pintada
+de preto, ela tem de se distinguir das outras (os testes conferem isso).
 
 ## Erros comuns
 
 | O que acontece | Causa provável |
 |---|---|
 | Continua o desenho simples | nome errado (maiúscula, acento, `parado` em vez de `idle`) ou pasta errada |
-| O aluno aparece simples | a raça ou a classe do seu personagem ainda não tem arquivo |
+| O aluno aparece simples | falta o `corpo_<raca>` ou a `roupa_<classe>` |
+| Peça equipada não aparece | falta o `equip_<id>` ou o id está diferente do item |
 | Aparece pedaço de outro quadro | largura que não é múltiplo de 16, ou altura diferente de 32 |
 | Fêmea igual ao macho | a linha de baixo está igual à de cima |
 | A criatura "anda de costas" | o desenho está olhando para a esquerda |
@@ -142,7 +190,8 @@ deles à mão, não rode esse script de novo:** ele grava por cima.
 | Mudou a quantidade de variações do chão | rode `godot --headless --path . -s tools/art/build_tileset.gd` |
 
 Os testes automáticos conferem nome, tamanho e importação de tudo que estiver em
-`assets/art/`.
+`assets/art/`, e reprovam se uma espécie, estágio, raça, classe, peça de aluno ou
+NPC dos dados não tiver desenho.
 
 O chão, os objetos e a arena foram desenhados por `tools/art/build_scenery.gd`
 (um arquivo por lugar: `scenery_school.gd`, `scenery_coast.gd` e

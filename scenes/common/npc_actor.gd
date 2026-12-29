@@ -8,6 +8,7 @@ extends "res://scenes/school/school_place.gd"
 
 const NpcFigure := preload("res://scenes/common/npc_figure.gd")
 const QuestMark := preload("res://scenes/common/quest_mark.gd")
+const PersonSprite := preload("res://scenes/common/person_sprite.gd")
 
 ## O balão fica acima da placa (topo em -62), com a ponta quase a tocando.
 const BUBBLE := Rect2(-13, -87, 26, 18)
@@ -19,6 +20,11 @@ var _mission_mark := false
 ## Marca de missão de NPC (Story 6.4): Quests.Interaction. Ao lado do balão ou
 ## do losango, sem tirar nenhum.
 var _quest_mark := 0
+
+
+## Quadro da respiração mostrado agora.
+var _frame := 0
+var _time := 0.0
 
 
 ## Chamar antes do add_child.
@@ -104,9 +110,29 @@ func _name_key() -> String:
 	return npc.name_key
 
 
+## Só redesenha quando o quadro muda.
+func _process(delta: float) -> void:
+	_time += delta
+	var texture := ArtLibrary.npc(npc.id) if npc != null else null
+	if texture == null:
+		return
+	var frame := ArtLibrary.frame_at(texture, _time, ArtLibrary.IDLE)
+	if frame != _frame:
+		_frame = frame
+		queue_redraw()
+
+
 func _draw() -> void:
-	NpcFigure.draw_npc(self, npc)
-	_draw_plaque(-62.0)
+	var texture := ArtLibrary.npc(npc.id)
+	var top := -62.0
+	if texture == null:
+		NpcFigure.draw_npc(self, npc)
+	else:
+		PersonSprite.draw(self, texture, _frame)
+		top = PersonSprite.PLAQUE_TOP
+	_draw_plaque(top)
+	## O balão e as marcas descem junto com a placa.
+	draw_set_transform(Vector2(0, top + 62.0))
 	if _bubble:
 		_draw_bubble()
 	if _mission_mark:
