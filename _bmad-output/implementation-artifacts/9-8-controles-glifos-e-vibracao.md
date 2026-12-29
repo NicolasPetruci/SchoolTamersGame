@@ -4,7 +4,7 @@ baseline_commit: e4eb83a
 
 # Story 9.8: Controles, glifos e vibração
 
-Status: in-progress
+Status: done
 
 ## Story
 
@@ -26,12 +26,12 @@ so that o jogo se adapte a mim.
 
 ## Tasks / Subtasks
 
-- [ ] **T1. Ações, dispositivo em uso e glifos** (AC: 1)
-- [ ] **T2. Combate por teclado e controle** (AC: 2, 3)
-- [ ] **T3. Resto do jogo por teclado e controle** (AC: 3)
-- [ ] **T4. Remapeamento e configuração** (AC: 4, 8)
-- [ ] **T5. Segurar para confirmar, vibração e desconexão** (AC: 5, 6, 7)
-- [ ] **T6. Testes e fechamento** (AC: 9)
+- [x] **T1. Ações, dispositivo em uso e glifos** (AC: 1)
+- [x] **T2. Combate por teclado e controle** (AC: 2, 3)
+- [x] **T3. Resto do jogo por teclado e controle** (AC: 3)
+- [x] **T4. Remapeamento e configuração** (AC: 4, 8)
+- [x] **T5. Segurar para confirmar, vibração e desconexão** (AC: 5, 6, 7)
+- [x] **T6. Testes e fechamento** (AC: 9)
 
 ## Dev Notes
 
@@ -59,8 +59,19 @@ Planejamento e conferência na sessão principal; implementação pelo dev-medio
 
 ### Completion Notes List
 
+- Suíte, já com a venda de itens: 2604 casos, 0 falhas. Fumaças do solo com o mesmo hash; smoke_pvp OK.
+- Uma varredura reprova ação sem teclado ou sem controle e texto com tecla fixa.
+- Mudou no controle: A interage (era X) e X abre a bolsa, como no EXPERIENCE.md.
+- "Soltar criatura" e "apagar save" não existem no jogo; Fugir (Provação e PvP) e gravar por cima pedem segurar.
+- NÃO testado com controle físico: vibração, desconexão real, detecção de PlayStation, folga dos analógicos.
+
 ### File List
+
+- _bmad-output/implementation-artifacts/9-8-controles-glifos-e-vibracao.md
+- _bmad-output/implementation-artifacts/deferred-work.md
+- _bmad-output/implementation-artifacts/sprint-status.yaml
 
 ### Change Log
 
 - 2026-12-28: Story criada.
+- 2026-12-28: Implementada, testada e concluída (code review dispensado a pedido).

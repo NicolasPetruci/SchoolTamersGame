@@ -396,3 +396,8 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 
 - Presentes dos pais, pergaminhos e adornos raros não têm preço e não se vendem: Nicolas decide se devem ter.
 - Subir `config/version` no fechamento do Epic 9 (o balanceamento mudou).
+
+## Deferred from: Story 9.8 (2026-12-28)
+
+- O popup do dado cobre a criatura da vez e o cursor em arenas grandes: resolver na 9.9.
+- Nicolas precisa jogar com um controle físico.
