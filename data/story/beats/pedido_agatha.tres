@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="StoryBeatData" format=3]
+
+[ext_resource type="Script" path="res://resources/story/story_beat_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"pedido_agatha"
+day = 9
+period = 1
+cutscene_id = &"pedido_agatha"
+title_key = "STORY.PEDIDO_AGATHA_TITLE"
+text_key = "STORY.PEDIDO_AGATHA_TEXT"
+condition = &"agatha_com_assunto"

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="StoryBeatData" format=3]
+
+[ext_resource type="Script" path="res://resources/story/story_beat_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"noite_sadal"
+day = 11
+period = 2
+cutscene_id = &"noite_sadal"
+title_key = "STORY.NOITE_SADAL_TITLE"
+text_key = "STORY.NOITE_SADAL_TEXT"

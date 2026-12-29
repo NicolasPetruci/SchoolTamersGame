@@ -76,7 +76,8 @@ func _watch(player: Node, pick: int = 0, limit: int = 2000) -> int:
 	while player.is_running() and not player.is_waiting() and limit > 0:
 		limit -= 1
 		if player.box().is_choosing():
-			player.box().choose(pick)
+			## A decisão da história (Story 10.2) tem 2 respostas, não 3.
+			player.box().choose(mini(pick, player.box()._buttons.size() - 1))
 		elif player.box().is_waiting_line():
 			player.box().advance()
 			lines += 1
@@ -267,7 +268,8 @@ func test_the_validator_refuses_missing_text_character_art_and_sound() -> void:
 func test_every_game_scene_plays_to_the_end_with_each_answer() -> void:
 	for id in ContentDB.cutscene_ids():
 		for pick in 3:
-			var player := _play(ContentDB.cutscene(id), {"criatura": "Breu", "tint": Color.CYAN})
+			var player := _play(ContentDB.cutscene(id), {"criatura": "Breu", "tint": Color.CYAN,
+					"flags": [&"agatha_nova"]})
 			var ends := _ends(player)
 			var lines := _watch(player, pick)
 			if player.is_waiting():
@@ -282,6 +284,10 @@ func test_skipping_every_game_scene_ends_it() -> void:
 		var player := _play(ContentDB.cutscene(id), {"tint": Color.CYAN})
 		var ends := _ends(player)
 		player.skip()
+		## A decisão não se pula: responde e a cena segue até o fim.
+		if player.is_running() and player.box().is_choosing():
+			player.box().choose(0)
+			player.skip()
 		if player.is_waiting():
 			player.resume({"criatura": "Breu"})
 			player.skip()
@@ -439,7 +445,9 @@ func test_the_first_hatch_has_the_birth_scenes_once() -> void:
 		var creature: CreatureData = ui.confirm_name()
 		assert_object(creature).is_not_null()
 		if round_index == 0:
-			assert_array(data.calendar.fired_beats).not_contains([&"nascimento"])
+			## Story 10.2: conta já no nome, para as cenas não repetirem.
+			assert_array(data.calendar.fired_beats).contains([&"nascimento"])
+			assert_bool(StoryRules.birth_scene_due(data)).is_false()
 			_scene_of(hub).skip()
 			assert_array(data.calendar.fired_beats).contains([&"nascimento"])
 		assert_object(_scene_of(hub)).is_null()

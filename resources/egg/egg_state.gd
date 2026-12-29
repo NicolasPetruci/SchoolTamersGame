@@ -13,3 +13,5 @@ const NO_INCUBATOR := -1
 @export var incubator_type: int = NO_INCUBATOR
 ## Adorno aplicado (Story 3.3), por id do ContentDB; vazio = sem adorno.
 @export var adornment_id: StringName = &""
+## Ovo que a história acompanha (Story 10.2, ex.: StoryRules.SECOND_EGG).
+@export var story_id: StringName = &""

@@ -31,6 +31,9 @@ const ANSWERS_PER_QUESTION := 3
 @export var reward_items: Dictionary = {}
 ## Espécie do ovo dado; vazio = sem ovo.
 @export var reward_egg: StringName = &""
+## Ovo que a história acompanha (Story 10.2): vai marcado no ovo e na criatura
+## que nascer dele. Vazio = ovo comum.
+@export var reward_egg_story_id: StringName = &""
 ## O que o aluno paga se falhar (só nas que podem falhar); o saldo pode ficar
 ## negativo.
 @export var indemnity: int = 0

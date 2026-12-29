@@ -40,6 +40,9 @@ static func leave(data: PlayerData) -> Dictionary:
 	var error := leave_error(data)
 	if error != "":
 		return {"ok": false, "error": error}
+	## Story 10.2: quem já tinha saído antes da cena de chegada existir não a vê.
+	if data.calendar.last_exploration_day > 0:
+		StoryRules.mark_fired(data.calendar, StoryRules.VILLAGE_ARRIVAL)
 	TravelRules.mark_left(data.calendar)
 	return {"ok": true, "error": ""}
 

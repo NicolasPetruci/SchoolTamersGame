@@ -6,6 +6,8 @@ extends Node2D
 
 const ArtLibrary := preload("res://common/art_library.gd")
 const MapLight := preload("res://scenes/common/map_light.gd")
+
+const NIGHT_LIFT := 0.3
 ## Faixa em volta do palco para a câmera não achar o vazio.
 const BORDER := 8
 
@@ -15,7 +17,7 @@ var _data: CutsceneData
 
 func setup(data: CutsceneData) -> void:
 	_data = data
-	modulate = MapLight.profile(data.period)["ambient"]
+	modulate = stage_light(data.period)
 	var box := Rect2i(0, 0, data.ground_size, data.ground_size)
 	if data.sky:
 		_build_sky(box)
@@ -73,3 +75,10 @@ func _build_sky(box: Rect2i) -> void:
 				sprite.position = IsoGrid.to_world(col, row)
 				sprite.z_index = -102
 				add_child(sprite)
+
+
+## A luz do período, um pouco aberta: o palco não tem os lampiões do mapa, e de
+## noite os rostos sumiam (Story 10.2).
+static func stage_light(period: int) -> Color:
+	var ambient: Color = MapLight.profile(period)["ambient"]
+	return ambient.lerp(Color.WHITE, NIGHT_LIFT) if period == CalendarState.Period.NOITE else ambient

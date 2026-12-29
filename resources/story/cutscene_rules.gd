@@ -10,8 +10,13 @@ extends RefCounted
 ##   camera {cell, zoom?, seconds?}   wait {seconds}
 ##   sound {event}   music {context}   fade {to: 0.0 ou 1.0, seconds?}
 ##   illustration {art}             ("" tira; assets/art/illustrations/<art>.png)
-##   together {steps: [passos]}     (sem say, choice nem request dentro)
+##   together {steps: [passos]}     (sem say, choice, decide nem request dentro)
+##   decide {who?, text, options: [{text, id, reply: [passos]}]}  (Story 10.2:
+##     a resposta vale: o id escolhido sai em `decisions`; pular para nela)
 ##   request {what}                 (pausa: a tela de quem abriu faz a sua parte)
+##
+## Qualquer passo aceita "when": nomes de FLAGS separados por espaço, "!" nega;
+## ele só toca se todos valerem no começo da cena.
 ##
 ## Com "by": "ambicao" o texto é a chave mais _0, _1 ou _2 (StudentData.Ambition).
 
@@ -25,12 +30,38 @@ const ILLUSTRATIONS_DIR := "res://assets/art/illustrations/"
 const REQUESTS: Array[StringName] = [&"egg_choice"]
 const FACES: Array[String] = ["right", "left", "front", "back"]
 const TONES: Array[String] = ["negativa", "neutra", "positiva"]
+## Situações que quem abre a cena pode informar (contexto "flags").
+const FLAGS: Array[StringName] = [&"tem_mapa", &"ja_saiu", &"agatha_nova", &"agatha_ouvida",
+		&"agatha_ativa", &"agatha_pronta"]
 ## Passos que param a cena à espera do jogador.
-const BLOCKING: Array[String] = ["say", "choice", "request"]
+const BLOCKING: Array[String] = ["say", "choice", "decide", "request"]
 
 
 static func illustration_path(art: StringName) -> String:
 	return ILLUSTRATIONS_DIR + String(art) + ".png"
+
+
+## Os passos que valem com `flags`, também dentro de together e das respostas.
+static func filtered(steps: Array, flags: Array) -> Array:
+	var out: Array = []
+	for step: Dictionary in steps:
+		var holds := true
+		for wanted: String in str(step.get("when", "")).split(" ", false):
+			holds = holds and flags.has(StringName(wanted.trim_prefix("!"))) != wanted.begins_with("!")
+		if not holds:
+			continue
+		var copy := step.duplicate()
+		if copy.has("steps"):
+			copy["steps"] = filtered(copy["steps"], flags)
+		if copy.has("options"):
+			var options: Array = []
+			for option: Dictionary in copy["options"]:
+				var chosen := option.duplicate()
+				chosen["reply"] = filtered(chosen.get("reply", []), flags)
+				options.append(chosen)
+			copy["options"] = options
+		out.append(copy)
+	return out
 
 
 ## `characters` são os ids que existem além do aluno (NPCs e personagens de
@@ -68,6 +99,9 @@ static func _steps_errors(where: String, data: CutsceneData, steps: Array, prese
 		var at := "%s, passo %d (%s)" % [where, i + 1, op]
 		if inside_together and (BLOCKING.has(op) or op == "together"):
 			out.append("%s: nao pode ir dentro de together" % at)
+		for wanted: String in str(step.get("when", "")).split(" ", false):
+			if not FLAGS.has(StringName(wanted.trim_prefix("!"))):
+				out.append("%s: situacao '%s' desconhecida" % [at, wanted])
 		match op:
 			"enter", "exit", "move", "face":
 				var who := StringName(str(step.get("who", "")))
@@ -95,6 +129,15 @@ static func _steps_errors(where: String, data: CutsceneData, steps: Array, prese
 				tones.sort()
 				if tones != TONES:
 					out.append("%s: precisa das 3 respostas, uma de cada tom" % at)
+			"decide":
+				out.append_array(_speech_errors(at, data, step, has_text))
+				var ids := {}
+				for option: Dictionary in step.get("options", []):
+					ids[str(option.get("id", ""))] = true
+					out.append_array(_key_errors(at, str(option.get("text", "")), false, has_text))
+					out.append_array(_steps_errors(at, data, option.get("reply", []), present.duplicate(), false, has_text))
+				if ids.size() < 2 or ids.has("") or ids.size() != (step.get("options", []) as Array).size():
+					out.append("%s: precisa de 2 ou mais respostas com id diferente" % at)
 			"camera":
 				if not step.get("cell") is Vector2i:
 					out.append("%s: sem cell" % at)

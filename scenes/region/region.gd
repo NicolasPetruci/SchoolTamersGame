@@ -7,6 +7,7 @@ extends "res://scenes/main/main.gd"
 ## main.tscn, com o monstro visível.
 
 const MapData := preload("res://resources/region/region_map_data.gd")
+const CutscenePlayer := preload("res://scenes/cutscene/cutscene_player.gd")
 const TilesetScript := preload("res://scenes/region/region_tileset.gd")
 const NpcScript := preload("res://scenes/region/region_npc.gd")
 const HouseScript := preload("res://scenes/region/region_house.gd")
@@ -56,6 +57,7 @@ var _talk_flow: NpcTalkFlowScript
 var _quest_flow: QuestFlowScript
 ## A primeira tentativa da Provação já foi conferida nesta visita (Story 7.3).
 var _trial_called := false
+var _arrival_scene_checked := false
 ## Quem o aluno está escoltando; nulo sem escolta.
 var companion: CompanionScript
 
@@ -100,6 +102,7 @@ func _process(_delta: float) -> void:
 		_step_cell = cell
 		_on_cell_entered(cell)
 	_update_fog()
+	_show_arrival_scene()
 	_call_trial()
 	_show_quest_notice()
 
@@ -188,6 +191,25 @@ func _on_return_point_open_requested() -> void:
 func _on_escort_return_chosen(index: int) -> void:
 	if index == 1:
 		_on_return_dialog_chosen(0)
+
+
+# --- História (Story 10.2) ---
+
+## A primeira vez na vila, depois de viajar hoje, com o mapa livre. Quem já tinha
+## saído antes da cena existir é marcado na saída (ExplorationService.leave).
+func _show_arrival_scene() -> void:
+	if _arrival_scene_checked or not _can_start_encounter() or not _can_open_return_point():
+		return
+	_arrival_scene_checked = true
+	var data := GameState.player
+	if data == null or data.calendar == null or data.calendar.last_exploration_day != data.calendar.day \
+			or data.calendar.fired_beats.has(StoryRules.VILLAGE_ARRIVAL):
+		return
+	var scene := CutscenePlayer.start(self, StoryRules.VILLAGE_ARRIVAL, {"student": data.student, "period": data.calendar.period})
+	if scene != null:
+		scene.finished.connect(func(_skipped: bool) -> void:
+			StoryDirector.mark_scene_seen(data, StoryRules.VILLAGE_ARRIVAL)
+			_restart_grace())
 
 
 # --- Provação (Story 7.3) ---

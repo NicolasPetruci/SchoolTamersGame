@@ -413,6 +413,10 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 
 ## Deferred from: Story 10.1 (2026-12-29)
 
-- Nicolas decide: o ovo inicial nasce na hora ou em 5 dias (e com o que o aluno luta até lá).
+- [Resolvido em 2026-12-29: nasce na hora] Nicolas decide: o ovo inicial nasce na hora ou em 5 dias (e com o que o aluno luta até lá).
 - Fechar o jogo entre dar o nome e as boas-vindas faz a cena de nascimento repetir no próximo ovo.
 - No cenário da aula, os prédios aparecem cortados no alto.
+
+## Deferred from: Story 10.2 (2026-12-29)
+
+- Save antigo com a missão da Agatha já feita e o ovo já chocado fica como `EGG_UNKNOWN`: a 10.4 decide o que mostrar.

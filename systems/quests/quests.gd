@@ -315,6 +315,7 @@ func _reward(quest: QuestData, data: PlayerData, notify: bool = false) -> void:
 	if quest.reward_egg != &"":
 		var egg := EggFactory.from_species(quest.reward_egg)
 		if egg != null:
+			egg.story_id = quest.reward_egg_story_id
 			Hatchery.ensure_state(data)
 			Hatchery.add_egg(data.hatchery, egg)
 			GameEvents.egg_found.emit(egg, &"quest")

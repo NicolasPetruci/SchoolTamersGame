@@ -138,8 +138,9 @@ roubando os ovos.
    A rivalidade nasce.
 4. **Primeira aula** (Semana 1). O jogador conhece o primeiro professor cansado e sente o peso da cota
    semanal.
-5. **O nascimento** (fim da Semana 1). Os 4 ovos iniciais chocam em **5 dias**, dentro da faixa de 1 a
-   10 dias do GDD. A criatura nasce, o jogador dá o nome a ela e o laço começa.
+5. **O nascimento.** O ovo inicial nasce na hora da escolha, no Dia 1 (decisão de 2026-12-29), para o aluno
+   ter criatura desde o começo. A cena de nascimento, com ilustração, toca no primeiro ovo que chocar na
+   incubadora.
 6. **Primeira saída** (Semana 2). O jogador compra o mapa e vai à cidadezinha. Conhece os comerciantes,
    o xamã e os NPCs de missão.
 7. **O segundo ovo** (Semanas 2–3). Uma missão dada por Agatha Belvedere, cumprida na cidade, rende um

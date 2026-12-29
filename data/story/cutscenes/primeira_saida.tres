@@ -1,0 +1,128 @@
+[gd_resource type="Resource" script_class="CutsceneData" format=3]
+
+[ext_resource type="Script" path="res://resources/story/cutscene_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"primeira_saida"
+ground = "escola_pedra"
+patches = Array[Dictionary]([{
+"tile": "escola_gramado",
+"from": Vector2i(0, 0),
+"to": Vector2i(9, 1)
+}])
+props = Array[Dictionary]([{
+"prop": "escola_loja",
+"cell": Vector2i(6, 3)
+}, {
+"prop": "escola_cais",
+"cell": Vector2i(3, 6)
+}])
+sky = true
+period = 0
+camera_cell = Vector2i(5, 3)
+music = &"manha"
+cast = Array[StringName]([&"aluno", &"teo_malaquias"])
+steps = Array[Dictionary]([{
+"do": "enter",
+"who": &"aluno",
+"cell": Vector2i(3, 7),
+"face": "right"
+}, {
+"do": "enter",
+"who": &"teo_malaquias",
+"cell": Vector2i(8, 2),
+"face": "left"
+}, {
+"do": "sound",
+"event": &"periodo"
+}, {
+"do": "move",
+"who": &"teo_malaquias",
+"cell": Vector2i(6, 4),
+"seconds": 1.6
+}, {
+"do": "say",
+"who": &"teo_malaquias",
+"text": "CUTSCENE.SAIDA.T1"
+}, {
+"do": "together",
+"steps": [{
+"do": "move",
+"who": &"aluno",
+"cell": Vector2i(4, 6)
+}, {
+"do": "camera",
+"cell": Vector2i(4, 4),
+"zoom": 2,
+"seconds": 1.2
+}]
+}, {
+"do": "say",
+"who": &"teo_malaquias",
+"text": "CUTSCENE.SAIDA.N1",
+"when": "!ja_saiu !tem_mapa"
+}, {
+"do": "say",
+"who": &"teo_malaquias",
+"text": "CUTSCENE.SAIDA.N2",
+"when": "!ja_saiu !tem_mapa"
+}, {
+"do": "say",
+"who": &"teo_malaquias",
+"text": "CUTSCENE.SAIDA.N3",
+"when": "!ja_saiu !tem_mapa"
+}, {
+"do": "say",
+"who": &"teo_malaquias",
+"text": "CUTSCENE.SAIDA.M1",
+"when": "!ja_saiu tem_mapa"
+}, {
+"do": "say",
+"who": &"teo_malaquias",
+"text": "CUTSCENE.SAIDA.M2",
+"when": "!ja_saiu tem_mapa"
+}, {
+"do": "say",
+"who": &"teo_malaquias",
+"text": "CUTSCENE.SAIDA.S1",
+"when": "ja_saiu !tem_mapa"
+}, {
+"do": "say",
+"who": &"teo_malaquias",
+"text": "CUTSCENE.SAIDA.S2",
+"when": "ja_saiu !tem_mapa"
+}, {
+"do": "say",
+"who": &"teo_malaquias",
+"text": "CUTSCENE.SAIDA.V1",
+"when": "ja_saiu tem_mapa"
+}, {
+"do": "say",
+"who": &"teo_malaquias",
+"text": "CUTSCENE.SAIDA.V2",
+"when": "ja_saiu tem_mapa"
+}, {
+"do": "face",
+"who": &"teo_malaquias",
+"face": "right"
+}, {
+"do": "wait",
+"seconds": 0.6
+}, {
+"do": "face",
+"who": &"teo_malaquias",
+"face": "left"
+}, {
+"do": "say",
+"who": &"teo_malaquias",
+"text": "CUTSCENE.SAIDA.T2"
+}, {
+"do": "move",
+"who": &"teo_malaquias",
+"cell": Vector2i(8, 2),
+"seconds": 1.6
+}, {
+"do": "fade",
+"to": 1.0
+}])

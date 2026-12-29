@@ -58,7 +58,7 @@ Gerado a partir das cenas. Edite os textos em `data/localization/ui.csv` (coluna
 ## 5b. Nascimento (depois do nome)
 
 - **Madre Tessália**: Benvenuto, {criatura}. Shh... agora já sabe o próprio nome.  `CUTSCENE.NASC.T3`
-- **Madre Tessália**: Cinco dias de casca, uma vida de companhia. Cuidem um do outro.  `CUTSCENE.NASC.T4`
+- **Madre Tessália**: A casca fica para trás; a companhia fica para a vida toda. Cuidem um do outro.  `CUTSCENE.NASC.T4`
 
 ## Lembrete (Dia 6, manhã, ovo fora da incubadora)
 
