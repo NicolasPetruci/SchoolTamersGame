@@ -2406,7 +2406,11 @@ func _tree_health_bar_text(hp: int, max_hp: int) -> String:
 ## tooltip nativo (hover) quanto em inspect_label (clique). String vazia
 ## pra celula vazia (nenhum tooltip, inspect mostra "celula vazia").
 func _cell_description(pos: Vector2i) -> String:
-	var occupant := _unit_at(pos)
+	return _describe_cell(pos, _unit_at(pos))
+
+
+## `occupant` vem de quem já sabe quem está na célula (o redesenho da grade).
+func _describe_cell(pos: Vector2i, occupant: CombatUnit) -> String:
 	if occupant != null:
 		var lines: Array[String] = []
 		lines.append("%s (%s)" % [occupant.creature.creature_name, _side_name(occupant)])
@@ -3157,12 +3161,18 @@ func _compute_highlighted_cells() -> void:
 
 func _refresh_grid_ui() -> void:
 	_compute_highlighted_cells()
+	## Quem está em cada célula, montado uma vez: perguntar ao estado célula por
+	## célula percorria as unidades 800 vezes numa arena de 20×20 (Story 10.8).
+	var occupants := {}
+	for unit in units:
+		if unit.is_alive() and not occupants.has(unit.grid_pos):
+			occupants[unit.grid_pos] = unit
 
 	for pos in cell_buttons.keys():
 		var button: Button = cell_buttons[pos]
 		var polygon: Polygon2D = cell_polygons[pos]
 		var marker: Polygon2D = cell_markers[pos]
-		var occupant := _unit_at(pos)
+		var occupant: CombatUnit = occupants.get(pos)
 		var highlight: int = cell_highlights.get(pos, CellHighlight.NONE)
 
 		var center := _iso_cell_center(pos)
@@ -3174,7 +3184,7 @@ func _refresh_grid_ui() -> void:
 
 		## Nome/vida/descricao completos ficam no tooltip (hover) e em
 		## inspect_label (clique), nunca escritos na celula.
-		button.tooltip_text = _cell_description(pos)
+		button.tooltip_text = _describe_cell(pos, occupant)
 
 		## O losango é translúcido: só a cor do time e o destaque, por cima do
 		## chão. O ícone só existe para unidade; pedra e árvore são desenho do
