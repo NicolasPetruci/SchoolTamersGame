@@ -27,6 +27,8 @@ const NPCS_DIR := ROOT + "npcs/"
 const TILES_DIR := ROOT + "tiles/"
 ## Objetos do cenário (Story 9.3): `<lugar>_<nome>.png`, um desenho só.
 const PROPS_DIR := ROOT + "props/"
+## Arte da interface (Story 9.5): folhas de quadros quadrados.
+const UI_DIR := ROOT + "ui/"
 
 const IDLE := &"idle"
 const WALK := &"walk"
