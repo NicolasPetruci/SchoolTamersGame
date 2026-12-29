@@ -10,12 +10,16 @@ const MapLight := preload("res://scenes/common/map_light.gd")
 const NIGHT_LIFT := 0.3
 ## Faixa em volta do palco para a câmera não achar o vazio.
 const BORDER := 8
+const StudentArt := preload("res://common/student_art.gd")
+## A cor do objeto sem espécie conhecida.
+const UNTINTED := preload("res://resources/ui/ui_tokens.gd").PAPER_SHADE
 
 var actors: Node2D
 var _data: CutsceneData
 
 
-func setup(data: CutsceneData) -> void:
+## `tint`: a cor dos objetos marcados com "tint" (o ninho do ovo que sumiu).
+func setup(data: CutsceneData, tint: Variant = null) -> void:
 	_data = data
 	modulate = stage_light(data.period)
 	var box := Rect2i(0, 0, data.ground_size, data.ground_size)
@@ -37,6 +41,8 @@ func setup(data: CutsceneData) -> void:
 		var texture := ArtLibrary.prop(StringName(entry["prop"]))
 		if texture == null:
 			continue
+		if entry.get("tint", false):
+			texture = _painted(texture, tint if tint is Color else UNTINTED)
 		var sprite := Sprite2D.new()
 		sprite.texture = texture
 		sprite.centered = false
@@ -45,6 +51,14 @@ func setup(data: CutsceneData) -> void:
 		var cell: Vector2i = entry["cell"]
 		sprite.position = IsoGrid.to_world(cell.x, cell.y)
 		actors.add_child(sprite)
+
+
+## Troca o magenta do desenho pela cor, como nas ilustrações.
+static func _painted(texture: Texture2D, color: Color) -> Texture2D:
+	var image := texture.get_image()
+	image.convert(Image.FORMAT_RGBA8)
+	StudentArt.paint(image, color)
+	return ImageTexture.create_from_image(image)
 
 
 func _build_sky(box: Rect2i) -> void:

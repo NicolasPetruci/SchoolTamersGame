@@ -12,6 +12,9 @@ const Catalog := preload("res://common/sound_catalog.gd")
 const FADE_SECONDS := 1.5
 ## A música do menu principal: a da manhã, que o Novo Jogo continua sem corte.
 const MENU_CONTEXT := &"manha"
+## O "contexto" de quem pede silêncio (`hush`): vale mais que qualquer faixa.
+const SILENCE := &"silencio"
+const SILENCE_PRIORITY := 10
 
 ## Os testes trocam para provar o silêncio sem arquivo.
 var base_dir := Catalog.BASE_DIR
@@ -69,6 +72,15 @@ func hold(context: StringName, owner: Node) -> void:
 	if not owner.tree_exited.is_connected(_release_id):
 		owner.tree_exited.connect(_release_id.bind(id))
 	_holds[id] = context
+	_update()
+
+
+## Silêncio enquanto `owner` estiver na árvore (o arrombamento, Story 10.4).
+func hush(owner: Node) -> void:
+	var id := owner.get_instance_id()
+	if not owner.tree_exited.is_connected(_release_id):
+		owner.tree_exited.connect(_release_id.bind(id))
+	_holds[id] = SILENCE
 	_update()
 
 
@@ -135,10 +147,10 @@ func _update() -> void:
 	var wanted := _period
 	var best := -1
 	for context: StringName in _holds.values():
-		var priority: int = Catalog.MUSIC[context]["priority"]
+		var priority: int = SILENCE_PRIORITY if context == SILENCE else int(Catalog.MUSIC[context]["priority"])
 		if priority > best:
 			best = priority
-			wanted = context
+			wanted = &"" if context == SILENCE else context
 	if wanted == _current:
 		return
 	_current = wanted

@@ -30,6 +30,8 @@ const EGG_UNHATCHED := &"ovo"
 const EGG_HATCHED := &"criatura"
 ## A missão foi cumprida antes da marca existir e o ovo já chocou.
 const EGG_UNKNOWN := &"desconhecido"
+## Roubado no arrombamento (Story 10.4) e ainda não devolvido.
+const EGG_STOLEN := &"roubado"
 
 
 ## A Story 10.4 pergunta aqui: {"state": EGG_*, "egg": EggState ou null,
@@ -43,6 +45,8 @@ static func second_egg(data: PlayerData) -> Dictionary:
 		for egg in data.hatchery.eggs:
 			if egg.story_id == SECOND_EGG:
 				return {"state": EGG_UNHATCHED, "egg": egg, "creature": null}
+		if data.hatchery.stolen != null and data.hatchery.stolen.story_id == SECOND_EGG:
+			return {"state": EGG_STOLEN, "egg": data.hatchery.stolen, "creature": null}
 	if data.inventory != null:
 		for list: Array in [data.inventory.tamed_creatures, data.inventory.stable_creatures, data.inventory.seized_creatures]:
 			for creature: CreatureData in list:

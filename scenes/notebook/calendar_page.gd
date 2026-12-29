@@ -68,6 +68,7 @@ var _warnings: Label
 var _detention: Label
 var _region: Label
 var _trial_points: Label
+var _missing: Label
 var _list_rows: Array[Label] = []
 var _row_texts: Array[String] = []
 var _cell_font_size := MAX_FONT_SIZE
@@ -140,7 +141,9 @@ func _init() -> void:
 	_region.name = "Region"
 	_trial_points = _make_label(&"")
 	_trial_points.name = "TrialPoints"
-	for label in [_quota, _warnings, _detention, _region, _trial_points]:
+	_missing = _make_label(&"")
+	_missing.name = "Missing"
+	for label in [_quota, _warnings, _detention, _region, _trial_points, _missing]:
 		_left.add_child(label)
 
 
@@ -231,6 +234,11 @@ func detention_line() -> String:
 ## Os dias que faltam para a região fechar, ou que ela fechou; vazio antes da janela.
 func region_line() -> String:
 	return _region.text
+
+
+## Por que falta um ovo (Story 10.4); vazio sem roubo ou depois que ele volta.
+func missing_line() -> String:
+	return _missing.text
 
 
 ## O saldo de pontos de Provação (Story 7.2); vazio antes da primeira maestria.
@@ -395,6 +403,8 @@ func _apply() -> void:
 	_trial_points.text = TranslationServer.translate("CALENDAR_PAGE.TRIAL_POINTS").format({
 		"points": TrialPoints.balance(_data)}) if TrialPoints.has_record(_data) else ""
 	_trial_points.visible = not _trial_points.text.is_empty()
+	_missing.text = EggTheft.note(_data)
+	_missing.visible = not _missing.text.is_empty()
 
 	_build_right_rows(calendar, first_day, week, beats, event_here, expiring)
 	_place()
@@ -574,7 +584,11 @@ func _place() -> void:
 	for weekday in CalendarRules.DAYS_PER_WEEK:
 		for period in CalendarRules.PERIOD_COUNT:
 			line_one_texts.append(String(_cell_label(weekday, period).text).get_slice("\n", 0))
-	var summary: Array[Label] = [_quota, _warnings]
+	var summary: Array[Label] = []
+	## O ovo que falta vem primeiro: com o texto grande, o fim da lista só aparece rolando.
+	if _missing.visible:
+		summary.append(_missing)
+	summary.append_array([_quota, _warnings])
 	if _detention.visible:
 		summary.append(_detention)
 	if _region.visible:
