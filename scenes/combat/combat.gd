@@ -26,10 +26,19 @@ const DetailsPanel := preload("res://scenes/combat/details_panel.gd")
 const Rumble := preload("res://common/rumble.gd")
 const Timing := preload("res://scenes/combat/hud/hud_timing.gd")
 const FloatingMarks := preload("res://scenes/combat/floating_marks.gd")
+const TurnClock := preload("res://scenes/combat/turn_clock.gd")
 ## Do centro da célula até acima da cabeça da criatura.
 const HEAD_LIFT := 26.0
 ## Camada do prompt de reação (project-context: combate 20, prompt 22, dado 23).
 const REACTION_PROMPT_LAYER := 22
+## Relógio do turno e aviso de tempo esgotado (Story 9.13): acima da bolsa (25),
+## para o tempo seguir à vista com ela aberta.
+const CLOCK_LAYER := 26
+const TIME_UP_SECONDS := 1.6
+## Do topo até o relógio com a bolsa aberta: acima do couro dela.
+const CLOCK_TOP_OVER_BAG := T.SAFE_MARGIN + 14.0
+## Do pé da tela até o aviso: logo acima do menu de ações.
+const TIME_UP_BOTTOM := T.SAFE_MARGIN + HudLayout.ACTION_MAX_HEIGHT + 8.0
 ## HUD escurecida 30% com a janela de reação aberta (a grade não: UX-DR8).
 const REACTION_HUD_DIM := Color(0.7, 0.7, 0.7)
 
@@ -419,6 +428,19 @@ var _combat_bag_open := false
 var _reaction_prompt: Node
 ## modulate de cada nó da HUD antes de escurecer (devolvido ao clarear).
 var _hud_modulate_before_dim: Dictionary = {}
+## Story 9.13: o relógio do turno em rede (null no solo) e o aviso curto de
+## tempo esgotado. No cliente, `_net_clock` é a última mensagem do host.
+var turn_clock: TurnClock
+var _time_up: PanelContainer
+var _time_up_left := 0.0
+var _net_clock := {}
+var _sent_clock := []
+var _seen_timeout := 0
+var _warned_turn := -1
+## Host: quantas escolhas o relógio já fez (para redesenhar depois).
+var _seen_swap_timeouts := 0
+## A janela do jogo está em foco (o tempo de reagir no solo para sem ele).
+var _app_focused := true
 ## Falso na Provação (Story 7.1): quem monta a luta desliga antes do
 ## start_combat (vai para CombatState.items_allowed).
 var items_allowed: bool = true
@@ -436,6 +458,13 @@ func _ready() -> void:
 
 ## A luta sai da árvore no queue_free do fim (vitória, fuga, derrota) ou se a
 ## cena for fechada: o repertório do aluno destrava sempre (Story 2.6).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_app_focused = false
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_app_focused = true
+
+
 func _exit_tree() -> void:
 	if _locked_student != null:
 		_locked_student.unlock_repertoire(self)
@@ -485,6 +514,15 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 	_net_window = {}
 	_shown_window = -1
 	_answered_window = -1
+	_net_clock = {}
+	_sent_clock = []
+	_seen_timeout = 0
+	_warned_turn = -1
+	_time_up_left = 0.0
+	_apply_reaction_time()
+	## O relógio do turno é do host (Story 9.13); o cliente só mostra.
+	controller.turn_time_limit = BalanceConfig.current().pvp_turn_sec if network_mode == "host" else 0.0
+	controller.swap_time_limit = BalanceConfig.current().pvp_forced_swap_sec if network_mode == "host" else 0.0
 	state.wild_fight = wild_fight
 	state.items_allowed = items_allowed
 	## Repertório travado durante a luta (Story 2.6, FR20): as ativas não mudam.
@@ -621,6 +659,7 @@ func _setup_net() -> void:
 	else:
 		net_bridge.state_received.connect(_on_net_state)
 		net_bridge.mark_received.connect(_apply_mark)
+		net_bridge.clock_received.connect(_apply_clock)
 		net_bridge.roll_received.connect(func(data: Dictionary) -> void: events.roll_made.emit(NetBridgeScript.unpack_roll(data, state)))
 
 static func _first_living_creature(creatures: Array[CreatureData]) -> CreatureData:
@@ -824,6 +863,10 @@ func _build_ui() -> void:
 		_reaction_prompt.offset_top = -T.SAFE_MARGIN
 		_reaction_prompt.offset_bottom = -T.SAFE_MARGIN
 		_reaction_prompt.max_width = HudLayout.center_width(screen_size)
+		## Só o cliente conta por conta própria; no solo e no host o tempo é o do
+		## controlador.
+		_reaction_prompt.auto_run = network_mode == "client"
+		_reaction_prompt.warning_seconds = BalanceConfig.current().reaction_warning_sec
 		reaction_layer.add_child(_reaction_prompt)
 		_reaction_prompt.visibility_changed.connect(_on_reaction_visibility)
 		_reaction_prompt.accepted.connect(_on_reaction_accepted)
@@ -932,10 +975,36 @@ func _build_hud(screen_size: Vector2) -> void:
 	action_panel = _actions.context
 	main_action_menu = _actions.options
 
+	_build_clock()
 	cursor = GridCursor.new(self)
 	add_child(cursor)
 	details_panel = DetailsPanel.new()
 	add_child(details_panel)
+
+
+func _build_clock() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = CLOCK_LAYER
+	add_child(layer)
+	turn_clock = null
+	if network_mode != "local":
+		turn_clock = TurnClock.new()
+		turn_clock.name = "TurnClock"
+		turn_clock.theme = AccessState.narrow_theme
+		layer.add_child(turn_clock)
+	_time_up = PanelContainer.new()
+	_time_up.name = "TimeUp"
+	_time_up.theme_type_variation = UiTheme.PANEL_REACTION
+	_time_up.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_time_up.visible = false
+	_anchor(_time_up, 0.5, 1.0)
+	_time_up.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_time_up.offset_top = -TIME_UP_BOTTOM
+	_time_up.offset_bottom = -TIME_UP_BOTTOM
+	var label := Label.new()
+	label.theme_type_variation = UiTheme.LABEL_ACCENT
+	_time_up.add_child(label)
+	layer.add_child(_time_up)
 
 
 static func _anchor(node: Control, x: float, y: float) -> void:
@@ -1205,8 +1274,15 @@ func _on_reaction_window_opened(ctx: Dictionary) -> void:
 		return
 	_clear_for_window()
 	_set_hud_dimmed(true)
-	_reaction_prompt.open(_reaction_prompt_options(ctx.options, ctx.triggers.map(NetBridgeScript.trigger_data)))
+	_open_reaction_prompt(_reaction_prompt_options(ctx.options, ctx.triggers.map(NetBridgeScript.trigger_data)))
+	_reaction_prompt.show_time(ctx.get("left", 0.0), ctx.get("limit", 0.0))
 	_refresh_student_panel()
+
+
+## O cartão aparece com som: é um momento de botão (Story 9.13).
+func _open_reaction_prompt(options: Array) -> void:
+	_reaction_prompt.open(options)
+	Sfx.play(&"amostra")
 
 
 ## Com os cartões na tela o dado vai para o alto, no lugar da linha do turno.
@@ -1293,10 +1369,18 @@ func _reaction_prompt_options(ids: Array, triggers: Array) -> Array:
 			"skill_id": skill_id,
 			"name": tr(skill.name_key),
 			"cost": _student_cost_text(skill),
-			"effect": tr(skill.effect_key),
+			"effect": _short_effect(skill),
 			"reason": _reaction_reason_text(trigger),
 		})
 	return options
+
+
+## Com tempo correndo não se lê a descrição inteira: vale a frase curta da skill
+## (chave do efeito + "_SHORT"), ou o efeito completo se ela não existir.
+func _short_effect(skill: StudentSkillData) -> String:
+	var key := skill.effect_key + "_SHORT"
+	var text := tr(key)
+	return text if text != key else tr(skill.effect_key)
 
 
 func _reaction_reason_text(trigger: Dictionary) -> String:
@@ -1336,7 +1420,7 @@ func _apply_net_flow(flow: Dictionary) -> bool:
 				_dice_popup.jump_to_latest()
 				_shown_window = window.id
 				_set_hud_dimmed(true)
-				_reaction_prompt.open(_reaction_prompt_options(window.options, window.triggers))
+				_open_reaction_prompt(_reaction_prompt_options(window.options, window.triggers))
 			_reaction_prompt.show_time(window.left, window.limit)
 	elif swap.has(local_side):
 		_open_net_swap_bag()
@@ -1409,7 +1493,7 @@ func _close_forced_bag() -> void:
 ## HUD que escurece com a janela aberta; a grade (grid_viewport) fica de fora.
 func _reaction_dimmed_nodes() -> Array[CanvasItem]:
 	var nodes: Array[CanvasItem] = []
-	for node: CanvasItem in [turn_label, _initiative_bar, _player_panel, _enemy_panel, inspect_label, log_label, log_minimize_btn, _actions, _student_panel]:
+	for node: CanvasItem in [turn_label, turn_clock, _initiative_bar, _player_panel, _enemy_panel, inspect_label, log_label, log_minimize_btn, _actions, _student_panel]:
 		if node != null:
 			nodes.append(node)
 	return nodes
@@ -1709,10 +1793,7 @@ func _is_local_player_turn() -> bool:
 ## turno. O arrasto do mouse (ver _on_cell_raw_input) faz a mesma coisa.
 func _process(delta: float) -> void:
 	_tick_presentation(delta)
-	## O relógio da reação é do host e não para com menu aberto nem com o aviso
-	## do controle (Story 8.5).
-	if network_mode == "host" and not _net_over:
-		controller.tick_reaction(delta)
+	_tick_clocks(delta)
 	## Sem o que dizer (no controle, nada inspecionado), a caixa da inspeção some.
 	if inspect_label != null:
 		inspect_label.self_modulate.a = 0.0 if inspect_label.text.is_empty() else 1.0
@@ -1743,6 +1824,189 @@ func zoom_by(steps: int) -> void:
 	if cursor.active:
 		anchor = grid_container.position + _iso_cell_center(cursor.cell) * grid_container.scale.x
 	_zoom_camera(steps, anchor)
+
+
+# --- Tempo para agir e reagir (Story 9.13) ---
+
+## Quem conta: no solo e no host o controlador; o cliente só repete a última
+## mensagem do host. Na rede nada para o relógio: nem menu, nem o aviso do
+## controle (Story 8.5).
+func _tick_clocks(delta: float) -> void:
+	if _time_up_left > 0.0:
+		_time_up_left -= delta
+		if _time_up_left <= 0.0:
+			_time_up.visible = false
+	match network_mode:
+		"local":
+			_tick_solo_reaction(delta)
+		"host":
+			if not _net_over:
+				_tick_host_clocks(delta)
+		"client":
+			if not _net_over:
+				_tick_client_clock(delta)
+	_refresh_turn_clock()
+
+
+## No solo o tempo só anda com o botão à vista, sem resultado na frente e sem
+## nada por cima.
+func _tick_solo_reaction(delta: float) -> void:
+	if not _reaction_prompt_open() or not controller.is_reaction_window_open():
+		return
+	if not _reaction_clock_blocked():
+		controller.tick_reaction(delta)
+	var info := controller.window_info()
+	if not info.is_empty() and _reaction_prompt_open():
+		_reaction_prompt.show_time(info.left, info.limit)
+
+
+func _reaction_clock_blocked() -> bool:
+	return get_tree().paused or not _app_focused or is_presenting() or _combat_bag_open \
+			or is_instance_valid(_forced_bag) or is_instance_valid(level_up_banner) \
+			or (_student_menu != null and _student_menu.is_open()) \
+			or get_tree().get_first_node_in_group(&"blocks_player_movement") != null
+
+
+## "Tempo para reagir" (Opções): vale para a próxima janela do solo.
+func _apply_reaction_time() -> void:
+	var seconds := 0.0
+	if network_mode == "local":
+		match AccessState.reaction_time:
+			AccessState.ReactionTime.NORMAL:
+				seconds = BalanceConfig.current().reaction_solo_sec
+			AccessState.ReactionTime.LONG:
+				seconds = BalanceConfig.current().reaction_solo_long_sec
+	controller.solo_reaction_time_limit = seconds
+
+
+func _tick_host_clocks(delta: float) -> void:
+	var swaps_before := _seen_swap_timeouts
+	controller.tick_turn(delta)
+	controller.tick_reaction(delta)
+	var window := controller.window_info()
+	if _reaction_prompt_open() and not window.is_empty() and window.side == local_side:
+		_reaction_prompt.show_time(window.left, window.limit)
+	## A escolha automática pode deixar só a do outro lado, ou fechar a minha.
+	if _seen_swap_timeouts != swaps_before:
+		_apply_net_flow(NetBridgeScript.flow_of(controller, local_side))
+		_push_state()
+	var clock: Dictionary = NetBridgeScript.flow_of(controller, NetBridgeScript.CLIENT_SIDE).clock
+	## Uma mensagem por segundo e a cada parada ou retomada.
+	var key := []
+	if not clock.is_empty():
+		key = [clock.turn, clock.running, ceili(clock.left), clock.swaps.keys(), clock.swaps.values().map(func(v: float) -> int: return ceili(v)),
+				clock.expired.get("n", 0)]
+	if key != _sent_clock:
+		_sent_clock = key
+		if net_bridge != null and not clock.is_empty():
+			net_bridge.send_clock(clock)
+
+
+## Entre uma mensagem e outra o relógio do cliente anda sozinho, só na tela.
+func _tick_client_clock(delta: float) -> void:
+	if _net_clock.is_empty():
+		return
+	var swaps: Dictionary = _net_clock.swaps
+	for side: int in swaps:
+		swaps[side] = maxf(0.0, swaps[side] - delta)
+	if _net_clock.running:
+		_net_clock.left = maxf(0.0, _net_clock.left - delta)
+
+
+## Cliente: a mensagem do host manda. Um estouro novo avisa e, se foi o meu
+## turno, fecha o que estava aberto.
+func _apply_clock(data: Dictionary) -> void:
+	if _net_over:
+		return
+	_net_clock = data.duplicate(true)
+	var expired: Dictionary = data.get("expired", {})
+	if expired.get("n", 0) <= _seen_timeout:
+		return
+	_seen_timeout = expired.n
+	var kind: String = expired.get("kind", "")
+	if kind == "":
+		return
+	_show_time_up("COMBAT.REACTION.TIME_UP" if kind == "reaction" else "COMBAT.TURN.TIME_UP")
+	if kind == "turn" and expired.side == local_side:
+		_close_turn_ui()
+
+
+func _refresh_turn_clock() -> void:
+	if turn_clock == null:
+		return
+	var clock := _net_clock if network_mode == "client" else controller.clock_info()
+	turn_clock.visible = not clock.is_empty() and not _net_over and turn_label.visible
+	if not turn_clock.visible:
+		return
+	var left: float = clock.left
+	var limit: float = clock.limit
+	var mine: bool = clock.side == local_side
+	var swaps: Dictionary = clock.swaps
+	if not swaps.is_empty():
+		mine = swaps.has(local_side)
+		left = swaps[local_side] if mine else swaps.values()[0]
+		limit = BalanceConfig.current().pvp_forced_swap_sec
+	var urgent := left <= BalanceConfig.current().pvp_turn_warning_sec
+	turn_clock.show_time(left, limit, urgent)
+	## Um toque sonoro por turno, só para quem precisa agir.
+	if urgent and mine and _warned_turn != clock.turn:
+		_warned_turn = clock.turn
+		Sfx.play(&"amostra")
+	turn_clock.reset_size()
+	var over_bag := _combat_bag_open or is_instance_valid(_forced_bag)
+	var right := HudLayout.center_left() + HudLayout.center_width(get_viewport().get_visible_rect().size)
+	turn_clock.position = Vector2(right - turn_clock.size.x, CLOCK_TOP_OVER_BAG if over_bag else HudLayout.TURN_TOP)
+	## O rótulo do turno cede a ponta ao relógio.
+	var width := right - HudLayout.center_left() - turn_clock.size.x - T.SPACE_2
+	if not is_equal_approx(turn_label.size.x, width):
+		turn_label.size = Vector2(width, 0)
+
+
+func _show_time_up(key: String) -> void:
+	(_time_up.get_child(0) as Label).text = tr(key)
+	_time_up.visible = true
+	_time_up_left = Timing.banner_seconds(TIME_UP_SECONDS)
+
+
+func time_up_text() -> String:
+	return (_time_up.get_child(0) as Label).text if _time_up != null and _time_up.visible else ""
+
+
+func _on_reaction_timed_out(side: int) -> void:
+	if side == local_side:
+		_show_time_up("COMBAT.REACTION.TIME_UP")
+
+
+func _on_turn_timed_out(unit: CombatUnit) -> void:
+	_show_time_up("COMBAT.TURN.TIME_UP")
+	if _is_own(unit):
+		_close_turn_ui()
+
+
+func _on_forced_swap_timed_out(side: int) -> void:
+	_seen_swap_timeouts += 1
+	_show_time_up("COMBAT.TURN.TIME_UP")
+	if side == local_side:
+		_close_forced_bag()
+
+
+## O turno estourou: menus, mira, arrasto, cursor da grade e bolsa somem.
+func _close_turn_ui() -> void:
+	_close_cursor_tools()
+	_close_combat_bag()
+	if _student_menu != null and _student_menu.is_open():
+		_student_menu.close()
+	pending_mode = ""
+	pending_attack = null
+	pending_ability = null
+	_press_pos = INVALID_CELL
+	_drag_mode = ""
+	_unfocus_unit()
+	_clear_menus()
+	_menu_back = Callable()
+	if is_inside_tree():
+		get_viewport().gui_release_focus()
+	_refresh_grid_ui()
 
 
 # --- Cursor de célula e detalhes (Story 9.8) ---
@@ -2287,6 +2551,9 @@ func _connect_controller() -> void:
 	controller.reaction_window_opened.connect(_on_reaction_window_opened)
 	controller.reaction_window_closed.connect(_on_reaction_window_closed)
 	controller.forced_swap_needed.connect(_on_forced_swap_needed)
+	controller.reaction_timed_out.connect(_on_reaction_timed_out)
+	controller.turn_timed_out.connect(_on_turn_timed_out)
+	controller.forced_swap_timed_out.connect(_on_forced_swap_timed_out)
 
 ## Quem levou o golpe aparece no painel do alto, para a barra ser vista andando.
 func _on_roll_for_hud(roll: Dictionary) -> void:
@@ -2327,6 +2594,9 @@ func _request(type: StringName, extra: Dictionary = {}) -> void:
 			action["item_id"] = String(extra.item_id)
 		if extra.has("bench_index"):
 			action["bench_index"] = extra.bench_index
+		## O número do turno: um pedido que cruzou com o estouro não vale depois.
+		if _net_clock.has("turn"):
+			action["turn"] = _net_clock.turn
 		## Um pedido por vez: o menu volta com a resposta do host.
 		_client_can_act = false
 		_clear_menus()
@@ -2366,6 +2636,10 @@ func _show_waiting(text: String) -> void:
 func _on_net_request(raw: Variant) -> void:
 	if _net_over:
 		return
+	if NetBridgeScript.is_stale(raw, controller.turn_serial):
+		Log.warn("net", "Pedido de um turno que ja' acabou")
+		_push_state()
+		return
 	var command := NetBridgeScript.sanitize_command(raw, state, NetBridgeScript.CLIENT_SIDE, controller.window_info())
 	if command.is_empty():
 		Log.warn("net", "Pedido do cliente recusado")
@@ -2404,13 +2678,24 @@ func _on_net_state(snapshot: Dictionary) -> void:
 	net_state_synced.emit(snapshot)
 	_net_swap = snapshot.swap
 	_net_window = snapshot.window
+	var last_turn: int = _net_clock.get("turn", -1)
+	var clock: Dictionary = snapshot.get("clock", {})
+	if not clock.is_empty():
+		_apply_clock(clock)
+	## Turno novo (a mesma criatura pode jogar duas vezes seguidas): a mira, o
+	## arrasto e a bolsa do turno passado não valem.
+	var new_turn: bool = last_turn >= 0 and clock.get("turn", last_turn) != last_turn
+	if new_turn and previous != null and _is_own(previous):
+		_close_combat_bag()
+		_press_pos = INVALID_CELL
+		_drag_mode = ""
 	var winner: int = snapshot.winner
 	var blocked := winner >= 0 or not _net_swap.is_empty() or not _net_window.is_empty()
 	var mine := current_unit != null and _is_own(current_unit)
 	## Estado do meio de uma resolução do host, na minha vez: o final vem logo,
 	## e os menus ficam como estão.
 	var transient: bool = not blocked and not snapshot.awaiting and mine
-	var keep: bool = not blocked and mine and current_unit == previous and _client_can_act \
+	var keep: bool = not blocked and mine and current_unit == previous and not new_turn and _client_can_act \
 			and (pending_mode != "" or _has_menu_buttons())
 	if not transient:
 		_client_can_act = not blocked and snapshot.awaiting and mine
@@ -2462,6 +2747,8 @@ func _end_net_match(winner: int) -> void:
 ## Tira o menu e não pede nem manda mais nada (fim da partida ou queda).
 func stop_net_input() -> void:
 	_net_over = true
+	if turn_clock != null:
+		turn_clock.visible = false
 	_client_can_act = false
 	pending_mode = ""
 	_close_combat_bag()
@@ -2773,7 +3060,7 @@ func _popup_zones(roll: Dictionary) -> Dictionary:
 	if _marks != null and not roll.is_empty():
 		focus.append_array(_marks.rects())
 	var hud: Array[Rect2] = []
-	for part: Variant in [_initiative_bar, turn_label, _player_panel, _enemy_panel, _student_panel,
+	for part: Variant in [_initiative_bar, turn_label, turn_clock, _player_panel, _enemy_panel, _student_panel,
 			_log_box, _actions.context if _actions != null else null, _actions.options if _actions != null else null,
 			_keys_row, inspect_label, _student_menu, _reaction_prompt]:
 		if part is Control and (part as Control).is_visible_in_tree() and (part as Control).size.x > 1.0 \
@@ -2786,6 +3073,7 @@ func _popup_zones(roll: Dictionary) -> Dictionary:
 func _on_access_changed(_key: StringName) -> void:
 	if grid_container == null or state == null:
 		return
+	_apply_reaction_time()
 	_refresh_grid_ui()
 
 

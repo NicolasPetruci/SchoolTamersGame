@@ -79,6 +79,11 @@ signal reaction_window_closed
 ## Só em rede (Story 8.5): a ação do aluno derrubou a criatura de quem não está
 ## na vez; o combate espera a escolha antes de o turno continuar.
 signal forced_swap_needed
+## Um relógio estourou (Story 9.13): sai ANTES do comando que o controlador
+## manda, para a tela fechar o que estiver aberto e avisar o jogador.
+signal reaction_timed_out(side: int)
+signal turn_timed_out(unit: CombatUnit)
+signal forced_swap_timed_out(side: int)
 
 var state: CombatState
 var events: CombatEvents
@@ -112,6 +117,22 @@ var _window_serial := 0
 ## Tempo de cada janela em rede (Story 8.5); no solo não há limite. Os testes e
 ## a fumaça encurtam.
 var reaction_time_limit: float = BalanceConfig.current().reaction_window_sec
+## Segundos da janela no solo (0 = espera sem limite). Quem liga é a tela, com a
+## escolha de "Tempo para reagir" (Story 9.13): sem ela a regra não muda.
+var solo_reaction_time_limit := 0.0
+## Relógios do host em rede (Story 9.13), em segundos; 0 = desligado. Nenhum lê
+## o relógio de parede: o tempo entra por tick_turn().
+var turn_time_limit := 0.0
+var swap_time_limit := 0.0
+## Quanto falta do turno atual e o número dele, que o pedido do cliente leva
+## para um comando atrasado não valer no turno seguinte.
+var turn_left := 0.0
+var turn_serial := 0
+## Quanto falta para cada lado escolher a substituta: lado -> segundos.
+var _swap_left := {}
+## O último estouro, para o cliente avisar: {n, side, kind}.
+var _last_timeout := {}
+var _timeout_count := 0
 ## Defesa Rápida aceita para o comando que vai rodar: {skill, attacker, side}.
 ## Vale para um golpe na criatura do lado; limpa no fim do comando.
 var _pending_defense: Dictionary = {}
@@ -356,6 +377,8 @@ func start_next_turn() -> void:
 
 		state.movement_used_this_turn = 0
 		state.turn_start_pos = unit.grid_pos
+		turn_serial += 1
+		turn_left = turn_time_limit
 		_say("--- Turno de %s ---" % unit.creature.creature_name)
 		events.turn_started.emit({"unit": unit, "round": state.round_number})
 		_set_phase(Phase.AWAITING_COMMAND)
@@ -873,14 +896,92 @@ func window_info() -> Dictionary:
 			"limit": _window.limit, "left": _window.left}
 
 
-## Relógio da janela em rede (Story 8.5), que o host chama a cada quadro: no
-## estouro a resposta é a recusa, pelo mesmo submit() de todo mundo.
+## Relógio da janela (Story 8.5 e 9.13): o host o chama a cada quadro e o solo
+## só enquanto o botão está à vista e nada está por cima. No estouro a resposta
+## é a recusa, pelo mesmo submit() de todo mundo.
 func tick_reaction(delta: float) -> void:
 	if _phase != Phase.REACTION_WINDOW or _window.is_empty() or _window.limit <= 0.0:
 		return
 	_window.left = maxf(0.0, _window.left - delta)
 	if _window.left <= 0.0:
-		submit(reaction_command(_window.side, &"", false, _window.id))
+		var side: int = _window.side
+		_note_timeout(side, &"reaction")
+		reaction_timed_out.emit(side)
+		submit(reaction_command(side, &"", false, _window.id))
+
+
+# --- Tempo do turno em rede (Story 9.13) ---
+
+## Relógios do host: o do turno só anda quando a criatura da vez pode receber
+## comando (nem na janela de reação, nem com troca pendente) e o da troca
+## obrigatória, enquanto o host espera a escolha.
+func tick_turn(delta: float) -> void:
+	if _phase == Phase.FINISHED:
+		return
+	var waiting := swap_waiting()
+	if not waiting.is_empty():
+		if swap_time_limit > 0.0:
+			_tick_swaps(delta, waiting)
+		return
+	if not turn_clock_running():
+		return
+	turn_left = maxf(0.0, turn_left - delta)
+	if turn_left <= 0.0:
+		_expire_turn()
+
+
+func turn_clock_running() -> bool:
+	return turn_time_limit > 0.0 and _phase == Phase.AWAITING_COMMAND and state.current_unit != null \
+			and pending_forced_swaps().is_empty()
+
+
+## Os relógios como a tela e a rede os mostram: {turn, side, left, limit,
+## running, swaps {lado -> segundos}, expired {n, side, kind}}. Vazio desligado.
+func clock_info() -> Dictionary:
+	if turn_time_limit <= 0.0:
+		return {}
+	var swaps := {}
+	if swap_time_limit > 0.0:
+		for side in swap_waiting():
+			swaps[side] = _swap_left.get(side, swap_time_limit)
+	return {"turn": turn_serial, "side": state.current_unit.team if state.current_unit != null else -1,
+			"left": turn_left, "limit": turn_time_limit, "running": turn_clock_running(), "swaps": swaps,
+			"expired": _last_timeout.duplicate()}
+
+
+func _tick_swaps(delta: float, waiting: Array[int]) -> void:
+	for side in waiting:
+		## A escolha de um lado pode ter encerrado a espera do outro.
+		if not swap_waiting().has(side):
+			continue
+		var left: float = maxf(0.0, _swap_left.get(side, swap_time_limit) - delta)
+		_swap_left[side] = left
+		if left > 0.0:
+			continue
+		var bench := state.side_state(side).bench
+		var index := bench.find(state.eligible_bench_creature(side))
+		_note_timeout(side, &"swap")
+		_say(tr("COMBAT.TURN.LOG_TIME_UP").format({"name": state.side_unit(side).creature.creature_name}))
+		forced_swap_timed_out.emit(side)
+		submit(forced_swap_command(side, index))
+
+
+## Defende, se puder; senão só passa o turno. O mesmo caminho dos comandos do
+## jogador, para um pedido que cruze com o estouro ser recusado como qualquer
+## outro fora da vez.
+func _expire_turn() -> void:
+	var unit := state.current_unit
+	var actor := state.index_of(unit)
+	_note_timeout(unit.team, &"turn")
+	_say(tr("COMBAT.TURN.LOG_TIME_UP").format({"name": unit.creature.creature_name}))
+	turn_timed_out.emit(unit)
+	if not submit(command(&"defend", actor)):
+		submit(command(&"pass", actor))
+
+
+func _note_timeout(side: int, kind: StringName) -> void:
+	_timeout_count += 1
+	_last_timeout = {"n": _timeout_count, "side": side, "kind": String(kind)}
 
 
 ## Resposta só com a janela aberta, do lado dela, para a janela certa e,
@@ -901,10 +1002,10 @@ func _reaction_rejection_reason(cmd: Dictionary) -> String:
 
 
 ## Abre a janela: guarda o que fazer depois e pausa (fase REACTION_WINDOW).
-## No solo a janela espera sem limite; em rede corre o relógio do host.
+## O limite é o do solo ou o da rede, que o host decide.
 func _open_reaction_window(kind: StringName, found: Dictionary, extra: Dictionary) -> void:
 	_window_serial += 1
-	var limit := reaction_time_limit if state.network_mode != "local" else 0.0
+	var limit := reaction_time_limit if state.network_mode != "local" else solo_reaction_time_limit
 	_window = {"kind": kind, "side": found.side, "options": found.options, "triggers": found.triggers,
 			"id": _window_serial, "limit": limit, "left": limit}
 	_window.merge(extra)
@@ -1686,6 +1787,7 @@ func _forced_swap_rejection_reason(cmd: Dictionary) -> String:
 ## parou: no portão do turno seguinte, ou no meio do turno de quem derrubou.
 func _execute_forced_swap(cmd: Dictionary) -> void:
 	var side := int(cmd.side)
+	_swap_left.erase(side)
 	var creature: CreatureData = state.side_state(side).bench[int(cmd.bench_index)]
 	replace_creature(state.side_unit(side), creature)
 	_say(tr("PVP.LOG_ENTER").format({"name": creature.creature_name}))
