@@ -103,7 +103,7 @@ func resolve_beat(data: PlayerData, beat_id: StringName, won: bool) -> void:
 		return
 	var beat := beat_data(beat_id)
 	if beat != null and beat.retry_next_day:
-		var retry_day := StoryRules.day_of(beat, data.calendar) + 1
+		var retry_day := maxi(StoryRules.day_of(beat, data.calendar) + 1, data.calendar.day)
 		StoryRules.reschedule(data.calendar, beat, retry_day)
 		Log.info("story", "Beat %s reagendado para o dia %d" % [beat_id, retry_day])
 

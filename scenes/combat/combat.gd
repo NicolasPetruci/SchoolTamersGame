@@ -620,7 +620,7 @@ func start_combat(player_creatures: Array[CreatureData], enemy_creatures: Array[
 func music_context() -> StringName:
 	if network_mode != "local":
 		return &"pvp"
-	return &"provacao" if arena_place == &"provacao" else &"combate"
+	return &"provacao" if arena_place in [&"provacao", &"confronto"] else &"combate"
 
 
 func _add_unit(creature: CreatureData, team: int, pos: Vector2i) -> void:
@@ -3339,7 +3339,7 @@ func _show_main_action_menu() -> void:
 
 	## Sair da Provação ou de uma partida não se desfaz: pede segurar.
 	var flee_btn := HoldButton.new()
-	flee_btn.hold_required = arena_place == &"provacao" or network_mode != "local"
+	flee_btn.hold_required = arena_place in [&"provacao", &"confronto"] or network_mode != "local"
 	var held_text := "COMBAT.HUD.FLEE_TOGGLE" if AccessState.hold_toggle else "COMBAT.HUD.FLEE_HOLD"
 	flee_btn.text = tr(held_text if flee_btn.hold_required else "COMBAT.HUD.FLEE")
 	flee_btn.pressed.connect(_request.bind(&"flee", {}))

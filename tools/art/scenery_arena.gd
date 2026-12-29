@@ -14,6 +14,7 @@ const PROPS := "res://assets/art/props/"
 static func build() -> void:
 	_dirt()
 	_trial()
+	_confrontation()
 	_grid()
 	_pit()
 	_rock_block()
@@ -47,6 +48,20 @@ static func _trial() -> void:
 		if variant == 2:
 			Ground.scatter(canvas, ox, 0, [".X.", "x.x", ".X."], 1, 241)
 	canvas.save(TILES + "arena_provacao.png")
+
+
+## Confronto final (Story 10.5): a pedra do cais sob o céu vermelho.
+static func _confrontation() -> void:
+	var canvas := Canvas.new(32 * Ground.VARIANTS, 16)
+	for variant in Ground.VARIANTS:
+		var ox := variant * 32
+		Ground.fill(canvas, ox, 0, "r")
+		Ground.scatter(canvas, ox, 0, ["ee"], 5, 250 + variant)
+		Ground.scatter(canvas, ox, 0, ["p"], 8, 260 + variant)
+		Ground.scatter(canvas, ox, 0, ["o"], 5, 270 + variant)
+		if variant == 1:
+			Ground.scatter(canvas, ox, 0, ["R....", ".ORR.", "....R"], 1, 280)
+	canvas.save(TILES + "arena_confronto.png")
 
 
 ## Contorno fino de cada célula: a grade tática por cima do chão.

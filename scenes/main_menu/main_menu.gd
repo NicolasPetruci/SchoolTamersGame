@@ -62,6 +62,7 @@ func _on_new_game_pressed() -> void:
 	## sobrou uma sessao de rede ativa de uma ida anterior ao Multiplayer.
 	NetworkManager.disconnect_game()
 	SaveManager.pending_load_data = null
+	SaveManager.current_slot = 0
 	GameState.pending_student = null
 	GameState.pending_starter = null
 	## Story 2.1: o Novo Jogo passa pela criação do aluno antes do overworld.

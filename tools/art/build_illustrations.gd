@@ -14,6 +14,7 @@ const H := 180
 func _init() -> void:
 	_embarque().save(DIR + "embarque.png")
 	_nascimento().save(DIR + "nascimento.png")
+	_confronto().save(DIR + "confronto.png")
 	quit()
 
 
@@ -253,4 +254,100 @@ func _nascimento() -> ArtCanvas:
 			nest.line(x, y, to.x, to.y, ["W", "v", "w", "t"][i % 4])
 	nest.outline()
 	c.paste(0, 0, nest)
+	return c
+
+
+## O fim do confronto, sob o céu vermelho: no cais, o ovo de volta nos braços
+## (a casca em magenta, pintada pelo jogo), três vultos indo embora e, no alto
+## da rocha, uma silhueta de centaura, sem nome.
+func _confronto() -> ArtCanvas:
+	var c := ArtCanvas.new(W, H)
+	_bands(c, [[0, "o"], [30, "p"], [66, "r"], [106, "R"], [136, "O"]])
+	for star in [Vector2i(30, 10), Vector2i(98, 22), Vector2i(150, 8), Vector2i(196, 30)]:
+		c.px(star.x, star.y, "Y")
+	## A lua baixa, grande, atrás da rocha.
+	c.ellipse(262, 56, 30, 30, "y")
+	c.ellipse(256, 50, 20, 20, "Y")
+	_cloud(c, 60, 62, 9, "R", "r")
+	_cloud(c, 170, 96, 11, "O", "R")
+
+	## A rocha e, no alto dela, a centaura de arco na mão, toda em sombra.
+	var cliff := ArtCanvas.new(W, H)
+	cliff.poly([Vector2(212, 180), Vector2(226, 124), Vector2(240, 108), Vector2(238, 92), Vector2(254, 82), Vector2(292, 84), Vector2(302, 98), Vector2(320, 100), Vector2(320, 180)], "o")
+	## corpo de cavalo, de perfil para a esquerda
+	cliff.ellipse(271, 66, 15, 8, "o")
+	for leg in [[260, 68, 258, 83], [265, 70, 266, 83], [278, 70, 276, 83], [283, 68, 286, 83]]:
+		cliff.line(leg[0], leg[1], leg[2], leg[3], "o")
+		cliff.line(leg[0] + 1, leg[1], leg[2] + 1, leg[3], "o")
+	cliff.poly([Vector2(284, 62), Vector2(297, 68), Vector2(294, 78), Vector2(288, 68)], "o")
+	## tronco, cabeça, cabelo ao vento e o arco
+	cliff.poly([Vector2(255, 66), Vector2(256, 46), Vector2(266, 46), Vector2(266, 64)], "o")
+	cliff.ellipse(260, 40, 5, 6, "o")
+	cliff.poly([Vector2(262, 36), Vector2(280, 40), Vector2(272, 44), Vector2(276, 52), Vector2(263, 44)], "o")
+	cliff.line(257, 50, 246, 54, "o")
+	cliff.line(257, 51, 246, 55, "o")
+	for bow in [[249, 36, 242, 46], [242, 46, 242, 62], [242, 62, 249, 72]]:
+		cliff.line(bow[0], bow[1], bow[2], bow[3], "o")
+	cliff.line(249, 36, 249, 72, "p")
+	c.paste(0, 0, cliff)
+
+	## O cais de tábuas.
+	var dock := ArtCanvas.new(W, H)
+	dock.poly([Vector2(0, 144), Vector2(238, 144), Vector2(262, 180), Vector2(0, 180)], "w")
+	for y in [150, 158, 168, 178]:
+		dock.line(0, y, 262, y, "e")
+	dock.line(0, 144, 238, 144, "W")
+	for post in [8, 96, 226]:
+		dock.rect(post, 128, 5, 18, "e")
+		dock.rect(post, 126, 5, 3, "W")
+	dock.outline()
+	c.paste(0, 0, dock)
+
+	## Os três herdeiros, pequenos, indo para a beira: o louro, a alta e o vulto.
+	var heirs := ArtCanvas.new(W, H)
+	for person in [[178, 118, "y", "R"], [196, 116, "K", "N"], [213, 122, "o", "p"]]:
+		var x: int = person[0]
+		var y: int = person[1]
+		heirs.poly([Vector2(x - 4, y + 6), Vector2(x + 4, y + 6), Vector2(x + 7, y + 26), Vector2(x - 7, y + 26)], person[3])
+		heirs.ellipse(x + 0.5, y + 2, 4, 5, person[2])
+		heirs.rect(x - 4, y + 26, 2, 4, "o")
+		heirs.rect(x + 2, y + 26, 2, 4, "o")
+	heirs.outline()
+	c.paste(0, 0, heirs)
+
+	## De costas, em primeiro plano: quem segura o ovo, com um amigo de cada lado.
+	var friends := ArtCanvas.new(W, H)
+	friends.poly([Vector2(34, 180), Vector2(40, 134), Vector2(56, 126), Vector2(72, 134), Vector2(78, 180)], "g")
+	friends.ellipse(56, 116, 13, 14, "e")
+	friends.poly([Vector2(84, 180), Vector2(90, 128), Vector2(112, 116), Vector2(134, 128), Vector2(140, 180)], "N")
+	friends.ellipse(112, 104, 14, 15, "o")
+	friends.poly([Vector2(146, 180), Vector2(150, 140), Vector2(164, 132), Vector2(178, 140), Vector2(182, 180)], "p")
+	friends.ellipse(164, 123, 11, 12, "W")
+	friends.outline()
+	c.paste(0, 0, friends)
+
+	## O ovo, erguido junto ao ombro de quem está no meio, com o calor em volta.
+	for y in range(92, 150):
+		for x in range(110, 170):
+			var d := Vector2(x - 139, (y - 122) * 0.85).length()
+			if d < 24 and d > 15 and (x + y) % 2 == 0:
+				c.px(x, y, "Y" if d < 19 else "y")
+	var egg := ArtCanvas.new(W, H)
+	for y in range(106, 140):
+		var t := (y - 123) / 17.0
+		var half := int(13.0 * sqrt(maxf(1.0 - t * t, 0.0)) * (1.0 + 0.14 * t))
+		egg.rect(139 - half, y, half * 2, 1, "o")
+	for y in H:
+		for x in W:
+			if egg.image.get_pixel(x, y).a == 0.0:
+				continue
+			egg.image.set_pixel(x, y, Color("#ff00ff") if Vector2(x - 134, y - 117).length() < 13 else Color("#aa00aa"))
+	egg.ellipse(134, 115, 2, 4, "h")
+	egg.outline()
+	c.paste(0, 0, egg)
+	var arm := ArtCanvas.new(W, H)
+	arm.poly([Vector2(118, 130), Vector2(128, 142), Vector2(152, 136), Vector2(152, 142), Vector2(126, 152), Vector2(108, 138)], "N")
+	arm.ellipse(151, 138, 4, 3, "a")
+	arm.outline()
+	c.paste(0, 0, arm)
 	return c

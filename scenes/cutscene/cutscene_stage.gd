@@ -21,7 +21,7 @@ var _data: CutsceneData
 ## `tint`: a cor dos objetos marcados com "tint" (o ninho do ovo que sumiu).
 func setup(data: CutsceneData, tint: Variant = null) -> void:
 	_data = data
-	modulate = stage_light(data.period)
+	modulate = stage_light(data.period) * data.light_tint
 	var box := Rect2i(0, 0, data.ground_size, data.ground_size)
 	if data.sky:
 		_build_sky(box)

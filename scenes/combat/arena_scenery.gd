@@ -13,6 +13,7 @@ const THEMES := {
 	&"arena": ["arena_terra", "arena_abismo", 1, "escola_beira"],
 	&"escola": ["escola_pedra", "arena_abismo", 1, "escola_beira"],
 	&"provacao": ["arena_provacao", "arena_abismo", 1, "escola_beira"],
+	&"confronto": ["arena_confronto", "arena_abismo", 1, "escola_beira"],
 	&"campo": ["litoral_grama", "litoral_mar", 3, "litoral_borda_canion"],
 	&"praia": ["litoral_areia", "litoral_mar", 3, "vila_borda"],
 	&"vila": ["vila_calcamento", "litoral_mar", 3, "vila_borda"],

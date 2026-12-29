@@ -48,11 +48,13 @@ steps = Array[Dictionary]([{
 "when": "agatha_nova"
 }, {
 "do": "say",
+"expression": &"triste",
 "who": &"agatha_belvedere",
 "text": "CUTSCENE.AGATHA.N2",
 "when": "agatha_nova"
 }, {
 "do": "say",
+"expression": &"serio",
 "who": &"agatha_belvedere",
 "text": "CUTSCENE.AGATHA.N3",
 "when": "agatha_nova"

@@ -24,7 +24,7 @@ func _init() -> void:
 
 ## Mostra `content`; `who` nulo = o caderno narra (sem retrato nem nome).
 func present(who: NpcData, content: String, options: PackedStringArray = PackedStringArray(),
-		highlight: bool = false) -> void:
+		highlight: bool = false, expression: StringName = &"") -> void:
 	_speaker = who
 	_npc = who if who != null else _narrator
 	if not is_open():
@@ -33,7 +33,7 @@ func present(who: NpcData, content: String, options: PackedStringArray = PackedS
 	_name.get_parent().visible = who != null
 	_portrait.visible = who != null
 	if who != null:
-		_portrait.setup(who)
+		_portrait.setup(who, expression)
 		Sfx.voice(who.id)
 	_clear_responses()
 	## O que está escrito num bilhete sai na cor de vilão do tema (Story 10.4).
@@ -46,6 +46,11 @@ func present(who: NpcData, content: String, options: PackedStringArray = PackedS
 	_page = 0
 	_waiting = true
 	_show_page()
+
+
+## A expressão que o retrato mostra agora ("" sem retrato).
+func expression() -> StringName:
+	return _portrait.expression() if _speaker != null else &""
 
 
 func speaker() -> NpcData:

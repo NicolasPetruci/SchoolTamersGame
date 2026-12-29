@@ -39,6 +39,7 @@ static func build() -> void:
 	_nest("escola_ninho_ovo", &"ovo")
 	_nest("escola_ninho_marca", &"marca")
 	_broken_door()
+	_wrapped_egg()
 
 
 ## Lajes grandes (4 por célula), com o rejunte seguindo a grade.
@@ -422,6 +423,26 @@ static func _nest(file_name: String, kind: StringName) -> void:
 	if kind == &"marca":
 		_ghost_egg(canvas)
 	canvas.save(PROPS + file_name + ".png")
+
+
+## O ovo roubado no pano, para o cais (Story 10.5): a casca à mostra em magenta,
+## que o palco pinta com a cor da espécie.
+static func _wrapped_egg() -> void:
+	var canvas := Canvas.new(20, 22)
+	canvas.ellipse(10.0, 10.0, 6.0, 8.0, "h")
+	for y in canvas.height:
+		for x in canvas.width:
+			if canvas.filled(x, y):
+				var lit := Vector2(x - 8, y - 6).length() < 5.0
+				canvas.image.set_pixel(x, y, Color("#ff00ff") if lit else Color("#aa00aa"))
+	canvas.ellipse(7.5, 6.0, 1.5, 2.0, "h")
+	canvas.poly([Vector2(2, 11), Vector2(8, 15), Vector2(18, 10), Vector2(17, 19), Vector2(10, 21), Vector2(3, 19)], "t")
+	canvas.line(3, 13, 9, 17, "T")
+	canvas.line(9, 17, 16, 13, "E")
+	canvas.line(5, 19, 14, 19, "E")
+	canvas.poly([Vector2(1, 8), Vector2(5, 12), Vector2(2, 14)], "T")
+	canvas.outline()
+	canvas.save(PROPS + "escola_ovo_embrulho.png")
 
 
 ## O ovo que falta: o vulto dele sobre o ninho, pontilhado por dentro e contornado
