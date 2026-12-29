@@ -296,7 +296,7 @@ func test_the_open_bag_refreshes_on_inventory_changed() -> void:
 	_open()
 	ui.select_tab(1)
 	ui.bag_page().select_pocket(1)
-	assert_str(ui.bag_page().empty_text()).is_equal("Bolso vazio.")
+	assert_str(ui.bag_page().empty_text()).is_equal("Nada de comida ou poção aqui. Preciso passar na loja.")
 	_data.inventory.add_item(_potion(), 1)
 	GameEvents.inventory_changed.emit()
 	assert_int(ui.bag_page().content_buttons().size()).is_equal(1)

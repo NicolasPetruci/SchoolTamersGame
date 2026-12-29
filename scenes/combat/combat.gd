@@ -7,6 +7,7 @@ const StudentPanel := preload("res://scenes/combat/student_panel.gd")
 const StudentActionMenu := preload("res://scenes/combat/student_action_menu.gd")
 const ReactionPrompt := preload("res://scenes/combat/reaction_prompt.gd")
 const NetBridgeScript := preload("res://systems/net/combat_net_bridge.gd")
+const ItemIcon := preload("res://common/item_icon.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
 const ArenaScenery := preload("res://scenes/combat/arena_scenery.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
@@ -996,7 +997,8 @@ func _student_menu_options() -> Array:
 			reason = "COMBAT.STUDENT.REASON_NO_BONUS"
 		elif not ally_ok:
 			reason = "COMBAT.STUDENT.REASON_NO_ALLY"
-		options.append(_student_option(&"item", item_label, reason, {"action": CombatController.STUDENT_ITEM, "item": stack}))
+		options.append(_student_option(&"item", item_label, reason,
+				{"action": CombatController.STUDENT_ITEM, "item": stack, "icon": ItemIcon.of(stack.item)}))
 	return options
 
 
@@ -1569,6 +1571,9 @@ func _process(delta: float) -> void:
 		return
 	## Story 9.5: com o foco na HUD (menu, iniciativa, log), idem.
 	if _hud_has_focus():
+		return
+	## Story 9.6: na mochila o direcional anda pela grade.
+	if _combat_bag_open or is_instance_valid(_forced_bag):
 		return
 	var pan := Vector2.ZERO
 	if Input.is_action_pressed("ui_left"):

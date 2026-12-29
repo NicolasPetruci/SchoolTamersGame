@@ -14,6 +14,7 @@ signal finished
 
 const QuizUiScript := preload("res://scenes/lessons/quiz_ui.gd")
 const LevelUpUiScript := preload("res://scenes/student/student_level_up_ui.gd")
+const ItemIcon := preload("res://common/item_icon.gd")
 const OverworldUiScript := preload("res://scenes/common/overworld_ui.gd")
 const TrainingFightScript := preload("res://scenes/common/training_fight.gd")
 const WarningServiceScript := preload("res://systems/calendar/warning_service.gd")
@@ -390,11 +391,11 @@ func _join_event(scheduled: ScheduledEvent) -> void:
 	var item := ContentDB.item(event_data.item_id)
 	var text := tr("EVENT.REWARD").format({"amount": maxi(1, event_data.item_amount), "item": item.item_name})
 	## O diálogo da escolha ainda está na árvore (estamos dentro do `chosen` dele).
-	_open_event_reward.call_deferred(text)
+	_open_event_reward.call_deferred(text, ItemIcon.of(item))
 
 
-func _open_event_reward(text: String) -> void:
-	OverworldUiScript.open_choice(self, text, [tr("COMMON.OK")], _on_event_reward_dialog_chosen)
+func _open_event_reward(text: String, icon: Texture2D) -> void:
+	OverworldUiScript.open_choice(self, text, [tr("COMMON.OK")], _on_event_reward_dialog_chosen).show_icons([icon])
 
 
 func _on_event_reward_dialog_chosen(_index: int) -> void:

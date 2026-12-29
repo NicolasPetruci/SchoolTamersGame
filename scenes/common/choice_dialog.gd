@@ -19,6 +19,7 @@ const OVERWORLD_DIALOG_GROUP := &"overworld_dialog"
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const BACKDROP_COLOR := Color(T.NIGHT_900, 0.4)
+const ItemIcon := preload("res://common/item_icon.gd")
 ## Largura máxima do texto (px): acima disso a linha quebra em vez de alargar o
 ## painel (ex.: TRAVEL.FAINTED). Recalculada a cada abertura.
 const MAX_TEXT_WIDTH := 360.0
@@ -27,6 +28,8 @@ var _open := false
 var _built := false
 var _backdrop: ColorRect
 var _label: Label
+## Os desenhos do que se ganhou ou se entrega (Story 9.6), acima do texto.
+var _icons: HBoxContainer
 var _buttons_box: VBoxContainer
 var _buttons: Array[Button] = []
 var _previous_focus: Control
@@ -46,6 +49,7 @@ func open(text: String, options: Array[String]) -> void:
 	if not _built:
 		_build_ui()
 	_label.text = text
+	show_icons([])
 	_label.custom_minimum_size.x = minf(ceilf(_text_width(text)), MAX_TEXT_WIDTH)
 	for button in _buttons:
 		_buttons_box.remove_child(button)
@@ -71,6 +75,24 @@ func open(text: String, options: Array[String]) -> void:
 		get_viewport().gui_release_focus()
 		if not _buttons.is_empty():
 			_buttons[0].grab_focus()
+
+
+## Mostra os objetos de que o texto fala; chamar depois do open (lista vazia esconde).
+func show_icons(textures: Array) -> void:
+	for child in _icons.get_children():
+		_icons.remove_child(child)
+		child.queue_free()
+	for texture: Texture2D in textures:
+		_icons.add_child(ItemIcon.rect(texture))
+	_icons.visible = not textures.is_empty()
+
+
+## Os desenhos à mostra (para os testes).
+func icons() -> Array[Texture2D]:
+	var result: Array[Texture2D] = []
+	for child in _icons.get_children():
+		result.append((child as TextureRect).texture)
+	return result
 
 
 func is_open() -> bool:
@@ -189,6 +211,11 @@ func _build_ui() -> void:
 
 	var column := VBoxContainer.new()
 	panel.add_child(column)
+
+	_icons = HBoxContainer.new()
+	_icons.alignment = BoxContainer.ALIGNMENT_CENTER
+	_icons.visible = false
+	column.add_child(_icons)
 
 	_label = Label.new()
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

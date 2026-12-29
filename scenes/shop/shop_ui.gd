@@ -5,6 +5,7 @@ extends "res://scenes/common/modal_screen.gd"
 ## apertar, a tela diz o motivo (desabilitada, ela sairia do anel de foco e quem usa
 ## controle não descobriria o porquê). A regra é do `Shop`; aqui só se mostra.
 
+const ItemIcon := preload("res://common/item_icon.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const RegionShopScript := preload("res://resources/region/region_shop_data.gd")
@@ -110,8 +111,11 @@ func _build_content() -> void:
 	_panel.add_child(column)
 	_title = _label("", UiTheme.LABEL_TITLE)
 	column.add_child(_title)
+	var balance := HBoxContainer.new()
+	column.add_child(balance)
+	balance.add_child(ItemIcon.rect(ItemIcon.coins()))
 	_coins = _label("", UiTheme.LABEL_ACCENT)
-	column.add_child(_coins)
+	balance.add_child(_coins)
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
@@ -175,6 +179,8 @@ func _build_rows() -> void:
 			row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			row.pressed.connect(_on_row_pressed.bind(id))
 			row.focus_entered.connect(_on_row_focus_entered.bind(id, _rows.size()))
+			## O ovo à venda é o que está na tabela de ovos.
+			ItemIcon.apply(row, ItemIcon.egg(id) if _is_egg(id) else ItemIcon.of_id(id))
 			_list.add_child(row)
 			_rows.append(row)
 			_row_ids.append(id)

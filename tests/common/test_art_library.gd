@@ -88,6 +88,11 @@ func _problem(path: String, size: Vector2i) -> String:
 		if size.x % 2 != 0 or size.y % 2 != 0:
 			return "objeto com largura ou altura ímpar"
 		return "" if file.to_snake_case() == file else "nome fora do snake_case"
+	## Ícones de objeto (Story 9.6): um desenho só, 24x24, nome = id do item.
+	if folder == ArtLibrary.ITEMS_DIR:
+		if size != Vector2i(24, 24):
+			return "ícone de objeto fora de 24x24"
+		return "" if file == file.to_lower() and not file.contains(" ") and not file.contains("-") else "nome fora do snake_case"
 	## Interface: quadros quadrados lado a lado.
 	if folder == ArtLibrary.UI_DIR:
 		if size.y <= 0 or size.x % size.y != 0:

@@ -33,6 +33,11 @@ const BUTTON_TAB := &"TabButton"
 const BUTTON_TAB_ACTIVE := &"ActiveTabButton"
 const BUTTON_ROW := &"RowButton"
 const BUTTON_SMALL := &"SmallButton"
+## Mochila de couro (Story 9.6): o corpo, o bolso fechado, o aberto e a casa da grade.
+const PANEL_LEATHER := &"LeatherPanel"
+const BUTTON_POCKET := &"PocketButton"
+const BUTTON_POCKET_ACTIVE := &"ActivePocketButton"
+const BUTTON_CELL := &"CellButton"
 ## Resposta do diálogo: uma linha do caderno (só no tema do papel).
 const BUTTON_RESPONSE := &"ResponseButton"
 # Barras.
@@ -193,7 +198,28 @@ static func build_night() -> Theme:
 	line.color = T.NIGHT_500
 	line.thickness = 1
 	theme.set_stylebox("separator", &"HSeparator", line)
+	_leather(theme)
 	return theme
+
+
+## O couro é o mesmo de noite e sobre o papel: cor e anel de foco próprios, para
+## o foco aparecer no couro (claro) e na casa de papel (tinta).
+static func _leather(theme: Theme) -> void:
+	_panel(theme, PANEL_LEATHER, box(T.LEATHER, T.LEATHER_DEEP, T.FOCUS_WIDTH, T.SPACE_3, T.SPACE_3, true))
+	for variation in [BUTTON_POCKET, BUTTON_POCKET_ACTIVE, BUTTON_CELL]:
+		theme.set_type_variation(variation, &"Button")
+	_button(theme, BUTTON_POCKET, T.LEATHER_LIGHT, T.LEATHER_DEEP, T.LEATHER, T.TEXT_LIGHT, T.TEXT_LIGHT, T.PAPER_SHADE, T.SPACE_2, T.SPACE_1)
+	_button(theme, BUTTON_POCKET_ACTIVE, T.STAR_GOLD, T.LEATHER_DEEP, T.STAR_GOLD, T.INK, T.INK, T.INK_SOFT, T.SPACE_2, T.SPACE_1)
+	_button(theme, BUTTON_CELL, T.PAPER, T.LEATHER_DEEP, T.PAPER_HOVER, T.INK, T.INK, T.INK_SOFT, T.SPACE_1, 1)
+	theme.set_stylebox("disabled", BUTTON_CELL, box(T.PAPER_SHADE, T.LEATHER_DEEP, 1, T.SPACE_1, 1))
+	theme.set_constant("h_separation", BUTTON_CELL, 0)
+	var ring := focus_box()
+	ring.border_color = T.TEXT_LIGHT
+	theme.set_stylebox("focus", BUTTON_POCKET, ring)
+	var ink_ring := focus_box()
+	ink_ring.border_color = T.INK
+	theme.set_stylebox("focus", BUTTON_POCKET_ACTIVE, ink_ring)
+	theme.set_stylebox("focus", BUTTON_CELL, ink_ring)
 
 
 ## Só cor e superfície: tamanho e fonte continuam os do tema do projeto. Cada
@@ -233,6 +259,7 @@ static func build_paper() -> Theme:
 	line.color = T.PAPER_SHADE
 	line.thickness = 1
 	theme.set_stylebox("separator", &"HSeparator", line)
+	_leather(theme)
 	_responses(theme)
 	return theme
 

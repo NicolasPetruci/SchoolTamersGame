@@ -31,6 +31,13 @@ const CRIT_FAIL := Color("#8b5cf6")
 const PAPER_HOVER := Color("#e6dab8")
 const PAPER_LESSON := Color("#f7d98a")
 
+# --- Couro da mochila (Story 9.6, DESIGN.md: a bolsa é uma mochila de couro): os
+## tons de madeira da arte, o pesponto e a fivela em star-gold ---
+const LEATHER := Color("#7a4f32")
+const LEATHER_DEEP := Color("#4a3326")
+const LEATHER_LIGHT := Color("#8f6040")
+const STITCH := Color("#d9b77a")
+
 # --- Tipografia (px na resolução base) ---
 ## Departure Mono (corpo, rótulo, numérico, dado) só fica nítida em múltiplos de
 ## 11 e a Pixelify Sans (título) também: daí três desvios do DESIGN.md, rótulo 11

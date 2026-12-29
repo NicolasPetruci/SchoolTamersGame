@@ -14,6 +14,8 @@ extends RefCounted
 ##     vence as camadas. Linha 0 de frente, linha 1 de costas
 ##   res://assets/art/npcs/<id>_<idle|walk>.png   NPCs e moradores: linha 0 de
 ##     frente e, se houver, linha 1 de costas
+##   res://assets/art/items/<id>.png   ícones de objeto (24x24, um desenho só),
+##     pelo id do item; `ovo_<especie>`, `incubadora`, `moedas` e `reserva`
 ## Colunas são quadros de 16x16; a quantidade sai da largura. Os desenhos olham
 ## para a direita.
 
@@ -25,6 +27,8 @@ const STUDENTS_DIR := ROOT + "students/"
 const LAYERS_DIR := StudentArt.DIR
 const NPCS_DIR := ROOT + "npcs/"
 const TILES_DIR := ROOT + "tiles/"
+## Ícones de itens e objetos (Story 9.6). Quem mostra usa common/item_icon.gd.
+const ITEMS_DIR := ROOT + "items/"
 ## Objetos do cenário (Story 9.3): `<lugar>_<nome>.png`, um desenho só.
 const PROPS_DIR := ROOT + "props/"
 ## Arte da interface (Story 9.5): folhas de quadros quadrados.
@@ -62,6 +66,11 @@ static func tile(tile_name: String) -> Texture2D:
 ## Objeto do cenário pelo nome; null sem arte.
 static func prop(prop_name: StringName) -> Texture2D:
 	return _load_path(PROPS_DIR + String(prop_name) + ".png")
+
+
+## Ícone de objeto pelo nome; null sem arte (o item_icon dá a reserva).
+static func item_art(file_name: StringName) -> Texture2D:
+	return _load_path(ITEMS_DIR + String(file_name) + ".png")
 
 
 static func _load_path(path: String) -> Texture2D:

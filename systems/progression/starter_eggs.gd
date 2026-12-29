@@ -46,9 +46,11 @@ static func default_focus(class_id: StringName) -> StringName:
 
 
 ## O nome do modelo da espécie ("Fagulha"), sugestão inicial do campo de nome.
+## Sem o complemento entre parênteses e no limite: a sugestão tem de poder ser
+## confirmada como está.
 static func default_name(species_id: StringName) -> String:
 	var template: CreatureData = ContentDB.species(species_id)
-	return template.creature_name if template != null else ""
+	return template.creature_name.get_slice(" (", 0).left(MAX_NAME_LENGTH).strip_edges() if template != null else ""
 
 
 ## "" se o nome serve; senão, a chave de tradução do motivo.

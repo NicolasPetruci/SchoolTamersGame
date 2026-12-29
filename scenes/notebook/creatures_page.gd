@@ -10,6 +10,7 @@ extends Control
 
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const ArtLibrary := preload("res://common/art_library.gd")
+const ItemIcon := preload("res://common/item_icon.gd")
 const PageStyle := preload("res://scenes/notebook/page_style.gd")
 const CreatureSheet := preload("res://scenes/bag_ui/creature_sheet.gd")
 const EquipmentServiceScript := preload("res://systems/progression/equipment_service.gd")
@@ -257,6 +258,8 @@ func _build_sheet(current: Resource) -> void:
 		var piece := EquipmentServiceScript.equipped(current, slot)
 		var row := _button(tr("CREATURES_PAGE.SLOT_ROW").format({"slot": _slot_name(current, slot),
 			"item": piece.item_name if piece != null else tr("CREATURES_PAGE.EMPTY_SLOT")}), true)
+		if piece != null:
+			ItemIcon.apply(row, ItemIcon.of(piece))
 		row.pressed.connect(_on_slot_pressed.bind(slot))
 		row.focus_entered.connect(_remember_slot.bind(i))
 		_right.add_child(row)
@@ -272,6 +275,7 @@ func _build_choice(current: Resource) -> void:
 	for piece in pieces:
 		var row := _button(tr("CREATURES_PAGE.PIECE_ROW").format({"item": piece.item_name,
 			"n": _data.inventory.count_of(piece), "bonus": piece.bonus_text()}), true)
+		ItemIcon.apply(row, ItemIcon.of(piece))
 		row.pressed.connect(_on_piece_pressed.bind(piece.id))
 		_right.add_child(row)
 		_piece_rows.append(row)
@@ -280,6 +284,7 @@ func _build_choice(current: Resource) -> void:
 	var worn := EquipmentServiceScript.equipped(current, _choice_slot)
 	if worn != null:
 		_remove_button = _button(tr("CREATURES_PAGE.REMOVE").format({"item": worn.item_name}), true)
+		ItemIcon.apply(_remove_button, ItemIcon.of(worn))
 		_remove_button.pressed.connect(_on_remove_pressed)
 		_right.add_child(_remove_button)
 	_back_button = _button(tr("BAG_PAGE.BACK"), true)

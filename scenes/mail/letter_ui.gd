@@ -6,6 +6,7 @@ extends "res://scenes/common/modal_screen.gd"
 
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
+const ItemIcon := preload("res://common/item_icon.gd")
 const LetterText := preload("res://scenes/mail/letter_text.gd")
 
 ## Telas do mapa: acima da bolsa (10), abaixo do diálogo (15).
@@ -30,6 +31,8 @@ var _column: VBoxContainer
 var _title: Label
 var _body: Label
 var _received: Label
+## Os desenhos das moedas e do presente que vieram junto (Story 9.6).
+var _received_icons: HBoxContainer
 var _prompt: Label
 var _grid: GridContainer
 var _buttons: Array[Button] = []
@@ -112,6 +115,9 @@ func _build_content() -> void:
 
 	_title = _make_label(UiTheme.LABEL_TITLE)
 	_body = _make_label(&"")
+	_received_icons = HBoxContainer.new()
+	_received_icons.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_column.add_child(_received_icons)
 	_received = _make_label(UiTheme.LABEL_MUTED)
 	_prompt = _make_label(&"")
 	_grid = GridContainer.new()
@@ -122,6 +128,7 @@ func _on_opened() -> void:
 	_title.text = LetterText.title(_letter)
 	_body.text = LetterText.body(_letter)
 	_received.text = LetterText.received(_letter)
+	_build_received_icons()
 	var width := MAX_WIDTH
 	if is_inside_tree():
 		width = minf(MAX_WIDTH, get_viewport().get_visible_rect().size.x - 2.0 * (SCREEN_MARGIN + PAPER_PADDING + 2.0))
@@ -263,6 +270,17 @@ func _keep() -> void:
 func _show_letter_text(shown: bool) -> void:
 	_body.visible = shown
 	_received.visible = shown and _received.text != ""
+	_received_icons.visible = _received.visible
+
+
+func _build_received_icons() -> void:
+	for child in _received_icons.get_children():
+		_received_icons.remove_child(child)
+		child.queue_free()
+	if _letter.coins > 0:
+		_received_icons.add_child(ItemIcon.rect(ItemIcon.coins()))
+	if _letter.gift_id != &"" and _letter.gift_amount > 0:
+		_received_icons.add_child(ItemIcon.rect(ItemIcon.of_id(_letter.gift_id)))
 
 
 func _clear_buttons(columns: int) -> void:
