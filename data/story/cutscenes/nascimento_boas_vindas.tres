@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="CutsceneData" format=3]
+
+[ext_resource type="Script" path="res://resources/story/cutscene_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"nascimento_boas_vindas"
+ground = "escola_pedra"
+patches = Array[Dictionary]([])
+props = Array[Dictionary]([])
+sky = true
+period = 0
+camera_cell = Vector2i(5, 5)
+cast = Array[StringName]([&"tessalia_ceres"])
+steps = Array[Dictionary]([{
+"do": "illustration",
+"art": "nascimento"
+}, {
+"do": "say",
+"who": &"tessalia_ceres",
+"text": "CUTSCENE.NASC.T3"
+}, {
+"do": "say",
+"who": &"tessalia_ceres",
+"text": "CUTSCENE.NASC.T4"
+}, {
+"do": "fade",
+"to": 1.0
+}])

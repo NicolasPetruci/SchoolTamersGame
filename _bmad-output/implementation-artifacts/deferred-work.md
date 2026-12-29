@@ -410,3 +410,9 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 
 - Com criaturas coladas, os números cobrem parte dos desenhos: ver com Nicolas depois de jogar.
 - Sem teste automático: a tela de resultado do PvP esperando a última ação ser lida.
+
+## Deferred from: Story 10.1 (2026-12-29)
+
+- Nicolas decide: o ovo inicial nasce na hora ou em 5 dias (e com o que o aluno luta até lá).
+- Fechar o jogo entre dar o nome e as boas-vindas faz a cena de nascimento repetir no próximo ovo.
+- No cenário da aula, os prédios aparecem cortados no alto.

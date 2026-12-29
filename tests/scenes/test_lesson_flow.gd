@@ -258,8 +258,8 @@ func test_arriving_with_pending_points_opens_the_screen_before_the_beat() -> voi
 	beat.id = &"a_primeiro"
 	beat.day = 2
 	beat.period = CalendarState.Period.TARDE
-	beat.title_key = "STORY.DEMO_PRIMEIRO_AVISO_TITLE"
-	beat.text_key = "STORY.DEMO_PRIMEIRO_AVISO_TEXT"
+	beat.title_key = "STORY.PROVOCACAO_TITLE"
+	beat.text_key = "STORY.PROVOCACAO_TEXT"
 	var beats: Array[StoryBeatData] = [beat]
 	StoryDirector.beats_override = beats
 	_player.calendar.pending_beats.append(&"a_primeiro")
@@ -547,8 +547,8 @@ func test_pending_beat_opens_before_the_event() -> void:
 	beat.id = &"a_primeiro"
 	beat.day = 2
 	beat.period = CalendarState.Period.TARDE
-	beat.title_key = "STORY.DEMO_PRIMEIRO_AVISO_TITLE"
-	beat.text_key = "STORY.DEMO_PRIMEIRO_AVISO_TEXT"
+	beat.title_key = "STORY.PROVOCACAO_TITLE"
+	beat.text_key = "STORY.PROVOCACAO_TEXT"
 	var beats: Array[StoryBeatData] = [beat]
 	StoryDirector.beats_override = beats
 	_player.calendar.pending_beats.append(&"a_primeiro")
@@ -556,7 +556,7 @@ func test_pending_beat_opens_before_the_event() -> void:
 	_hub()
 	var dialogs := _open_dialogs()
 	assert_int(dialogs.size()).is_equal(1)
-	assert_str(dialogs[0].text()).is_equal("Um bilhete na porta do dormitório\n\nAlguém deixou um bilhete: \"Bem-vindo à ilha, bolsista.\" Não sei se é boas-vindas ou ameaça. (Beat de demonstração.)")
+	assert_str(dialogs[0].text()).is_equal("Os três herdeiros\n\nCássio, Liriel e Nyx vieram medir quem chegou.")
 	dialogs[0].buttons()[0].pressed.emit()
 	await _frames(3)
 	dialogs = _open_dialogs()
@@ -673,8 +673,8 @@ func _beat(id: StringName) -> StoryBeatData:
 	beat.id = id
 	beat.day = 2
 	beat.period = CalendarState.Period.TARDE
-	beat.title_key = "STORY.DEMO_PRIMEIRO_AVISO_TITLE"
-	beat.text_key = "STORY.DEMO_PRIMEIRO_AVISO_TEXT"
+	beat.title_key = "STORY.PROVOCACAO_TITLE"
+	beat.text_key = "STORY.PROVOCACAO_TEXT"
 	return beat
 
 

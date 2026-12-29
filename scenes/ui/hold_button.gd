@@ -65,14 +65,26 @@ func _gui_input(event: InputEvent) -> void:
 	if is_click and click.pressed or not is_click and event.is_action_pressed(&"ui_accept") and not event.is_echo():
 		if is_click:
 			grab_focus()
-		if State.hold_toggle and _holding:
+		hold(true)
+	elif not event.is_echo() and not event.is_pressed():
+		hold(false)
+
+
+## Apertar e soltar, também para quem segura por uma tecla que não é o ui_accept
+## (pular a cena, Story 10.1). Alternando, apertar de novo desiste e soltar não faz nada.
+func hold(down: bool) -> void:
+	if disabled:
+		return
+	if not down:
+		if not State.hold_toggle:
 			cancel_hold()
-			return
-		_holding = true
-		_time = 0.0
-		set_process(true)
-	elif not State.hold_toggle and not event.is_echo() and not event.is_pressed():
+		return
+	if State.hold_toggle and _holding:
 		cancel_hold()
+		return
+	_holding = true
+	_time = 0.0
+	set_process(true)
 
 
 func _process(delta: float) -> void:

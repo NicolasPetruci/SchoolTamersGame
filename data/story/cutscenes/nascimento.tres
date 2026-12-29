@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="CutsceneData" format=3]
+
+[ext_resource type="Script" path="res://resources/story/cutscene_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"nascimento"
+ground = "escola_pedra"
+patches = Array[Dictionary]([{
+"tile": "escola_madeira",
+"from": Vector2i(3, 3),
+"to": Vector2i(7, 7)
+}])
+props = Array[Dictionary]([{
+"prop": "escola_incubadora",
+"cell": Vector2i(6, 2)
+}])
+sky = true
+period = 0
+camera_cell = Vector2i(5, 5)
+cast = Array[StringName]([&"tessalia_ceres"])
+steps = Array[Dictionary]([{
+"do": "enter",
+"who": &"tessalia_ceres",
+"cell": Vector2i(5, 5),
+"face": "left"
+}, {
+"do": "say",
+"who": &"tessalia_ceres",
+"text": "CUTSCENE.NASC.T1"
+}, {
+"do": "fade",
+"to": 1.0,
+"seconds": 0.4
+}, {
+"do": "illustration",
+"art": "nascimento"
+}, {
+"do": "fade",
+"to": 0.0,
+"seconds": 0.4
+}, {
+"do": "wait",
+"seconds": 2.0
+}, {
+"do": "say",
+"text": "CUTSCENE.NASC.NARR"
+}, {
+"do": "say",
+"who": &"tessalia_ceres",
+"text": "CUTSCENE.NASC.T2"
+}])

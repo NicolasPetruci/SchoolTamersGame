@@ -201,8 +201,8 @@ func test_period_signal_from_another_player_data_is_ignored() -> void:
 	assert_array(_pending).is_empty()
 
 
-func test_empty_override_means_no_beats_even_with_the_demo_in_the_content_db() -> void:
-	assert_bool(ContentDB.has_story_beat(&"demo_primeiro_aviso")).is_true()
+func test_empty_override_means_no_beats_even_with_beats_in_the_content_db() -> void:
+	assert_bool(ContentDB.has_story_beat(&"provocacao")).is_true()
 	var none: Array[StoryBeatData] = []
 	StoryDirector.beats_override = none
 	_advance_to_day2_afternoon()
@@ -212,7 +212,7 @@ func test_empty_override_means_no_beats_even_with_the_demo_in_the_content_db() -
 func test_null_override_uses_the_content_db() -> void:
 	StoryDirector.beats_override = null
 	_advance_to_day2_afternoon()
-	assert_array(_data.calendar.pending_beats).contains_exactly([&"demo_primeiro_aviso"])
+	assert_array(_data.calendar.pending_beats).contains_exactly([&"provocacao"])
 
 
 func test_resolve_lost_with_retry_queues_again_the_day_after_the_beat() -> void:

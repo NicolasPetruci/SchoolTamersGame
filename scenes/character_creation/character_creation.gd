@@ -24,6 +24,7 @@ const ScreenKeyboard := preload("res://scenes/ui/screen_keyboard.gd")
 const StickScroll := preload("res://scenes/ui/stick_scroll.gd")
 ## Escolha do ovo inicial (Story 3.1), aberta por cima ao confirmar o aluno.
 const EggChoiceScene := preload("res://scenes/egg_choice/egg_choice.tscn")
+const CutscenePlayer := preload("res://scenes/cutscene/cutscene_player.gd")
 const AMBITION_KEYS := ["AMBITION.MAIOR_DOMADOR", "AMBITION.MILITAR", "AMBITION.ESTUDANTE_COMUM"]
 const ATTR_KEYS := ["ATTR.COMBATE", "ATTR.MAGIA", "ATTR.CONHECIMENTO", "ATTR.PERICIA", "ATTR.RESISTENCIA", "ATTR.CARISMA", "ATTR.FORTUNA", "ATTR.SENTIDOS"]
 ## Cores da DESIGN.md: night-900 (fundo), text-light (texto), star-gold (foco).
@@ -75,6 +76,11 @@ var _next: Button
 var _focus_key: String = ""
 var _confirmed := false
 var _egg_choice: Control
+## A cena da história tocando por cima (Story 10.1).
+var _cutscene: Node
+var _embarked := false
+## Fim da história do começo (padrão: o pátio). Os testes trocam.
+var on_intro_finished: Callable = _enter_school
 
 
 func _ready() -> void:
@@ -281,12 +287,54 @@ func hand_off(student: StudentData) -> void:
 	GameState.pending_student = student
 
 
-## Story 3.1: o aluno fica pendente e a escolha do ovo abre por cima desta
-## tela (a criação continua viva para o Voltar). Confirmar o ovo leva ao
-## overworld (egg_choice.gd).
+## Story 3.1 e 10.1: o aluno fica pendente e a história começa por cima desta
+## tela (a criação continua viva para o Voltar): o embarque, depois Tessália, que
+## abre a escolha do ovo, e por fim o pátio.
 func _go_to_overworld(student: StudentData) -> void:
 	hand_off(student)
-	open_egg_choice(student)
+	GameState.pending_intro = false
+	if _embarked:
+		_play_egg_scene(student)
+		return
+	_cutscene = CutscenePlayer.start(self, &"embarque", {"student": student})
+	if _cutscene == null:
+		_play_egg_scene(student)
+		return
+	_cutscene.finished.connect(func(_skipped: bool) -> void:
+		## Voltou dos cartões e confirmou de novo: o embarque não repete.
+		_embarked = true
+		_play_egg_scene(student))
+
+
+## A cena aberta agora (null se nenhuma).
+func cutscene() -> Node:
+	return _cutscene if is_instance_valid(_cutscene) and _cutscene.is_running() else null
+
+
+func _play_egg_scene(student: StudentData) -> void:
+	_cutscene = CutscenePlayer.start(self, &"ovo_inicial", {"student": student})
+	if _cutscene == null:
+		open_egg_choice(student)
+		return
+	_cutscene.requested.connect(func(_what: StringName) -> void: _on_egg_requested(student))
+	_cutscene.finished.connect(func(_skipped: bool) -> void:
+		GameState.pending_intro = true
+		on_intro_finished.call())
+
+
+## A cena pede a escolha: a tela do ovo de sempre, e a cena segue com o nome.
+func _on_egg_requested(student: StudentData) -> void:
+	var screen := open_egg_choice(student)
+	var player := _cutscene
+	screen.on_finished = func(creature: CreatureData) -> void:
+		screen.hand_off(creature)
+		screen.queue_free()
+		_egg_choice = null
+		player.resume({"criatura": creature.creature_name})
+
+
+func _enter_school() -> void:
+	get_tree().change_scene_to_file("res://scenes/school/school_hub.tscn")
 
 
 ## A tela do ovo aberta agora (null se nenhuma).
@@ -307,6 +355,8 @@ func open_egg_choice(student: StudentData) -> Control:
 ## Voltar dos cartões: fecha a tela do ovo e devolve à confirmação, com o
 ## aluno de novo pendente de confirmar (nada se perde).
 func _on_egg_choice_cancelled() -> void:
+	if cutscene() != null:
+		_cutscene.cancel()
 	if _egg_choice != null:
 		_egg_choice.queue_free()
 		_egg_choice = null

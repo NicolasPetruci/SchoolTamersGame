@@ -6,6 +6,36 @@ extends RefCounted
 ## `pending_beats` é a fila dos beats ainda não vistos; `fired_beats`, os vistos.
 
 
+## Cenas do começo do jogo (Story 10.1). Não têm data no calendário: rodam na
+## criação do aluno e entram em `fired_beats` quando o jogo novo nasce. Save
+## antigo não as tem, e nunca as toca.
+const INTRO: Array[StringName] = [&"embarque", &"ovo_inicial"]
+## O nascimento segue o ovo, não o calendário (beat 5).
+const BIRTH := &"nascimento"
+## Condições que um beat pode pedir além da data.
+const EGG_WAITING := &"ovo_fora_da_incubadora"
+const CONDITIONS: Array[StringName] = [EGG_WAITING]
+
+
+## O primeiro nascimento na incubadora de um jogo que começou pela história.
+static func birth_scene_due(data: PlayerData) -> bool:
+	return data != null and data.calendar != null and data.calendar.fired_beats.has(INTRO[1]) \
+			and not data.calendar.fired_beats.has(BIRTH)
+
+
+static func condition_met(beat: StoryBeatData, data: PlayerData) -> bool:
+	if beat.condition == &"":
+		return true
+	if data == null or data.calendar == null:
+		return false
+	match beat.condition:
+		EGG_WAITING:
+			## Há ovo e nenhum está na incubadora, antes do primeiro nascimento.
+			return birth_scene_due(data) and data.hatchery != null and not data.hatchery.eggs.is_empty() \
+					and data.hatchery.eggs.all(func(egg: EggState) -> bool: return egg.incubator_type == EggState.NO_INCUBATOR)
+	return false
+
+
 ## Dia em que o beat vale: o do reagendamento, se houver, senão o do dado.
 static func day_of(beat: StoryBeatData, calendar: CalendarState) -> int:
 	return int(calendar.beat_retry_days.get(beat.id, beat.day))

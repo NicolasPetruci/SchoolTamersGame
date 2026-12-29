@@ -216,7 +216,7 @@ func test_pending_week_banner_shows_in_the_hub_after_arriving() -> void:
 
 # --- Beats da história (Story 4.4) ---
 
-func _beat(id: StringName, title_key: String = "STORY.DEMO_PRIMEIRO_AVISO_TITLE", text_key: String = "STORY.DEMO_PRIMEIRO_AVISO_TEXT") -> StoryBeatData:
+func _beat(id: StringName, title_key: String = "STORY.PROVOCACAO_TITLE", text_key: String = "STORY.PROVOCACAO_TEXT") -> StoryBeatData:
 	var beat := StoryBeatData.new()
 	beat.id = id
 	beat.day = 2
