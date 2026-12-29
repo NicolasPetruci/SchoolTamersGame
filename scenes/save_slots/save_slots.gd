@@ -17,6 +17,8 @@ const AccessState := preload("res://common/access_state.gd")
 ## Story 4.1: slots 1..3, textos pelo tr() (SAVE.*), "Página rasgada" e o
 ## "Usar o backup" ao lado do slot rasgado que tem .bak legível (UX-DR21).
 signal closed
+## Uma gravação deu certo (Story 10.9): quem abriu sabe que há o que manter.
+signal saved
 
 enum Mode { LOAD, SAVE }
 
@@ -177,6 +179,8 @@ func _on_slot_pressed(slot: int) -> void:
 			if _position_provider.is_valid():
 				pos = _position_provider.call()
 			var ok := SaveManager.save_game(slot, pos)
+			if ok:
+				saved.emit()
 			_refresh()
 			_status_label.text = tr("SAVE.SAVED") if ok else tr("SAVE.SAVE_FAILED")
 
