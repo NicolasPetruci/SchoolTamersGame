@@ -92,6 +92,11 @@ func _ready() -> void:
 		## iniciais: os pães são cura e, antes, a poção inicial não entraria.
 		if has_new_student:
 			ParentsMail.deliver_farewell(data)
+			## Story 10.1: o que se viu (ou pulou) antes de o jogo existir.
+			if GameState.pending_intro:
+				for scene_id in StoryRules.INTRO:
+					StoryDirector.mark_scene_seen(data, scene_id)
+		GameState.pending_intro = false
 	GameState.register_player(data)
 
 	GameEvents.inventory_changed.connect(_update_light)

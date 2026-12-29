@@ -1,0 +1,87 @@
+[gd_resource type="Resource" script_class="CutsceneData" format=3]
+
+[ext_resource type="Script" path="res://resources/story/cutscene_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"ovo_inicial"
+ground = "escola_pedra"
+patches = Array[Dictionary]([{
+"tile": "escola_madeira",
+"from": Vector2i(3, 3),
+"to": Vector2i(7, 7)
+}])
+props = Array[Dictionary]([{
+"prop": "escola_incubadora",
+"cell": Vector2i(6, 2)
+}, {
+"prop": "escola_estabulo",
+"cell": Vector2i(2, 4)
+}])
+sky = true
+period = 0
+camera_cell = Vector2i(5, 5)
+music = &"manha"
+cast = Array[StringName]([&"aluno", &"tessalia_ceres"])
+steps = Array[Dictionary]([{
+"do": "fade",
+"to": 1.0,
+"seconds": 0.01
+}, {
+"do": "enter",
+"who": &"tessalia_ceres",
+"cell": Vector2i(6, 4),
+"face": "left"
+}, {
+"do": "enter",
+"who": &"aluno",
+"cell": Vector2i(2, 7),
+"face": "right"
+}, {
+"do": "fade",
+"to": 0.0
+}, {
+"do": "say",
+"who": &"tessalia_ceres",
+"text": "CUTSCENE.OVO.T1"
+}, {
+"do": "together",
+"steps": [{
+"do": "move",
+"who": &"aluno",
+"cell": Vector2i(4, 6)
+}, {
+"do": "face",
+"who": &"tessalia_ceres",
+"face": "left"
+}]
+}, {
+"do": "say",
+"who": &"tessalia_ceres",
+"text": "CUTSCENE.OVO.T2"
+}, {
+"do": "say",
+"who": &"tessalia_ceres",
+"text": "CUTSCENE.OVO.T3"
+}, {
+"do": "request",
+"what": &"egg_choice"
+}, {
+"do": "sound",
+"event": &"nascimento"
+}, {
+"do": "say",
+"who": &"tessalia_ceres",
+"text": "CUTSCENE.OVO.T4"
+}, {
+"do": "say",
+"who": &"tessalia_ceres",
+"text": "CUTSCENE.OVO.T5"
+}, {
+"do": "say",
+"who": &"tessalia_ceres",
+"text": "CUTSCENE.OVO.T6"
+}, {
+"do": "fade",
+"to": 1.0
+}])

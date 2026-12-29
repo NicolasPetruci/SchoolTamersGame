@@ -1,0 +1,155 @@
+[gd_resource type="Resource" script_class="CutsceneData" format=3]
+
+[ext_resource type="Script" path="res://resources/story/cutscene_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"provocacao"
+ground = "escola_pedra"
+patches = Array[Dictionary]([{
+"tile": "escola_gramado",
+"from": Vector2i(0, 0),
+"to": Vector2i(9, 2)
+}])
+props = Array[Dictionary]([{
+"prop": "escola_patio",
+"cell": Vector2i(2, 4)
+}])
+sky = true
+period = 1
+camera_cell = Vector2i(5, 5)
+music = &"tarde"
+cast = Array[StringName]([&"aluno", &"cassio_valmont", &"liriel", &"nyx", &"guto_pedreira"])
+steps = Array[Dictionary]([{
+"do": "enter",
+"who": &"aluno",
+"cell": Vector2i(4, 6),
+"face": "right"
+}, {
+"do": "enter",
+"who": &"cassio_valmont",
+"cell": Vector2i(9, 2),
+"face": "left"
+}, {
+"do": "enter",
+"who": &"liriel",
+"cell": Vector2i(9, 1),
+"face": "left"
+}, {
+"do": "enter",
+"who": &"nyx",
+"cell": Vector2i(9, 3),
+"face": "left"
+}, {
+"do": "together",
+"steps": [{
+"do": "move",
+"who": &"cassio_valmont",
+"cell": Vector2i(6, 4)
+}, {
+"do": "move",
+"who": &"liriel",
+"cell": Vector2i(7, 4)
+}, {
+"do": "move",
+"who": &"nyx",
+"cell": Vector2i(6, 3)
+}]
+}, {
+"do": "say",
+"who": &"cassio_valmont",
+"text": "CUTSCENE.PROV.C1"
+}, {
+"do": "say",
+"who": &"liriel",
+"text": "CUTSCENE.PROV.L1"
+}, {
+"do": "say",
+"who": &"nyx",
+"text": "CUTSCENE.PROV.N1"
+}, {
+"do": "choice",
+"who": &"cassio_valmont",
+"text": "CUTSCENE.PROV.ESC",
+"options": [{
+"text": "CUTSCENE.PROV.ESC_NEG",
+"tone": "negativa",
+"reply": [{
+"do": "say",
+"who": &"cassio_valmont",
+"text": "CUTSCENE.PROV.R_NEG"
+}]
+}, {
+"text": "CUTSCENE.PROV.ESC_NEU",
+"tone": "neutra",
+"reply": [{
+"do": "say",
+"who": &"liriel",
+"text": "CUTSCENE.PROV.R_NEU"
+}]
+}, {
+"text": "CUTSCENE.PROV.ESC_POS",
+"tone": "positiva",
+"reply": [{
+"do": "say",
+"who": &"nyx",
+"text": "CUTSCENE.PROV.R_POS"
+}]
+}]
+}, {
+"do": "enter",
+"who": &"guto_pedreira",
+"cell": Vector2i(1, 8),
+"face": "right"
+}, {
+"do": "sound",
+"event": &"periodo"
+}, {
+"do": "move",
+"who": &"guto_pedreira",
+"cell": Vector2i(5, 5),
+"seconds": 0.9
+}, {
+"do": "say",
+"who": &"guto_pedreira",
+"text": "CUTSCENE.PROV.G1"
+}, {
+"do": "say",
+"who": &"cassio_valmont",
+"text": "CUTSCENE.PROV.C2"
+}, {
+"do": "together",
+"steps": [{
+"do": "move",
+"who": &"cassio_valmont",
+"cell": Vector2i(9, 2)
+}, {
+"do": "move",
+"who": &"liriel",
+"cell": Vector2i(9, 1)
+}, {
+"do": "move",
+"who": &"nyx",
+"cell": Vector2i(9, 3)
+}]
+}, {
+"do": "exit",
+"who": &"cassio_valmont"
+}, {
+"do": "exit",
+"who": &"liriel"
+}, {
+"do": "exit",
+"who": &"nyx"
+}, {
+"do": "face",
+"who": &"guto_pedreira",
+"face": "left"
+}, {
+"do": "say",
+"who": &"guto_pedreira",
+"text": "CUTSCENE.PROV.G2"
+}, {
+"do": "fade",
+"to": 1.0
+}])

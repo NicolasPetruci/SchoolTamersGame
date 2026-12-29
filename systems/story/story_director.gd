@@ -47,6 +47,8 @@ func _on_game_events_period_changed(day: int, period: int) -> void:
 	if data.calendar.day != day or data.calendar.period != period:
 		return
 	for beat in StoryRules.due_beats(_beats(), data.calendar, day, period):
+		if not StoryRules.condition_met(beat, data):
+			continue
 		StoryRules.mark_pending(data.calendar, beat.id)
 		Log.info("story", "Beat %s pendente (dia %d, %s)" % [beat.id, day, Calendar.period_name(data)])
 		GameEvents.beat_pending.emit(beat.id)
@@ -63,9 +65,9 @@ func next_pending(data: PlayerData = null) -> StoryBeatData:
 	while not data.calendar.pending_beats.is_empty():
 		var id: StringName = data.calendar.pending_beats[0]
 		var beat := beat_data(id)
-		if beat != null:
+		if beat != null and StoryRules.condition_met(beat, data):
 			return beat
-		Log.warn("story", "Beat %s pendente sem dado: sai da fila" % id)
+		Log.warn("story", "Beat %s pendente sem dado ou sem motivo: sai da fila" % id)
 		data.calendar.pending_beats.pop_front()
 	return null
 
@@ -78,6 +80,15 @@ func mark_seen(data: PlayerData, beat_id: StringName) -> void:
 	StoryRules.mark_fired(data.calendar, beat_id)
 	Log.info("story", "Beat %s disparado (dia %d, %s)" % [beat_id, Calendar.day(data), Calendar.period_name(data)])
 	GameEvents.beat_triggered.emit(beat_id)
+
+
+## Uma cena sem data (o começo do jogo, o nascimento) foi vista ou pulada.
+func mark_scene_seen(data: PlayerData, scene_id: StringName) -> void:
+	if data == null or data.calendar == null or data.calendar.fired_beats.has(scene_id):
+		return
+	StoryRules.mark_fired(data.calendar, scene_id)
+	Log.info("story", "Cena %s vista (dia %d, %s)" % [scene_id, Calendar.day(data), Calendar.period_name(data)])
+	GameEvents.beat_triggered.emit(scene_id)
 
 
 ## Resultado da luta de um beat: perdida e com `retry_next_day`, o beat volta no

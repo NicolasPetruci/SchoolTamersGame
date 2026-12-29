@@ -8,6 +8,9 @@ var pending_student: StudentData = null
 ## Criatura do ovo inicial (Story 3.1), escolhida depois do aluno: o player.gd
 ## a põe no time do jogo novo no lugar da Fagulha e zera aqui.
 var pending_starter: CreatureData = null
+## O jogo novo passou pelo embarque e pelo ovo (Story 10.1): o player.gd marca
+## as duas cenas como vistas no jogo criado e zera aqui.
+var pending_intro := false
 
 ## Time escolhido para o PvP (Story 8.3), já em dicionários do save: cópias, para
 ## a partida não tocar em save nenhum. {"student", "creatures"} (TeamValidator).

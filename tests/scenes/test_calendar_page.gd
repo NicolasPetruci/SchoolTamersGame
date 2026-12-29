@@ -47,7 +47,7 @@ func _beat(id: StringName, day: int, period: int) -> StoryBeatData:
 	beat.id = id
 	beat.day = day
 	beat.period = period
-	beat.title_key = "STORY.DEMO_PRIMEIRO_AVISO_TITLE"
+	beat.title_key = "STORY.PROVOCACAO_TITLE"
 	return beat
 
 
@@ -140,8 +140,8 @@ func test_fired_beats_of_the_week_show_and_future_ones_do_not() -> void:
 	assert_bool(String(page.cell_text(5, P.TARDE)).contains("*")).is_false()
 	var rows: Array[String] = page.right_rows()
 	var joined := "\n".join(rows)
-	assert_str(joined).contains("Ter · Manhã · Um bilhete na porta do dormitório")
-	assert_int(rows.filter(func(r: String) -> bool: return r.contains("bilhete")).size()).is_equal(1)
+	assert_str(joined).contains("Ter · Manhã · Os três herdeiros")
+	assert_int(rows.filter(func(r: String) -> bool: return r.contains("herdeiros")).size()).is_equal(1)
 
 
 func test_quota_matches_the_strip_marks() -> void:

@@ -306,8 +306,8 @@ func test_hub_queue_waits_for_the_notebook_to_close() -> void:
 	beat.id = &"a_primeiro"
 	beat.day = 1
 	beat.period = CalendarState.Period.MANHA
-	beat.title_key = "STORY.DEMO_PRIMEIRO_AVISO_TITLE"
-	beat.text_key = "STORY.DEMO_PRIMEIRO_AVISO_TEXT"
+	beat.title_key = "STORY.PROVOCACAO_TITLE"
+	beat.text_key = "STORY.PROVOCACAO_TEXT"
 	var beats: Array[StoryBeatData] = [beat]
 	StoryDirector.beats_override = beats
 	var hub := _hub()

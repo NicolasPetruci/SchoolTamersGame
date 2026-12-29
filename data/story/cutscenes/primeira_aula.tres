@@ -1,0 +1,74 @@
+[gd_resource type="Resource" script_class="CutsceneData" format=3]
+
+[ext_resource type="Script" path="res://resources/story/cutscene_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"primeira_aula"
+ground = "escola_madeira"
+patches = Array[Dictionary]([])
+props = Array[Dictionary]([{
+"prop": "escola_salas",
+"cell": Vector2i(5, 2)
+}, {
+"prop": "escola_biblioteca",
+"cell": Vector2i(3, 4)
+}])
+sky = true
+period = 0
+camera_cell = Vector2i(5, 5)
+music = &"manha"
+cast = Array[StringName]([&"aluno", &"dabih", &"guto_pedreira", &"cassio_valmont"])
+steps = Array[Dictionary]([{
+"do": "enter",
+"who": &"dabih",
+"cell": Vector2i(7, 3),
+"face": "left"
+}, {
+"do": "enter",
+"who": &"aluno",
+"cell": Vector2i(4, 6),
+"face": "right"
+}, {
+"do": "enter",
+"who": &"guto_pedreira",
+"cell": Vector2i(3, 6),
+"face": "right"
+}, {
+"do": "enter",
+"who": &"cassio_valmont",
+"cell": Vector2i(5, 7),
+"face": "right"
+}, {
+"do": "say",
+"who": &"dabih",
+"text": "CUTSCENE.AULA.D1"
+}, {
+"do": "move",
+"who": &"dabih",
+"cell": Vector2i(6, 4),
+"seconds": 1.2
+}, {
+"do": "say",
+"who": &"dabih",
+"text": "CUTSCENE.AULA.D2"
+}, {
+"do": "say",
+"who": &"dabih",
+"text": "CUTSCENE.AULA.D3"
+}, {
+"do": "say",
+"who": &"guto_pedreira",
+"text": "CUTSCENE.AULA.G1"
+}, {
+"do": "say",
+"who": &"dabih",
+"text": "CUTSCENE.AULA.D4"
+}, {
+"do": "say",
+"who": &"dabih",
+"text": "CUTSCENE.AULA.D5"
+}, {
+"do": "fade",
+"to": 1.0
+}])

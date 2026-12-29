@@ -1,0 +1,112 @@
+[gd_resource type="Resource" script_class="CutsceneData" format=3]
+
+[ext_resource type="Script" path="res://resources/story/cutscene_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"embarque"
+ground = "escola_madeira"
+patches = Array[Dictionary]([{
+"tile": "escola_gramado",
+"from": Vector2i(0, 7),
+"to": Vector2i(9, 9)
+}])
+props = Array[Dictionary]([{
+"prop": "escola_cais",
+"cell": Vector2i(6, 3)
+}, {
+"prop": "escola_nuvem",
+"cell": Vector2i(1, 2)
+}])
+sky = true
+period = 0
+camera_cell = Vector2i(4, 5)
+music = &"manha"
+cast = Array[StringName]([&"aluno", &"pai", &"mae", &"aurelio_montclair"])
+steps = Array[Dictionary]([{
+"do": "enter",
+"who": &"aluno",
+"cell": Vector2i(5, 5),
+"face": "left"
+}, {
+"do": "enter",
+"who": &"mae",
+"cell": Vector2i(3, 6),
+"face": "right"
+}, {
+"do": "enter",
+"who": &"pai",
+"cell": Vector2i(2, 6),
+"face": "right"
+}, {
+"do": "move",
+"who": &"mae",
+"cell": Vector2i(4, 6)
+}, {
+"do": "say",
+"who": &"mae",
+"text": "CUTSCENE.EMB.MAE1"
+}, {
+"do": "say",
+"who": &"pai",
+"text": "CUTSCENE.EMB.PAI",
+"by": "ambicao"
+}, {
+"do": "say",
+"who": &"mae",
+"text": "CUTSCENE.EMB.MAE2"
+}, {
+"do": "face",
+"who": &"aluno",
+"face": "right"
+}, {
+"do": "together",
+"steps": [{
+"do": "move",
+"who": &"aluno",
+"cell": Vector2i(6, 4)
+}, {
+"do": "camera",
+"cell": Vector2i(5, 4),
+"zoom": 2
+}]
+}, {
+"do": "fade",
+"to": 1.0
+}, {
+"do": "exit",
+"who": &"mae"
+}, {
+"do": "exit",
+"who": &"pai"
+}, {
+"do": "illustration",
+"art": "embarque"
+}, {
+"do": "sound",
+"event": &"periodo"
+}, {
+"do": "fade",
+"to": 0.0
+}, {
+"do": "wait",
+"seconds": 3.0
+}, {
+"do": "say",
+"text": "CUTSCENE.EMB.NARR"
+}, {
+"do": "say",
+"who": &"aurelio_montclair",
+"text": "CUTSCENE.EMB.DIR1"
+}, {
+"do": "say",
+"who": &"aurelio_montclair",
+"text": "CUTSCENE.EMB.DIR2"
+}, {
+"do": "say",
+"who": &"aurelio_montclair",
+"text": "CUTSCENE.EMB.DIR3"
+}, {
+"do": "fade",
+"to": 1.0
+}])

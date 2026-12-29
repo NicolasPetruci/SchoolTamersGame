@@ -9,7 +9,7 @@ extends Resource
 @export var id: StringName
 @export var day: int = 1
 @export var period: int = CalendarState.Period.MANHA
-## Vazio até o Epic 10: a cena provisória é um diálogo com título e texto.
+## Cena de data/story/cutscenes/; vazio = um diálogo com o título e o texto.
 @export var cutscene_id: StringName
 @export var title_key: String
 @export var text_key: String
@@ -21,3 +21,6 @@ extends Resource
 ## Com a luta perdida (StoryDirector.resolve_beat), o beat volta no dia seguinte,
 ## no mesmo período, em vez de se perder.
 @export var retry_next_day: bool = false
+## Além da data, o que o jogo precisa estar (StoryRules.CONDITIONS); vazio =
+## nada. Se deixar de valer antes de o jogador ver, o beat sai da fila.
+@export var condition: StringName = &""

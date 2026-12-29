@@ -51,6 +51,10 @@ const SCHOOL_EVENTS_DIR := "res://data/school_events/"
 const NPCS_DIR := "res://data/npcs/"
 const QUESTS_DIR := "res://data/quests/"
 const TRIALS_DIR := "res://data/trials/"
+## Roteiros das cenas e quem só existe nelas (Story 10.1).
+const CUTSCENES_DIR := "res://data/story/cutscenes/"
+const CUTSCENE_CHARACTERS_DIR := "res://data/story/characters/"
+const CutsceneRules := preload("res://resources/story/cutscene_rules.gd")
 ## Dados reais do jogo (nunca 1d3): dado de dano de skill.
 const VALID_DICE: Array[int] = [2, 4, 6, 8, 10, 12, 20]
 ## snake_case ASCII: começa com letra, só minúsculas, dígitos e "_".
@@ -72,6 +76,8 @@ var _regions: Dictionary = {}  ## StringName -> RegionMapData
 var _npcs: Dictionary = {}  ## StringName -> NpcData
 var _quests: Dictionary = {}  ## StringName -> QuestData
 var _trials: Dictionary = {}  ## StringName -> TrialData
+var _cutscenes: Dictionary = {}  ## StringName -> CutsceneData
+var _cutscene_characters: Dictionary = {}  ## StringName -> NpcData (sem lugar no mapa)
 ## As Provações em ordem de id (consultadas a cada conversa).
 var _trial_list: Array[TrialScript] = []
 ## As missões em ordem de id; refeita quando o registro muda (os eventos consultam).
@@ -106,6 +112,8 @@ func load_all() -> void:
 	_quest_list = []
 	for id in _sorted_ids(_quests):
 		_quest_list.append(_quests[id])
+	_cutscenes = _load_kind(CUTSCENES_DIR, "CutsceneData")
+	_cutscene_characters = _load_kind(CUTSCENE_CHARACTERS_DIR, "NpcData")
 	_trials = _load_kind(TRIALS_DIR, "TrialData")
 	_trial_list = []
 	for id in _sorted_ids(_trials):
@@ -119,6 +127,44 @@ func load_all() -> void:
 ## CreatureData fica de fora (o validador acusa).
 func load_species(dir: String) -> void:
 	_species = _load_kind(dir, "CreatureData")
+
+
+# --- Cenas (Story 10.1) ---
+
+func cutscene(id: StringName) -> CutsceneData:
+	return _lookup(_cutscenes, id, "Cena")
+
+
+func has_cutscene(id: StringName) -> bool:
+	return _cutscenes.has(id)
+
+
+func cutscene_ids() -> Array[StringName]:
+	return _sorted_ids(_cutscenes)
+
+
+## Quem fala ou aparece numa cena: o NPC do id, ou o personagem só de cena.
+func cutscene_character(id: StringName) -> NpcData:
+	if _npcs.has(id):
+		return _npcs[id]
+	return _lookup(_cutscene_characters, id, "Personagem")
+
+
+func cutscene_character_ids() -> Array[StringName]:
+	return _sorted_ids(_cutscene_characters)
+
+
+## Roteiros de `dir` (CutsceneRules): texto, personagem, arte e som têm de existir.
+func validate_cutscenes(dir: String) -> PackedStringArray:
+	var errors := validate_kind(dir, "CutsceneData")
+	var characters: Array = _npcs.keys() + _cutscene_characters.keys()
+	var table := TranslationServer.get_translation_object("pt_BR")
+	var has_text := func(key: String) -> bool: return table != null and table.get_message(key) != &""
+	for path in _resource_paths(dir):
+		var res := load(path)
+		if res is CutsceneData:
+			errors.append_array(CutsceneRules.errors(res, characters, has_text))
+	return errors
 
 
 # --- Regiões ---
@@ -353,6 +399,7 @@ func validate(dir: String = "") -> PackedStringArray:
 	errors.append_array(validate_kind(ADORNMENTS_DIR, "AdornmentData"))
 	errors.append_array(validate_kind(ITEMS_DIR, "ItemData"))
 	errors.append_array(validate_kind(STORY_BEATS_DIR, "StoryBeatData"))
+	errors.append_array(validate_cutscenes(CUTSCENES_DIR))
 	errors.append_array(validate_kind(LESSONS_DIR, "LessonData"))
 	errors.append_array(validate_kind(SCHOOL_EVENTS_DIR, "SchoolEventData"))
 	errors.append_array(validate_lesson_skills(LESSONS_DIR))
@@ -1033,7 +1080,7 @@ func validate_kind(dir: String, type_name: String) -> PackedStringArray:
 		if not _is_type(res, type_name):
 			errors.append("'%s' nao e' %s (%s)" % [path, _kind_label(type_name), type_name])
 			continue
-		if (res is RaceData or res is StudentClassData or res is StudentSkillData or res is ItemData or res is StoryBeatData or res is LessonData or res is SchoolEventData or res is NpcData or res is QuestData or res is TrialScript) and res.id != StringName(id):
+		if (res is RaceData or res is StudentClassData or res is StudentSkillData or res is ItemData or res is StoryBeatData or res is LessonData or res is SchoolEventData or res is NpcData or res is QuestData or res is TrialScript or res is CutsceneData) and res.id != StringName(id):
 			errors.append("'%s' tem id '%s' diferente do nome do arquivo" % [path, res.id])
 		if res is CreatureData and (res.hatch_days < 0 or res.hatch_days > MAX_HATCH_DAYS):
 			errors.append("especie '%s' com hatch_days %d fora de 0..%d" % [id, res.hatch_days, MAX_HATCH_DAYS])
@@ -1077,7 +1124,7 @@ func validate_kind(dir: String, type_name: String) -> PackedStringArray:
 			errors.append_array(_lesson_errors(id, res))
 		elif res is SchoolEventData:
 			errors.append_array(_school_event_errors(id, res))
-		elif res is NpcData:
+		elif res is NpcData and dir != CUTSCENE_CHARACTERS_DIR:
 			errors.append_array(validate_npc(id, res))
 	return errors
 
@@ -1153,6 +1200,11 @@ func _beat_errors(id: String, beat: StoryBeatData, known_beats: Dictionary) -> P
 				errors.append("beat '%s' pede o beat '%s', agendado depois dele" % [id, required])
 	if _in_requirement_cycle(StringName(id), known_beats):
 		errors.append("beat '%s' esta' num ciclo de requisitos" % id)
+	## Story 10.1: a cena e a condição do beat têm de existir.
+	if beat.cutscene_id != &"" and not ResourceLoader.exists("%s%s.tres" % [CUTSCENES_DIR, beat.cutscene_id]):
+		errors.append("beat '%s' com cena '%s', que nao existe" % [id, beat.cutscene_id])
+	if beat.condition != &"" and not StoryRules.CONDITIONS.has(beat.condition):
+		errors.append("beat '%s' com condicao '%s' desconhecida" % [id, beat.condition])
 	if beat.title_key.strip_edges().is_empty():
 		errors.append("beat '%s' sem title_key" % id)
 	if beat.text_key.strip_edges().is_empty():
@@ -1315,6 +1367,7 @@ static func _is_type(res: Resource, type_name: String) -> bool:
 		"NpcData": return res is NpcData
 		"QuestData": return res is QuestData
 		"TrialData": return res is TrialScript
+		"CutsceneData": return res is CutsceneData
 	return false
 
 
@@ -1332,6 +1385,7 @@ static func _kind_label(type_name: String) -> String:
 		"NpcData": return "um NPC"
 		"QuestData": return "uma missao"
 		"TrialData": return "uma Provacao"
+		"CutsceneData": return "uma cena"
 	return "do tipo esperado"
 
 

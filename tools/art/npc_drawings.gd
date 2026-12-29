@@ -11,6 +11,75 @@ const VILLAGERS := {
 }
 
 const ART := {
+	## Só de cena (Story 10.1). Elfa Cinza: cabelo prateado liso até a cintura,
+	## diadema, orelhas pontudas, porte reto.
+	"liriel": [
+		".......yy.......",
+		"......HHHH......",
+		".....JHHHHH.....",
+		"..S..HSSSSH..S..",
+		"...SSHSESEHSS...",
+		".....HSSSSH.....",
+		"....HHSsiSHH....",
+		"....HHCyyCHH....",
+		"....HiCCCCiH....",
+		"....HSCccCSH....",
+		"....iCCCCCCi....",
+		".....CCccCC.....",
+		".....CCCCCC.....",
+		"......w..w......",
+	],
+	## Cabelo escuro caindo num olho, gola alta, capa fechada.
+	"nyx": [
+		"......HHHH......",
+		".....HHHHHH.....",
+		"....HHHHHHHH....",
+		"....HHHHSSSH....",
+		"....HHHHSESH....",
+		"....HHHSSSSH....",
+		"....HHHsSrHH....",
+		"...cHCcSScCHc...",
+		"...cCcccccccc...",
+		"...cCCcrrcCCc...",
+		"...cCCcccccCc...",
+		"....cCccccCc....",
+		"....cccccccc....",
+		"......w..w......",
+	],
+	## O pai: ombros largos, barba e bigode, camisa de trabalho.
+	"pai": [
+		"......HHHH......",
+		".....HHHHHH.....",
+		".....HSSSSH.....",
+		".....SSESSE.....",
+		".....HSSSSH.....",
+		".....HHiiHH.....",
+		"....CCHHHHCC....",
+		"...CCCCHHCCCC...",
+		"...CCcCCCCcCC...",
+		"...SScCCCCcSS...",
+		".....wwyyww.....",
+		".....eeeeee.....",
+		".....ee..ee.....",
+		".....ww..ww.....",
+	],
+	## A mãe: coque, rosto corado, avental claro.
+	"mae": [
+		".......HH.......",
+		"......HiiH......",
+		".....HHHHHH.....",
+		"....HHSSSSHH....",
+		"....HSSESSEH....",
+		"....HSrSSSrS....",
+		".....SSShhS.....",
+		".....CChhCC.....",
+		"....CChhhhCC....",
+		"....SChhhhCS....",
+		"....CChhhhCC....",
+		"...CCCTTTTCCC...",
+		"...cccccccccc...",
+		"......w..w......",
+	],
 	## Diretor: alto, cabelo e barba grisalhos, bigode, cicatriz, ombreiras de
 	## ex-cavaleiro.
 	"aurelio_montclair": [

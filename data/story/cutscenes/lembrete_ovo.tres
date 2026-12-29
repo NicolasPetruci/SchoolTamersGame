@@ -1,0 +1,50 @@
+[gd_resource type="Resource" script_class="CutsceneData" format=3]
+
+[ext_resource type="Script" path="res://resources/story/cutscene_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"lembrete_ovo"
+ground = "escola_gramado"
+patches = Array[Dictionary]([{
+"tile": "escola_pedra",
+"from": Vector2i(3, 3),
+"to": Vector2i(7, 7)
+}])
+props = Array[Dictionary]([{
+"prop": "escola_incubadora",
+"cell": Vector2i(6, 2)
+}, {
+"prop": "escola_patio",
+"cell": Vector2i(2, 4)
+}])
+sky = true
+period = 0
+camera_cell = Vector2i(5, 5)
+cast = Array[StringName]([&"aluno", &"tessalia_ceres"])
+steps = Array[Dictionary]([{
+"do": "enter",
+"who": &"aluno",
+"cell": Vector2i(4, 6),
+"face": "right"
+}, {
+"do": "enter",
+"who": &"tessalia_ceres",
+"cell": Vector2i(9, 3),
+"face": "left"
+}, {
+"do": "move",
+"who": &"tessalia_ceres",
+"cell": Vector2i(6, 4)
+}, {
+"do": "say",
+"who": &"tessalia_ceres",
+"text": "CUTSCENE.OVOD6.T1"
+}, {
+"do": "say",
+"who": &"tessalia_ceres",
+"text": "CUTSCENE.OVOD6.T2"
+}, {
+"do": "fade",
+"to": 1.0
+}])
