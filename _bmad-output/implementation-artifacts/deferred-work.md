@@ -386,3 +386,8 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 - Nicolas precisa ouvir e aprovar as músicas e os efeitos.
 - O controle deslizante de volume usa o desenho padrão do Godot, com pouco realce no papel: dar estilo na 9.9.
 - Falas em ChoiceDialog não têm voz; alugar incubadora não toca som de compra.
+
+## Deferred from: Story 9.10 (2026-12-28)
+
+- Lampiões e janelas acesas à noite: opcional, se Nicolas quiser.
+- Nicolas decide se a noite está escura ou clara demais (tabela PROFILES em map_light.gd).

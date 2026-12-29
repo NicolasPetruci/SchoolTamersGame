@@ -8,6 +8,8 @@ const NpcFigure := preload("res://scenes/common/npc_figure.gd")
 const WorldLabel := preload("res://scenes/common/world_label.gd")
 const ArtLibrary := preload("res://common/art_library.gd")
 const PersonSprite := preload("res://scenes/common/person_sprite.gd")
+const LitReceiver := preload("res://common/lit_receiver.gd")
+const MapOverlay := preload("res://scenes/common/map_overlay.gd")
 
 ## Distância (px) que ele guarda do aluno, velocidade (um pouco acima da dele) e
 ## passo do rastro.
@@ -30,6 +32,12 @@ func setup(data: QuestData, target: Node2D, start: Vector2) -> void:
 	_target = target
 	position = start
 	z_index = int(start.y)
+
+
+func _ready() -> void:
+	## Escurece de noite como as outras pessoas; a placa fica fora da luz.
+	material = LitReceiver.shared_material()
+	MapOverlay.attach(self, _draw_overlay)
 
 
 func _process(delta: float) -> void:
@@ -59,12 +67,15 @@ func _draw() -> void:
 	draw_set_transform(ArtLibrary.snap_offset(global_position))
 	var state := ArtLibrary.WALK if _moving else ArtLibrary.IDLE
 	var texture := ArtLibrary.npc(quest.id, state)
-	var top := -58.0
 	if texture == null:
 		NpcFigure.draw_person(self, quest.companion_cloth, quest.companion_skin)
 		NpcFigure.draw_ellipse(self, Vector2(0, -36), Vector2(8, 5), quest.companion_hair)
 	else:
 		var row := ArtLibrary.ROW_BACK if _facing.y < 0.0 else ArtLibrary.ROW_FRONT
 		PersonSprite.draw(self, texture, ArtLibrary.frame_at(texture, _time, state), row, _facing.x < 0.0)
-		top = PersonSprite.PLAQUE_TOP
-	WorldLabel.draw(self, tr(quest.companion_name_key), top)
+
+
+func _draw_overlay(canvas: CanvasItem) -> void:
+	canvas.draw_set_transform(ArtLibrary.snap_offset(global_position))
+	var top := -58.0 if ArtLibrary.npc(quest.id) == null else PersonSprite.PLAQUE_TOP
+	WorldLabel.draw(canvas, tr(quest.companion_name_key), top)

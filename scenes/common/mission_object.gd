@@ -16,4 +16,7 @@ func art_name() -> StringName:
 
 func _draw() -> void:
 	ArtLibrary.draw_prop(self, ArtLibrary.prop(art_name()), FOOT)
-	_draw_plaque(-46.0)
+
+
+func _plaque_top() -> float:
+	return -46.0

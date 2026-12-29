@@ -100,18 +100,26 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var top := -58.0 if place_id != &"boy" else -50.0
 	if OBJECT_ART.has(place_id):
-		var texture := ArtLibrary.prop(art_name())
-		ArtLibrary.draw_prop(self, texture, FOOT)
-		top = -86.0 if place_id == &"stall" else -52.0
+		ArtLibrary.draw_prop(self, ArtLibrary.prop(art_name()), FOOT)
 	elif ArtLibrary.npc(place_id) != null:
 		PersonSprite.draw(self, ArtLibrary.npc(place_id), _frame)
-		top = PersonSprite.PLAQUE_TOP
 	else:
 		_draw_person()
-	_draw_plaque(top)
-	QuestMark.draw(self, Vector2(0, top - 17.0), _mark)
+
+
+func _plaque_top() -> float:
+	if OBJECT_ART.has(place_id):
+		return -86.0 if place_id == &"stall" else -52.0
+	if ArtLibrary.npc(place_id) != null:
+		return PersonSprite.PLAQUE_TOP
+	return -58.0 if place_id != &"boy" else -50.0
+
+
+func _draw_overlay(canvas: CanvasItem) -> void:
+	var top := _plaque_top()
+	_draw_plaque(canvas, top)
+	QuestMark.draw(canvas, Vector2(0, top - 17.0), _mark)
 
 
 func _draw_person() -> void:

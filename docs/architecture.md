@@ -84,7 +84,7 @@ Ver [combat-system.md](./combat-system.md) para as regras completas. Arquitetura
 
 ## 8. Iluminação (addon Lit)
 
-- Overworld: `LitCanvasModulate` cor `(0.34, 0.34, 0.42)`; tocha `LitPointLight2D` (alcance 260, energia 1.3, sombras ligadas) só se o jogador tiver a Tocha nos itens-chave (comparado por `resource_path` para sobreviver a save/load).
+- Overworld: a luz por período fica só no `scenes/common/map_light.gd` (ambiente, luz do aluno e lanterna acesa; virada de 1,5 s). A luz (`LitPointLight2D`, com sombras) só existe se o jogador tiver a Lanterna (id `tocha`) nos itens-chave. O avatar não recebe o Lit (o tom do período vai no sprite), e o especular fica desligado nos mapas. Placas e balões ficam num filho sem o material do Lit (`map_overlay.gd`).
 - Combate: `LitCanvasModulate` próprio `(0.42, 0.40, 0.50)`. Como o Lit é **global** (ignora `CanvasLayer`), as tochas do overworld são desligadas ao entrar em combate, e `_restore_overworld_ambient()` reaplica a cor do overworld ao sair.
 - Polígonos de cor sólida usam um único `ShaderMaterial` compartilhado (`LitReceiver.shared_material()`).
 

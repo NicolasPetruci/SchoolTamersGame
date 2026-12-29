@@ -124,44 +124,50 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var texture := ArtLibrary.npc(npc.id)
-	var top := -62.0
 	if texture == null:
 		NpcFigure.draw_npc(self, npc)
 	else:
 		PersonSprite.draw(self, texture, _frame)
-		top = PersonSprite.PLAQUE_TOP
-	_draw_plaque(top)
+
+
+func _plaque_top() -> float:
+	return -62.0 if ArtLibrary.npc(npc.id) == null else PersonSprite.PLAQUE_TOP
+
+
+func _draw_overlay(canvas: CanvasItem) -> void:
+	var top := _plaque_top()
+	_draw_plaque(canvas, top)
 	## O balão e as marcas descem junto com a placa.
-	draw_set_transform(Vector2(0, top + 62.0))
+	canvas.draw_set_transform(Vector2(0, top + 62.0))
 	if _bubble:
-		_draw_bubble()
+		_draw_bubble(canvas)
 	if _mission_mark:
-		_draw_mission_mark()
+		_draw_mission_mark(canvas)
 	var beside := 28.0 if _bubble or _mission_mark else 0.0
-	QuestMark.draw(self, Vector2(beside, BUBBLE.get_center().y - 2.0), _quest_mark)
+	QuestMark.draw(canvas, Vector2(beside, BUBBLE.get_center().y - 2.0), _quest_mark)
 
 
 ## Balão de fala com três pontos: a forma diz o que é, sem depender de cor.
-func _draw_bubble() -> void:
+func _draw_bubble(canvas: CanvasItem) -> void:
 	var tail := PackedVector2Array([Vector2(-5, BUBBLE.end.y - 2), Vector2(0, BUBBLE.end.y + 6), Vector2(5, BUBBLE.end.y - 2)])
 	var style := StyleBoxFlat.new()
 	style.bg_color = COLOR_PLAQUE
 	style.border_color = COLOR_INK
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(8)
-	draw_style_box(style, BUBBLE)
-	draw_colored_polygon(tail, COLOR_PLAQUE)
-	draw_polyline(tail, COLOR_INK, 2.0)
+	canvas.draw_style_box(style, BUBBLE)
+	canvas.draw_colored_polygon(tail, COLOR_PLAQUE)
+	canvas.draw_polyline(tail, COLOR_INK, 2.0)
 	for i in range(-1, 2):
-		draw_circle(BUBBLE.get_center() + Vector2(6 * i, 0), 2.0, COLOR_INK)
+		canvas.draw_circle(BUBBLE.get_center() + Vector2(6 * i, 0), 2.0, COLOR_INK)
 
 
 ## Losango dourado com "!": outra forma, não só outra cor, que o balão.
-func _draw_mission_mark() -> void:
+func _draw_mission_mark(canvas: CanvasItem) -> void:
 	var center := BUBBLE.get_center() + Vector2(0, -3)
 	var diamond := PackedVector2Array([center + Vector2(0, -15), center + Vector2(12, 0), center + Vector2(0, 15), center + Vector2(-12, 0)])
-	draw_colored_polygon(diamond, COLOR_MARK)
+	canvas.draw_colored_polygon(diamond, COLOR_MARK)
 	diamond.append(diamond[0])
-	draw_polyline(diamond, COLOR_INK, 2.0)
-	draw_rect(Rect2(center + Vector2(-2, -9), Vector2(4, 11)), COLOR_INK)
-	draw_rect(Rect2(center + Vector2(-2, 5), Vector2(4, 4)), COLOR_INK)
+	canvas.draw_polyline(diamond, COLOR_INK, 2.0)
+	canvas.draw_rect(Rect2(center + Vector2(-2, -9), Vector2(4, 11)), COLOR_INK)
+	canvas.draw_rect(Rect2(center + Vector2(-2, 5), Vector2(4, 4)), COLOR_INK)

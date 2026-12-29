@@ -12,6 +12,8 @@ extends RefCounted
 ##   res://assets/art/student_layers/   o aluno em camadas (student_art.gd);
 ##     res://assets/art/students/<raca>_<classe>_<idle|walk>.png, se existir,
 ##     vence as camadas. Linha 0 de frente, linha 1 de costas
+##   res://assets/art/student_layers/lanterna_<acesa|apagada>_<idle|walk>.png
+##     a lanterna, com o mesmo formato (só no mapa)
 ##   res://assets/art/npcs/<id>_<idle|walk>.png   NPCs e moradores: linha 0 de
 ##     frente e, se houver, linha 1 de costas
 ##   res://assets/art/items/<id>.png   ícones de objeto (24x24, um desenho só),
@@ -115,6 +117,11 @@ static func student(data: StudentData, state: StringName = IDLE) -> Texture2D:
 		return null
 	var whole := _load_state("%s%s_%s" % [STUDENTS_DIR, data.race_id, data.student_class_id], state)
 	return whole if whole != null else StudentArt.compose(data, state)
+
+
+## A lanterna do aluno (Story 9.10), desenhada por cima do sprite no mapa.
+static func lantern(lit: bool, state: StringName = IDLE) -> Texture2D:
+	return _load_state(LAYERS_DIR + ("lanterna_acesa" if lit else "lanterna_apagada"), state)
 
 
 ## Folha de um NPC ou morador; null sem arte.

@@ -6,8 +6,8 @@
 [resource]
 script = ExtResource("1")
 id = &"tocha"
-item_name = "Tocha"
-description = "Uma tocha acesa. Sua luz ilumina uma área ao seu redor no escuro."
+item_name = "Lanterna"
+description = "Uma lanterna de cinto. Acende sozinha quando o dia cai e ilumina o caminho em volta."
 icon = ExtResource("2")
 max_stack = 1
 story_flag = ""

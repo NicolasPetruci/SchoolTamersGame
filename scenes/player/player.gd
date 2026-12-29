@@ -1,6 +1,5 @@
 extends CharacterBody2D
 
-const LitReceiver := preload("res://common/lit_receiver.gd")
 const ArtLibrary := preload("res://common/art_library.gd")
 ## Zoom dos mapas (escola e litoral), na base 640x360. Fica só aqui: todo mapa
 ## usa a câmera do avatar. Story 9.3: 1.0 dá 2 px da base por pixel da arte
@@ -30,13 +29,13 @@ const STARTER_SPECIES := &"dragao_do_fim_filhote"
 const STARTER_HEALING_ITEM := &"pocao_pequena"
 @export var starter_healing_item_amount: int = 3
 
-## Item chave com que o jogador comeca a bolsa — carregar a tocha e' o que faz
-## o avatar emitir luz (ver _has_torch/_add_torch_glow), pra' dar pra' enxergar
-## algo no overworld escurecido pelo ambiente do addon Lit.
+## Item chave com que o jogador comeca a bolsa: a Lanterna (o id segue `tocha`
+## por causa dos saves). Carregá-la é o que mostra a lanterna no sprite e dá luz
+## ao avatar nos períodos escuros (Story 9.10, ver map_light.gd).
 const TORCH_ITEM := &"tocha"
-## A luz da tocha nasce em cima do próprio avatar e estourava o sprite para
-## branco (roupa clara sumia): o desenho dele entra mais escuro para compensar.
-const TORCH_SELF_SHADE := Color(0.62, 0.62, 0.62)
+## Onde fica o vidro da lanterna em relação aos pés, de frente e olhando para a
+## direita: é dali que o brilho sai.
+const LANTERN_GLASS := Vector2(-9, -2)
 
 var facing: Vector2 = Vector2(0, 1)
 var walk_time: float = 0.0
@@ -44,19 +43,18 @@ var walk_time: float = 0.0
 var _art_time: float = 0.0
 var _camera: Camera2D
 
-## Referencia direta pra' poder desligar a luz enquanto dura um combate (ver
-## set_torch_enabled) — sem isso ela continuava acesa em cima do avatar
-## parado no overworld, e o addon Lit e' GLOBAL (nao respeita CanvasLayer:
-## ver light_packer.gd), entao ela vazava e aparecia no meio da tela do
-## combate tambem.
+## A luz do aluno. O addon Lit é GLOBAL (não respeita CanvasLayer), por isso
+## ela é desligada durante a luta (ver set_torch_enabled).
 var _torch_light: LitPointLight2D
+var _torch_allowed := true
+## Valores do período vindos do MapLight; vazio fora de um mapa com luz.
+var _light_values: Dictionary = {}
 
 func _ready() -> void:
 	add_to_group("player")
 	_camera = get_node_or_null("Camera2D") as Camera2D
 	if _camera != null:
 		_camera.zoom = Vector2.ONE * CAMERA_ZOOM
-	material = LitReceiver.shared_material()
 	var entry := TravelArrivalScript.entry_for(SaveManager.pending_load_data != null, GameState.travel_arrival, GameState.player != null)
 	if entry == TravelArrivalScript.Entry.LOAD:
 		data = SaveManager.pending_load_data.player_data
@@ -80,7 +78,7 @@ func _ready() -> void:
 		if data.inventory.tamed_creatures.is_empty():
 			data.inventory.add_creature(_take_starter())
 		## Item inicial fora do ContentDB (renomeado?): o jogo começa sem ele,
-		## com erro no log (sem a tocha não há luz).
+		## com erro no log (sem a lanterna não há luz).
 		for starter_id in [STARTER_HEALING_ITEM, TORCH_ITEM]:
 			if not ContentDB.has_item(starter_id):
 				Log.error("content", "Item inicial '%s' não está no ContentDB" % starter_id)
@@ -96,8 +94,10 @@ func _ready() -> void:
 			ParentsMail.deliver_farewell(data)
 	GameState.register_player(data)
 
-	if _has_torch():
-		_add_torch_glow()
+	GameEvents.inventory_changed.connect(_update_light)
+	var map_light := get_tree().get_first_node_in_group(&"map_light")
+	if map_light != null:
+		apply_light(map_light.shown())
 	_follow_camera()
 
 ## Onde a câmera fica para o mundo cair em pixel inteiro: no passo do pixel da
@@ -118,28 +118,51 @@ func _has_torch() -> bool:
 			return true
 	return false
 
-## Luz suave que acompanha o avatar enquanto ele carrega a tocha (Lit, ver
-## addons/lit).
-func _add_torch_glow() -> void:
-	var glow := LitPointLight2D.new()
-	glow.color = Color(1.0, 0.92, 0.75)
-	glow.energy = 1.3
-	glow.range = 260.0
-	glow.height = 24.0
-	## Sem isso pedra/arvore (ver scenes/main/scenery_prop.gd:_add_light_occluder)
-	## nao bloqueavam nada — a luz atravessava tudo. shadow_enabled desligado
-	## e' o padrao do LitPointLight2D.
-	glow.shadow_enabled = true
-	add_child(glow)
-	_torch_light = glow
-	self_modulate = TORCH_SELF_SHADE
+## Chamado pelo MapLight quando a luz do período muda. O avatar não recebe o
+## Lit (a própria luz o deixava quase branco): o tom do período vai direto nele.
+func apply_light(values: Dictionary) -> void:
+	_light_values = values
+	self_modulate = values["sprite"]
+	_update_light()
 
-## Chamado por main.gd ao entrar/sair de combate (ver _enter_combat/
-## _on_combat_finished) — a luz do overworld nao deve aparecer durante a
-## luta, que tem seu proprio ambiente/iluminacao (ver combat.gd:_build_ui).
+
+## Chamado ao entrar e sair de combate: a luz do mapa não aparece na luta, que
+## tem o ambiente dela (ver combat.gd:_build_ui).
 func set_torch_enabled(value: bool) -> void:
-	if _torch_light != null:
-		_torch_light.enabled = value
+	_torch_allowed = value
+	_update_light()
+
+
+## "" sem o item: nem lanterna nem luz. Senão a folha do período.
+func lantern_art(state: StringName) -> Texture2D:
+	if not _has_torch():
+		return null
+	return ArtLibrary.lantern(_light_values.get("lantern", false), state)
+
+
+func _update_light() -> void:
+	var wanted := _torch_allowed and _has_torch() and float(_light_values.get("light_energy", 0.0)) > 0.0
+	if _torch_light == null:
+		if not wanted:
+			return
+		_torch_light = LitPointLight2D.new()
+		## Sem a sombra, pedra e árvore não barravam a luz.
+		_torch_light.shadow_enabled = true
+		add_child(_torch_light)
+	_torch_light.enabled = wanted
+	if wanted:
+		_torch_light.color = _light_values["light_color"]
+		_torch_light.energy = _light_values["light_energy"]
+		_torch_light.range = _light_values["light_range"]
+		_torch_light.height = _light_values["light_height"]
+		_place_light()
+
+
+## O brilho sai da lanterna, que troca de lado de costas e espelhada.
+func _place_light() -> void:
+	var side := -1.0 if (facing.y < 0.0) != (facing.x < 0.0) else 1.0
+	_torch_light.position = Vector2(LANTERN_GLASS.x * side, LANTERN_GLASS.y)
+
 
 func _physics_process(delta: float) -> void:
 	var input_dir := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
@@ -161,6 +184,8 @@ func _physics_process(delta: float) -> void:
 	position = IsoGrid.clamp_to_bounds(position)
 
 	z_index = int(position.y)
+	if _torch_light != null:
+		_place_light()
 	_follow_camera()
 	_art_time += delta
 	queue_redraw()
@@ -190,6 +215,10 @@ func _draw_art(texture: Texture2D) -> void:
 	_draw_ellipse(offset + Vector2(0, 4), Vector2(14, 6), Color(0, 0, 0, 0.35))
 	var row := ArtLibrary.ROW_BACK if facing.y < 0.0 else ArtLibrary.ROW_FRONT
 	ArtLibrary.draw(self, texture, ArtLibrary.frame_at(texture, _art_time, state), row, facing.x < 0.0, offset + Vector2(0, 6))
+	## Camada própria, por cima de tudo (escudo, asa e roupa não a escondem).
+	var lantern := lantern_art(state)
+	if lantern != null:
+		ArtLibrary.draw(self, lantern, ArtLibrary.frame_at(lantern, _art_time, state), row, facing.x < 0.0, offset + Vector2(0, 6))
 
 
 func _draw_ellipse(center: Vector2, radii: Vector2, color: Color) -> void:
