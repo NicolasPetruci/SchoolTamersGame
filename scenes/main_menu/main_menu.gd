@@ -33,12 +33,26 @@ func _build_ui() -> void:
 	_add_menu_button(buttons, tr("MENU.MULTIPLAYER"), _on_multiplayer_pressed)
 	_add_menu_button(buttons, tr("MENU.OPTIONS"), _on_options_pressed)
 	_add_menu_button(buttons, tr("MENU.QUIT"), _on_quit_pressed)
+	## Sem um foco de partida, teclado e controle não chegam a botão nenhum.
+	var list := buttons.get_children()
+	for i in list.size():
+		var button := list[i] as Button
+		var previous := button.get_path_to(list[(i - 1 + list.size()) % list.size()])
+		var next := button.get_path_to(list[(i + 1) % list.size()])
+		button.focus_neighbor_top = previous
+		button.focus_neighbor_bottom = next
+		button.focus_neighbor_left = button.get_path_to(button)
+		button.focus_neighbor_right = button.get_path_to(button)
+		button.focus_previous = previous
+		button.focus_next = next
+	(list[0] as Button).grab_focus.call_deferred()
 
 func _add_menu_button(parent: VBoxContainer, label: String, callback: Callable) -> void:
 	var btn := Button.new()
 	btn.text = label
 	btn.custom_minimum_size = Vector2(220, 28)
 	btn.pressed.connect(callback)
+	btn.mouse_entered.connect(btn.grab_focus)
 	parent.add_child(btn)
 
 func _on_new_game_pressed() -> void:
@@ -56,8 +70,11 @@ func _on_continue_pressed() -> void:
 	GameState.pending_student = null
 	GameState.pending_starter = null
 	var slots: SaveSlotsUI = save_slots_scene.instantiate()
+	var opener := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
 	add_child(slots)
 	slots.open_for_load()
+	if opener != null:
+		slots.closed.connect(opener.grab_focus)
 
 func _on_multiplayer_pressed() -> void:
 	GameState.pending_student = null

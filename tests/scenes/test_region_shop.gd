@@ -132,8 +132,9 @@ func test_stall_opens_and_closes_by_keyboard_without_reopening() -> void:
 func test_stall_works_by_gamepad_alone() -> void:
 	var region := _region()
 	_near_stall(region)
-	_pad(JOY_BUTTON_X)
-	_pad(JOY_BUTTON_X, false)
+	## Story 9.8: interagir é o A.
+	_pad(JOY_BUTTON_A)
+	_pad(JOY_BUTTON_A, false)
 	assert_bool(region.shop_ui.is_open()).is_true()
 	_pad(JOY_BUTTON_DPAD_DOWN)
 	_pad(JOY_BUTTON_DPAD_DOWN, false)

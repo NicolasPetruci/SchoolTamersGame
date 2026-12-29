@@ -3,12 +3,16 @@ extends Node
 ## inteira não tem para onde encolher e a UI seria cortada. Se a janela 2× com a
 ## moldura não cabe na área útil do monitor (ex.: 1360×768, que dá 1360×720), o
 ## jogo abre em tela cheia sem borda em vez de nascer cortado. F11 e Alt+Enter
-## alternam em qualquer tela. Embutido no editor, a janela é do editor: nada muda.
+## alternam em qualquer tela (ação `toggle_fullscreen`). Embutido no editor, a
+## janela é do editor: nada muda.
 ## Em janela que não é múltipla da base, a base cresce para a escala inteira
 ## preencher as sobras com o mapa.
-## A escolha ainda não é gravada (preferências vêm em outra story).
+## A escolha do jogador fica gravada em settings.cfg e vale na abertura seguinte;
+## sem escolha gravada, decide o tamanho do monitor.
 
 const T := preload("res://resources/ui/ui_tokens.gd")
+const SECTION := "window"
+const KEY := "fullscreen"
 
 ## Sobra da janela além da área do jogo (barra de título e bordas). Medida na
 ## abertura, porque em tela cheia não há moldura para medir.
@@ -40,14 +44,15 @@ static func content_size(window: Vector2i) -> Vector2i:
 	return (window / scale).max(T.BASE_SIZE)
 
 
-## F11 ou Alt+Enter, sem ação no Input Map: é comando da janela, não do jogo.
+## F11 ou Alt+Enter. Exato nos modificadores: um Enter sozinho não é Alt+Enter.
 static func is_toggle_event(event: InputEvent) -> bool:
-	var key := event as InputEventKey
-	if key == null or not key.pressed or key.echo:
-		return false
-	if key.keycode == KEY_F11:
-		return true
-	return key.alt_pressed and (key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER)
+	return event is InputEventKey and event.is_action_pressed(&"toggle_fullscreen", false, true)
+
+
+## A escolha gravada; sem ela (ou estragada), `fallback`.
+static func saved_fullscreen(fallback: bool) -> bool:
+	var raw: Variant = Settings.get_value(SECTION, KEY, fallback)
+	return raw if raw is bool else fallback
 
 
 static func is_fullscreen_mode(mode: Window.Mode) -> bool:
@@ -67,7 +72,8 @@ func _ready() -> void:
 	get_tree().root.child_entered_tree.connect(_on_root_child_entered)
 	_stay_last.call_deferred()
 	_decoration = DisplayServer.window_get_size_with_decorations() - DisplayServer.window_get_size()
-	if window.mode == Window.MODE_WINDOWED and starts_fullscreen(_usable_size(), window.size, _decoration):
+	var wanted := saved_fullscreen(starts_fullscreen(_usable_size(), window.size, _decoration))
+	if window.mode == Window.MODE_WINDOWED and wanted:
 		window.mode = Window.MODE_FULLSCREEN
 	_fill_window()
 
@@ -90,6 +96,7 @@ func is_fullscreen() -> bool:
 func set_fullscreen(enabled: bool) -> void:
 	if not can_manage_window() or enabled == is_fullscreen():
 		return
+	Settings.set_value(SECTION, KEY, enabled)
 	var window := get_window()
 	if enabled:
 		window.mode = Window.MODE_FULLSCREEN

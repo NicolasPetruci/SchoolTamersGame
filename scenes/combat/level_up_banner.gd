@@ -16,9 +16,13 @@ const LINE_HEIGHT := 17
 const LINES_MAX_HEIGHT := 221
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
+const InputGlyph := preload("res://scenes/ui/input_glyph.gd")
+const StickScroll := preload("res://scenes/ui/stick_scroll.gd")
+const SCROLL_STEP := 34
 
 var _label: Label
 var _backdrop: ColorRect
+var _scroll: ScrollContainer
 var _closed := false
 
 
@@ -68,6 +72,8 @@ func setup(events: Array) -> void:
 	_label = _make_label("\n".join(lines(events)), &"")
 	## Muitas subidas de uma vez rolam em vez de passar da tela.
 	var scroll := ScrollContainer.new()
+	_scroll = scroll
+	StickScroll.attach(scroll)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.mouse_filter = Control.MOUSE_FILTER_PASS
 	var line_count := lines(events).size()
@@ -76,7 +82,9 @@ func setup(events: Array) -> void:
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	scroll.add_child(_label)
 	column.add_child(scroll)
-	column.add_child(_make_label(tr("COMBAT.BANNER_CONTINUE"), UiTheme.LABEL_MUTED))
+	var hint := InputGlyph.row([&"ui_accept", tr("COMBAT.BANNER_CONTINUE")], UiTheme.LABEL_MUTED)
+	hint.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_child(hint)
 	## Nenhum botão do combate fica com foco por baixo do banner.
 	if is_inside_tree():
 		get_viewport().gui_release_focus()
@@ -101,8 +109,20 @@ func close() -> void:
 	closed.emit()
 
 
+## A lista comprida rola com cima e baixo.
+func scroll_area() -> ScrollContainer:
+	return _scroll
+
+
 func _input(event: InputEvent) -> void:
-	if _closed or not event.is_action_pressed(&"ui_accept"):
+	if _closed:
+		return
+	for entry: Array in [[&"ui_down", SCROLL_STEP], [&"ui_up", -SCROLL_STEP]]:
+		if event.is_action_pressed(entry[0], true):
+			get_viewport().set_input_as_handled()
+			_scroll.scroll_vertical += entry[1]
+			return
+	if not event.is_action_pressed(&"ui_accept"):
 		return
 	get_viewport().set_input_as_handled()
 	close()

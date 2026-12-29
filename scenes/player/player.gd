@@ -165,7 +165,7 @@ func _place_light() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	var input_dir := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+	var input_dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	## Menu navegável pelo direcional aberto (repertório, Story 2.6): o mesmo
 	## input anda nas linhas, então o avatar fica parado.
 	if get_tree().get_first_node_in_group(MOVEMENT_BLOCKER_GROUP) != null:

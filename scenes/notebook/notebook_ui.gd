@@ -17,6 +17,7 @@ extends "res://scenes/common/modal_screen.gd"
 ## Story 6.4: a aba 5 hospeda as Missões.
 ## Story 9.7: a aba 7 hospeda as Opções (os volumes).
 
+const InputGlyph := preload("res://scenes/ui/input_glyph.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 ## Telas do mapa: acima da bolsa (10), abaixo do diálogo (15).
@@ -70,7 +71,7 @@ var _title: Label
 var _empty: Label
 var _footer_left: Label
 var _footer_right: Label
-var _hint: Label
+var _hint: HBoxContainer
 var _viewport_size := Vector2.ZERO
 var _tab_width := 0.0
 var _tab_height := 0.0
@@ -197,7 +198,7 @@ func empty_text() -> String:
 
 
 func hint_text() -> String:
-	return _hint.text if _hint != null else ""
+	return InputGlyph.row_text(_hint) if _hint != null else ""
 
 
 ## Os números do rodapé, da página esquerda e da direita.
@@ -335,10 +336,11 @@ func _build_content() -> void:
 	_footer_right.name = "FooterRight"
 	_footer_right.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	## A dica fica fora do livro, sobre o fundo escurecido.
-	_hint = _make_label(UiTheme.LABEL_HUD_HINT)
+	_hint = HBoxContainer.new()
 	_hint.theme = NIGHT_THEME
 	_hint.name = "Hint"
-	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.alignment = BoxContainer.ALIGNMENT_CENTER
+	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	var ring: Array[Control] = []
 	for i in TAB_COUNT:
@@ -452,7 +454,7 @@ func _handle_input(event: InputEvent) -> bool:
 		return true
 	## O interagir (E / X) e o intervir (R / Y) não passam: o mapa por baixo abriria a
 	## estação. Vem depois das abas porque o E é das duas ações (a aba seguinte ganha).
-	if event.is_action(&"interact") or event.is_action(&"student_intervene"):
+	if (event.is_action(&"interact") and not event.is_action(&"ui_accept")) or event.is_action(&"student_intervene"):
 		return true
 	return false
 
@@ -608,7 +610,8 @@ func _refresh() -> void:
 	_empty.text = tr("NOTEBOOK.EMPTY")
 	_footer_left.text = tr("NOTEBOOK.PAGE").format({"n": 2 * active + 1})
 	_footer_right.text = tr("NOTEBOOK.PAGE").format({"n": 2 * active + 2})
-	_hint.text = tr("NOTEBOOK.HINT")
+	InputGlyph.fill(_hint, [&"notebook_tab_prev", &"notebook_tab_next", tr("NOTEBOOK.HINT_TABS"),
+			&"ui_cancel", tr("NOTEBOOK.HINT_CLOSE")], UiTheme.LABEL_HUD_HINT)
 	## As abas com página escondem o estado vazio (o texto fica guardado).
 	_empty.visible = active != TAB_CALENDAR and active != TAB_BAG \
 			and active != TAB_CREATURES and active != TAB_LIBRARY and active != TAB_FRIENDS \

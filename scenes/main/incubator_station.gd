@@ -3,6 +3,10 @@ extends StaticBody2D
 
 const LitReceiver := preload("res://common/lit_receiver.gd")
 const ArtLibrary := preload("res://common/art_library.gd")
+const InputGlyph := preload("res://scenes/ui/input_glyph.gd")
+## Onde fica o glifo de interagir: acima da cabeça de quem está perto, para não
+## cobrir o personagem nem a placa do lugar.
+const PROMPT_ABOVE_PLAYER := Vector2(-9, -52)
 
 ## Estação da incubadora (Story 3.2): parada, posição fixa, só no solo (sem
 ## RPC). Desde a Story 4.3 mora no hub da escola, onde se alugam incubadoras e
@@ -19,6 +23,7 @@ const FOOT := Vector2(0, 6)
 ## Quem monta a estação (o hub ou a região) diz se pode abrir agora: sem combate,
 ## sem a bolsa, um diálogo ou outra tela na frente (revisão da 3.2). Vazio = pode.
 var can_open: Callable
+var _prompt: TextureRect
 
 
 func _ready() -> void:
@@ -30,7 +35,25 @@ func _ready() -> void:
 	add_child(collision)
 	input_pickable = true
 	input_event.connect(_on_input_event)
+	_prompt = InputGlyph.new(&"interact")
+	_prompt.name = "Prompt"
+	_prompt.size = Vector2(18, 11)
+	_prompt.z_index = 4000
+	_prompt.z_as_relative = false
+	_prompt.visible = false
+	add_child(_prompt)
 	queue_redraw()
+
+
+## O glifo aparece só perto, e só quando interagir abriria alguma coisa.
+func _process(_delta: float) -> void:
+	_prompt.visible = _player_near() and _allowed()
+	if _prompt.visible:
+		_prompt.global_position = (_player().global_position + PROMPT_ABOVE_PLAYER).round()
+
+
+func prompt_visible() -> bool:
+	return _prompt.visible
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -58,8 +81,12 @@ func _allowed() -> bool:
 	return not can_open.is_valid() or bool(can_open.call())
 
 
+func _player() -> Node2D:
+	return get_tree().get_first_node_in_group("player") as Node2D
+
+
 func _player_near() -> bool:
-	var player_node := get_tree().get_first_node_in_group("player") as Node2D
+	var player_node := _player()
 	return player_node != null and global_position.distance_to(player_node.global_position) <= INTERACT_DISTANCE
 
 

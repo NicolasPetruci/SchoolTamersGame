@@ -3,6 +3,7 @@ extends CanvasLayer
 
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
+const HoldButton := preload("res://scenes/ui/hold_button.gd")
 ## Tela de 3 slots reutilizavel — a mesma UI serve pra CARREGAR (chamada pelo
 ## menu principal, "Continuar") e pra SALVAR (chamada de dentro do jogo pelo
 ## dormitório da escola, "Salvar"). Sempre usada como overlay: quem a instancia
@@ -108,7 +109,8 @@ func _build_ui() -> void:
 	for slot in range(1, SaveManager.SLOT_COUNT + 1):
 		var row := HBoxContainer.new()
 		panel.add_child(row)
-		var btn := Button.new()
+		var btn := HoldButton.new()
+		btn.hold_required = false
 		btn.custom_minimum_size = Vector2(400, 36)
 		btn.pressed.connect(_on_slot_pressed.bind(slot))
 		row.add_child(btn)
@@ -139,7 +141,11 @@ func _refresh() -> void:
 	for slot in _slot_buttons:
 		var info := SaveManager.slot_info(slot)
 		var btn: Button = _slot_buttons[slot]
-		btn.text = "%s\n[%s]" % [tr("SAVE.SLOT").format({"n": slot, "summary": SaveManager.summary_text(info)}), action_label]
+		## Gravar por cima de um save que existe apaga o que estava: pede segurar.
+		var overwrite: bool = mode == Mode.SAVE and info.state == SaveService.STATE_OK
+		(btn as HoldButton).hold_required = overwrite
+		btn.text = "%s\n[%s]" % [tr("SAVE.SLOT").format({"n": slot, "summary": SaveManager.summary_text(info)}),
+				tr("SAVE.ACTION_OVERWRITE") if overwrite else action_label]
 		## Salvar por cima de um rasgado pode: o rasgado vai para .torn.
 		btn.disabled = mode == Mode.LOAD and info.state != SaveService.STATE_OK
 		_backup_buttons[slot].visible = info.state == SaveService.STATE_TORN and info.has_backup
