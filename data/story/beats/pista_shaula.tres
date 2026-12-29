@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="StoryBeatData" format=3]
+
+[ext_resource type="Script" path="res://resources/story/story_beat_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"pista_shaula"
+day = 25
+period = 0
+cutscene_id = &"pista_shaula"
+title_key = "STORY.PISTA_SHAULA_TITLE"
+text_key = "STORY.PISTA_SHAULA_TEXT"
+requires_beats = Array[StringName]([&"arrombamento"])
+blocks_period = true
+retry_next_day = false
+condition = &""

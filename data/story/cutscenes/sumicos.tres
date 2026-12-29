@@ -1,0 +1,154 @@
+[gd_resource type="Resource" script_class="CutsceneData" format=3]
+
+[ext_resource type="Script" path="res://resources/story/cutscene_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"sumicos"
+ground = "escola_gramado"
+patches = Array[Dictionary]([{
+"tile": "escola_pedra",
+"from": Vector2i(3, 3),
+"to": Vector2i(8, 8)
+}])
+props = Array[Dictionary]([{
+"prop": "escola_incubadora",
+"cell": Vector2i(4, 3)
+}, {
+"prop": "escola_ninho_ovo",
+"cell": Vector2i(5, 4)
+}, {
+"prop": "escola_ninho",
+"cell": Vector2i(7, 3)
+}, {
+"prop": "escola_ninho_ovo",
+"cell": Vector2i(3, 5)
+}])
+sky = true
+period = 0
+camera_cell = Vector2i(5, 5)
+music = &"manha"
+cast = Array[StringName]([&"aluno", &"tessalia_ceres", &"teo_malaquias", &"guto_pedreira", &"icaro_penna", &"cassio_valmont"])
+steps = Array[Dictionary]([{
+"do": "enter",
+"who": &"aluno",
+"cell": Vector2i(4, 8),
+"face": "right"
+}, {
+"do": "enter",
+"who": &"tessalia_ceres",
+"cell": Vector2i(6, 4),
+"face": "left"
+}, {
+"do": "enter",
+"who": &"teo_malaquias",
+"cell": Vector2i(4, 6),
+"face": "right"
+}, {
+"do": "sound",
+"event": &"periodo"
+}, {
+"do": "move",
+"who": &"aluno",
+"cell": Vector2i(5, 7),
+"seconds": 1.0
+}, {
+"do": "say",
+"text": "CUTSCENE.SUMICOS.N1"
+}, {
+"do": "say",
+"who": &"tessalia_ceres",
+"text": "CUTSCENE.SUMICOS.T1"
+}, {
+"do": "say",
+"who": &"tessalia_ceres",
+"text": "CUTSCENE.SUMICOS.T2"
+}, {
+"do": "face",
+"who": &"tessalia_ceres",
+"face": "right"
+}, {
+"do": "say",
+"who": &"teo_malaquias",
+"text": "CUTSCENE.SUMICOS.O1"
+}, {
+"do": "say",
+"who": &"teo_malaquias",
+"text": "CUTSCENE.SUMICOS.O2"
+}, {
+"do": "enter",
+"who": &"guto_pedreira",
+"cell": Vector2i(8, 5),
+"face": "left"
+}, {
+"do": "move",
+"who": &"guto_pedreira",
+"cell": Vector2i(7, 5),
+"seconds": 1.0
+}, {
+"do": "say",
+"who": &"guto_pedreira",
+"text": "CUTSCENE.SUMICOS.G1"
+}, {
+"do": "say",
+"who": &"guto_pedreira",
+"text": "CUTSCENE.SUMICOS.G2"
+}, {
+"do": "enter",
+"who": &"icaro_penna",
+"cell": Vector2i(8, 3),
+"face": "left"
+}, {
+"do": "move",
+"who": &"icaro_penna",
+"cell": Vector2i(7, 4),
+"seconds": 1.0
+}, {
+"do": "say",
+"who": &"icaro_penna",
+"text": "CUTSCENE.SUMICOS.I1"
+}, {
+"do": "say",
+"who": &"icaro_penna",
+"text": "CUTSCENE.SUMICOS.I2"
+}, {
+"do": "enter",
+"who": &"cassio_valmont",
+"cell": Vector2i(1, 7),
+"face": "right"
+}, {
+"do": "move",
+"who": &"cassio_valmont",
+"cell": Vector2i(3, 7),
+"seconds": 1.6
+}, {
+"do": "say",
+"who": &"cassio_valmont",
+"text": "CUTSCENE.SUMICOS.C1"
+}, {
+"do": "move",
+"who": &"cassio_valmont",
+"cell": Vector2i(1, 7),
+"seconds": 1.6
+}, {
+"do": "exit",
+"who": &"cassio_valmont"
+}, {
+"do": "face",
+"who": &"guto_pedreira",
+"face": "left"
+}, {
+"do": "say",
+"who": &"guto_pedreira",
+"text": "CUTSCENE.SUMICOS.G3"
+}, {
+"do": "say",
+"who": &"tessalia_ceres",
+"text": "CUTSCENE.SUMICOS.T3"
+}, {
+"do": "say",
+"text": "CUTSCENE.SUMICOS.N2"
+}, {
+"do": "wait",
+"seconds": 0.5
+}])

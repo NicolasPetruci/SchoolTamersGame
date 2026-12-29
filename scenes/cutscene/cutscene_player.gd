@@ -50,6 +50,8 @@ const SWALLOWED: Array[StringName] = [&"ui_accept", &"interact", &"toggle_bag", 
 
 ## Os ids escolhidos nos passos "decide": quem abriu a cena aplica no fim.
 var decisions: Array[StringName] = []
+## Os ids dos passos "document", na ordem (Story 10.4).
+var documents: Array[StringName] = []
 var fast := false:
 	set(value):
 		fast = value
@@ -117,7 +119,9 @@ func play(data: CutsceneData, context: Dictionary = {}) -> void:
 	_focus = _cell_position(data.camera_cell)
 	_zoom = data.camera_zoom
 	_apply_camera()
-	if data.music != &"":
+	if data.music == MusicDirector.SILENCE:
+		MusicDirector.hush(self)
+	elif data.music != &"":
 		MusicDirector.hold(data.music, self)
 	_track = {"steps": CutsceneRules.filtered(data.steps, context.get("flags", [])), "index": 0, "task": {}}
 	_advance(0.0)
@@ -275,7 +279,8 @@ func _begin(step: Dictionary) -> Dictionary:
 				for option: Dictionary in step["options"]:
 					options.append(_text(option["text"]))
 			_set_speaker(_actors.get(who))
-			_box.present(ContentDB.cutscene_character(who) if who != &"" else null, _line_of(step), options)
+			_box.present(ContentDB.cutscene_character(who) if who != &"" else null, _line_of(step), options,
+					step.get("highlight", false))
 		"request":
 			_waiting_request = true
 			task["done"] = false
@@ -397,6 +402,16 @@ func _apply_end(step: Dictionary) -> void:
 		"together":
 			for sub: Dictionary in step["steps"]:
 				_apply_end(sub)
+		"document":
+			_deliver_document(StringName(step["id"]))
+
+
+## Entrega um documento (passo "document"; ver ou pular dá no mesmo). Aqui só
+## anota o id: é o único ponto a ligar aos documentos de lore. A entrega tem de
+## aceitar ser chamada de novo (cena interrompida e revista).
+func _deliver_document(id: StringName) -> void:
+	documents.append(id)
+	Log.info("story", "Documento '%s' por entregar" % id)
 
 
 func _on_line_done() -> void:
@@ -440,6 +455,7 @@ func _text(key: String) -> String:
 	var values := {
 		"nome": "", "raca": "", "classe": "",
 		"criatura": str(_context.get("criatura", "")),
+		"especie": str(_context.get("especie", "")),
 		"limite": BalanceConfig.current().warnings_limit,
 		"preco_mapa": BalanceConfig.current().shop_prices.get(&"mapa_vila_allegria", 0),
 	}
@@ -528,7 +544,7 @@ func _build() -> void:
 	_stage.name = "Stage"
 	_stage.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(_stage)
-	_stage.setup(_data)
+	_stage.setup(_data, _context.get("tint"))
 	_mat = ColorRect.new()
 	_mat.color = T.NIGHT_900
 	_mat.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

@@ -673,15 +673,26 @@ static func hatchery_to_dict(h: HatcheryState) -> Dictionary:
 		return {"eggs": [], "rented_incubators": []}
 	var eggs: Array = []
 	for egg in h.eggs:
-		eggs.append({
-			"species_id": String(egg.species_id),
-			"days_left": egg.days_left,
-			"incubator_type": egg.incubator_type,
-			"adornment_id": String(egg.adornment_id),
-		})
-		if egg.story_id != &"":
-			eggs[-1]["story_id"] = String(egg.story_id)
-	return {"eggs": eggs, "rented_incubators": Array(h.rented_incubators)}
+		eggs.append(_egg_to_dict(egg))
+	var d := {"eggs": eggs, "rented_incubators": Array(h.rented_incubators)}
+	## Chave opcional (Story 10.4): só existe depois do arrombamento.
+	if h.theft != &"":
+		d["theft"] = {"kind": String(h.theft), "species": String(h.theft_species), "returned": h.theft_returned}
+		if h.stolen != null:
+			d["theft"]["egg"] = _egg_to_dict(h.stolen)
+	return d
+
+
+static func _egg_to_dict(egg: EggState) -> Dictionary:
+	var d := {
+		"species_id": String(egg.species_id),
+		"days_left": egg.days_left,
+		"incubator_type": egg.incubator_type,
+		"adornment_id": String(egg.adornment_id),
+	}
+	if egg.story_id != &"":
+		d["story_id"] = String(egg.story_id)
+	return d
 
 
 ## Ovo de espécie que saiu do conteúdo fica, com aviso: o Hatchery já recusa
@@ -691,28 +702,44 @@ static func hatchery_to_dict(h: HatcheryState) -> Dictionary:
 static func hatchery_from_dict(d: Dictionary) -> HatcheryState:
 	var h := HatcheryState.new()
 	for raw in _array(d.get("eggs")):
-		if not raw is Dictionary:
-			continue
-		var egg := EggState.new()
-		egg.species_id = _id(raw.get("species_id"))
-		if not ContentDB.has_species(egg.species_id):
-			Log.warn("save", "Ovo de espécie '%s', que não existe mais: fica sem chocar" % egg.species_id)
-		egg.days_left = maxi(0, _int(raw.get("days_left"), 0))
-		egg.incubator_type = _int(raw.get("incubator_type"), EggState.NO_INCUBATOR)
-		if egg.incubator_type != EggState.NO_INCUBATOR and not Hatchery.is_valid_type(egg.incubator_type):
-			Log.warn("save", "Ovo em incubadora de tipo %d, que não existe: sai da incubadora" % egg.incubator_type)
-			egg.incubator_type = EggState.NO_INCUBATOR
-		egg.adornment_id = _id(raw.get("adornment_id"))
-		## Chave opcional (Story 10.2).
-		egg.story_id = _id(raw.get("story_id"))
-		if egg.adornment_id != &"" and not ContentDB.has_adornment(egg.adornment_id):
-			Log.warn("save", "Adorno '%s' do ovo não existe mais: nasce sem o efeito" % egg.adornment_id)
-		h.eggs.append(egg)
+		if raw is Dictionary:
+			h.eggs.append(_egg_from(raw))
 	for value in _array(d.get("rented_incubators")):
 		var type := _int(value, -1)
 		if Hatchery.is_valid_type(type) and not h.rented_incubators.has(type):
 			h.rented_incubators.append(type)
+	_read_theft(h, _dict(d.get("theft")))
 	return h
+
+
+static func _read_theft(h: HatcheryState, d: Dictionary) -> void:
+	var kind := _id(d.get("kind"))
+	if not EggTheft.KINDS.has(kind):
+		return
+	h.theft = kind
+	h.theft_species = _id(d.get("species"))
+	h.theft_returned = d.get("returned") == true
+	if not h.theft_returned and d.get("egg") is Dictionary:
+		h.stolen = _egg_from(d["egg"])
+		h.stolen.incubator_type = EggState.NO_INCUBATOR
+
+
+static func _egg_from(raw: Dictionary) -> EggState:
+	var egg := EggState.new()
+	egg.species_id = _id(raw.get("species_id"))
+	if not ContentDB.has_species(egg.species_id):
+		Log.warn("save", "Ovo de espécie '%s', que não existe mais: fica sem chocar" % egg.species_id)
+	egg.days_left = maxi(0, _int(raw.get("days_left"), 0))
+	egg.incubator_type = _int(raw.get("incubator_type"), EggState.NO_INCUBATOR)
+	if egg.incubator_type != EggState.NO_INCUBATOR and not Hatchery.is_valid_type(egg.incubator_type):
+		Log.warn("save", "Ovo em incubadora de tipo %d, que não existe: sai da incubadora" % egg.incubator_type)
+		egg.incubator_type = EggState.NO_INCUBATOR
+	egg.adornment_id = _id(raw.get("adornment_id"))
+	## Chave opcional (Story 10.2).
+	egg.story_id = _id(raw.get("story_id"))
+	if egg.adornment_id != &"" and not ContentDB.has_adornment(egg.adornment_id):
+		Log.warn("save", "Adorno '%s' do ovo não existe mais: nasce sem o efeito" % egg.adornment_id)
+	return egg
 
 
 # --- Economia ---

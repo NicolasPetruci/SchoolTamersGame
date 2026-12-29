@@ -1,0 +1,221 @@
+[gd_resource type="Resource" script_class="CutsceneData" format=3]
+
+[ext_resource type="Script" path="res://resources/story/cutscene_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"arrombamento"
+ground = "escola_madeira"
+ground_size = 14
+patches = Array[Dictionary]([])
+props = Array[Dictionary]([{
+"prop": "escola_porta_arrombada",
+"cell": Vector2i(6, 5)
+}, {
+"prop": "escola_incubadora",
+"cell": Vector2i(4, 7)
+}, {
+"prop": "escola_ninho_marca",
+"cell": Vector2i(7, 5),
+"tint": true
+}, {
+"prop": "escola_ninho",
+"cell": Vector2i(3, 8)
+}, {
+"prop": "escola_ninho",
+"cell": Vector2i(8, 4)
+}, {
+"prop": "escola_ninho",
+"cell": Vector2i(4, 9)
+}, {
+"prop": "escola_ninho_ovo",
+"cell": Vector2i(8, 3)
+}, {
+"prop": "escola_palha",
+"cell": Vector2i(5, 5)
+}, {
+"prop": "escola_palha",
+"cell": Vector2i(6, 6)
+}, {
+"prop": "escola_palha",
+"cell": Vector2i(4, 5)
+}, {
+"prop": "escola_palha",
+"cell": Vector2i(8, 7)
+}, {
+"prop": "escola_palha",
+"cell": Vector2i(5, 8)
+}, {
+"prop": "escola_palha",
+"cell": Vector2i(7, 7)
+}, {
+"prop": "escola_palha",
+"cell": Vector2i(3, 7)
+}])
+sky = false
+period = 0
+camera_cell = Vector2i(6, 6)
+music = &"silencio"
+cast = Array[StringName]([&"aluno", &"tessalia_ceres", &"agatha_belvedere"])
+steps = Array[Dictionary]([{
+"do": "fade",
+"to": 1.0,
+"seconds": 0.01
+}, {
+"do": "enter",
+"who": &"aluno",
+"cell": Vector2i(6, 9),
+"face": "right"
+}, {
+"do": "enter",
+"who": &"tessalia_ceres",
+"cell": Vector2i(8, 6),
+"face": "left"
+}, {
+"do": "fade",
+"to": 0.0,
+"seconds": 1.6
+}, {
+"do": "wait",
+"seconds": 1.0
+}, {
+"do": "say",
+"text": "CUTSCENE.ARROMBAMENTO.N1"
+}, {
+"do": "move",
+"who": &"aluno",
+"cell": Vector2i(6, 7),
+"seconds": 1.6
+}, {
+"do": "say",
+"text": "CUTSCENE.ARROMBAMENTO.N2"
+}, {
+"do": "say",
+"who": &"tessalia_ceres",
+"text": "CUTSCENE.ARROMBAMENTO.T1"
+}, {
+"do": "face",
+"who": &"tessalia_ceres",
+"face": "left"
+}, {
+"do": "say",
+"who": &"tessalia_ceres",
+"text": "CUTSCENE.ARROMBAMENTO.T2"
+}, {
+"do": "camera",
+"cell": Vector2i(7, 5),
+"zoom": 2,
+"seconds": 2.0
+}, {
+"do": "wait",
+"seconds": 1.2
+}, {
+"do": "say",
+"text": "CUTSCENE.ARROMBAMENTO.M1",
+"when": "ovo_proprio"
+}, {
+"do": "say",
+"who": &"tessalia_ceres",
+"text": "CUTSCENE.ARROMBAMENTO.M2",
+"when": "ovo_proprio"
+}, {
+"do": "say",
+"text": "CUTSCENE.ARROMBAMENTO.A1",
+"when": "ovo_agatha"
+}, {
+"do": "say",
+"who": &"tessalia_ceres",
+"text": "CUTSCENE.ARROMBAMENTO.A2",
+"when": "ovo_agatha"
+}, {
+"do": "wait",
+"seconds": 0.8
+}, {
+"do": "say",
+"text": "CUTSCENE.ARROMBAMENTO.N3"
+}, {
+"do": "document",
+"id": &"bilhete_amassado"
+}, {
+"do": "sound",
+"event": &"falha_critica"
+}, {
+"do": "say",
+"text": "CUTSCENE.ARROMBAMENTO.BILHETE",
+"highlight": true
+}, {
+"do": "say",
+"text": "CUTSCENE.ARROMBAMENTO.N4"
+}, {
+"do": "wait",
+"seconds": 1.0
+}, {
+"do": "camera",
+"cell": Vector2i(6, 6),
+"zoom": 2,
+"seconds": 1.6
+}, {
+"do": "say",
+"who": &"tessalia_ceres",
+"text": "CUTSCENE.ARROMBAMENTO.T3"
+}, {
+"do": "enter",
+"who": &"agatha_belvedere",
+"cell": Vector2i(4, 9),
+"face": "right"
+}, {
+"do": "move",
+"who": &"agatha_belvedere",
+"cell": Vector2i(5, 8),
+"seconds": 1.2
+}, {
+"do": "say",
+"who": &"agatha_belvedere",
+"text": "CUTSCENE.ARROMBAMENTO.G1"
+}, {
+"do": "say",
+"who": &"agatha_belvedere",
+"text": "CUTSCENE.ARROMBAMENTO.G2",
+"when": "ovo_proprio"
+}, {
+"do": "say",
+"who": &"agatha_belvedere",
+"text": "CUTSCENE.ARROMBAMENTO.G3",
+"when": "ovo_agatha"
+}, {
+"do": "choice",
+"who": &"agatha_belvedere",
+"text": "CUTSCENE.ARROMBAMENTO.ESC",
+"options": [{
+"text": "CUTSCENE.ARROMBAMENTO.ESC_POS",
+"tone": "positiva",
+"reply": [{
+"do": "say",
+"who": &"agatha_belvedere",
+"text": "CUTSCENE.ARROMBAMENTO.R_POS"
+}]
+}, {
+"text": "CUTSCENE.ARROMBAMENTO.ESC_NEU",
+"tone": "neutra",
+"reply": [{
+"do": "say",
+"who": &"agatha_belvedere",
+"text": "CUTSCENE.ARROMBAMENTO.R_NEU"
+}]
+}, {
+"text": "CUTSCENE.ARROMBAMENTO.ESC_NEG",
+"tone": "negativa",
+"reply": [{
+"do": "say",
+"who": &"agatha_belvedere",
+"text": "CUTSCENE.ARROMBAMENTO.R_NEG"
+}]
+}]
+}, {
+"do": "say",
+"who": &"tessalia_ceres",
+"text": "CUTSCENE.ARROMBAMENTO.T4"
+}, {
+"do": "wait",
+"seconds": 0.6
+}])

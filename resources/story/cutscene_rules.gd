@@ -33,7 +33,7 @@ const TONES: Array[String] = ["negativa", "neutra", "positiva"]
 ## Situações que quem abre a cena pode informar (contexto "flags").
 const FLAGS: Array[StringName] = [&"tem_mapa", &"ja_saiu", &"agatha_nova", &"agatha_ouvida",
 		&"agatha_ativa", &"agatha_pronta",
-		&"conhece_tobias", &"provacao_perdida", &"provacao_vencida", &"provacao_maestria"]
+		&"conhece_tobias", &"provacao_perdida", &"provacao_vencida", &"provacao_maestria", &"ovo_proprio", &"ovo_agatha"]
 ## Passos que param a cena à espera do jogador.
 const BLOCKING: Array[String] = ["say", "choice", "decide", "request"]
 
@@ -80,7 +80,7 @@ static func errors(data: CutsceneData, characters: Array, has_text: Callable) ->
 	for prop: Dictionary in data.props:
 		if ArtLibrary.prop(StringName(str(prop.get("prop", "")))) == null:
 			out.append("%s: objeto '%s' sem arte" % [where, prop.get("prop", "")])
-	if data.music != &"" and not Catalog.MUSIC.has(data.music):
+	if data.music != &"" and data.music != &"silencio" and not Catalog.MUSIC.has(data.music):
 		out.append("%s: musica '%s' nao existe" % [where, data.music])
 	for who: StringName in data.cast:
 		if who != STUDENT and not characters.has(who):
@@ -164,6 +164,9 @@ static func _steps_errors(where: String, data: CutsceneData, steps: Array, prese
 			"together":
 				if not inside_together:
 					out.append_array(_steps_errors(at, data, step.get("steps", []), present, true, has_text))
+			"document":
+				if str(step.get("id", "")) == "":
+					out.append("%s: sem id" % at)
 			"request":
 				if not REQUESTS.has(StringName(str(step.get("what", "")))):
 					out.append("%s: pedido '%s' desconhecido" % [at, step.get("what", "")])

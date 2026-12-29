@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="StoryBeatData" format=3]
+
+[ext_resource type="Script" path="res://resources/story/story_beat_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"arrombamento"
+day = 24
+period = 0
+cutscene_id = &"arrombamento"
+title_key = "STORY.ARROMBAMENTO_TITLE"
+text_key = "STORY.ARROMBAMENTO_TEXT"
+requires_beats = Array[StringName]([])
+blocks_period = true
+retry_next_day = false
+condition = &""

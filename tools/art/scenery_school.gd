@@ -7,6 +7,7 @@ extends RefCounted
 
 const Canvas := preload("res://tools/art/art_canvas.gd")
 const Ground := preload("res://tools/art/ground_tools.gd")
+const StudentArt := preload("res://common/student_art.gd")
 
 const TILES := "res://assets/art/tiles/"
 const PROPS := "res://assets/art/props/"
@@ -33,6 +34,11 @@ static func build() -> void:
 	_dock()
 	_incubator()
 	_stable()
+	_straw()
+	_nest("escola_ninho", &"vazio")
+	_nest("escola_ninho_ovo", &"ovo")
+	_nest("escola_ninho_marca", &"marca")
+	_broken_door()
 
 
 ## Lajes grandes (4 por célula), com o rejunte seguindo a grade.
@@ -384,3 +390,72 @@ static func _stable() -> void:
 	canvas.rect(3, 30, 22, 2, "v")
 	canvas.outline()
 	canvas.save(PROPS + "escola_estabulo.png")
+
+
+## Palha espalhada pelo chão (Story 10.4).
+static func _straw() -> void:
+	var canvas := Canvas.new(28, 12)
+	for i in 34:
+		var x := 2 + Canvas.noise(i, 1, 41) % 23
+		var y := 2 + Canvas.noise(i, 2, 41) % 8
+		var dx := 2 + Canvas.noise(i, 3, 41) % 3
+		var dy := Canvas.noise(i, 4, 41) % 3 - 1
+		canvas.line(x, y, x + dx, y + dy, ["y", "O", "Y", "t"][i % 4])
+	canvas.save(PROPS + "escola_palha.png")
+
+
+## Um ninho de palha: vazio, com um ovo, ou com a marca de um ovo que sumiu (o
+## magenta vira a cor da espécie no palco).
+static func _nest(file_name: String, kind: StringName) -> void:
+	var canvas := Canvas.new(24, 22)
+	canvas.ellipse(12.0, 16.0, 11.0, 5.0, "O")
+	canvas.ellipse(12.0, 15.0, 10.0, 4.0, "y")
+	canvas.ellipse(12.0, 15.0, 7.0, 2.5, "e")
+	for i in 12:
+		var x := 2 + i * 2 - (i % 3)
+		canvas.line(x, 17 + i % 3, x + 2, 16 + (i + 1) % 4, "t" if i % 2 == 0 else "Y")
+	if kind == &"ovo":
+		canvas.ellipse(12.0, 11.0, 5.0, 6.5, "o")
+		canvas.ellipse(12.0, 11.0, 4.0, 5.5, "h")
+		canvas.stamp(10, 8, [".C...", "...C.", "C...."])
+	canvas.outline()
+	if kind == &"marca":
+		_ghost_egg(canvas)
+	canvas.save(PROPS + file_name + ".png")
+
+
+## O ovo que falta: o vulto dele sobre o ninho, pontilhado por dentro e contornado
+## na cor da espécie, e duas lascas de casca caídas.
+static func _ghost_egg(canvas: Canvas) -> void:
+	var center := Vector2(12.0, 10.5)
+	for y in canvas.height:
+		for x in canvas.width:
+			var away := Vector2((x + 0.5 - center.x) / 5.5, (y + 0.5 - center.y) / 7.0).length()
+			if away > 1.0:
+				continue
+			if away > 0.76:
+				canvas.image.set_pixel(x, y, StudentArt.KEY_LIGHT)
+			elif (x + y) % 2 == 0:
+				canvas.image.set_pixel(x, y, StudentArt.KEY_DARK)
+	for point: Vector2i in [Vector2i(19, 16), Vector2i(20, 16), Vector2i(20, 17), Vector2i(3, 18), Vector2i(4, 18)]:
+		canvas.image.set_pixelv(point, StudentArt.KEY_LIGHT)
+
+
+## A porta da incubadora arrombada: o batente de pé, o vão escuro e a folha
+## caída de lado, presa por uma dobradiça.
+static func _broken_door() -> void:
+	var canvas := Canvas.new(36, 44)
+	canvas.rect(5, 6, 22, 37, "2")
+	canvas.rect(8, 10, 16, 33, "n")
+	canvas.rect(3, 4, 26, 3, "3")
+	canvas.poly([Vector2(20, 16), Vector2(33, 22), Vector2(30, 42), Vector2(16, 36)], "W")
+	canvas.line(22, 19, 19, 35, "w")
+	canvas.line(27, 21, 24, 38, "w")
+	canvas.line(20, 16, 33, 22, "v")
+	canvas.rect(23, 14, 4, 3, "4")
+	canvas.px(28, 30, "Y")
+	canvas.line(9, 41, 13, 38, "v")
+	canvas.line(12, 43, 18, 42, "V")
+	canvas.line(3, 42, 6, 40, "W")
+	canvas.outline()
+	canvas.save(PROPS + "escola_porta_arrombada.png")

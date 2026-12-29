@@ -1,0 +1,100 @@
+[gd_resource type="Resource" script_class="CutsceneData" format=3]
+
+[ext_resource type="Script" path="res://resources/story/cutscene_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"pista_shaula"
+ground = "escola_pedra"
+patches = Array[Dictionary]([{
+"tile": "escola_gramado",
+"from": Vector2i(0, 0),
+"to": Vector2i(9, 3)
+}])
+props = Array[Dictionary]([{
+"prop": "escola_salas",
+"cell": Vector2i(4, 3)
+}, {
+"prop": "escola_patio",
+"cell": Vector2i(7, 3)
+}])
+sky = true
+period = 0
+camera_cell = Vector2i(5, 5)
+music = &"manha"
+cast = Array[StringName]([&"aluno", &"shaula"])
+steps = Array[Dictionary]([{
+"do": "enter",
+"who": &"aluno",
+"cell": Vector2i(4, 8),
+"face": "right"
+}, {
+"do": "enter",
+"who": &"shaula",
+"cell": Vector2i(7, 5),
+"face": "left"
+}, {
+"do": "sound",
+"event": &"periodo"
+}, {
+"do": "move",
+"who": &"aluno",
+"cell": Vector2i(5, 7),
+"seconds": 1.0
+}, {
+"do": "say",
+"who": &"shaula",
+"text": "CUTSCENE.SHAULA.S1"
+}, {
+"do": "say",
+"who": &"shaula",
+"text": "CUTSCENE.SHAULA.S2"
+}, {
+"do": "say",
+"who": &"shaula",
+"text": "CUTSCENE.SHAULA.S3"
+}, {
+"do": "say",
+"who": &"shaula",
+"text": "CUTSCENE.SHAULA.S4"
+}, {
+"do": "decide",
+"who": &"shaula",
+"text": "CUTSCENE.SHAULA.ESC",
+"options": [{
+"text": "CUTSCENE.SHAULA.ESC_TRANCA",
+"id": &"tranca",
+"reply": [{
+"do": "say",
+"who": &"shaula",
+"text": "CUTSCENE.SHAULA.R_TRA"
+}]
+}, {
+"text": "CUTSCENE.SHAULA.ESC_LUCRO",
+"id": &"lucro",
+"reply": [{
+"do": "say",
+"who": &"shaula",
+"text": "CUTSCENE.SHAULA.R_LUC"
+}]
+}, {
+"text": "CUTSCENE.SHAULA.ESC_HORA",
+"id": &"hora",
+"reply": [{
+"do": "say",
+"who": &"shaula",
+"text": "CUTSCENE.SHAULA.R_HOR"
+}]
+}]
+}, {
+"do": "say",
+"who": &"shaula",
+"text": "CUTSCENE.SHAULA.S5"
+}, {
+"do": "say",
+"who": &"shaula",
+"text": "CUTSCENE.SHAULA.S6"
+}, {
+"do": "wait",
+"seconds": 0.5
+}])

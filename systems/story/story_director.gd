@@ -50,6 +50,9 @@ func _on_game_events_period_changed(day: int, period: int) -> void:
 		if not StoryRules.condition_met(beat, data):
 			continue
 		StoryRules.mark_pending(data.calendar, beat.id)
+		if beat.id == EggTheft.BEAT:
+			## Story 10.4: o ovo some junto com o aviso, antes de qualquer tela.
+			EggTheft.apply(data)
 		Log.info("story", "Beat %s pendente (dia %d, %s)" % [beat.id, day, Calendar.period_name(data)])
 		GameEvents.beat_pending.emit(beat.id)
 
