@@ -29,8 +29,24 @@ const SYNERGY_MAX := 3
 
 @export_group("PvP")
 ## Janela de reação do aluno em rede (Story 8.5, arquitetura P1): estourou,
-## conta como recusa. No solo não há limite.
+## conta como recusa. No solo valem os dois tempos de baixo (Story 9.13).
 @export var reaction_window_sec: float = 15.0
+## Tempo de cada turno (Story 9.13), decidido pelo host: no estouro a criatura
+## defende e o turno passa. 0 = sem limite.
+@export var pvp_turn_sec: float = 30.0
+## Tempo para escolher a substituta na troca obrigatória (Story 9.13): no
+## estouro entra a primeira apta. 0 = sem limite.
+@export var pvp_forced_swap_sec: float = 30.0
+## Nos últimos segundos do turno a tela avisa.
+@export var pvp_turn_warning_sec: float = 10.0
+
+@export_group("Reação no solo")
+## "Tempo para reagir" em Normal e em Longo (Story 9.13); "Sem limite" não usa
+## relógio.
+@export var reaction_solo_sec: float = 10.0
+@export var reaction_solo_long_sec: float = 20.0
+## Nos últimos segundos da janela a tela avisa.
+@export var reaction_warning_sec: float = 3.0
 
 @export_group("Arena")
 @export var arena_min_width: int = 7

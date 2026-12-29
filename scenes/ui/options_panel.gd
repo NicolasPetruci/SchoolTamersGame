@@ -12,7 +12,7 @@ const StickScroll := preload("res://scenes/ui/stick_scroll.gd")
 ## Caixas de ligar e desligar da seção Acessibilidade.
 const TOGGLES: Array[StringName] = [&"reduce_effects", &"captions", &"hold_toggle", &"auto_dialogue"]
 ## As escolhas, na ordem da tela.
-const CHOICES: Array[StringName] = [&"rhythm", &"text_size", &"colorblind", &"dice_speed"]
+const CHOICES: Array[StringName] = [&"rhythm", &"reaction_time", &"text_size", &"colorblind", &"dice_speed"]
 
 var audio: AudioOptions
 var controls: ControlOptions

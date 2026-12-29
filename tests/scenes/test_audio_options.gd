@@ -34,6 +34,12 @@ func after_test() -> void:
 	Settings.load_file()
 	GameState.notebook_tab = _saved_tab
 	TranslationServer.set_locale(_previous_locale)
+	## Há casos que terminam no gamepad: o teste seguinte no mesmo processo
+	## começa no teclado.
+	var key := InputEventKey.new()
+	key.keycode = KEY_SHIFT
+	key.pressed = true
+	Controls.observe(key)
 
 
 func _on_played(event: StringName) -> void:
