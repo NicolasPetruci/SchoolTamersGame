@@ -273,3 +273,67 @@ func test_listing_slots_does_not_log_a_load() -> void:
 	_service.slot_info(2)
 	_service.read(2)
 	assert_int(_log_text().count("Slot 2 carregado")).is_equal(before)
+
+
+# --- Queda entre as duas renomeações (Story 10.9) ---
+
+## O slot como a queda deixa: o anterior no .bak, o novo no .tmp e sem .json.
+func _fall_between_renames() -> void:
+	_service.write(1, _player("Antes"), Vector2.ZERO)
+	_service.write(1, _player("Depois"), Vector2.ZERO)
+	DirAccess.rename_absolute(DIR + "/slot_1.json", DIR + "/slot_1.json.tmp")
+
+
+func test_a_whole_tmp_without_json_takes_the_slot_and_keeps_the_bak() -> void:
+	_fall_between_renames()
+	var bak := _read_text(DIR + "/slot_1.json.bak")
+	var result := _service.read(1)
+	assert_bool(result.ok).is_true()
+	assert_str(result.value.player_data.player_name).is_equal("Depois")
+	assert_bool(FileAccess.file_exists(DIR + "/slot_1.json")).is_true()
+	assert_bool(FileAccess.file_exists(DIR + "/slot_1.json.tmp")).is_false()
+	assert_str(_read_text(DIR + "/slot_1.json.bak")).is_equal(bak)
+
+
+func test_listing_the_slots_already_promotes_the_tmp() -> void:
+	_fall_between_renames()
+	var info := _service.slot_info(1)
+	assert_str(info.state).is_equal(SaveService.STATE_OK)
+	assert_str(info.player_name).is_equal("Depois")
+	assert_bool(FileAccess.file_exists(DIR + "/slot_1.json")).is_true()
+
+
+func test_the_first_save_of_a_slot_left_in_the_tmp_opens() -> void:
+	_service.write(1, _player("Primeiro"), Vector2.ZERO)
+	DirAccess.rename_absolute(DIR + "/slot_1.json", DIR + "/slot_1.json.tmp")
+	assert_str(_service.read(1).value.player_data.player_name).is_equal("Primeiro")
+
+
+func test_a_half_written_or_invalid_tmp_still_offers_the_backup() -> void:
+	for broken: String in ["{ \"save_version\": 1, \"player\": {", "{\"save_version\": 1}",
+			"{\"save_version\": 999, \"player\": {}}", ""]:
+		_clear_dir()
+		_fall_between_renames()
+		_write_text(DIR + "/slot_1.json.tmp", broken)
+		var info := _service.slot_info(1)
+		assert_str(info.state).override_failure_message(broken).is_equal(SaveService.STATE_TORN)
+		assert_bool(info.has_backup).is_true()
+		assert_bool(FileAccess.file_exists(DIR + "/slot_1.json")).is_false()
+		assert_str(_read_text(DIR + "/slot_1.json.tmp")).is_equal(broken)
+		assert_bool(_service.restore_backup(1)).is_true()
+		assert_str(_service.read(1).value.player_data.player_name).is_equal("Antes")
+
+
+func test_a_half_written_first_save_leaves_the_slot_empty() -> void:
+	_write_text(DIR + "/slot_1.json.tmp", "{ \"save_version\": 1")
+	assert_str(_service.slot_info(1).state).is_equal(SaveService.STATE_EMPTY)
+
+
+func test_an_old_tmp_never_replaces_a_good_json() -> void:
+	_service.write(1, _player("Velho"), Vector2.ZERO)
+	var old := _read_text(DIR + "/slot_1.json")
+	_service.write(1, _player("Atual"), Vector2.ZERO)
+	_write_text(DIR + "/slot_1.json.tmp", old)
+	assert_str(_service.read(1).value.player_data.player_name).is_equal("Atual")
+	assert_str(_service.slot_info(1).player_name).is_equal("Atual")
+	assert_str(_read_text(DIR + "/slot_1.json.tmp")).is_equal(old)

@@ -23,6 +23,8 @@ var _button: Button
 var _status: Label
 ## O jogo já foi dado por concluído (uma vez só).
 var _concluded := false
+## O fim já foi gravado pela tela de espaços.
+var _saved := false
 
 
 func _init() -> void:
@@ -136,12 +138,14 @@ func _open_slots() -> void:
 	slots.layer = LAYER + 1
 	add_child(slots)
 	slots.open_for_save(func() -> Vector2: return Vector2.ZERO)
+	slots.saved.connect(func() -> void: _saved = true)
 	slots.closed.connect(_on_slots_closed)
 
 
-## Gravou: volta ao título. Fechou sem gravar: o cartão fica.
+## Gravou: volta ao título. Fechou sem gravar: o cartão fica. O espaço em uso
+## não serve de prova: ele continua marcado quando a gravação nele falha.
 func _on_slots_closed() -> void:
-	if SaveManager.current_slot > 0:
+	if _saved:
 		_leave()
 		return
 	_button.grab_focus.call_deferred()

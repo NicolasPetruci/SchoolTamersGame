@@ -165,10 +165,11 @@ func _move(from: String, to: String) -> bool:
 func read(slot: int) -> Dictionary:
 	if not is_valid_slot(slot):
 		return _fail(ERR_BAD_SLOT)
+	_promote_tmp_if_needed(slot)
 	_import_legacy_if_needed(slot)
 	if not FileAccess.file_exists(json_path(slot)):
-		## Sem o JSON, mas com o .bak legível: a gravação caiu entre as duas
-		## renomeações. O slot aparece rasgado para oferecer o backup.
+		## Sem o JSON e sem .tmp inteiro, mas com o .bak legível: o slot aparece
+		## rasgado para oferecer o backup.
 		if FileAccess.file_exists(legacy_path(slot)) or has_valid_backup(slot):
 			return _fail(ERR_CORRUPTED)
 		return _fail(ERR_NOT_FOUND)
@@ -253,6 +254,20 @@ func restore_backup(slot: int) -> bool:
 		return false
 	Log.info("save", "Slot %d voltou do backup; o rasgado ficou em .torn" % slot)
 	return true
+
+
+# --- Gravação interrompida (Story 10.9) ---
+
+## O jogo caiu entre as duas renomeações: o save novo está inteiro no .tmp e o
+## slot, sem .json. Se o .tmp passa pela mesma validação de um save, toma o
+## lugar; o .bak não é tocado. Com o .json no lugar o .tmp é só sobra.
+func _promote_tmp_if_needed(slot: int) -> void:
+	if FileAccess.file_exists(json_path(slot)) or not FileAccess.file_exists(tmp_path(slot)):
+		return
+	if not _parse_file(tmp_path(slot)).ok:
+		return
+	if _move(tmp_path(slot), json_path(slot)):
+		Log.info("save", "Slot %d: a gravação interrompida foi concluída a partir do .tmp" % slot)
 
 
 # --- Importação do .tres do protótipo (AC 8) ---

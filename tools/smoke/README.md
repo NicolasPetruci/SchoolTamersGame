@@ -37,3 +37,15 @@ Notas:
   Técnicas). Atualizar `$ExpectedHash` no `run_smokes.ps1` e registrar o novo
   valor no Dev Agent Record da história.
 - `smoke_bump.gd` não tem seed fixo: o número de turnos varia a cada rodada.
+
+## O mês inteiro (Story 10.9)
+
+`month/` joga a v1.0 pelas telas: criação do aluno, escola, vila, lutas, os
+beats, o cartão do fim, título e "Continuar", com save e recarga do disco a cada
+dia. Perfis: `cuidadoso`, `descuidado`, `explorador`, `sem_ovo`, `ovo_chocado`.
+Os atalhos do roteiro (andar, vencer ou perder uma luta, fechar o processo) estão
+todos no fim de `month/bot.gd`. Não julga ritmo, clareza nem diversão.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/smoke/month/run_month.ps1 -Godot "C:\caminho\Godot_v4.7.2-stable_win64_console.exe"
+```

@@ -287,3 +287,72 @@ func test_winning_returns_the_egg_once_and_ends_the_version_in_the_save() -> voi
 	assert_bool(Confrontation.victory_pending_ending(loaded)).is_false()
 	var beat := StoryDirector.beat_data(Confrontation.BEAT)
 	assert_bool(StoryRules.is_due(beat, loaded.calendar, 56, P.NOITE)).is_false()
+
+
+func _ending_card(left: Array) -> Node:
+	var card: CanvasLayer = auto_free(EndingCard.new())
+	card.leave = func() -> void: left.append(true)
+	add_child(card)
+	card.open()
+	return card
+
+
+func _slots_of(card: Node) -> SaveSlotsUI:
+	for child in card.get_children():
+		if child is SaveSlotsUI and not child.is_queued_for_deletion():
+			return child
+	return null
+
+
+## Story 10.9: a gravação no espaço em uso falhou e o jogador fecha a tela de
+## espaços sem gravar. Sair para o título aqui perderia o fim da v1.0.
+func test_a_failed_save_keeps_the_ending_card_until_the_game_is_saved() -> void:
+	var data := _data()
+	GameState.player = data
+	assert_bool(SaveManager.save_game(1, Vector2.ZERO)).is_true()
+	## Uma pasta no lugar do .tmp: a gravação falha sem mexer no sistema.
+	var blocker: String = SaveManager.service.tmp_path(1)
+	DirAccess.make_dir_recursive_absolute(blocker)
+	FileAccess.open(blocker.path_join("x"), FileAccess.WRITE).close()
+	var left: Array = []
+	var card := _ending_card(left)
+	card.confirm()
+	assert_str(card.status_text()).is_equal(tr("ENDING.SAVE_FAILED"))
+	var slots := _slots_of(card)
+	assert_object(slots).is_not_null()
+	slots.back_button().pressed.emit()
+	await _frames(2)
+	assert_array(left).is_empty()
+	## O save anterior segue inteiro.
+	assert_bool(Confrontation.is_concluded(SaveManager.load_slot(1).player_data)).is_false()
+	DirAccess.remove_absolute(blocker.path_join("x"))
+	DirAccess.remove_absolute(blocker)
+	card.confirm()
+	assert_array(left).has_size(1)
+	assert_bool(Confrontation.is_concluded(SaveManager.load_slot(1).player_data)).is_true()
+
+
+## Story 10.9: sem espaço livre o jogador escolhe qual sobrescrever.
+func test_without_a_free_slot_the_ending_card_opens_the_slot_screen() -> void:
+	var data := _data()
+	GameState.player = data
+	for slot in [1, 2, 3]:
+		assert_bool(SaveManager.save_game(slot, Vector2.ZERO)).is_true()
+	SaveManager.current_slot = 0
+	var left: Array = []
+	var card := _ending_card(left)
+	card.confirm()
+	assert_str(card.status_text()).is_equal(tr("ENDING.NO_SLOT"))
+	var slots := _slots_of(card)
+	assert_object(slots).is_not_null()
+	slots.back_button().pressed.emit()
+	await _frames(2)
+	assert_array(left).is_empty()
+	card.confirm()
+	slots = _slots_of(card)
+	slots.slot_button(2).pressed.emit()
+	slots.back_button().pressed.emit()
+	await _frames(2)
+	assert_array(left).has_size(1)
+	assert_bool(Confrontation.is_concluded(SaveManager.load_slot(2).player_data)).is_true()
+	assert_bool(Confrontation.is_concluded(SaveManager.load_slot(1).player_data)).is_false()
