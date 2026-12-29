@@ -153,6 +153,8 @@ Largura e altura são números pares. O jogo mostra cada pixel em dobro.
 - Arena: `arena_pedra` (bloco que dá altura), `arena_arvore_caida`,
   `arena_tronco`. A árvore em pé é a `litoral_arvore`.
 - Missões: `comum_embrulho`.
+- Documentos de lore: `comum_documento` (a folha que brilha sobre o lugar; sai de
+  `tools/art/build_document_glint.gd`).
 
 No que muda a regra do combate, mude o desenho à vontade, mas mantenha a
 **forma** diferente: bloco, árvore em pé, tronco deitado e buraco não podem se

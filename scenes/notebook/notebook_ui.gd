@@ -12,6 +12,7 @@ extends "res://scenes/common/modal_screen.gd"
 ## B nas abas fecha. O Espaço (`toggle_bag`) fecha. A página aberta se refaz nos sinais do
 ## GameEvents enquanto o Caderno está aberto.
 ## Story 4.10: a aba 6 hospeda a Biblioteca (o bilhete e as cartas dos pais).
+## Story 10.6: a Biblioteca junta os documentos de lore e abre cada um no papel.
 ## Story 5.6: a aba 2 hospeda as Criaturas (o equipamento do aluno e do time).
 ## Story 6.3: a aba 4 hospeda as Amizades.
 ## Story 6.4: a aba 5 hospeda as Missões.
@@ -30,6 +31,7 @@ const CreaturesPageScript := preload("res://scenes/notebook/creatures_page.gd")
 const FriendsPageScript := preload("res://scenes/notebook/friends_page.gd")
 const QuestsPageScript := preload("res://scenes/notebook/quests_page.gd")
 const OptionsPageScript := preload("res://scenes/notebook/options_page.gd")
+const DocumentUiScript := preload("res://scenes/lore/document_ui.gd")
 ## As abas que têm página própria.
 const TAB_CALENDAR := 0
 const TAB_BAG := 1
@@ -86,6 +88,8 @@ var _creatures_page: Control
 var _friends_page: Control
 var _quests_page: Control
 var _options_page: Control
+## A leitura de um documento aberta por cima da Biblioteca.
+var _document_ui: DocumentUiScript
 var _page_rects: Array[Rect2] = [Rect2(), Rect2()]
 ## Os sinais do GameEvents ligados enquanto aberto: pares [sinal, callable].
 var _signal_links: Array = []
@@ -161,6 +165,10 @@ func bag_page() -> Control:
 
 func library_page() -> Control:
 	return _library_page
+
+
+func document_ui() -> DocumentUiScript:
+	return _document_ui
 
 
 func creatures_page() -> Control:
@@ -378,6 +386,8 @@ func _build_content() -> void:
 	_root.add_child(_bag_page)
 	_library_page = LibraryPageScript.new()
 	_library_page.setup(make_button, _on_cancel)
+	_library_page.document_requested.connect(_on_library_document_requested)
+	_library_page.letter_requested.connect(_on_library_letter_requested)
 	_root.add_child(_library_page)
 	_creatures_page = CreaturesPageScript.new()
 	_creatures_page.setup(make_button)
@@ -392,6 +402,16 @@ func _build_content() -> void:
 	_root.add_child(_options_page)
 	_options_page.setup(_on_cancel)
 	link_focus(ring)
+	_document_ui = DocumentUiScript.new()
+	add_child(_document_ui)
+
+
+func _on_library_document_requested(doc: Resource) -> void:
+	_document_ui.open_document(doc)
+
+
+func _on_library_letter_requested(title: String, letter: LetterState) -> void:
+	_document_ui.open_letter(title, letter)
 
 
 func _on_opened() -> void:
@@ -412,6 +432,8 @@ func _on_closed() -> void:
 	## O repertório é de outra camada: fecha junto, sem aplicar.
 	if _bag_page != null and _bag_page.overlay_open():
 		_bag_page.close_overlay()
+	if _document_ui != null:
+		_document_ui.close()
 
 
 func _exit_tree() -> void:
@@ -419,10 +441,10 @@ func _exit_tree() -> void:
 	_disconnect_signals()
 
 
-## Com o repertório aberto por cima, o Caderno não reage a tecla nenhuma (o ui_cancel é do
-## repertório): a base nem chega a ler o evento.
+## Com o repertório ou um documento aberto por cima, o Caderno não reage a tecla nenhuma (o
+## ui_cancel é deles): a base nem chega a ler o evento.
 func _input(event: InputEvent) -> void:
-	if _bag_page != null and _bag_page.overlay_open():
+	if (_bag_page != null and _bag_page.overlay_open()) or (_document_ui != null and _document_ui.is_open()):
 		return
 	super(event)
 

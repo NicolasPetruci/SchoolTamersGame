@@ -26,6 +26,9 @@ func before_test() -> void:
 	_player.student = _student()
 	## Grade neutra: sem aula nem evento sorteados para não atrapalhar.
 	_player.calendar.schedule_week = CalendarRules.week_of(_player.calendar.day)
+	## O documento das salas (Story 10.6) já pego: estes testes conferem as opções das
+	## aulas; a escolha a mais tem teste próprio em test_lore_documents_world.gd.
+	_player.documents[&"anotacoes_de_sadal"] = 1
 
 
 func after_test() -> void:

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="LoreDocumentData" format=3]
+
+[ext_resource type="Script" path="res://resources/document/lore_document_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"diario_umile_2"
+number = 6
+style = 2
+source = 0
+place = &"observatory"
+title_key = "DOCS.DIARIO_UMILE_2.TITLE"
+text_key = "DOCS.DIARIO_UMILE_2.TEXT"
+offer_key = "DOCS.DIARIO_UMILE_2.OFFER"
+action_key = "DOCS.DIARIO_UMILE_2.ACTION"

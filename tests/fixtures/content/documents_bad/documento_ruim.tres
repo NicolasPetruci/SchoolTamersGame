@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="LoreDocumentData" format=3]
+
+[ext_resource type="Script" path="res://resources/document/lore_document_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"documento_ruim"
+number = 11
+style = 1
+place = &"porao"
+title_key = "DOCS.NAO_EXISTE.TITLE"
