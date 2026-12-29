@@ -4,7 +4,7 @@ baseline_commit: edebf01
 
 # Story 10.4: Semana 4 — os sumiços e as pistas
 
-Status: in-progress
+Status: done
 
 ## Story
 
@@ -26,10 +26,10 @@ so that a tensão suba até o confronto.
 
 ## Tasks / Subtasks
 
-- [ ] **T1. Os relatos** (AC: 1, 6)
-- [ ] **T2. A incubadora arrombada e o que some** (AC: 2, 4, 5, 6)
-- [ ] **T3. As pistas** (AC: 3, 6)
-- [ ] **T4. Testes e fechamento** (AC: 7)
+- [x] **T1. Os relatos** (AC: 1, 6)
+- [x] **T2. A incubadora arrombada e o que some** (AC: 2, 4, 5, 6)
+- [x] **T3. As pistas** (AC: 3, 6)
+- [x] **T4. Testes e fechamento** (AC: 7)
 
 ## Dev Notes
 
@@ -53,8 +53,20 @@ Planejamento e conferência na sessão principal; implementação pelo dev-medio
 
 ### Completion Notes List
 
+- Suíte, já com a main: 2744 casos, 0 falhas. Fumaças do solo com o mesmo hash.
+- Falas para revisão de Nicolas em `10-4-falas.md`.
+- Regra do roubo em `systems/story/egg_theft.gd`; `EggTheft.give_back(player)` devolve uma vez só.
+- O bilhete amassado vai para a Biblioteca do Caderno, vendo ou pulando a cena.
+- Saves que já passaram do Dia 24 não recebem o arrombamento nem as pistas.
+- Não testado: jogo manual e controle físico.
+
 ### File List
+
+- _bmad-output/implementation-artifacts/10-4-semana-4.md
+- _bmad-output/implementation-artifacts/deferred-work.md
+- _bmad-output/implementation-artifacts/sprint-status.yaml
 
 ### Change Log
 
 - 2026-12-29: Story criada.
+- 2026-12-29: Implementada, testada e concluída (code review dispensado a pedido).
