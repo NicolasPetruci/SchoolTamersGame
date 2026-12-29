@@ -2,6 +2,7 @@ extends Control
 
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
+const LoadTimer := preload("res://common/load_timer.gd")
 var save_slots_scene: PackedScene = preload("res://scenes/save_slots/save_slots.tscn")
 
 func _ready() -> void:
@@ -9,6 +10,7 @@ func _ready() -> void:
 	anchor_right = 1.0
 	anchor_bottom = 1.0
 	_build_ui()
+	LoadTimer.booted(get_tree())
 
 func _build_ui() -> void:
 	var background := ColorRect.new()

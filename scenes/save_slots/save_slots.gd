@@ -1,6 +1,7 @@
 class_name SaveSlotsUI
 extends CanvasLayer
 
+const LoadTimer := preload("res://common/load_timer.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const HoldButton := preload("res://scenes/ui/hold_button.gd")
@@ -155,12 +156,14 @@ func _refresh() -> void:
 func _on_slot_pressed(slot: int) -> void:
 	match mode:
 		Mode.LOAD:
+			var began := Time.get_ticks_msec()
 			var data := SaveManager.load_slot(slot)
 			if data == null:
 				return
 			SaveManager.pending_load_data = data
 			## Um load não é de viagem: sem chegada velha de uma partida anterior.
 			GameState.travel_arrival = TravelArrivalScript.NONE
+			LoadTimer.after_scene_change(get_tree(), "save", "Slot %d carregado" % slot, began)
 			get_tree().change_scene_to_file("res://scenes/school/school_hub.tscn")
 		Mode.SAVE:
 			var pos := Vector2.ZERO

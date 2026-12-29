@@ -22,6 +22,7 @@ const GROUP := &"travel_transition"
 ## Cores da DESIGN.md: papel do caderno e tinta.
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
+const LoadTimer := preload("res://common/load_timer.gd")
 const PAPER_THEME := preload(UiTheme.PAPER_PATH)
 
 var _root: Control
@@ -40,6 +41,9 @@ func _init() -> void:
 static func go(tree: SceneTree, text_key: String, scene_path: String) -> TravelTransition:
 	var transition := TravelTransition.new()
 	tree.root.add_child(transition)
+	## O jogador só volta a agir quando a transição sai (Story 10.8, NFR2).
+	transition.finished.connect(LoadTimer.since.bind("content",
+			"Entrada em %s" % scene_path.get_file().get_basename(), Time.get_ticks_msec()))
 	transition.start(text_key, func() -> void: tree.change_scene_to_file(scene_path))
 	return transition
 

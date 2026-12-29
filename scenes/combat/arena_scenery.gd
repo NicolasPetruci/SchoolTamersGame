@@ -107,6 +107,9 @@ static func art_for(terrain: String, fallen: bool) -> Array[StringName]:
 ## vai logo antes (o destaque aparece no tampo) e o que está em pé logo depois.
 ## `center` já vem levantado pela altura; `shade` é a visão (1 = clara).
 func set_obstacle(pos: Vector2i, terrain: String, fallen: bool, under: Node, center: Vector2, shade: float) -> void:
+	## Quase toda célula é chão liso e nunca teve desenho: nada a fazer (Story 10.8).
+	if terrain.is_empty() and not _blocks.has(pos) and not _stands.has(pos):
+		return
 	var names := art_for(terrain, fallen)
 	_set_sprite(_blocks, pos, names[0], under, true, center - Vector2(IsoMap.TILE.x, IsoMap.TILE.y) * ArtLibrary.SCALE / 2.0, shade)
 	var texture := ArtLibrary.prop(names[1]) if names[1] != &"" else null
