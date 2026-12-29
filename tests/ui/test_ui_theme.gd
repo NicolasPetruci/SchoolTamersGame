@@ -8,6 +8,8 @@ const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const DESIGN_PATH := "res://_bmad-output/planning-artifacts/ux-designs/ux-school-tamers-2026-11-29/DESIGN.md"
 ## Arte do mundo desenhada por código: as cores são da figura, não da interface.
 const WORLD_ART := [
+	## Contorno e cores-chave das camadas do aluno (Story 9.4).
+	"res://common/student_art.gd",
 	"res://scenes/common/npc_figure.gd",
 	"res://scenes/common/quest_mark.gd",
 	"res://scenes/common/student_look.gd",

@@ -24,6 +24,8 @@ const PALETTE := {
 	"p": "#3a2f5c", "P": "#6a52a0", "x": "#2e6d70", "X": "#6fc4b0",
 	## terra e branco
 	"e": "#5a3e34", "E": "#8a6446", "t": "#b48d60", "T": "#cdab7e", "h": "#f2ecdd",
+	## roxo vivo das criaturas e rosa (Story 9.4)
+	"u": "#5a3488", "U": "#8a55c4", "j": "#b98ae6", "i": "#d0708c", "I": "#f2aebc",
 }
 
 var image: Image

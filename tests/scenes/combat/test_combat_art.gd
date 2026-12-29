@@ -67,10 +67,14 @@ func test_a_unit_with_art_shows_the_sprite_in_its_team_color() -> void:
 
 
 func test_a_unit_without_art_keeps_the_drawn_marker() -> void:
+	## Toda espécie tem desenho: sem arte é só um id que o jogo não conhece.
 	var combat := _combat(&"slime", &"slime")
-	var marker := _marker(combat, _unit(combat, combat.local_side))
+	var unit := _unit(combat, combat.local_side)
+	unit.creature.species_id = &"sem_arte"
+	combat._refresh_grid_ui()
+	var marker := _marker(combat, unit)
 	assert_float(marker.self_modulate.a).is_equal(1.0)
-	assert_object(marker.get_node_or_null("Art")).is_null()
+	assert_bool(marker.get_node("Art").visible).is_false()
 
 
 func test_the_sprite_leaves_the_cell_with_the_unit() -> void:
@@ -97,6 +101,6 @@ func test_student_panel_shows_the_sprite_only_with_art() -> void:
 	panel.bind(student)
 	var art := panel.find_child("Art", true, false) as TextureRect
 	assert_object(art.texture).is_not_null()
-	student.race_id = &"orc"
+	student.race_id = &"gnomo"
 	panel.refresh(false)
 	assert_object(art.texture).is_null()

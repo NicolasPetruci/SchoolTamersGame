@@ -560,6 +560,7 @@ func _render_confirm() -> Control:
 	var sample := StudentData.new()
 	sample.race_id = race_id
 	sample.student_class_id = class_id
+	sample.appearance_index = appearance_index
 	var portrait := ArtLibrary.portrait(ArtLibrary.student_icon(sample, 3))
 	if portrait != null:
 		_body.add_child(portrait)

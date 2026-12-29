@@ -34,6 +34,9 @@ const STARTER_HEALING_ITEM := &"pocao_pequena"
 ## o avatar emitir luz (ver _has_torch/_add_torch_glow), pra' dar pra' enxergar
 ## algo no overworld escurecido pelo ambiente do addon Lit.
 const TORCH_ITEM := &"tocha"
+## A luz da tocha nasce em cima do próprio avatar e estourava o sprite para
+## branco (roupa clara sumia): o desenho dele entra mais escuro para compensar.
+const TORCH_SELF_SHADE := Color(0.62, 0.62, 0.62)
 
 var facing: Vector2 = Vector2(0, 1)
 var walk_time: float = 0.0
@@ -129,6 +132,7 @@ func _add_torch_glow() -> void:
 	glow.shadow_enabled = true
 	add_child(glow)
 	_torch_light = glow
+	self_modulate = TORCH_SELF_SHADE
 
 ## Chamado por main.gd ao entrar/sair de combate (ver _enter_combat/
 ## _on_combat_finished) — a luz do overworld nao deve aparecer durante a
