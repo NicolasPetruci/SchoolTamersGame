@@ -4,7 +4,7 @@ baseline_commit: f4afa96
 
 # Story 10.2: Semana 2 — a vila, o segundo ovo e a noite com Sadal
 
-Status: in-progress
+Status: done
 
 ## Story
 
@@ -24,10 +24,10 @@ so that a exploração e a escola se liguem.
 
 ## Tasks / Subtasks
 
-- [ ] **T1. Primeira saída e chegada à vila** (AC: 1, 4, 5)
-- [ ] **T2. A missão da Agatha na história** (AC: 2, 5, 6)
-- [ ] **T3. A noite com o Prof. Sadal** (AC: 3, 4)
-- [ ] **T4. Testes e fechamento** (AC: 7)
+- [x] **T1. Primeira saída e chegada à vila** (AC: 1, 4, 5)
+- [x] **T2. A missão da Agatha na história** (AC: 2, 5, 6)
+- [x] **T3. A noite com o Prof. Sadal** (AC: 3, 4)
+- [x] **T4. Testes e fechamento** (AC: 7)
 
 ## Dev Notes
 
@@ -51,8 +51,20 @@ Planejamento e conferência na sessão principal; implementação pelo dev-medio
 
 ### Completion Notes List
 
+- Suíte, já com a main: 2699 casos, 0 falhas. Fumaças do solo com o mesmo hash; smoke_pvp OK.
+- Falas para revisão de Nicolas em `10-2-falas.md`.
+- O segundo ovo leva `story_id = &"segundo_ovo"` no ovo e na criatura; consulta por `StoryRules.second_egg(data)`.
+- A noite com o Sadal não gasta o período nem a conversa da noite.
+- Corrigidos da 10.1: prédios cortados na aula e cena de nascimento que podia repetir.
+- Não testado: jogo manual e controle físico.
+
 ### File List
+
+- _bmad-output/implementation-artifacts/10-2-semana-2.md
+- _bmad-output/implementation-artifacts/deferred-work.md
+- _bmad-output/implementation-artifacts/sprint-status.yaml
 
 ### Change Log
 
 - 2026-12-29: Story criada.
+- 2026-12-29: Implementada, testada e concluída (code review dispensado a pedido).
