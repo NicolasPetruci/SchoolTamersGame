@@ -11,6 +11,8 @@ extends CanvasLayer
 
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
+const BigText := preload("res://scenes/common/big_text.gd")
+const StickScroll := preload("res://scenes/ui/stick_scroll.gd")
 ## Acima da bolsa (10) e abaixo dos slots de save (30).
 const LAYER := 20
 ## Cores da DESIGN.md.
@@ -39,6 +41,7 @@ var _title: Label
 var _counter: Label
 var _message: Label
 var _rows_box: VBoxContainer
+var _scroll: ScrollContainer
 var _confirm: Button
 var _cancel: Button
 var _debug: Button
@@ -68,7 +71,9 @@ func open(student: StudentData) -> void:
 	## Largura relida a cada abertura: a janela pode ter mudado de tamanho.
 	_panel.custom_minimum_size = Vector2(_viewport_width() * WIDTH_FRACTION, 0)
 	_message.text = ""
+	_scroll.scroll_vertical = 0
 	_refresh()
+	_fit_later()
 	var buttons := rows()
 	if is_inside_tree():
 		if not buttons.is_empty():
@@ -214,6 +219,7 @@ func _add_row(index: int, id: StringName) -> void:
 	row.name = "Row%d" % index
 	row.pressed.connect(toggle.bind(index))
 	_rows_box.add_child(row)
+	row.focus_entered.connect(func() -> void: _reveal.bind(row).call_deferred())
 	if not ContentDB.has_student_skill(id):
 		row.text = tr("REPERTOIRE.ROW_UNKNOWN").format({"mark": mark, "name": String(id), "reason": tr("COMBAT.STUDENT.REASON_UNKNOWN")})
 		return
@@ -221,6 +227,29 @@ func _add_row(index: int, id: StringName) -> void:
 	var kind := tr("SKILL.KIND.REACAO") if skill.kind == StudentSkillData.Kind.REACAO else tr("SKILL.KIND.ATIVA")
 	row.text = tr("REPERTOIRE.ROW").format({"mark": mark, "name": tr(skill.name_key), "kind": kind, "cost": _cost_text(skill)})
 	_rows_box.add_child(_make_label(tr(skill.effect_key), UiTheme.LABEL_MUTED))
+
+
+## A skill com foco leva junto o texto do efeito, logo abaixo dela.
+func _reveal(row: Variant) -> void:
+	if not is_instance_valid(row) or not _rows_box.is_ancestor_of(row):
+		return
+	var next := (row as Node).get_index() + 1
+	if next < _rows_box.get_child_count() and _rows_box.get_child(next) is Label:
+		_scroll.ensure_control_visible(_rows_box.get_child(next))
+	_scroll.ensure_control_visible(row)
+
+
+## Dez skills com o efeito não cabem na janela: a lista rola.
+func _fit_later() -> void:
+	if is_inside_tree():
+		_fit.call_deferred()
+
+
+func _fit() -> void:
+	BigText.fit(_scroll, _rows_box, _panel)
+	var focused := get_viewport().gui_get_focus_owner()
+	if focused != null and _rows_box.is_ancestor_of(focused):
+		_reveal.bind(focused).call_deferred()
 
 
 ## Custo como no menu do Intervir (combat.gd:_student_cost_text), com a
@@ -325,10 +354,18 @@ func _build_ui() -> void:
 	_counter = _make_label("", &"")
 	column.add_child(_counter)
 
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	StickScroll.attach(_scroll)
+	column.add_child(_scroll)
 	_rows_box = VBoxContainer.new()
-	column.add_child(_rows_box)
+	_rows_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rows_box.minimum_size_changed.connect(_fit_later)
+	_scroll.add_child(_rows_box)
 
 	_message = _make_label("", &"")
+	_message.minimum_size_changed.connect(_fit_later)
 	column.add_child(_message)
 
 	_debug = _make_button("")

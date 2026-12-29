@@ -15,6 +15,8 @@ enum Step { LIST, CREATURE }
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const ArtLibrary := preload("res://common/art_library.gd")
+const BigText := preload("res://scenes/common/big_text.gd")
+const StickScroll := preload("res://scenes/ui/stick_scroll.gd")
 ## Resgate das confiscadas com pontos de Provação (Story 7.2), por cima desta tela.
 const TrialShopScript := preload("res://scenes/trials/trial_shop_ui.gd")
 
@@ -38,6 +40,7 @@ var _panel: PanelContainer
 var _title: Label
 var _message: Label
 var _rows_box: VBoxContainer
+var _scroll: ScrollContainer
 var _back: Button
 var _shop: TrialShopScript
 var _ransom: Button
@@ -63,7 +66,6 @@ func open(data: PlayerData) -> void:
 	_open = true
 	visible = true
 	add_to_group(MOVEMENT_BLOCKER_GROUP)
-	_panel.custom_minimum_size = Vector2(_viewport_width() * WIDTH_FRACTION, 0)
 	_chosen = null
 	_message.text = ""
 	_go(Step.LIST)
@@ -247,8 +249,27 @@ func _go(next: Step, focus_index: int = 0) -> void:
 			_build_list()
 		Step.CREATURE:
 			_build_actions()
+	_adapt_to_text_size()
+	_scroll.scroll_vertical = 0
 	_link_focus()
 	_focus_step(focus_index)
+	_fit_later()
+
+
+## Com o texto maior o painel usa a largura da janela e as linhas quebram.
+func _adapt_to_text_size() -> void:
+	var big := BigText.on()
+	var width := _viewport_width() - 4.0 * BigText.MARGIN if big else _viewport_width() * WIDTH_FRACTION
+	_panel.custom_minimum_size = Vector2(width, 0)
+	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if big else TextServer.AUTOWRAP_OFF
+	if big:
+		BigText.wrap(_rows_box)
+
+
+## Muitas criaturas guardadas não cabem na janela: a lista rola.
+func _fit_later() -> void:
+	if is_inside_tree():
+		BigText.fit.bind(_scroll, _rows_box, _panel).call_deferred()
 
 
 func _build_list() -> void:
@@ -423,11 +444,19 @@ func _build_ui() -> void:
 	_title = _label("", UiTheme.LABEL_TITLE)
 	_title.theme_type_variation = UiTheme.LABEL_ACCENT
 	column.add_child(_title)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	StickScroll.attach(_scroll)
+	column.add_child(_scroll)
 	_rows_box = VBoxContainer.new()
-	column.add_child(_rows_box)
+	_rows_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rows_box.minimum_size_changed.connect(_fit_later)
+	_scroll.add_child(_rows_box)
 
 	_message = _label("")
 	_message.theme_type_variation = UiTheme.LABEL_MUTED
+	_message.minimum_size_changed.connect(_fit_later)
 	column.add_child(_message)
 
 	var nav := HBoxContainer.new()

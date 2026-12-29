@@ -15,6 +15,8 @@ enum Step { LIST, INCUBATOR, HATCHING, NAME, ADORNMENT }
 
 const ScreenKeyboard := preload("res://scenes/ui/screen_keyboard.gd")
 const ItemIcon := preload("res://common/item_icon.gd")
+const BigText := preload("res://scenes/common/big_text.gd")
+const StickScroll := preload("res://scenes/ui/stick_scroll.gd")
 const T := preload("res://resources/ui/ui_tokens.gd")
 const UiTheme := preload("res://resources/ui/ui_theme_builder.gd")
 const WarningServiceScript := preload("res://systems/calendar/warning_service.gd")
@@ -54,6 +56,7 @@ var _panel: PanelContainer
 var _title: Label
 var _message: Label
 var _rows_box: VBoxContainer
+var _scroll: ScrollContainer
 var _egg_art: EggArt
 var _name_box: VBoxContainer
 var _name_edit: LineEdit
@@ -127,7 +130,6 @@ func open(data: PlayerData) -> void:
 	_open = true
 	visible = true
 	add_to_group(MOVEMENT_BLOCKER_GROUP)
-	_panel.custom_minimum_size = Vector2(_viewport_width() * WIDTH_FRACTION, 0)
 	_message.text = ""
 	_go(Step.LIST)
 
@@ -455,8 +457,38 @@ func _go(next: Step, focus_index: int = 0) -> void:
 		Step.NAME:
 			_name_edit.text = creature_name
 			_refresh_confirm()
+	_adapt_to_text_size()
 	_link_focus()
 	_focus_step(focus_index)
+
+
+## Com o texto maior o painel usa a largura da janela e as linhas quebram.
+func _adapt_to_text_size() -> void:
+	var big := BigText.on()
+	var width := _viewport_width() - 4.0 * BigText.MARGIN if big else _viewport_width() * WIDTH_FRACTION
+	_panel.custom_minimum_size = Vector2(width, 0)
+	var wrap := TextServer.AUTOWRAP_WORD_SMART if big else TextServer.AUTOWRAP_OFF
+	_title.autowrap_mode = wrap
+	_message.autowrap_mode = wrap
+	if big:
+		BigText.wrap(_rows_box)
+		_fit_later()
+
+
+## Adiado para o texto que quebra já ter a altura final.
+func _fit_later() -> void:
+	if is_inside_tree():
+		_fit_scroll.call_deferred()
+
+
+func _fit_scroll() -> void:
+	if not _open:
+		return
+	if BigText.on():
+		BigText.fit(_scroll, _rows_box, _panel)
+		return
+	var limit := get_viewport().get_visible_rect().size.y - LIST_REST if is_inside_tree() else INF
+	_scroll.custom_minimum_size.y = minf(_rows_box.get_combined_minimum_size().y, limit)
 
 
 func _build_list() -> void:
@@ -651,16 +683,18 @@ func _build_ui() -> void:
 	_egg_art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(_egg_art)
 	## Muitos ovos, com o desenho em cada linha, passam da janela: a lista rola.
-	var scroll := ScrollContainer.new()
-	scroll.follow_focus = true
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	column.add_child(scroll)
+	_scroll = ScrollContainer.new()
+	_scroll.follow_focus = true
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	StickScroll.attach(_scroll)
+	column.add_child(_scroll)
 	_rows_box = VBoxContainer.new()
 	_rows_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_rows_box.minimum_size_changed.connect(func() -> void:
-		var limit := get_viewport().get_visible_rect().size.y - LIST_REST if is_inside_tree() else INF
-		scroll.custom_minimum_size.y = minf(_rows_box.get_combined_minimum_size().y, limit))
-	scroll.add_child(_rows_box)
+		_fit_scroll()
+		if BigText.on():
+			_fit_later())
+	_scroll.add_child(_rows_box)
 
 	_name_box = VBoxContainer.new()
 	column.add_child(_name_box)
@@ -680,6 +714,7 @@ func _build_ui() -> void:
 
 	_message = _label("")
 	_message.theme_type_variation = UiTheme.LABEL_MUTED
+	_message.minimum_size_changed.connect(_fit_later)
 	column.add_child(_message)
 
 	var nav := HBoxContainer.new()
