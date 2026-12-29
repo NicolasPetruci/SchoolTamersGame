@@ -4,7 +4,7 @@ baseline_commit: 2c798b8
 
 # Story 10.6: Os 10 documentos de lore
 
-Status: in-progress
+Status: done
 
 ## Story
 
@@ -24,11 +24,11 @@ so that eu descubra os segredos da ilha.
 
 ## Tasks / Subtasks
 
-- [ ] **T1. Dado, regra e save** (AC: 1, 2, 6)
-- [ ] **T2. Textos dos documentos** (AC: 1)
-- [ ] **T3. Achar no mundo** (AC: 3)
-- [ ] **T4. Leitura e Biblioteca** (AC: 4, 5)
-- [ ] **T5. Testes e fechamento** (AC: 7)
+- [x] **T1. Dado, regra e save** (AC: 1, 2, 6)
+- [x] **T2. Textos dos documentos** (AC: 1)
+- [x] **T3. Achar no mundo** (AC: 3)
+- [x] **T4. Leitura e Biblioteca** (AC: 4, 5)
+- [x] **T5. Testes e fechamento** (AC: 7)
 
 ## Dev Notes
 
@@ -51,8 +51,20 @@ Planejamento e conferência na sessão principal; implementação pelo dev-medio
 
 ### Completion Notes List
 
+- Suíte, já com a main: 2732 casos, 0 falhas. Fumaças do solo com o mesmo hash.
+- Textos para revisão de Nicolas em `10-6-documentos.md`.
+- Cada lugar entrega no máximo um documento por dia; os três da Biblioteca saem em dias diferentes.
+- O bilhete e a carta dos pais usam os textos que já existiam.
+- O documento 10 espera a Story 10.4: `LoreDocuments.deliver_crumpled_note(player)`.
+- Não testado: jogo manual, clique real de mouse e controle físico.
+
 ### File List
+
+- _bmad-output/implementation-artifacts/10-6-documentos-de-lore.md
+- _bmad-output/implementation-artifacts/deferred-work.md
+- _bmad-output/implementation-artifacts/sprint-status.yaml
 
 ### Change Log
 
 - 2026-12-29: Story criada.
+- 2026-12-29: Implementada, testada e concluída (code review dispensado a pedido).
