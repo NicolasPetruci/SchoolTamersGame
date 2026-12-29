@@ -7,6 +7,7 @@ extends Node
 const OverworldUiScript := preload("res://scenes/common/overworld_ui.gd")
 const TrainingFightScript := preload("res://scenes/common/training_fight.gd")
 const BannerScript := preload("res://scenes/common/diagonal_banner.gd")
+const CutscenePlayer := preload("res://scenes/cutscene/cutscene_player.gd")
 const ItemIcon := preload("res://common/item_icon.gd")
 const DicePopupScript := preload("res://scenes/combat/dice_popup.gd")
 const TrialServiceScript := preload("res://systems/trials/trial_service.gd")
@@ -25,6 +26,8 @@ var banner: BannerScript
 var roll_popup: DicePopupScript
 ## O time do xamã na luta em curso, para conferir a maestria.
 var _enemies: Array[CreatureData] = []
+## A luta em curso é a tentativa da história (Story 10.3): tem as cenas.
+var _story := false
 
 ## Cada rolagem fica mais tempo que uma do combate, e no alto, sem cobrir
 ## a fala do xamã.
@@ -44,6 +47,7 @@ func setup(host: Node) -> void:
 func open(npc: NpcData, trial: TrialScript, converse: Callable, enter: Callable, exit: Callable, done: Callable) -> void:
 	_prepare(npc, trial, enter, exit, done)
 	_converse = converse
+	_story = false
 	var key := trial.offer_key
 	if TrialServiceScript.status(GameState.player, trial) == TrialServiceScript.Status.AVAILABLE \
 			and TrialServiceScript.last_attempt_day(GameState.player, trial) > 0:
@@ -56,8 +60,31 @@ func open(npc: NpcData, trial: TrialScript, converse: Callable, enter: Callable,
 ## começa a luta.
 func open_mandatory(npc: NpcData, trial: TrialScript, enter: Callable, exit: Callable, done: Callable) -> void:
 	_prepare(npc, trial, enter, exit, done)
-	OverworldUiScript.open_choice(_host, "%s\n\n%s" % [_spoken(trial.first_key), tr("TRIAL.RULES")],
-			[tr("TRIAL.BUTTON.ACCEPT")], _on_mandatory_chosen)
+	_story = true
+	var scene := _play_story(trial.story_before_cutscene, [])
+	if scene == null:
+		_ask_mandatory("%s\n\n%s" % [_spoken(trial.first_key), tr("TRIAL.RULES")])
+		return
+	## A cena já chamou: aqui só as regras. Interrompida, nada foi gasto.
+	scene.finished.connect(func(_skipped: bool) -> void: _ask_mandatory(tr("TRIAL.RULES")))
+	scene.aborted.connect(func() -> void: _done.call_deferred())
+
+
+func _ask_mandatory(text: String) -> void:
+	OverworldUiScript.open_choice(_host, text, [tr("TRIAL.BUTTON.ACCEPT")], _on_mandatory_chosen)
+
+
+## A cena da história sobre o mapa; null sem cena. `result` são as situações da
+## luta (CutsceneRules.FLAGS).
+func _play_story(id: StringName, result: Array) -> CutscenePlayer:
+	if id == &"":
+		return null
+	var data := GameState.player
+	var flags := result.duplicate()
+	if Friendship.turn_of(_npc.id, data) > 0:
+		flags.append(&"conhece_tobias")
+	return CutscenePlayer.start(_host, id, {"student": data.student, "period": data.calendar.period,
+			"flags": flags}) as CutscenePlayer
 
 
 func _prepare(npc: NpcData, trial: TrialScript, enter: Callable, exit: Callable, done: Callable) -> void:
@@ -133,7 +160,20 @@ func _on_fight_ended(won: bool) -> void:
 		rolled = TrialServiceScript.claim_mastery(GameState.player, _trial, _enemies)
 	var scroll := TrialServiceScript.claim_scroll(GameState.player, _trial, _enemies)
 	_enemies = [] as Array[CreatureData]
-	var text := _spoken(TrialServiceScript.result_key(_trial, won))
+	## Tudo já está no estado; a cena vem antes dos dados e dos prêmios.
+	if _story:
+		_story = false
+		var outcome := &"provacao_perdida" if not won else (&"provacao_maestria" if rolled > 0 else &"provacao_vencida")
+		var scene := _play_story(_trial.story_after_cutscene, [outcome])
+		if scene != null:
+			scene.finished.connect(func(_skipped: bool) -> void: _show_result("", rolled, scroll))
+			scene.aborted.connect(func() -> void: _done.call_deferred())
+			return
+	_show_result(_spoken(TrialServiceScript.result_key(_trial, won)), rolled, scroll)
+
+
+## A fala do resultado (vazia depois da cena, que já falou) e os prêmios.
+func _show_result(spoken: String, rolled: int, scroll: Dictionary) -> void:
 	var rolls: Array[Dictionary] = []
 	## Os prêmios vão num bloco só: em 640×360 o diálogo não pode subir até o dado.
 	var prizes: Array[String] = []
@@ -145,9 +185,13 @@ func _on_fight_ended(won: bool) -> void:
 		prizes.append(tr(key).format({"roll": scroll["rolled"], "chance": scroll["chance"]}))
 		rolls.append({"kind": &"scroll_drop", "natural": scroll["rolled"], "against": {"value": scroll["chance"]},
 				"outcome": &"scroll" if scroll["won"] else &"none"})
+	var text := spoken
 	if not rolls.is_empty():
-		text += "\n\n" + "\n".join(prizes)
+		text = "\n".join(prizes) if spoken.is_empty() else spoken + "\n\n" + "\n".join(prizes)
 		_show_rolls(rolls)
+	if text.is_empty():
+		_done.call_deferred()
+		return
 	var dialog := OverworldUiScript.open_choice(_host, text, [tr("COMMON.OK")], _on_result_chosen)
 	if not scroll.is_empty() and scroll["won"]:
 		dialog.show_icons([ItemIcon.of(TrialServiceScript.scroll_of(_trial))])

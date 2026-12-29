@@ -37,6 +37,7 @@ const CAMERA_SECONDS := 1.0
 const FADE_SECONDS := 0.8
 ## Reduzir efeitos: sem passeio de câmera, e o escurecer curto.
 const CALM_FADE_SECONDS := 0.2
+const CREATURE_SCALE := 2.0
 const FAST_FACTOR := 4.0
 ## Acelerando, cada página fica este tanto do tempo de leitura normal.
 const FAST_READ := 0.3
@@ -465,6 +466,10 @@ func _spawn(id: StringName) -> Actor:
 		var student: StudentData = _context.get("student")
 		made.idle = ArtLibrary.student(student, ArtLibrary.IDLE)
 		made.walk = ArtLibrary.student(student, ArtLibrary.WALK)
+	elif ArtLibrary.npc(id) == null and ArtLibrary.creature(id) != null:
+		## Criatura em cena (Story 10.3), em tamanho de alfa.
+		made.idle = ArtLibrary.creature(id)
+		made.scale = Vector2.ONE * CREATURE_SCALE
 	else:
 		made.idle = ArtLibrary.npc(id)
 		var walking := ArtLibrary.npc(id, ArtLibrary.WALK)

@@ -157,7 +157,8 @@ func cutscene_character_ids() -> Array[StringName]:
 ## Roteiros de `dir` (CutsceneRules): texto, personagem, arte e som têm de existir.
 func validate_cutscenes(dir: String) -> PackedStringArray:
 	var errors := validate_kind(dir, "CutsceneData")
-	var characters: Array = _npcs.keys() + _cutscene_characters.keys()
+	## Uma espécie no elenco é a criatura em cena (Story 10.3).
+	var characters: Array = _npcs.keys() + _cutscene_characters.keys() + _species.keys()
 	var table := TranslationServer.get_translation_object("pt_BR")
 	var has_text := func(key: String) -> bool: return table != null and table.get_message(key) != &""
 	for path in _resource_paths(dir):

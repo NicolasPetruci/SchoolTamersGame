@@ -14,6 +14,8 @@ companions = Array[Dictionary]([{
 "species": &"litoral_qualquer_3"
 }])
 opens_beat = &"provacao"
+story_before_cutscene = &"provacao_antes"
+story_after_cutscene = &"provacao_depois"
 place_key = "TRIAL.PLACE.VILA_ALLEGRIA"
 offer_key = "TRIAL.TOBIAS.OFFER"
 won_key = "TRIAL.TOBIAS.WON"

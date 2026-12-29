@@ -29,3 +29,8 @@ extends Resource
 @export var retry_key: String = ""
 @export var wait_key: String = ""
 @export var last_key: String = ""
+## Cenas da tentativa da história (Story 10.3), a primeira e obrigatória: antes
+## da luta (no lugar de first_key) e depois (no lugar de won_key e lost_key).
+## Vazio = só as falas.
+@export var story_before_cutscene: StringName = &""
+@export var story_after_cutscene: StringName = &""

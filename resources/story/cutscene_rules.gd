@@ -32,7 +32,8 @@ const FACES: Array[String] = ["right", "left", "front", "back"]
 const TONES: Array[String] = ["negativa", "neutra", "positiva"]
 ## Situações que quem abre a cena pode informar (contexto "flags").
 const FLAGS: Array[StringName] = [&"tem_mapa", &"ja_saiu", &"agatha_nova", &"agatha_ouvida",
-		&"agatha_ativa", &"agatha_pronta"]
+		&"agatha_ativa", &"agatha_pronta",
+		&"conhece_tobias", &"provacao_perdida", &"provacao_vencida", &"provacao_maestria"]
 ## Passos que param a cena à espera do jogador.
 const BLOCKING: Array[String] = ["say", "choice", "decide", "request"]
 
@@ -84,7 +85,8 @@ static func errors(data: CutsceneData, characters: Array, has_text: Callable) ->
 	for who: StringName in data.cast:
 		if who != STUDENT and not characters.has(who):
 			out.append("%s: personagem '%s' nao existe" % [where, who])
-		elif who != STUDENT and ArtLibrary.npc(who) == null:
+		## Criatura em cena (Story 10.3) usa a folha da espécie.
+		elif who != STUDENT and ArtLibrary.npc(who) == null and ArtLibrary.creature(who) == null:
 			out.append("%s: personagem '%s' sem arte" % [where, who])
 	var present := {}
 	out.append_array(_steps_errors(where, data, data.steps, present, false, has_text))
