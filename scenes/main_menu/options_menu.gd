@@ -45,8 +45,11 @@ func _build_ui() -> void:
 
 	var fullscreen_check := CheckBox.new()
 	fullscreen_check.text = tr("OPTIONS.FULLSCREEN")
-	fullscreen_check.button_pressed = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
-	fullscreen_check.toggled.connect(_on_fullscreen_toggled)
+	fullscreen_check.button_pressed = WindowSetup.is_fullscreen()
+	fullscreen_check.toggled.connect(WindowSetup.set_fullscreen)
+	## F11 e Alt+Enter mudam o modo com a tela aberta: a caixa acompanha.
+	get_window().size_changed.connect(func() -> void:
+		fullscreen_check.set_pressed_no_signal(WindowSetup.is_fullscreen()))
 	panel.add_child(fullscreen_check)
 
 	panel.add_child(Label.new())
@@ -58,10 +61,6 @@ func _build_ui() -> void:
 
 func _on_volume_changed(value: float) -> void:
 	AudioServer.set_bus_volume_db(_master_bus_index, linear_to_db(maxf(value, 0.0001)))
-
-func _on_fullscreen_toggled(pressed: bool) -> void:
-	var mode := DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN if pressed else DisplayServer.WINDOW_MODE_WINDOWED
-	DisplayServer.window_set_mode(mode)
 
 func _on_back_pressed() -> void:
 	get_tree().change_scene_to_file("res://scenes/main_menu/main_menu.tscn")

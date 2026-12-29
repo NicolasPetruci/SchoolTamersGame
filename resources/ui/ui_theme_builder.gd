@@ -183,6 +183,8 @@ static func build_night() -> Theme:
 	theme.set_stylebox("hover", &"PopupMenu", box(T.NIGHT_500, T.STAR_GOLD, 1, 0, 0))
 	theme.set_color("font_color", &"PopupMenu", T.TEXT_LIGHT)
 	theme.set_color("font_hover_color", &"PopupMenu", T.STAR_GOLD)
+	## Item que não pode ser escolhido (ex.: atributo repetido na criação).
+	theme.set_color("font_disabled_color", &"PopupMenu", T.MUTED)
 	theme.set_stylebox("panel", &"TooltipPanel", box(T.NIGHT_900, T.NIGHT_500, 1, T.SPACE_2, T.SPACE_1))
 	theme.set_color("font_color", &"TooltipLabel", T.TEXT_LIGHT)
 
