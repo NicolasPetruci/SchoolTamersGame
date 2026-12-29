@@ -447,3 +447,8 @@ Ao trocar a criatura inicial pelo ovo (Story 3.1), um save com a Fagulha precisa
 - Revisão de falantes nativos de EN e IT antes de vender nesses idiomas.
 - PvP entre idiomas diferentes: o log da luta aparece no idioma do host.
 - As criaturas do bestiário do litoral, quando descritas, precisam de EN e IT.
+
+## Deferred from: Story 10.9 (2026-12-29)
+
+- `lembrete_ovo` quase nunca toca, porque o ovo inicial nasce na hora: remover ou mover, a critério de Nicolas.
+- `pedido_agatha` não toca se a missão for aceita na conversa e entregue antes da tarde do Dia 9: comportamento aceito.
